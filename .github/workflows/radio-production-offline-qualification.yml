@@ -1,0 +1,76 @@
+name: Grosses Ondes — production radio offline qualification
+on:
+  push:
+    branches: [feature/radio-production-preparation-20261128]
+    paths:
+      - 'radio-catalog-lab/**'
+      - '.github/workflows/radio-production-offline-qualification.yml'
+permissions:
+  contents: read
+concurrency:
+  group: radio-production-offline-qualification
+  cancel-in-progress: true
+jobs:
+  qualify:
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/feature/radio-production-preparation-20261128'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check "cryptography==45.0.7" "jsonschema==4.23.0" "Pillow==11.3.0"
+      - name: Exact signed source snapshot
+        uses: actions/checkout@v4
+        with:
+          ref: 85704d48a7f669de79265ff45b39027b55fe27af
+          path: radio-audit-source
+          persist-credentials: false
+      - name: Exact staged artwork snapshot
+        uses: actions/checkout@v4
+        with:
+          ref: ffc8f188a336c7c645cee6b08df5a221ab4053ae
+          path: radio-audit-staged
+          persist-credentials: false
+      - name: New regressions
+        run: |
+          python -m unittest discover -s radio-catalog-lab/tools -p 'test_radio_production_artwork_audit.py' -v
+          python -m unittest discover -s radio-catalog-lab/tools -p 'test_radio_artwork_negative_evidence.py' -v
+      - name: Real catalogue signature and artwork qualification
+        env:
+          LAB_PUBLIC_KEY: ${{ vars.RADIO_LAB_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          test "$(git -C radio-audit-source rev-parse HEAD)" = 85704d48a7f669de79265ff45b39027b55fe27af
+          test "$(git -C radio-audit-staged rev-parse HEAD)" = ffc8f188a336c7c645cee6b08df5a221ab4053ae
+          test "$(git -C radio-audit-source rev-parse HEAD:objects)" = "$(git -C radio-audit-staged rev-parse HEAD:objects)"
+          test ! -e radio-audit-staged/pointer.json
+          mkdir -p "$RUNNER_TEMP/radio-qualification"
+          python radio-catalog-lab/tools/radio_production_artwork_audit.py \
+            --rehearsal radio-audit-source \
+            --expected-sha 08f25acfab1d8dd8617206939f50bb7d2c86d0e7f06d7ccaf064110db732ce67 \
+            --expected-sequence 9 --lab-public-key "$LAB_PUBLIC_KEY" \
+            --report "$RUNNER_TEMP/radio-qualification/artwork-audit.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          r = json.loads((Path(os.environ["RUNNER_TEMP"])/"radio-qualification/artwork-audit.json").read_text())
+          assert r["source_signature_verified"] is True
+          assert r["distinct_count"] == 188
+          assert r["reference_count"] + r["rejected_count"] == 264
+          assert r["missing_logo_count"] == 33
+          assert any(p["station_id"] == "go-station-000209" for p in r["confirmed_logo_removals"])
+          assert r["publication_allowed"] is False
+          print("RADIO_REAL_ARTWORK_AUDIT", {k:r[k] for k in ("distinct_count","reference_count","rejected_count","eligible_distinct_count","missing_logo_count")})
+          PY
+      - name: Preserve unsigned qualification evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: radio-production-artwork-audit
+          path: ${{ runner.temp }}/radio-qualification/artwork-audit.json
+          if-no-files-found: error
+      - name: Radio regression suite
+        run: python -m unittest discover -s radio-catalog-lab/tools -p 'test_radio_*.py' -v
