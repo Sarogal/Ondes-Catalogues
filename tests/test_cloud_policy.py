@@ -25,6 +25,47 @@ def fixture():
     return b,p
 
 class TestsCloud(unittest.TestCase):
+    def test_reference_retry_on_transient_503_without_cache(self):
+        from io import BytesIO
+        from urllib.error import HTTPError
+        from run_cloud_sync import read_production_reference
+        from merge_policy import ORIGIN
+        calls, delays = [], []
+        def opener(req, timeout):
+            calls.append((req.full_url, timeout))
+            if len(calls) < 3:
+                raise HTTPError(req.full_url, 503, "unavailable", {}, None)
+            return BytesIO(b'{"events":[]}')
+        self.assertEqual(read_production_reference(opener=opener, pause=delays.append),
+                         {"events": []})
+        self.assertEqual(calls, [(ORIGIN, 30)] * 3)
+        self.assertEqual(delays, [3, 9])
+
+    def test_reference_fails_closed_after_retry_budget_or_permanent_error(self):
+        from urllib.error import HTTPError
+        from run_cloud_sync import read_production_reference
+        for code, expected in ((503, 3), (403, 1), (404, 1)):
+            calls, delays = [], []
+            def opener(req, timeout):
+                calls.append(1)
+                raise HTTPError(req.full_url, code, "unavailable", {}, None)
+            with self.assertRaises(HTTPError):
+                read_production_reference(opener=opener, pause=delays.append)
+            self.assertEqual(len(calls), expected)
+            self.assertEqual(len(delays), expected - 1)
+
+    def test_reference_invalid_payload_not_retried(self):
+        from io import BytesIO
+        from run_cloud_sync import read_production_reference
+        for payload in (b'not json', b'x' * 9_000_001):
+            calls = []
+            def opener(*args, **kwargs):
+                calls.append(1)
+                return BytesIO(payload)
+            with self.assertRaises(ValueError):
+                read_production_reference(opener=opener, pause=lambda _: self.fail("unexpected retry"))
+            self.assertEqual(len(calls), 1)
+
     def test_public_sync_summary_never_reveals_private_ids_or_reasons(self):
         private_id = "openagenda-private-unpublished-2027-03-01"
         private_reason = "Lien organisateur secret avec preuve non publiable"
