@@ -5,6 +5,7 @@ on:
     paths: ['.github/workflows/radio-production-live-collection-rehearsal.yml']
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: radio-production-live-collection-rehearsal
   cancel-in-progress: false
@@ -41,13 +42,58 @@ jobs:
           test "$sha" = 170386cc58f81e711e41f2526759a06693294e2226dfe115ce930a39ce5f1a5c
           cp "$RUNNER_TEMP/radio-seed/unsigned-catalogue.json" "$RUNNER_TEMP/go-radio-production-baseline.json"
           echo "BASELINE_SHA256=$sha" >> "$GITHUB_ENV"
-          mkdir -p "$RUNNER_TEMP/go-radio-production-preview" "$RUNNER_TEMP/go-radio-production-previous"
+          mkdir -p "$RUNNER_TEMP/go-radio-production-preview"
+      - name: Restore reviewed first collection artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/Sarogal/Ondes-Catalogues/actions/runs/46195983469 > "$RUNNER_TEMP/restore-run.json"
+          gh api repos/Sarogal/Ondes-Catalogues/actions/artifacts/15283965912 > "$RUNNER_TEMP/restore-artifact.json"
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          root=Path(os.environ["RUNNER_TEMP"])
+          run=json.loads((root/"restore-run.json").read_bytes())
+          a=json.loads((root/"restore-artifact.json").read_bytes())
+          assert run["id"]==46195983469 and run["conclusion"]=="success"
+          assert run["head_sha"]=="6d48f66a0842fa99e87bcc09db6ca56c57614a64"
+          assert run["head_repository"]["id"]==1438875064
+          assert run["path"]==".github/workflows/radio-production-collection-restore-qualification.yml"
+          assert a["id"]==15283965912 and a["workflow_run"]["id"]==run["id"]
+          assert a["name"]=="radio-production-verified-collection-state" and not a["expired"]
+          assert a["digest"]=="sha256:b40e6c599fda077309f01aa608365774a860a7f00dcd80809b99e7a8e75eb98a"
+          PY
+          gh api repos/Sarogal/Ondes-Catalogues/actions/artifacts/15283965912/zip > "$RUNNER_TEMP/verified-state.zip"
+          echo "b40e6c599fda077309f01aa608365774a860a7f00dcd80809b99e7a8e75eb98a  $RUNNER_TEMP/verified-state.zip" | sha256sum -c -
+          PYTHONPATH=radio-catalog-lab/tools python - <<'PY'
+          import datetime,os,zipfile
+          from pathlib import Path
+          from radio_production_collection_archive import restore,NAMES,MANIFEST
+          root=Path(os.environ["RUNNER_TEMP"])
+          raw=root/"verified-archive"
+          raw.mkdir()
+          with zipfile.ZipFile(root/"verified-state.zip") as z:
+              assert len(z.namelist())==len(set(z.namelist())) and set(z.namelist())==set(NAMES)|{MANIFEST}
+              for n in (*NAMES,MANIFEST):
+                  info=z.getinfo(n)
+                  assert 0<info.file_size<=12*1024*1024
+                  (raw/n).write_bytes(z.read(info))
+          day=datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+          m=restore(raw,root/"go-radio-production-previous",sha=os.environ["BASELINE_SHA256"],day=day,
+              expected_manifest_sha="0a6ebf4725c9fc7ecd95ebc91c39ade6bf0329b9c63894e02208ba5624cb4d3d",
+              expected_run_id=46193907291,expected_code_sha="86ba7fe7c44350910a9e709673dfc97246128972")
+          print("RADIO_PRODUCTION_PREVIOUS_COLLECTION_REUSED",len(NAMES),m["scan_date"],day)
+          PY
       - name: Real Radio Browser scan with rotated taxonomy (no allowlist)
         run: |
           set -euo pipefail
           root="$RUNNER_TEMP/go-radio-production-preview"
           python radio-catalog-lab/tools/radio_daily_discovery.py \
             --page-size 100 --max-pages 3 --crawl-delay 0.3 \
+            --previous-report "$RUNNER_TEMP/go-radio-production-previous/candidates.json" \
+            --prior-decisions "$RUNNER_TEMP/go-radio-production-previous/decision-preview.json" \
+            --retry-state "$RUNNER_TEMP/go-radio-production-previous/discovery-retry.json" \
             --retry-output "$root/discovery-retry.json" --output "$root/candidates.json"
           python radio-catalog-lab/tools/radio_catalog_daily_candidate_reconcile.py \
             --catalog "$RUNNER_TEMP/go-radio-production-baseline.json" \
@@ -348,13 +394,29 @@ jobs:
           discovery=reports["candidates.json"]
           assert discovery["publicationAllowed"] is False
           assert discovery["successfulPageCount"]>0
-          receipt=dict(baseline_sequence=10,baseline_sha256=sha,real_network_collection=True,
+          from radio_production_collection_archive import archive,MANIFEST
+          from radio_daily_v9_generator import digest
+          previous=strict_json((Path(os.environ["RUNNER_TEMP"])/"go-radio-production-previous"/MANIFEST).read_bytes())
+          current_day=discovery["scanDate"]
+          assert current_day>=previous["scan_date"]
+          saved=Path(os.environ["RUNNER_TEMP"])/"current-collection-archive"
+          manifest=archive(root,saved,sha=sha,run_id=int(os.environ["GITHUB_RUN_ID"]),code_sha=os.environ["GITHUB_SHA"])
+          print("RADIO_PRODUCTION_COLLECTION_ARCHIVED",len(manifest["files"]),digest((saved/MANIFEST).read_bytes()))
+          receipt=dict(previous_scan_date=previous["scan_date"],scan_date=current_day,
+              distinct_day=current_day>previous["scan_date"],prior_reports_reused=len(previous["files"]),
+              baseline_sequence=10,baseline_sha256=sha,real_network_collection=True,
               baseline_signed_in_production=False,production_state_written=False,
               publication_allowed=False,scan_complete=discovery["scanComplete"],
               observed=discovery["observedUniqueUuidCount"],reports=sorted(reports))
           (root/"production-collection-rehearsal.json").write_bytes(encode(receipt))
           print("RADIO_PRODUCTION_LIVE_COLLECTION_REHEARSAL",receipt)
           PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: radio-production-resumed-collection-state
+          path: ${{ runner.temp }}/current-collection-archive/
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:
