@@ -1,0 +1,126 @@
+"""Recover a missed Festivals Publisher after a trusted successful intake.
+
+No editorial data, private tokens or publication writes. Only dispatch the
+existing guarded Publisher with its normal publish mode when explicitly enabled.
+"""
+from __future__ import annotations
+import argparse
+import datetime as dt
+import json
+import os
+from urllib.request import Request, urlopen
+
+from concerts_schedule_catchup import iso, request
+
+REPO = "Sarogal/Ondes-Catalogues"
+API = "https://api.github.com/repos/" + REPO
+INTAKE = "grossesondes-festivals-private-intake-on-public-runners.yml"
+PUBLISHER = "grossesondes-cloud-sync.yml"
+INTAKE_NAME = "Grosses Ondes — moteur Festivals public, état privé protégé"
+PUBLISHER_NAME = "Grosses Ondes — synchronisation cloud securisee"
+PUBLISH_TITLE = "Festivals Publisher — publish"
+GRACE = dt.timedelta(minutes=20)
+RETRY = dt.timedelta(minutes=90)
+ACTIVE = {"requested", "queued", "in_progress", "pending", "waiting"}
+
+
+def rows_for(rows, name, events, now):
+    if not isinstance(rows, list):
+        raise ValueError("Invalid workflow history")
+    result = []
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ValueError("Invalid workflow run")
+        if (row.get("name") != name or row.get("head_branch") != "main"
+                or (row.get("head_repository") or {}).get("full_name") != REPO
+                or row.get("event") not in events):
+            continue
+        stamp = iso(row.get("created_at"))
+        if stamp > now + dt.timedelta(minutes=3):
+            raise ValueError("Future workflow timestamp")
+        if type(row.get("id")) is not int or row["id"] <= 0:
+            raise ValueError("Invalid workflow run id")
+        result.append((stamp, row))
+    return sorted(result, key=lambda pair: pair[0], reverse=True)
+
+
+def decide(intakes, publishers, now, job_ok):
+    if now.tzinfo is None:
+        raise ValueError("Timezone required")
+    sources = rows_for(intakes, INTAKE_NAME,
+                       {"schedule", "workflow_dispatch", "push"}, now)
+    if not sources:
+        return False, "no-trusted-intake"
+    _, intake = sources[0]
+    if intake.get("status") != "completed" or intake.get("conclusion") != "success":
+        return False, "latest-intake-not-successful"
+    finished = iso(intake.get("updated_at"))
+    if finished < sources[0][0] or finished > now + dt.timedelta(minutes=3):
+        raise ValueError("Invalid intake completion")
+    if now - finished < GRACE:
+        return False, "normal-chain-grace"
+    if not job_ok(intake["id"], "watch"):
+        return False, "intake-watch-not-successful"
+    targets = rows_for(publishers, PUBLISHER_NAME,
+                       {"schedule", "workflow_run", "workflow_dispatch", "push"}, now)
+    for stamp, pub in targets:
+        status = pub.get("status")
+        if status in ACTIVE:
+            return False, "publisher-already-active"
+        if status != "completed":
+            return False, "unknown-publisher-status"
+        if stamp < finished:
+            continue
+        if (pub["event"] == "workflow_dispatch"
+                and pub.get("display_title") != PUBLISH_TITLE):
+            continue  # An explicit preview never satisfies publication recovery.
+        if pub.get("conclusion") == "success" and job_ok(pub["id"], "prepare"):
+            return False, "publisher-already-processed"
+        if now - stamp < RETRY:
+            return False, "publisher-retry-grace"
+    return True, "successful-intake-without-publisher"
+
+
+def job_ok(token, run_id, name):
+    # Fixed endpoint, numeric ID obtained from trusted same-repo run history.
+    req = Request(API + f"/actions/runs/{run_id}/jobs?per_page=100",
+                  headers={"Authorization": "Bearer " + token,
+                           "Accept": "application/vnd.github+json",
+                           "X-GitHub-Api-Version": "2022-11-28"})
+    with urlopen(req, timeout=20) as response:
+        raw = response.read(2_000_001)
+        if response.status != 200 or len(raw) > 2_000_000:
+            raise ValueError("Invalid jobs response")
+    jobs = json.loads(raw)["jobs"]
+    if not isinstance(jobs, list):
+        raise ValueError("Invalid job list")
+    matches = [j for j in jobs if j.get("name") == name]
+    return len(matches) == 1 and matches[0].get("conclusion") == "success"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--execute", action="store_true")
+    args = parser.parse_args()
+    if (os.getenv("GITHUB_REPOSITORY") != REPO
+            or os.getenv("GITHUB_REF") != "refs/heads/main"
+            or os.getenv("GITHUB_EVENT_NAME") not in {"schedule", "push"}):
+        raise ValueError("Untrusted publisher recovery context")
+    if os.getenv("GROSSES_ONDES_CLOUD_SYNC") != "enabled":
+        print("Publisher recovery disabled")
+        return
+    token = os.environ["GH_TOKEN"]
+    histories = [request(token, API + "/actions/workflows/" + w +
+                         "/runs?branch=main&per_page=40")["workflow_runs"]
+                 for w in (INTAKE, PUBLISHER)]
+    wake, reason = decide(*histories, dt.datetime.now(dt.timezone.utc),
+                          lambda i, n: job_ok(token, i, n))
+    print("Festivals Publisher recovery: " + reason + "; dispatch=" + str(wake))
+    if wake and args.execute:
+        request(token, API + "/actions/workflows/" + PUBLISHER + "/dispatches",
+                {"ref": "main", "inputs": {"mode": "publish"}})
+        print("Existing guarded Publisher dispatched; no direct publication.")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,5 +1,7 @@
 name: Grosses Ondes — synchronisation cloud securisee
 
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('Festivals Publisher — {0}', inputs.mode) || 'Grosses Ondes — synchronisation cloud securisee' }}
+
 on:
   pull_request:
     paths:

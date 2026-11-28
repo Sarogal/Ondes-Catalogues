@@ -1,0 +1,55 @@
+name: Grosses Ondes — rattrapage indépendant du Publisher Festivals
+on:
+  pull_request:
+    paths:
+      - monitoring/festivals_publisher_recovery.py
+      - monitoring/test_festivals_publisher_recovery.py
+      - .github/workflows/grossesondes-festivals-publisher-recovery.yml
+      - .github/workflows/grossesondes-cloud-sync.yml
+  push:
+    branches: [main]
+    paths:
+      - monitoring/festivals_publisher_recovery.py
+      - monitoring/test_festivals_publisher_recovery.py
+      - .github/workflows/grossesondes-festivals-publisher-recovery.yml
+  schedule:
+    - cron: '13 0,4,8,12,16,20 * * *'
+    - cron: '17 8,20 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: festivals-publisher-recovery-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s monitoring -p 'test_festivals_publisher_recovery.py' -v
+  recovery:
+    needs: offline
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'push') && vars.GROSSES_ONDES_CLOUD_SYNC == 'enabled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s monitoring -p 'test_festivals_publisher_recovery.py' -v
+      - run: python monitoring/festivals_publisher_recovery.py --execute
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GROSSES_ONDES_CLOUD_SYNC: ${{ vars.GROSSES_ONDES_CLOUD_SYNC }}
