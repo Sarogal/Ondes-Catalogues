@@ -171,13 +171,40 @@ def inspect_official_content(lead, html, *, diagnostics=None):
     street = lead.get("numero_et_libelle_voie")
     if not isinstance(street, str) or not norm_text(street):
         return "directory_street_missing"
+    def explain_directory_field(value, prefix):
+        if diagnostics is None:
+            return
+        if value is None or (isinstance(value, str) and not value.strip()):
+            detail = "missing"
+        elif not isinstance(value, str) or len(value) > 300:
+            detail = "invalid_shape"
+        elif address_format(" ".join(value.split()), street, postcode, city):
+            detail = "whitespace_variant"
+        else:
+            detail = "components_unconfirmed"
+        diagnostics[prefix + "_" + detail] += 1
+
     if not address_format(lead.get("adresse_complete"), street, postcode, city):
+        explain_directory_field(lead.get("adresse_complete"), "directory_full_address")
         return "directory_address_conflict"
     if lead.get("adresse_entree_public") not in (None, "") and not address_format(
             lead["adresse_entree_public"], street, postcode, city):
+        explain_directory_field(lead["adresse_entree_public"], "directory_entrance_address")
         return "directory_entrance_conflict"
     expected = norm_text(street) + " " + postcode + " " + norm_text(city)
     if expected not in parser.blocks:
+        if diagnostics is not None:
+            variants = {norm_text(street) + " " + norm_text(city) + " " + postcode,
+                        expected + " france",
+                        norm_text(street) + " " + norm_text(city) + " " + postcode + " france"}
+            if any(block in variants for block in parser.blocks):
+                detail = "component_order_or_country"
+            elif any(" ".join(parser.blocks[i:i+n]) == expected
+                     for i in range(len(parser.blocks)) for n in (2, 3)):
+                detail = "adjacent_blocks"
+            else:
+                detail = "components_unconfirmed"
+            diagnostics["page_address_" + detail] += 1
         return "page_address_unconfirmed"
     import re
     if not any(re.search(pattern, b) for pattern, _ in ACTIVITIES for b in parser.blocks):
