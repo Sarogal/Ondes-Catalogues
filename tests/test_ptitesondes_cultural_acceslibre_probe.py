@@ -26,7 +26,7 @@ class CulturalAcceslibreProbeTests(unittest.TestCase):
         cases = [
             (dict(lead, adresse_complete=None), address, "directory_address_conflict",
              "directory_full_address_missing"),
-            (dict(lead, adresse_complete="Rue des Jeux\\n01230 Les Bois"), address,
+            (dict(lead, adresse_complete="Rue des Jeux\n01230 Les Bois"), address,
              "directory_address_conflict", "directory_full_address_whitespace_variant"),
             (dict(lead, adresse_complete="Autre rue"), address, "directory_address_conflict",
              "directory_full_address_components_unconfirmed"),
