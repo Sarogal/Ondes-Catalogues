@@ -172,3 +172,25 @@ class BrandDomainResearchTests(unittest.TestCase):
         verify.assert_called_once()
         self.assertEqual(report["status"], "BRAND_DOMAIN_OR_EDITION_UNPROVEN")
         self.assertIsNone(report["site_review_only"])
+
+    def test_real_verifier_respects_429_without_alternate_guess(self):
+        from dns_pinned_https import OfficialHTTPStatusError
+        fetch = Mock(side_effect=OfficialHTTPStatusError(429))
+        report = research_brand_domain(LEAD, TITLE, 2026, TODAY, fetch=fetch)
+        fetch.assert_called_once_with(SITE)
+        self.assertEqual(report["status"], "BRAND_DOMAIN_RATE_LIMITED")
+        self.assertFalse(report["publication_authorized"])
+        self.assertIsNone(report["site_review_only"])
+        self.assertIsNone(brand_private_proposal(LEAD, TITLE, 2026, TODAY, report))
+
+    def test_real_verifier_rejects_unrelated_com_after_missing_fr(self):
+        from dns_pinned_https import OfficialHTTPStatusError
+        from unittest.mock import call
+        com = "https://nocturnesauvage.com/"
+        fetch = Mock(side_effect=[OfficialHTTPStatusError(404),
+                                  "<h1>Festival de cuisine</h1><p>2026</p>"])
+        report = research_brand_domain(LEAD, TITLE, 2026, TODAY, fetch=fetch)
+        self.assertEqual(fetch.call_args_list, [call(SITE), call(com)])
+        self.assertEqual(report["status"], "BRAND_DOMAIN_OR_EDITION_UNPROVEN")
+        self.assertIsNone(report["site_review_only"])
+        self.assertFalse(report["publication_authorized"])
