@@ -87,6 +87,51 @@ class FairGenreReviewSlots(unittest.TestCase):
         self.assertEqual(pipeline._individual_genre_leads(
             queue, ambiguous, TODAY, evidence), set())
 
+    def test_new_hint_reopens_already_reviewed_candidates_once(self):
+        queue = [row("unknown", i) for i in range(40)]
+        for item in queue[-5:]:
+            item[3]["leadArtist"] = "Example Act"
+        catalogue = {**CATALOGUE, "artists": [
+            {"id": "example-act", "name": "Example Act", "aliases": []}],
+            "events": [{"artistIds": ["example-act"], "genres": ["Death Metal"],
+                        "status": "confirmed"}]}
+        prior = {"schema": pipeline.SCHEMA, "publicationAllowed": False,
+                 "privateApprovalApplied": False,
+                 "recentReviewKeys": [pipeline._review_key(r) for r in queue]}
+        with mock.patch.object(pipeline, "eligible", return_value=queue), \
+             mock.patch.object(pipeline, "propose",
+                               side_effect=ValueError("Independent proof missing")):
+            out, first = pipeline.build({}, catalogue, BEFORE, TODAY,
+                                        limit=12, prior=prior)
+            self.assertEqual(first["newResearchHintRevisitDue"], 5)
+            self.assertEqual(first["newResearchHintRevisitExamined"], 3)
+            self.assertEqual(first["catalogueGenreResearchPriorityExamined"], 3)
+            self.assertEqual(first["examined"], 12)
+            self.assertEqual(out, BEFORE)
+            self.assertFalse(first["publicationAllowed"])
+            _, second = pipeline.build({}, catalogue, BEFORE, TODAY,
+                                        limit=12, prior=first)
+            self.assertEqual(second["newResearchHintRevisitDue"], 2)
+            self.assertEqual(second["newResearchHintRevisitExamined"], 2)
+            _, third = pipeline.build({}, catalogue, BEFORE, TODAY,
+                                       limit=12, prior=second)
+            self.assertEqual(third["newResearchHintRevisitDue"], 0)
+            self.assertEqual(third["catalogueGenreResearchPriorityExamined"], 0)
+
+    def test_research_revisit_preserves_first_reviews_and_stronger_retry(self):
+        queue = [row("unknown", i) for i in range(12)]
+        keys = [pipeline._review_key(r) for r in queue]
+        recency = {key: i for i, key in enumerate(keys[3:])}
+        levels = {keys[-1]: 2, keys[-2]: 1}
+        memory = {keys[-1]: 1, keys[-2]: 1}
+        window, priority, due = pipeline._revisit_new_research_hints(
+            queue[:8], queue, recency, levels, memory, set(), {keys[7]}, 2)
+        self.assertEqual(due, {keys[-1]})
+        self.assertEqual(priority, due)
+        checked = {pipeline._review_key(r) for r in window}
+        self.assertTrue(set(keys[:3] + [keys[7], keys[-1]]) <= checked)
+        self.assertEqual(len(window), 8)
+
     def test_catalogue_event_clues_fill_only_unused_research_quota(self):
         queue = [row("unknown", i) for i in range(40)]
         for item in queue[-8:]:
