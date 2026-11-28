@@ -74,5 +74,23 @@ class RotationTests(unittest.TestCase):
         self.assertEqual(checked[3], SOURCES[0]["url"])
         self.assertTrue(all("digest" not in row for row in state[STATE_KEY].values()))
 
+    def test_brand_route_status_is_persisted_without_claims(self):
+        state = {"schema": "grossesondes.source-watch.v1"}
+        leads = [{"source_url": source["url"]} for source in SOURCES]
+        with patch("national_openagenda_linked_primary_preflight.eligible",
+                   return_value=SOURCES), patch(
+                    "national_openagenda_linked_primary_preflight.validated_openagenda_leads",
+                    return_value=leads), patch(
+                    "national_openagenda_linked_primary_preflight.research_brand_domain",
+                    return_value={"status": "BRAND_DOMAIN_OR_EDITION_UNPROVEN",
+                                  "site_review_only": "https://example.com/"}):
+            report = examine(state, {}, {}, DAY,
+                             event_fetch=lambda _: "<h1>Unrelated page</h1>")
+        self.assertEqual(report["publications"], 0)
+        self.assertTrue(all(row["lastBrandDomainStatus"] == "BRAND_DOMAIN_OR_EDITION_UNPROVEN"
+                            for row in state[STATE_KEY].values()))
+        self.assertNotIn("example.com", str(state))
+        self.assertTrue(all("digest" not in row for row in state[STATE_KEY].values()))
+
 if __name__ == "__main__":
     unittest.main()

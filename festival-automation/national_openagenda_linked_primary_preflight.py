@@ -284,6 +284,9 @@ def examine(state, queue, catalogue, today, *, event_fetch=None,
         professional = row.get("professional_research_review_only")
         if isinstance(professional, dict):
             observed[url]["lastProfessionalStatus"] = professional.get("status")
+        brand = row.get("brand_domain_research_review_only")
+        if isinstance(brand, dict):
+            observed[url]["lastBrandDomainStatus"] = brand.get("status")
         output.append(row)
     return {
         "schema": SCHEMA, "as_of": today,
