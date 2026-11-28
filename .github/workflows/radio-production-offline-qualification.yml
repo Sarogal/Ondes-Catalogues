@@ -72,5 +72,36 @@ jobs:
           name: radio-production-artwork-audit
           path: ${{ runner.temp }}/radio-qualification/artwork-audit.json
           if-no-files-found: error
+      - name: Build and validate real unsigned production seed
+        env:
+          LAB_PUBLIC_KEY: ${{ vars.RADIO_LAB_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          python radio-catalog-lab/tools/radio_production_seed.py \
+            --rehearsal radio-audit-source \
+            --expected-sha 08f25acfab1d8dd8617206939f50bb7d2c86d0e7f06d7ccaf064110db732ce67 \
+            --expected-sequence 9 --lab-public-key "$LAB_PUBLIC_KEY" \
+            --timestamp 2026-11-28T00:00:00Z --out "$RUNNER_TEMP/radio-seed"
+          python - <<'PY'
+          import json, os, hashlib
+          from pathlib import Path
+          root = Path(os.environ["RUNNER_TEMP"])/"radio-seed"
+          raw = (root/"unsigned-catalogue.json").read_bytes()
+          r = json.loads((root/"migration-report.json").read_bytes())
+          assert r["seed_sequence"] == 10 and r["seed_sha256"] == hashlib.sha256(raw).hexdigest()
+          assert r["station_count"] == 297 and r["tombstone_count"] == 24
+          assert r["active_count"] == 286 and r["quarantined_count"] == 11
+          assert r["logo_references"] == 263 and r["distinct_logos"] == 187
+          assert r["removed_logo_station_ids"] == ["go-station-000209"]
+          assert len(r["original_sources"]) == 264
+          assert not r["publication_allowed"] and not r["signed"]
+          assert not (root/"pointer.json").exists()
+          PY
+      - name: Preserve unsigned seed candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: radio-production-unsigned-seed
+          path: ${{ runner.temp }}/radio-seed/
+          if-no-files-found: error
       - name: Radio regression suite
         run: python -m unittest discover -s radio-catalog-lab/tools -p 'test_radio_*.py' -v
