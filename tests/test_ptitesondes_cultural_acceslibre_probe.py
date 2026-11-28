@@ -161,6 +161,48 @@ class CulturalAcceslibreProbeTests(unittest.TestCase):
                                   "municipal_authority_unavailable": 1})
         self.assertEqual(fetch.call_args_list[1].kwargs, {"insee": "01234"})
 
+    def test_municipal_name_outage_still_checks_exact_code(self):
+        from unittest.mock import patch
+        from ptitesondes_cultural_acceslibre_probe import inspect_municipal
+        lead = {"nom_du_lieu": "Ludothèque A", "commune": "Les Bois",
+                "code_commune": "01234"}
+        with patch("ptitesondes_dila_municipal_domains.fetch_dila",
+                   side_effect=[TimeoutError("private URL"), {}]) as fetch, \
+             patch("ptitesondes_dila_municipal_domains.municipal_site_hosts",
+                   return_value=frozenset()):
+            result = inspect_municipal(lead)
+        self.assertEqual(result, {"municipal_directory_name_unavailable": 1,
+                                  "municipal_code_fallback_attempted": 1,
+                                  "municipal_authority_unavailable": 1})
+        self.assertEqual(fetch.call_args_list[1].kwargs, {"insee": "01234"})
+
+    def test_municipal_unavailable_section_does_not_hide_other_exact_page(self):
+        from unittest.mock import patch
+        from ptitesondes_cultural_acceslibre_probe import inspect_municipal
+        lead = {"nom_du_lieu": "Ludothèque A", "commune": "Les Bois",
+                "code_commune": "01234", "code_postal": "01230",
+                "numero_et_libelle_voie": "Rue des Jeux", "adresse_complete": "Rue des Jeux"}
+        home = "https://mairie.example/"
+        bad, good, target = [home + v for v in ("culture", "jeunesse", "ludotheque")]
+        body = "<main><h1>Ludothèque A</h1><address>Rue des Jeux 01230 Les Bois</address><p>Jeux pour enfants</p><p>Accès libre</p></main>"
+        calls = []
+        def read(url, *_):
+            calls.append(url)
+            if url == bad:
+                raise TimeoutError("private URL")
+            return url, body if url == target else "<main>Rubrique</main>"
+        module = "ptitesondes_dila_municipal_domains."
+        with patch(module + "municipal_site_hosts", return_value={"mairie.example"}), \
+             patch(module + "approved_municipal_page_host", side_effect=lambda u, *_: u.startswith(home)), \
+             patch("ptitesondes_open_world_permanent_place_ban._section_pages", return_value=[bad, good]), \
+             patch("ptitesondes_municipal_venue_link_discovery.exact_named_venue_page",
+                   side_effect=lambda name, url, *_: target if url == good else None):
+            result = inspect_municipal(lead, directory_fetch=lambda _: {}, page_read=read)
+        self.assertEqual(calls, [home, bad, good, target])
+        self.assertEqual(result["municipal_section_unavailable"], 1)
+        self.assertEqual(result["municipal_page_content_concordant_unverified"], 1)
+        self.assertNotIn("private URL", str(result))
+
     def test_stage_diagnostics_and_bounded_transient_retry(self):
         from urllib.error import HTTPError
         from ptitesondes_cultural_acceslibre_probe import run_stage, ProbeFailure
