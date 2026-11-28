@@ -125,6 +125,21 @@
       "id": "pyf-tahiti-tourisme",
       "region": "Polynésie française",
       "url": "https://tahititourisme.pf/agenda/"
+    },
+    {
+      "id": "reu-ouest-tourisme",
+      "region": "La Réunion",
+      "url": "https://www.ouest-lareunion.com/agenda"
+    },
+    {
+      "id": "mtq-cesecem-culture",
+      "region": "Martinique",
+      "url": "https://pratique.cesecem.mq/agenda-culturel/"
+    },
+    {
+      "id": "pyf-maison-culture",
+      "region": "Polynésie française",
+      "url": "https://www.maisondelaculture.pf/evenements/"
     }
   ]
 }
