@@ -131,6 +131,8 @@ jobs:
           from radio_daily_v9_generator import digest
           from radio_production_trust import verify_release
           from radio_production_local_publication import rehearse_initial
+          from radio_production_deterministic_stage import stage_initial
+          from radio_daily_git_lab_transport import LocalGitLabTransport
           from test_radio_daily_baseline_selection import signed
           root = Path(os.environ["RUNNER_TEMP"])/"radio-seed"
           raw = (root/"unsigned-catalogue.json").read_bytes()
@@ -166,6 +168,12 @@ jobs:
               assert result["resumed"] and retry["commit"] == result["commit"]
               assert not retry["publication_allowed"] and not retry["deployment_verified"]
               print("RADIO_PRODUCTION_LOCAL_CAS_RECOVERY_OK", result["sequence"])
+              one = stage_initial(LocalGitLabTransport(repo),pointer,body,objects,anchor=anchor)
+              repo2 = Path(tmp)/"second.git"
+              subprocess.run(["git","init","--bare","--object-format=sha1",str(repo2)],check=True,capture_output=True)
+              two = stage_initial(LocalGitLabTransport(repo2),pointer,body,objects,anchor=anchor)
+              assert one == two
+              print("RADIO_PRODUCTION_REAL_BYTES_DETERMINISTIC_COMMITS_OK", result["sequence"])
           PY
       - name: Radio regression suite
         run: python -m unittest discover -s radio-catalog-lab/tools -p 'test_radio_*.py' -v
