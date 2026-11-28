@@ -216,10 +216,25 @@ def municipal_site_hosts(city, response, *, expected_insee=None, diagnostics=Non
             note("dila_site_not_homepage")
             continue
         host = _host(value)
+        if host is None and parsed_site.scheme == "http":
+            # DILA independently identifies the homepage domain. Try the
+            # same DNS hostname on HTTPS only, without sending HTTP traffic.
+            # The page reader still validates public DNS and pinned TLS.
+            note("dila_site_http_only")
+            try:
+                if (parsed_site.hostname and not parsed_site.username
+                        and not parsed_site.password and "@" not in parsed_site.netloc
+                        and parsed_site.port in (None, 80)
+                        and not parsed_site.fragment
+                        and value == value.strip()
+                        and not any(ord(ch) < 33 or ord(ch) == 127 for ch in value)):
+                    host = _host("https://" + parsed_site.hostname + "/")
+            except (TypeError, ValueError):
+                host = None
+            if host is not None:
+                note("dila_site_https_upgrade_candidate")
         if host is None:
-            # The scheme is only diagnosed: never authorize or fetch HTTP.
-            note("dila_site_http_only" if parsed_site.scheme == "http"
-                 else "dila_site_url_invalid")
+            note("dila_site_url_invalid")
             continue
         result.add(host)
     if not 1 <= len(result) <= MAX_SOURCE_SITES:
