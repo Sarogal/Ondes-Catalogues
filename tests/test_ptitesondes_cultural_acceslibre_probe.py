@@ -203,6 +203,39 @@ class CulturalAcceslibreProbeTests(unittest.TestCase):
         self.assertEqual(result["municipal_page_content_concordant_unverified"], 1)
         self.assertNotIn("private URL", str(result))
 
+    def test_municipal_nested_sections_bounded_and_ambiguity_rejected(self):
+        from unittest.mock import patch
+        from ptitesondes_cultural_acceslibre_probe import inspect_municipal
+        lead = {"nom_du_lieu": "Ludothèque A", "commune": "Les Bois",
+                "code_commune": "01234", "code_postal": "01230",
+                "numero_et_libelle_voie": "Rue des Jeux", "adresse_complete": "Rue des Jeux"}
+        home = "https://mairie.example/"
+        culture = home + "culture"
+        nested = [home + "culture/" + str(i) for i in range(5)]
+        target = home + "ludotheque"
+        body = "<main><h1>Ludothèque A</h1><address>Rue des Jeux 01230 Les Bois</address><p>Jeux pour enfants</p><p>Accès libre</p></main>"
+        for ambiguous in (False, True):
+            calls = []
+            def read(url, *_):
+                calls.append(url)
+                return url, body if url == target else "<main>Rubrique</main>"
+            def sections(url, *_):
+                return [culture] if url == home else nested + [home, culture] if url == culture else []
+            def link(name, url, *_):
+                return target if url == nested[0] else home + "autre" if ambiguous and url == nested[1] else None
+            module = "ptitesondes_dila_municipal_domains."
+            with patch(module + "municipal_site_hosts", return_value={"mairie.example"}), \
+                 patch(module + "approved_municipal_page_host", side_effect=lambda u, *_: u.startswith(home)), \
+                 patch("ptitesondes_open_world_permanent_place_ban._section_pages", side_effect=sections), \
+                 patch("ptitesondes_municipal_venue_link_discovery.exact_named_venue_page", side_effect=link):
+                result = inspect_municipal(lead, directory_fetch=lambda _: {}, page_read=read)
+            self.assertEqual(result["municipal_nested_sections_attempted"], 3)
+            self.assertEqual(calls, [home, culture] + nested[:3] + ([] if ambiguous else [target]))
+            if ambiguous:
+                self.assertEqual(result["municipal_exact_page_ambiguous"], 1)
+            else:
+                self.assertEqual(result["municipal_page_content_concordant_unverified"], 1)
+
     def test_stage_diagnostics_and_bounded_transient_retry(self):
         from urllib.error import HTTPError
         from ptitesondes_cultural_acceslibre_probe import run_stage, ProbeFailure
@@ -311,6 +344,21 @@ class CulturalAcceslibreProbeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 candidates(fetch, pages=invalid)
         self.assertEqual(calls, [1, 2])
+
+    def test_disjoint_sample_start_respects_budget_and_directory_end(self):
+        from urllib.parse import parse_qs, urlsplit
+        from ptitesondes_cultural_acceslibre_probe import candidates
+        from ptitesondes_cultural_directory_discovery import PAGE_SIZE
+        calls = []
+        def fetch(url):
+            page = int(parse_qs(urlsplit(url).query)["page"][0])
+            calls.append(page)
+            return {"meta": {"total": PAGE_SIZE * 39}, "data": [{} for _ in range(PAGE_SIZE)]}
+        self.assertEqual(candidates(fetch, start_page=37, pages=24), [])
+        self.assertEqual(calls, [37, 38, 39])
+        for bad in (0, True, -1, 100001):
+            with self.assertRaises(ValueError):
+                candidates(fetch, start_page=bad)
 
     def test_broader_sample_rejects_directory_drift(self):
         from ptitesondes_cultural_acceslibre_probe import candidates
