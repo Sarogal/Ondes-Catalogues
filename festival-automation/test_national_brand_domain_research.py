@@ -112,3 +112,32 @@ class BrandDomainResearchTests(unittest.TestCase):
             self.assertTrue(branded_official_site(SITE, TITLE, html), genre)
         self.assertFalse(branded_official_site(SITE, TITLE,
                          "<h1>Festival Nocturne Sauvage</h1><p>Musique classique</p>"))
+
+    def test_ordinary_explicit_festival_titles_can_nominate_one_domain(self):
+        self.assertEqual(brand_domain_candidate("Festival Nocturne Sauvage 2027", 2027),
+                         ("Festival Nocturne Sauvage 2027", "https://festivalnocturnesauvage.fr/"))
+        self.assertEqual(brand_domain_candidate("Nocturne Sauvage Fest 2027", 2027),
+                         ("Nocturne Sauvage Fest 2027", "https://nocturnesauvagefest.fr/"))
+        for name in ("Nocturne Sauvage 2027", "Festival Rock Metal 2027",
+                     "Festival Nocturne Sauvage 2026", "Festival 2026 Nocturne 2027",
+                     "Concert Festival Nocturne 2027", "Festival Nocturne 2027 - Soirée",
+                     "Festival Nocturne https://example.org 2027"):
+            self.assertIsNone(brand_domain_candidate(name, 2027), name)
+
+    @patch("national_brand_domain_research.verify_first_party_claims")
+    def test_ordinary_title_uses_existing_independent_publisher_contract(self, verify):
+        title = "Festival Nocturne Sauvage 2027"
+        site = "https://festivalnocturnesauvage.fr/"
+        lead = dict(LEAD, name_hint=title, edition_year_hint=2027)
+        verify.return_value = (("2027-06-12", "2027-06-13"), None)
+        report = research_brand_domain(lead, title, 2027, TODAY)
+        verify.assert_called_once()
+        self.assertEqual(verify.call_args.args, (site, title, TODAY))
+        proposal = brand_private_proposal(lead, title, 2027, TODAY, report)
+        self.assertIsNotNone(proposal)
+        self.assertEqual(proposal["officialSite"], site)
+        self.assertFalse(report["publication_authorized"])
+        with patch("grossesondes_first_party_direct_edition.verify_first_party_claims",
+                   return_value=None):
+            from grossesondes_first_party_direct_edition import independently_verify
+            self.assertIsNone(independently_verify(proposal, TODAY))

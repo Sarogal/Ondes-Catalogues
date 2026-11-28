@@ -24,7 +24,21 @@ from grossesondes_first_party_direct_edition import (
 def brand_domain_candidate(name, year):
     title = pass_edition_title(name, year)
     if title is None:
-        return None
+        # Ordinary explicit festival titles are equally valid research hints.
+        # Keep the exact edition identity; do not guess from a concert title,
+        # a subtitle, an undated brand or an inferred provider calendar.
+        if (not isinstance(name, str) or type(year) is not int
+                or not 2026 <= year <= 2049 or not 7 <= len(name) <= 150):
+            return None
+        match = re.fullmatch(r"([\wÀ-ÿ '’-]+) (20[2-4][0-9])", name.strip())
+        if match is None or int(match[2]) != year:
+            return None
+        core = match[1]
+        if (re.search(r"\b20[2-4][0-9]\b", core)
+                or re.search(r"\b(?:pass|tickets?|billetterie|concert|warm[- ]?up)\b", normalized(core))
+                or not re.search(r"\b(?:festival|fest)\b", normalized(core))):
+            return None
+        title = name.strip()
     core = title.rsplit(" ", 1)[0]
     if re.fullmatch(r"[\wÀ-ÿ '-]+", core) is None:
         return None
