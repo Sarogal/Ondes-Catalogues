@@ -97,6 +97,23 @@ jobs:
           assert not r["publication_allowed"] and not r["signed"]
           assert not (root/"pointer.json").exists()
           PY
+      - name: Qualify production artwork provenance inventory
+        run: |
+          python radio-catalog-lab/tools/radio_production_provenance.py \
+            --source radio-audit-source/releases/08f25acfab1d8dd8617206939f50bb7d2c86d0e7f06d7ccaf064110db732ce67.json \
+            --candidate "$RUNNER_TEMP/radio-seed/unsigned-catalogue.json" \
+            --report "$RUNNER_TEMP/radio-seed/provenance-inventory.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          root = Path(os.environ["RUNNER_TEMP"])/"radio-seed"
+          r = json.loads((root/"provenance-inventory.json").read_bytes())
+          assert len(r["records"]) == 297
+          assert r["counts"]["historical_mirror_rediscover"] == 101
+          assert r["counts"]["rediscover_station_artwork"] == 34
+          assert all(not row["official_source_verified"] and not row["rights_verified"] for row in r["records"])
+          assert not r["publication_allowed"]
+          PY
       - name: Preserve unsigned seed candidate
         uses: actions/upload-artifact@v4
         with:
