@@ -24,6 +24,8 @@ MAX_TOTAL = 384 * 1024 * 1024
 
 
 class GitHubJSONReader:
+    _ref_path = REF_PATH
+
     def __init__(self, *, token=None, max_calls=None, max_seconds=300,
                  resolver=socket.getaddrinfo, clock=time.monotonic):
         if token is not None and (not isinstance(token,str)
@@ -79,7 +81,7 @@ class GitHubJSONReader:
             self.diagnostic = "http_"+str(response.status) if type(response.status) is int and 100 <= response.status <= 599 else "invalid_http_status"
             if response.getheader("X-RateLimit-Remaining") == "0":
                 self._rate_exhausted = True
-            if response.status == 404 and path == REF_PATH and self._repo_verified:
+            if response.status == 404 and path == self._ref_path and self._repo_verified:
                 return 404, {}
             if response.status != 200:
                 raise ValueError("GitHub API read refused")
@@ -120,7 +122,7 @@ class GitHubJSONReader:
         if not isinstance(url,str) or not url.startswith(prefix+"/"):
             raise ValueError("unauthorized GitHub URL")
         path=url[len(prefix):]
-        if path != REF_PATH and not OBJECT.fullmatch(path) and not DEPLOYMENT.fullmatch(path):
+        if path != self._ref_path and not OBJECT.fullmatch(path) and not DEPLOYMENT.fullmatch(path):
             raise ValueError("unauthorized GitHub API path")
         if not self._repo_verified:
             _,repo=self._get(BASE,65536)
