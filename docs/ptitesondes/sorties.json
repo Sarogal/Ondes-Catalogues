@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-11-28T19:51:37+01:00",
+  "updated_at": "2026-11-28T20:56:04+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -23075,6 +23075,26 @@
       "geo_precision": "venue",
       "lat": 45.768033,
       "lng": 4.887698
+    },
+    {
+      "id": "openagenda-33765510-2026-12-20",
+      "title": "Les Fantaisies de Virginie de Noël",
+      "category": "spectacle-jeunesse",
+      "category_label": "Spectacle jeune public",
+      "date_start": "2026-12-20",
+      "date_end": "2026-12-20",
+      "time": "10:45 ; 16:30",
+      "city": "Ramonville-Saint-Agne",
+      "department": "Haute-Garonne",
+      "region": "Occitanie",
+      "venue": "La Péniche Didascalie",
+      "source_url": "https://openagenda.com/hautegaronne/events/33765510_les-fantaisies-de-virginie-de-noel-6407168",
+      "source_label": "Spectacles Jeune Public Péniche Didascalie — Licence Ouverte 2.0 — données mises à jour le 05/11/2026",
+      "verified_at": "2026-11-28",
+      "geo_verified_at": "2026-11-28",
+      "geo_precision": "venue",
+      "lat": 43.541244,
+      "lng": 1.490601
     }
   ]
 }
