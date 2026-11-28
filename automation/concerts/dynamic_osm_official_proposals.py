@@ -708,6 +708,56 @@ def _catalogue_genre_research_leads(rows, catalogue):
     return matched
 
 
+def _research_hint_memory(prior, recency):
+    # Private scheduling only. Old reports have no record of the hint level
+    # used at review time; one bounded migration retry is therefore allowed.
+    if (not isinstance(prior, dict) or prior.get("schema") != SCHEMA
+            or prior.get("publicationAllowed") is not False
+            or prior.get("privateApprovalApplied") is not False
+            or not isinstance(prior.get("researchHintMemory"), dict)):
+        return {}
+    return {key: level for key, level in prior["researchHintMemory"].items()
+            if key in recency and type(level) is int and level in (1, 2)}
+
+
+def _revisit_new_research_hints(window, selected, recency, levels, remembered,
+                                priority_keys, protected, budget):
+    """One retry on a new/stronger hint; never displace a first review."""
+    window = list(window)
+    picked = {_review_key(row) for row in window}
+    priority = set(priority_keys) & picked
+    due = {key for key, level in levels.items()
+           if key in recency and level > remembered.get(key, 0)}
+    for row in sorted(selected, key=lambda row: (
+            -levels.get(_review_key(row), 0),
+            recency.get(_review_key(row), -1))):
+        if len(priority) >= budget:
+            break
+        key = _review_key(row)
+        if key not in due or key in priority:
+            continue
+        if key in picked:
+            priority.add(key)
+            continue
+        # Same source lane, preserve first reviews, stronger hints and
+        # changed-code/geography retries. Leave one ordinary pick per lane.
+        lane = (row[3].get("source") == "agenda_officiel_openagenda",
+                row[3].get("reviewBucket"))
+        replaceable = [i for i, current in enumerate(window)
+                       if (current[3].get("source") == "agenda_officiel_openagenda",
+                           current[3].get("reviewBucket")) == lane
+                       and _review_key(current) in recency
+                       and _review_key(current) not in protected | priority | due]
+        if len(replaceable) < 2:
+            continue
+        i = replaceable[-1]
+        picked.remove(_review_key(window[i]))
+        window[i] = row
+        picked.add(key)
+        priority.add(key)
+    return window, priority, due
+
+
 def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
           fetch=verified.safe_fetch, prior=None, max_seconds=MAX_REVIEW_SECONDS,
           artist_evidence=None):
@@ -844,6 +894,12 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
         window, selected, retry_memory, revision, limit,
         geo_stale=geo_stale, recency=recency)
     geo_prioritized = prioritized & geo_stale
+    hint_levels = {**{key: 1 for key in catalogue_leads},
+                   **{key: 2 for key in genre_leads}}
+    hint_memory = _research_hint_memory(prior, recency)
+    window, research_priority, research_due = _revisit_new_research_hints(
+        window, selected, recency, hint_levels, hint_memory, priority_keys,
+        prioritized | geo_stale, priority_budget)
     output = copy.deepcopy(before)
     working = copy.deepcopy(catalogue)
     known = {row["event"]["id"] for row in output["approvals"]
@@ -917,6 +973,9 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
     checked_keys = [_review_key(row) for row in examined]
     checked_set = set(checked_keys)
     next_memory = [k for k in memory if k not in checked_set] + checked_keys
+    for key in checked_set:
+        if key in hint_levels:
+            hint_memory[key] = max(hint_memory.get(key, 0), hint_levels[key])
     return output, {
         "schema": SCHEMA,
         "extractorRevision": revision,
@@ -943,9 +1002,13 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
         "scanSlot": slot,
         "eligibleQueue": len(selected),
         "individualGenreResearchLeadsEligible": len(genre_leads),
-        "individualGenreResearchPriorityExamined": len(priority_keys & genre_leads & checked_set),
+        "individualGenreResearchPriorityExamined": len(research_priority & genre_leads & checked_set),
+        "researchHintMemory": {key: hint_memory[key] for key in next_memory[-MAX_REVIEW_MEMORY:]
+                               if key in hint_memory},
+        "newResearchHintRevisitDue": len(research_due),
+        "newResearchHintRevisitExamined": len(research_due & checked_set),
         "catalogueGenreResearchLeadsEligible": len(catalogue_leads),
-        "catalogueGenreResearchPriorityExamined": len(catalogue_priority & checked_set),
+        "catalogueGenreResearchPriorityExamined": len(research_priority & catalogue_leads & checked_set),
         "catalogueGenreResearchLeadsExamined": len(catalogue_leads & checked_set),
         "individualGenreResearchLeadsExamined": len(genre_leads & checked_set),
         "examined": len(examined),
