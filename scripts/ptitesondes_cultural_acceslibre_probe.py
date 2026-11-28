@@ -331,14 +331,32 @@ def inspect_municipal(lead, *, hit=None, directory_fetch=None, page_read=None):
         if not targets:
             sections = _section_pages(home, html, city, directory)
             counts["municipal_sections_discovered"] += len(sections)
+            seen = {home, *sections}
+            nested = set()
             for section in sections:
                 try:
                     final, section_html = read(section)
+                    seen.add(final)
                     counts["municipal_sections_read"] += 1
-                    targets.update(links(final, section_html))
+                    found = links(final, section_html)
+                    targets.update(found)
+                    if not found:
+                        nested.update(_section_pages(final, section_html, city, directory))
                 except (OSError, ValueError, TypeError, KeyError, UnicodeError):
                     counts["municipal_section_unavailable"] += 1
                     continue
+            if not targets:
+                for section in sorted(nested - seen)[:3]:
+                    counts["municipal_nested_sections_attempted"] += 1
+                    try:
+                        final, section_html = read(section)
+                        if final in seen:
+                            continue
+                        seen.add(final)
+                        counts["municipal_nested_sections_read"] += 1
+                        targets.update(links(final, section_html))
+                    except (OSError, ValueError, TypeError, KeyError, UnicodeError):
+                        counts["municipal_nested_section_unavailable"] += 1
         if len(targets) != 1:
             counts["municipal_exact_page_missing" if not targets else "municipal_exact_page_ambiguous"] += 1
             return counts
