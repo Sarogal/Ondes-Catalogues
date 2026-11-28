@@ -6,6 +6,7 @@ arbitrary CLI URL, credentials, or unbounded query parameters.
 from __future__ import annotations
 
 import argparse
+from hashlib import sha256
 from datetime import date
 import json
 import os
@@ -147,6 +148,29 @@ def read_raster(url):
         return mime, bytes(body)
     finally:
         conn.close()
+
+
+def read_external_poster(url, *, read=None, recognize=None):
+    """Fresh bounded OCR; no cache, credentials, redirects or field authority."""
+    read = read or read_raster
+    recognize = recognize or recognize_poster
+    result = {"status": "unqualified", "review_only": True}
+    if not raster_url(url):
+        return result
+    try:
+        mime, body = read(url)
+        if mime not in MIME_FORMAT or not isinstance(body, bytes) or not 0 < len(body) <= MAX_BYTES:
+            raise ValueError("Invalid external raster")
+        words = recognize(mime, body)
+        if not _valid_cached_words(words):
+            raise ValueError("Invalid external OCR")
+        result.update(status="review_only", sha256=sha256(body).hexdigest(), words=words)
+    except OfficialHTTPStatusError as exc:
+        result["status"] = "rate_limited" if exc.status_code == 429 else "http_rejected"
+    except (OSError, ValueError, TypeError, UnicodeError, ImportError,
+            subprocess.SubprocessError, Warning):
+        result["status"] = "image_or_ocr_unavailable"
+    return result
 
 
 def exact_root_dates(parsed, row):
