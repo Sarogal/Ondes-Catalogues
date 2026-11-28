@@ -121,7 +121,7 @@ def _parse_place_main(html, *, allow_role_main=False):
     return parser
 
 
-def official_facts(city, venue, url, html, directory):
+def official_facts(city, venue, url, html, directory, *, verified_aliases=()):
     """Exact first-party identity and visible permanent family service."""
     try:
         town, name = norm_text(city), norm_text(venue)
@@ -139,7 +139,8 @@ def official_facts(city, venue, url, html, directory):
         insee = next(iter(codes))
         # Same explicit accessible main landmark as the Culture route.
         # This does not grant authority to arbitrary body text or CSS classes.
-        return visible_place_facts(city, venue, url, html, insee, allow_role_main=True)
+        return visible_place_facts(city, venue, url, html, insee,
+                                   verified_aliases=verified_aliases, allow_role_main=True)
     except (ValueError, TypeError, KeyError, AttributeError, OverflowError, UnicodeError):
         return None
 
@@ -460,13 +461,36 @@ def discover_official_ban(row, *, directory_fetch=None, page_read=None,
                         _note("culture_directory_hints_found")
             except (OSError, ValueError, TypeError, KeyError, OverflowError, UnicodeError):
                 _note("culture_directory_unavailable")
+        # Aliases only come from a fresh unique national record whose exact
+        # numbered address and code agree with the independent mairie.
+        # No private hint or fuzzy matching can introduce a new alias.
+        from ptitesondes_cultural_directory_identity import directory_identity, same_official_address
+        alias_identity = directory_identity(city, venue, record)
+        aliases = ()
+        if alias_identity is not None and municipal_site_hosts(
+                city, directory, expected_insee=alias_identity['insee']) == hosts:
+            aliases = tuple(value.strip() for key in ('nom_du_lieu', 'nom_usuel_du_lieu')
+                            if isinstance(value := record.get(key), str)
+                            and 2 <= len(value.strip()) <= 180 and norm_text(value)
+                            and norm_text(value) not in (norm_text(city), norm_text(venue))
+                            and not any(ord(c) < 32 or ord(c) == 127 for c in value))
+
+        def qualify(final, html):
+            facts = official_facts(city, venue, final, html, directory)
+            if facts is None and aliases:
+                facts = official_facts(city, venue, final, html, directory,
+                                       verified_aliases=aliases)
+                if not same_official_address(alias_identity, facts):
+                    return None
+            return geocode_place_facts(facts, ban_fetch, admin_fetch,
+                                       'dila_official_place_address_plus_ban')
+
         # At most one authenticated homepage, and bounded exact page hints.
         home = "https://" + sorted(hosts)[0] + "/"
         for url in pages[:3]:
             try:
                 final, html = read_page(url)
-                proof = corroborate_official_ban(city, venue, final, html,
-                                                 directory, ban_fetch, admin_fetch)
+                proof = qualify(final, html)
                 if proof is not None:
                     historical = row.get("historical_address_unverified")
                     if isinstance(historical, dict) and historical.get("postal_code") not in (None, proof["postcode"]):
@@ -478,7 +502,8 @@ def discover_official_ban(row, *, directory_fetch=None, page_read=None,
             home, homepage = read_page(home)
         except (OSError, ValueError, TypeError, UnicodeError):
             return _note("homepage_unavailable")
-        url = exact_named_venue_page(venue, home, homepage, city, directory)
+        url = exact_named_venue_page(venue, home, homepage, city, directory,
+                                     verified_aliases=aliases)
         if not url:
             # A facility is rarely linked from the home page. Follow at most
             # three generic same-authority sections, then require an exact
@@ -493,7 +518,7 @@ def discover_official_ban(row, *, directory_fetch=None, page_read=None,
                     section, section_html = read_page(section)
                     seen.add(section)
                     hit = exact_named_venue_page(venue, section, section_html,
-                                                 city, directory)
+                                                 city, directory, verified_aliases=aliases)
                     if not hit:
                         nested.update(_section_pages(section, section_html, city, directory))
                 except (OSError, ValueError, TypeError, UnicodeError):
@@ -512,7 +537,8 @@ def discover_official_ban(row, *, directory_fetch=None, page_read=None,
                         if final in seen:
                             continue
                         seen.add(final)
-                        hit = exact_named_venue_page(venue, final, section_html, city, directory)
+                        hit = exact_named_venue_page(venue, final, section_html, city, directory,
+                                                     verified_aliases=aliases)
                     except (OSError, ValueError, TypeError, UnicodeError):
                         _note("nested_section_page_unavailable")
                         continue
@@ -526,8 +552,7 @@ def discover_official_ban(row, *, directory_fetch=None, page_read=None,
             url, html = read_page(url)
         except (OSError, ValueError, TypeError, UnicodeError):
             return _note("page_unavailable")
-        proof = corroborate_official_ban(city, venue, url, html,
-                                         directory, ban_fetch, admin_fetch)
+        proof = qualify(url, html)
         historical = row.get("historical_address_unverified")
         if proof is not None and isinstance(historical, dict) and historical.get("postal_code") not in (None, proof["postcode"]):
             return _note("historical_postcode_conflict")
