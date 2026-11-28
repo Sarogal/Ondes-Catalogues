@@ -248,7 +248,8 @@ def persistent_openagenda_observations(state, dossiers, today):
                 continue
             item = {"route": "openagenda", "last_checked": checked.isoformat(), "status": status}
             for key, field in (("lastProfessionalStatus", "professional_status"),
-                               ("lastProfessionalDetailStatus", "professional_detail_status")):
+                               ("lastProfessionalDetailStatus", "professional_detail_status"),
+                               ("lastBrandDomainStatus", "brand_domain_status")):
                 code = entry.get(key)
                 if isinstance(code, str) and re.fullmatch(r"[A-Z][A-Z0-9_]{0,99}", code):
                     item[field] = code
@@ -428,6 +429,13 @@ def build_inventory(reports, catalogue, today, patch=None, municipal_history=(),
         "unpublished_dossiers_with_professional_rate_limit": sum(
             r["generic_proposal_missing"] and any(
                 x.get("professional_status") == "PROFESSIONAL_RATE_LIMITED"
+                for x in r["recent_persisted_route_attempts_review_only"])
+            for r in output),
+        "unpublished_dossiers_with_brand_domain_attempt": sum(
+            r["generic_proposal_missing"] and any(
+                x.get("brand_domain_status") in (
+                    "BRAND_DOMAIN_RATE_LIMITED", "BRAND_DOMAIN_OR_EDITION_UNPROVEN",
+                    "FIRST_PARTY_BRAND_EDITION_REVIEW_ONLY")
                 for x in r["recent_persisted_route_attempts_review_only"])
             for r in output),
         "unpublished_dossiers_with_tour_referral": sum(

@@ -182,18 +182,21 @@ class BlockerInventoryTests(TestCase):
         entry = {"lastChecked": TODAY, "lastResultStatus": "OPENAGENDA_OFFICIAL_LINK_UNPROVEN",
                  "lastProfessionalStatus": "PROFESSIONAL_RATE_LIMITED",
                  "lastProfessionalDetailStatus": "NO_OFFICIAL_DETAIL_PROOF",
+                 "lastBrandDomainStatus": "BRAND_DOMAIN_OR_EDITION_UNPROVEN",
                  "digest": "secret-private-proof"}
         state = {"schema": "grossesondes.source-watch.v1",
                  "national_openagenda_linked_first_party_observations_private": {url: entry}}
         result = build_inventory(reports, catalogue, TODAY, watch_state=state)
         self.assertEqual(result["unpublished_dossiers_with_recent_route_attempts"], 1)
         self.assertEqual(result["unpublished_dossiers_with_professional_rate_limit"], 1)
+        self.assertEqual(result["unpublished_dossiers_with_brand_domain_attempt"], 1)
         self.assertEqual(result["dossiers_without_generic_proposal"], 2)
         self.assertEqual(result["dossiers"][0]["recent_persisted_route_attempts_review_only"],
                          [{"route": "openagenda", "last_checked": TODAY,
                            "status": "OPENAGENDA_OFFICIAL_LINK_UNPROVEN",
                            "professional_status": "PROFESSIONAL_RATE_LIMITED",
-                           "professional_detail_status": "NO_OFFICIAL_DETAIL_PROOF"}])
+                           "professional_detail_status": "NO_OFFICIAL_DETAIL_PROOF",
+                           "brand_domain_status": "BRAND_DOMAIN_OR_EDITION_UNPROVEN"}])
         self.assertNotIn("secret-private-proof", str(result))
         self.assertFalse(result["publication_authorized"])
         for bad_day in ("2026-11-13", "2026-11-22", "invalid"):
