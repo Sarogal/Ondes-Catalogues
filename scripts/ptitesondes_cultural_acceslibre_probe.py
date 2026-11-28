@@ -240,7 +240,13 @@ def inspect_municipal(lead, *, hit=None, directory_fetch=None, page_read=None):
     city, venue = identity(lead)
     stage = "directory"
     try:
-        directory = directory_fetch(city)
+        try:
+            directory = directory_fetch(city)
+        except (OSError, ValueError, TypeError, KeyError, UnicodeError, OverflowError):
+            if not use_code_fallback:
+                raise
+            counts["municipal_directory_name_unavailable"] += 1
+            directory = None
         code = lead.get("code_commune")
         hosts = municipal_site_hosts(city, directory, expected_insee=code, diagnostics=counts)
         if not hosts and use_code_fallback:
@@ -332,7 +338,7 @@ def inspect_municipal(lead, *, hit=None, directory_fetch=None, page_read=None):
                     targets.update(links(final, section_html))
                 except (OSError, ValueError, TypeError, KeyError, UnicodeError):
                     counts["municipal_section_unavailable"] += 1
-                    return counts
+                    continue
         if len(targets) != 1:
             counts["municipal_exact_page_missing" if not targets else "municipal_exact_page_ambiguous"] += 1
             return counts
