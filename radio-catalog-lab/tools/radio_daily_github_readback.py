@@ -34,6 +34,8 @@ def object_limit(path):
 
 
 class GitHubReadback:
+    _ref = REF
+
     def __init__(self, read_json):
         if not callable(read_json):
             raise ValueError("explicit bounded JSON reader required")
@@ -50,13 +52,13 @@ class GitHubReadback:
         return obj
 
     def read_head(self, destination, ref):
-        if destination != DESTINATION or ref != REF:
+        if destination != DESTINATION or ref != self._ref:
             raise ValueError("unauthorized GitHub read destination")
-        data = self._read("/git/ref/"+REF.removeprefix("refs/"), 16384, missing=True)
+        data = self._read("/git/ref/"+self._ref.removeprefix("refs/"), 16384, missing=True)
         if data is None:
             return ZERO
         obj = data.get("object")
-        if (data.get("ref") != REF or not isinstance(obj,dict)
+        if (data.get("ref") != self._ref or not isinstance(obj,dict)
                 or obj.get("type") != "commit" or not isinstance(obj.get("sha"),str)
                 or not OID.fullmatch(obj["sha"]) or obj["sha"] == ZERO):
             raise ValueError("invalid remote ref")
