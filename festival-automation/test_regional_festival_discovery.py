@@ -927,9 +927,9 @@ class RegionalTests(unittest.TestCase):
         file = Path(__file__).with_name("regional_festival_indexes.json")
         source = json.loads(file.read_text(encoding="utf-8"))
         seeds = load_indexes(source)
-        self.assertEqual(len(seeds), 25)
+        self.assertEqual(len(seeds), 28)
         self.assertEqual(len({s["region"] for s in seeds}), 20)
-        self.assertEqual(len({s["url"] for s in seeds}), 25)
+        self.assertEqual(len({s["url"] for s in seeds}), 28)
         self.assertEqual({
             "La Réunion", "Martinique", "Guadeloupe", "Nouvelle-Calédonie",
             "Guyane", "Mayotte", "Polynésie française"
@@ -948,6 +948,12 @@ class RegionalTests(unittest.TestCase):
     def test_additional_overseas_indexes_never_authorize_a_festival(self):
         from regional_festival_discovery import MAX_INDEXES
         first_party_indexes = [
+            {"id": "reu-ouest-tourisme", "region": "La Réunion",
+             "url": "https://www.ouest-lareunion.com/agenda"},
+            {"id": "mtq-cesecem-culture", "region": "Martinique",
+             "url": "https://pratique.cesecem.mq/agenda-culturel/"},
+            {"id": "pyf-maison-culture", "region": "Polynésie française",
+             "url": "https://www.maisondelaculture.pf/evenements/"},
             {"id": "guy-trois-fleuves", "region": "Guyane",
              "url": "https://troisfleuves.fr/etn_category/concerts/"},
             {"id": "myt-departement-festivals", "region": "Mayotte",

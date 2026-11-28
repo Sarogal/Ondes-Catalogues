@@ -55,6 +55,9 @@ APPROVED = {
     "https://troisfleuves.fr/etn_category/concerts/": "Guyane",
     "https://www.mayotte.fr/vie-locale/evenements/festivals": "Mayotte",
     "https://tahititourisme.pf/agenda/": "Polynésie française",
+    "https://www.ouest-lareunion.com/agenda": "La Réunion",
+    "https://pratique.cesecem.mq/agenda-culturel/": "Martinique",
+    "https://www.maisondelaculture.pf/evenements/": "Polynésie française",
 }
 # Only these already reviewed, public first-party search URLs are allowed.
 # Queries from discovered HTML are NEVER added as new seeds.
