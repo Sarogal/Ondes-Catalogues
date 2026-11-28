@@ -456,9 +456,26 @@ def run_stage(stage, action, *, retry=False, reset=None, sleep=None):
             raise ProbeFailure(stage, reason) from None
 
 
-def probe():
+def collect_research_sample(*, collect=candidates, sleep=None):
+    """Retry an empty incoherent prefix once; never combine snapshots."""
+    from time import sleep as default_sleep
+    pause = sleep or default_sleep
     sample = {}
-    leads = run_stage("culture_directory", lambda: candidates(research_sample=sample), retry=True)
+    leads = run_stage("culture_directory", lambda: collect(research_sample=sample),
+                      retry=True, sleep=pause)
+    if not leads and sample.get("sample_status") == "partial_directory_changed":
+        pause(3)
+        sample = {}
+        leads = run_stage("culture_directory", lambda: collect(research_sample=sample),
+                          retry=False, sleep=pause)
+        sample["empty_partial_retry"] = True
+    return leads, sample
+
+
+def probe():
+    leads, sample = collect_research_sample()
+    if not leads:
+        return compare([], []) | sample
     with TemporaryDirectory() as tmp:
         path = Path(tmp) / "national.csv"
         def fetch_export():
