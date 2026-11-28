@@ -6,6 +6,12 @@ on:
       - 'tests/test_ptitesondes_cultural_acceslibre_probe.py'
       - '.github/workflows/ptitesondes-cultural-acceslibre-probe.yml'
   workflow_dispatch:
+    inputs:
+      start_page:
+        description: 'Première page culturelle à examiner (24 pages maximum)'
+        required: true
+        default: '37'
+        type: string
 permissions:
   contents: read
 jobs:
@@ -24,4 +30,6 @@ jobs:
           PYTHONPATH: scripts
         run: python -m unittest discover -s tests -p 'test_ptitesondes_cultural_acceslibre_probe.py' -v
       - name: Live aggregate comparison
-        run: python scripts/ptitesondes_cultural_acceslibre_probe.py
+        env:
+          SAMPLE_START_PAGE: ${{ inputs.start_page || '37' }}
+        run: python scripts/ptitesondes_cultural_acceslibre_probe.py --start-page "$SAMPLE_START_PAGE"
