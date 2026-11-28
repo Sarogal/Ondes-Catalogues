@@ -87,6 +87,40 @@ class FairGenreReviewSlots(unittest.TestCase):
         self.assertEqual(pipeline._individual_genre_leads(
             queue, ambiguous, TODAY, evidence), set())
 
+    def test_catalogue_event_clues_fill_only_unused_research_quota(self):
+        queue = [row("unknown", i) for i in range(40)]
+        for item in queue[-8:]:
+            item[3]["leadArtist"] = "Example Act"
+        event = {"artistIds": ["example-act"], "genres": ["Death Metal"],
+                 "status": "confirmed"}
+        catalogue = {**CATALOGUE, "artists": [
+            {"id": "example-act", "name": "Example Act", "aliases": []}],
+            "events": [event]}
+        with mock.patch.object(pipeline, "eligible", return_value=queue), \
+             mock.patch.object(pipeline, "propose",
+                               side_effect=ValueError("Independent proof missing")):
+            out, report = pipeline.build({}, catalogue, BEFORE, TODAY, limit=12)
+            self.assertEqual(report["catalogueGenreResearchLeadsEligible"], 8)
+            self.assertEqual(report["catalogueGenreResearchPriorityExamined"], 3)
+            self.assertEqual(report["individualGenreResearchPriorityExamined"], 0)
+            self.assertEqual(report["examined"], 12)
+            self.assertEqual(out, BEFORE)
+            self.assertFalse(report["publicationAllowed"])
+            self.assertFalse(report["privateApprovalApplied"])
+            _, second = pipeline.build({}, catalogue, BEFORE, TODAY,
+                                       limit=12, prior=report)
+            self.assertFalse({c["candidateId"] for c in report["candidateChecks"]}
+                             & {c["candidateId"] for c in second["candidateChecks"]})
+        for invalid in ({**event, "artistIds": ["example-act", "other"]},
+                        {**event, "genres": ["Hardcore Techno"]},
+                        {**event, "status": "cancelled"}):
+            self.assertEqual(pipeline._catalogue_genre_research_leads(
+                queue, {**catalogue, "events": [invalid]}), set())
+        ambiguous = {**catalogue, "artists": catalogue["artists"] + [
+            {"id": "other", "name": "Example Act", "aliases": []}]}
+        self.assertEqual(pipeline._catalogue_genre_research_leads(
+            queue, ambiguous), set())
+
     def test_tagged_official_bills_get_two_checks_without_starving_unknown(self):
         # Two of 12 probes favour real event-level genres, not specific bands,
         # rooms, URLs or known artists. Ten remain open to any other source.
@@ -530,6 +564,32 @@ class FairGenreReviewSlots(unittest.TestCase):
                     _, again = pipeline.build({}, cat, BEFORE, TODAY, limit=16, prior=changed)
                     self.assertLess(again["changedExtractorRetryPendingAfter"], 12)
                     self.assertLessEqual(again["changedExtractorPriorityChecks"], 4)
+
+    def test_retry_rotation_diversifies_large_failed_agenda(self):
+        crowded = [(r[0], r[1], "crowded-venue", r[3])
+                   for r in [row("unknown", i) for i in range(32)]]
+        others = [(r[0], r[1], f"small-venue-{i}", r[3])
+                  for i, r in enumerate([row("unknown", i) for i in range(32, 40)])]
+        ordinary = [row("unknown", i) for i in range(40, 88)]
+        stale = crowded + others
+        queue = stale + ordinary
+        memory = {pipeline._review_key(r): i for i, r in enumerate(stale)}
+        old, new = "a" * 64, "b" * 64
+        failures = {key: old for key in memory}
+        window, chosen, pending = pipeline._prioritize_extraction_retries(
+            ordinary, queue, failures, new, 48, recency=memory)
+        selected = [r for r in window if pipeline._review_key(r) in chosen]
+        self.assertEqual(len(window), 48)
+        self.assertEqual(len(chosen), 12)
+        self.assertEqual(pending, 40)
+        self.assertEqual(len({r[2] for r in selected}), 9)
+        self.assertEqual(sum(r[2] == "crowded-venue" for r in selected), 4)
+        # Every geographic retry still precedes extraction-only retries.
+        geo = {pipeline._review_key(r) for r in crowded[:6]}
+        window, chosen, _ = pipeline._prioritize_extraction_retries(
+            ordinary, queue, failures, new, 48, geo_stale=geo, recency=memory)
+        self.assertTrue(geo <= chosen)
+        self.assertEqual(len(chosen), 12)
 
     def test_geographic_and_extractor_retries_share_one_budget(self):
         queue = [row("unknown", i) for i in range(50)]

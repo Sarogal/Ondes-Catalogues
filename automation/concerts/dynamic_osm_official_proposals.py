@@ -588,9 +588,25 @@ def _prioritize_extraction_retries(window, selected, failures, revision, limit,
     # Within each priority, least recently examined wins. Successive code
     # revisions must not keep favoring the first rows of a static registry.
     recency = {} if recency is None else recency
-    for row in sorted(selected, key=lambda row: (
-            _review_key(row) not in geo_stale,
-            recency.get(_review_key(row), -1))):
+    # Group changed-code retries by venue inside each priority class.
+    # This preserves geographic precedence and least-recent ordering within
+    # a venue without allowing one large failed agenda to exhaust the quota.
+    # Exhaust every venue's first turn before giving any venue a second.
+    ordered = []
+    for geographic in (True, False):
+        by_venue = defaultdict(deque)
+        for row in sorted(selected, key=lambda row: recency.get(_review_key(row), -1)):
+            key = _review_key(row)
+            if key in stale and key not in picked and (key in geo_stale) == geographic:
+                by_venue[row[2]].append(row)
+        while by_venue:
+            for venue_id in sorted(by_venue, key=lambda venue_id:
+                    recency.get(_review_key(by_venue[venue_id][0]), -1)):
+                queue = by_venue[venue_id]
+                ordered.append(queue.popleft())
+                if not queue:
+                    del by_venue[venue_id]
+    for row in ordered:
         key = _review_key(row)
         if len(prioritized) >= budget:
             break
@@ -659,6 +675,39 @@ def _individual_genre_leads(rows, catalogue, today, report):
     return matched
 
 
+def _catalogue_genre_research_leads(rows, catalogue):
+    """Prior-event clues only, never individual artist genre evidence.
+
+    Restrict this weaker navigation hint to a published event with a single
+    identified performer. A concert's genre is not the performer's genre,
+    including when only one name is currently known.
+    """
+    aliases, collisions = artist_knowledge._aliases(catalogue)
+    hinted = set()
+    for event in catalogue.get("events", []):
+        if not isinstance(event, dict):
+            continue
+        ids, genres = event.get("artistIds"), event.get("genres")
+        if (not isinstance(ids, list) or len(ids) != 1
+                or not isinstance(ids[0], str)
+                or event.get("status") not in {"announced", "confirmed"}
+                or not isinstance(genres, list)
+                or not any(artist_knowledge._relevant_genre(g) for g in genres)):
+            continue
+        hinted.add(ids[0])
+    matched = set()
+    for row in rows:
+        candidate = row[3]
+        if candidate.get("reviewBucket") != "genre_unknown":
+            continue
+        names = [artist_knowledge.words(n)
+                 for n in artist_knowledge._named_bill(candidate)]
+        if (not any(n in collisions for n in names)
+                and any(aliases.get(n) in hinted for n in names)):
+            matched.add(_review_key(row))
+    return matched
+
+
 def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
           fetch=verified.safe_fetch, prior=None, max_seconds=MAX_REVIEW_SECONDS,
           artist_evidence=None):
@@ -679,8 +728,16 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
     genre_leads = _individual_genre_leads(selected, catalogue, today, artist_evidence)
     # Reserve at most four existing slots, and only for not-yet-reviewed
     # candidates. Keep lane shares and the extraction/geography retry rules.
+    catalogue_leads = _catalogue_genre_research_leads(selected, catalogue) - genre_leads
     preferred = sorted(genre_leads - set(recency))
-    priority_keys = set(preferred[:min(4, limit // 4)])
+    priority_budget = min(4, limit // 4)
+    priority_keys = set(preferred[:priority_budget])
+    # Spend only the unused individual-research quota on weaker historical
+    # clues. Keep fresh, unrelated candidates eligible and never grant genre
+    # evidence or approval from a previously published event.
+    catalogue_priority = set(sorted(catalogue_leads - set(recency))[
+        :priority_budget - len(priority_keys)])
+    priority_keys.update(catalogue_priority)
 
     def ranked(pool, start):
         if not pool:
@@ -690,7 +747,8 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
         # breaks ties, and remains identical when there is no memory.
         return sorted(rotated, key=lambda row: (
             recency.get(_review_key(row), -1),
-            _review_key(row) not in priority_keys))
+            0 if _review_key(row) in priority_keys - catalogue_priority else
+            1 if _review_key(row) in catalogue_priority else 2))
 
     # Rotate BOTH pools without leaving unvisited holes between scan slots.
     # OpenAgenda receives a proportional share (at most half whenever there
@@ -865,6 +923,10 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
         "extractionRetryMemory": dict(list(retry_memory.items())[-MAX_REVIEW_MEMORY:]),
         "changedExtractorRetryPendingBefore": pending_retries,
         "changedExtractorPriorityChecks": len((prioritized - geo_prioritized) & checked_set),
+        "changedRetryPriorityDistinctVenues": len({
+            row[2] for row in examined if _review_key(row) in prioritized}),
+        "distinctVenuesExamined": len({row[2] for row in examined}),
+        "maxChecksPerVenue": max(Counter(row[2] for row in examined).values(), default=0),
         "venueGeoRetryMemory": dict(list(geo_memory.items())[-MAX_REVIEW_MEMORY:]),
         "changedVenueGeoRetryPendingBefore": len(geo_stale),
         "changedVenueGeoPriorityChecks": len(geo_prioritized & checked_set),
@@ -881,7 +943,10 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
         "scanSlot": slot,
         "eligibleQueue": len(selected),
         "individualGenreResearchLeadsEligible": len(genre_leads),
-        "individualGenreResearchPriorityExamined": len(priority_keys & checked_set),
+        "individualGenreResearchPriorityExamined": len(priority_keys & genre_leads & checked_set),
+        "catalogueGenreResearchLeadsEligible": len(catalogue_leads),
+        "catalogueGenreResearchPriorityExamined": len(catalogue_priority & checked_set),
+        "catalogueGenreResearchLeadsExamined": len(catalogue_leads & checked_set),
         "individualGenreResearchLeadsExamined": len(genre_leads & checked_set),
         "examined": len(examined),
         "reviewBudget": limit,
