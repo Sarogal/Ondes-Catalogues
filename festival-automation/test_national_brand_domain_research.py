@@ -49,7 +49,7 @@ class BrandDomainResearchTests(unittest.TestCase):
         self.assertEqual(report["status"], "BRAND_DOMAIN_OR_EDITION_UNPROVEN")
         self.assertIsNone(report["site_review_only"])
         self.assertIsNone(report["dates_review_only"])
-        verify.assert_called_once()
+        self.assertEqual(verify.call_count, 2)
 
     @patch("national_brand_domain_research.verify_first_party_claims")
     def test_proposal_rederived_and_independently_rechecked(self, verify):
@@ -112,3 +112,85 @@ class BrandDomainResearchTests(unittest.TestCase):
             self.assertTrue(branded_official_site(SITE, TITLE, html), genre)
         self.assertFalse(branded_official_site(SITE, TITLE,
                          "<h1>Festival Nocturne Sauvage</h1><p>Musique classique</p>"))
+
+    def test_ordinary_explicit_festival_titles_can_nominate_one_domain(self):
+        self.assertEqual(brand_domain_candidate("Festival Nocturne Sauvage 2027", 2027),
+                         ("Festival Nocturne Sauvage 2027", "https://festivalnocturnesauvage.fr/"))
+        self.assertEqual(brand_domain_candidate("Nocturne Sauvage Fest 2027", 2027),
+                         ("Nocturne Sauvage Fest 2027", "https://nocturnesauvagefest.fr/"))
+        for name in ("Nocturne Sauvage 2027", "Festival Rock Metal 2027",
+                     "Festival Nocturne Sauvage 2026", "Festival 2026 Nocturne 2027",
+                     "Concert Festival Nocturne 2027", "Festival Nocturne 2027 - Soirée",
+                     "Festival Nocturne https://example.org 2027"):
+            self.assertIsNone(brand_domain_candidate(name, 2027), name)
+
+    @patch("national_brand_domain_research.verify_first_party_claims")
+    def test_ordinary_title_uses_existing_independent_publisher_contract(self, verify):
+        title = "Festival Nocturne Sauvage 2027"
+        site = "https://festivalnocturnesauvage.fr/"
+        lead = dict(LEAD, name_hint=title, edition_year_hint=2027)
+        verify.return_value = (("2027-06-12", "2027-06-13"), None)
+        report = research_brand_domain(lead, title, 2027, TODAY)
+        verify.assert_called_once()
+        self.assertEqual(verify.call_args.args, (site, title, TODAY))
+        proposal = brand_private_proposal(lead, title, 2027, TODAY, report)
+        self.assertIsNotNone(proposal)
+        self.assertEqual(proposal["officialSite"], site)
+        self.assertFalse(report["publication_authorized"])
+        with patch("grossesondes_first_party_direct_edition.verify_first_party_claims",
+                   return_value=None):
+            from grossesondes_first_party_direct_edition import independently_verify
+            self.assertIsNone(independently_verify(proposal, TODAY))
+
+    @patch("national_brand_domain_research.verify_first_party_claims")
+    def test_com_fallback_is_bounded_and_rederived(self, verify):
+        com = "https://nocturnesauvage.com/"
+        self.assertEqual(brand_domain_candidate(NAME, 2026, suffix="com"), (TITLE, com))
+        self.assertIsNone(brand_domain_candidate(NAME, 2026, suffix="org"))
+        verify.side_effect = [None, (("2026-12-01", "2026-12-05"), None)]
+        report = research_brand_domain(LEAD, TITLE, 2026, TODAY)
+        self.assertEqual([call.args[0] for call in verify.call_args_list], [SITE, com])
+        self.assertEqual(report["site_review_only"], com)
+        self.assertFalse(report["publication_authorized"])
+        proposal = brand_private_proposal(LEAD, TITLE, 2026, TODAY, report)
+        self.assertIsNotNone(proposal)
+        self.assertEqual(proposal["officialSite"], com)
+        self.assertIsNone(brand_private_proposal(LEAD, TITLE, 2026, TODAY,
+                          dict(report, site_review_only="https://other.com/")))
+        self.assertIsNone(brand_private_proposal(LEAD, TITLE, 2026, TODAY,
+                          dict(report, site_review_only="https://nocturnesauvage.org/")))
+
+    @patch("national_brand_domain_research.branded_official_site", return_value=True)
+    @patch("national_brand_domain_research.verify_first_party_claims")
+    def test_branded_fr_without_edition_proof_does_not_fall_back(self, verify, branded):
+        def reject(site, title, today, *, fetch):
+            fetch(site)
+            return None
+        verify.side_effect = reject
+        report = research_brand_domain(LEAD, TITLE, 2026, TODAY,
+                                      fetch=Mock(return_value="<h1>Official</h1>"))
+        verify.assert_called_once()
+        self.assertEqual(report["status"], "BRAND_DOMAIN_OR_EDITION_UNPROVEN")
+        self.assertIsNone(report["site_review_only"])
+
+    def test_real_verifier_respects_429_without_alternate_guess(self):
+        from dns_pinned_https import OfficialHTTPStatusError
+        fetch = Mock(side_effect=OfficialHTTPStatusError(429))
+        report = research_brand_domain(LEAD, TITLE, 2026, TODAY, fetch=fetch)
+        fetch.assert_called_once_with(SITE)
+        self.assertEqual(report["status"], "BRAND_DOMAIN_RATE_LIMITED")
+        self.assertFalse(report["publication_authorized"])
+        self.assertIsNone(report["site_review_only"])
+        self.assertIsNone(brand_private_proposal(LEAD, TITLE, 2026, TODAY, report))
+
+    def test_real_verifier_rejects_unrelated_com_after_missing_fr(self):
+        from dns_pinned_https import OfficialHTTPStatusError
+        from unittest.mock import call
+        com = "https://nocturnesauvage.com/"
+        fetch = Mock(side_effect=[OfficialHTTPStatusError(404),
+                                  "<h1>Festival de cuisine</h1><p>2026</p>"])
+        report = research_brand_domain(LEAD, TITLE, 2026, TODAY, fetch=fetch)
+        self.assertEqual(fetch.call_args_list, [call(SITE), call(com)])
+        self.assertEqual(report["status"], "BRAND_DOMAIN_OR_EDITION_UNPROVEN")
+        self.assertIsNone(report["site_review_only"])
+        self.assertFalse(report["publication_authorized"])
