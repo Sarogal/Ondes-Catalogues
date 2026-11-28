@@ -240,7 +240,13 @@ def inspect_municipal(lead, *, hit=None, directory_fetch=None, page_read=None):
     city, venue = identity(lead)
     stage = "directory"
     try:
-        directory = directory_fetch(city)
+        try:
+            directory = directory_fetch(city)
+        except (OSError, ValueError, TypeError, KeyError, UnicodeError, OverflowError):
+            if not use_code_fallback:
+                raise
+            counts["municipal_directory_name_unavailable"] += 1
+            directory = None
         code = lead.get("code_commune")
         hosts = municipal_site_hosts(city, directory, expected_insee=code, diagnostics=counts)
         if not hosts and use_code_fallback:
@@ -332,7 +338,7 @@ def inspect_municipal(lead, *, hit=None, directory_fetch=None, page_read=None):
                     targets.update(links(final, section_html))
                 except (OSError, ValueError, TypeError, KeyError, UnicodeError):
                     counts["municipal_section_unavailable"] += 1
-                    return counts
+                    continue
         if len(targets) != 1:
             counts["municipal_exact_page_missing" if not targets else "municipal_exact_page_ambiguous"] += 1
             return counts
@@ -450,9 +456,26 @@ def run_stage(stage, action, *, retry=False, reset=None, sleep=None):
             raise ProbeFailure(stage, reason) from None
 
 
-def probe():
+def collect_research_sample(*, collect=candidates, sleep=None):
+    """Retry an empty incoherent prefix once; never combine snapshots."""
+    from time import sleep as default_sleep
+    pause = sleep or default_sleep
     sample = {}
-    leads = run_stage("culture_directory", lambda: candidates(research_sample=sample), retry=True)
+    leads = run_stage("culture_directory", lambda: collect(research_sample=sample),
+                      retry=True, sleep=pause)
+    if not leads and sample.get("sample_status") == "partial_directory_changed":
+        pause(3)
+        sample = {}
+        leads = run_stage("culture_directory", lambda: collect(research_sample=sample),
+                          retry=False, sleep=pause)
+        sample["empty_partial_retry"] = True
+    return leads, sample
+
+
+def probe():
+    leads, sample = collect_research_sample()
+    if not leads:
+        return compare([], []) | sample
     with TemporaryDirectory() as tmp:
         path = Path(tmp) / "national.csv"
         def fetch_export():
