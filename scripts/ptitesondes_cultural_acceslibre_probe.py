@@ -339,7 +339,9 @@ def inspect_municipal(lead, *, hit=None, directory_fetch=None, page_read=None):
                 counts["municipal_listed_page_attempted"] += 1
                 try:
                     _, body = read(url)
-                    reason = inspect_official_content(lead, body)
+                    details = Counter()
+                    reason = inspect_official_content(lead, body, diagnostics=details)
+                    counts.update({"municipal_listed_" + k: v for k, v in details.items()})
                     counts["municipal_listed_" + reason] += 1
                     concordant += int(reason == "page_content_concordant_unverified")
                 except (OSError, ValueError, TypeError, KeyError, UnicodeError, OverflowError):
@@ -393,7 +395,10 @@ def inspect_municipal(lead, *, hit=None, directory_fetch=None, page_read=None):
         final, html = read(next(iter(targets)))
         counts["municipal_exact_page_found"] += 1
         stage = "content"
-        counts["municipal_" + inspect_official_content(lead, html)] += 1
+        details = Counter()
+        reason = inspect_official_content(lead, html, diagnostics=details)
+        counts.update({"municipal_" + k: v for k, v in details.items()})
+        counts["municipal_" + reason] += 1
     except (OSError, ValueError, TypeError, KeyError, UnicodeError, OverflowError):
         counts["municipal_research_unavailable"] += 1
         counts["municipal_failed_" + stage] += 1
