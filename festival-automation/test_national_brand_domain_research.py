@@ -49,7 +49,7 @@ class BrandDomainResearchTests(unittest.TestCase):
         self.assertEqual(report["status"], "BRAND_DOMAIN_OR_EDITION_UNPROVEN")
         self.assertIsNone(report["site_review_only"])
         self.assertIsNone(report["dates_review_only"])
-        verify.assert_called_once()
+        self.assertEqual(verify.call_count, 2)
 
     @patch("national_brand_domain_research.verify_first_party_claims")
     def test_proposal_rederived_and_independently_rechecked(self, verify):
@@ -141,3 +141,34 @@ class BrandDomainResearchTests(unittest.TestCase):
                    return_value=None):
             from grossesondes_first_party_direct_edition import independently_verify
             self.assertIsNone(independently_verify(proposal, TODAY))
+
+    @patch("national_brand_domain_research.verify_first_party_claims")
+    def test_com_fallback_is_bounded_and_rederived(self, verify):
+        com = "https://nocturnesauvage.com/"
+        self.assertEqual(brand_domain_candidate(NAME, 2026, suffix="com"), (TITLE, com))
+        self.assertIsNone(brand_domain_candidate(NAME, 2026, suffix="org"))
+        verify.side_effect = [None, (("2026-12-01", "2026-12-05"), None)]
+        report = research_brand_domain(LEAD, TITLE, 2026, TODAY)
+        self.assertEqual([call.args[0] for call in verify.call_args_list], [SITE, com])
+        self.assertEqual(report["site_review_only"], com)
+        self.assertFalse(report["publication_authorized"])
+        proposal = brand_private_proposal(LEAD, TITLE, 2026, TODAY, report)
+        self.assertIsNotNone(proposal)
+        self.assertEqual(proposal["officialSite"], com)
+        self.assertIsNone(brand_private_proposal(LEAD, TITLE, 2026, TODAY,
+                          dict(report, site_review_only="https://other.com/")))
+        self.assertIsNone(brand_private_proposal(LEAD, TITLE, 2026, TODAY,
+                          dict(report, site_review_only="https://nocturnesauvage.org/")))
+
+    @patch("national_brand_domain_research.branded_official_site", return_value=True)
+    @patch("national_brand_domain_research.verify_first_party_claims")
+    def test_branded_fr_without_edition_proof_does_not_fall_back(self, verify, branded):
+        def reject(site, title, today, *, fetch):
+            fetch(site)
+            return None
+        verify.side_effect = reject
+        report = research_brand_domain(LEAD, TITLE, 2026, TODAY,
+                                      fetch=Mock(return_value="<h1>Official</h1>"))
+        verify.assert_called_once()
+        self.assertEqual(report["status"], "BRAND_DOMAIN_OR_EDITION_UNPROVEN")
+        self.assertIsNone(report["site_review_only"])
