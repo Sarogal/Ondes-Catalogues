@@ -1,6 +1,11 @@
 name: Grosses Ondes — production V10 live collection rehearsal
 on:
   workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact reviewed rehearsal code revision
+        required: true
+        type: string
   push:
     branches: [feature/radio-production-preparation-20261128]
     paths: ['.github/workflows/radio-production-live-collection-rehearsal.yml']
@@ -12,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   collect:
-    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/feature/radio-production-preparation-20261128'
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/feature/radio-production-preparation-20261128' && (github.event_name == 'push' || inputs.expected_sha == github.sha)
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -61,7 +66,7 @@ jobs:
           def api(path):
               return json.loads(subprocess.check_output(["gh","api",repo+path],timeout=60))
           inventory=api("actions/workflows/"+str(WORKFLOW_ID)+"/runs?branch="+BRANCH+"&status=success&per_page=30")
-          run=select_run(inventory["workflow_runs"],current_run=int(os.environ["GITHUB_RUN_ID"]),current_sha=os.environ["GITHUB_SHA"])
+          run=select_run(inventory["workflow_runs"],current_run=int(os.environ["GITHUB_RUN_ID"]),current_sha=os.environ["GITHUB_SHA"],reviewed_shas=("5a7118e7fe8547919fb00fd74621d47f9f09064e",))
           listing=api("actions/runs/"+str(run["id"])+"/artifacts?per_page=100")
           assert listing["total_count"]==len(listing["artifacts"])
           artifact=select_artifact(run,listing["artifacts"])
