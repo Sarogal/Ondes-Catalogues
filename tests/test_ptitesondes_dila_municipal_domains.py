@@ -57,7 +57,7 @@ class DILAMunicipalDomainsTests(unittest.TestCase):
         for data, code, reason in (
             (payload(), "12345", "dila_empty_response"),
             (payload(mairie()), "99999", "dila_mairie_unmatched"),
-            (payload(mairie(site="http://ville-les-bois.fr/")), "12345", "dila_no_eligible_homepage"),
+            (payload(mairie(site="http://ville-les-bois.fr:8080/")), "12345", "dila_no_eligible_homepage"),
             (payload(mairie(), mairie()), "12345", "dila_mairie_ambiguous"),
         ):
             counts = Counter()
@@ -78,7 +78,7 @@ class DILAMunicipalDomainsTests(unittest.TestCase):
             ({"adresse": "[]"}, "dila_record_address_mismatch"),
             ({"site_internet": json.dumps([{"libelle": "Service", "valeur": SITE}])}, "dila_site_labelled"),
             ({"site_internet": json.dumps([{"valeur": "https://www.ville-les-bois.fr/path"}])}, "dila_site_not_homepage"),
-            ({"site_internet": json.dumps([{"valeur": "http://www.ville-les-bois.fr/"}])}, "dila_site_http_only"),
+            ({"site_internet": json.dumps([{"valeur": "http://www.ville-les-bois.fr:8080/"}])}, "dila_site_http_only"),
             ({"site_internet": json.dumps([{"valeur": "https://127.0.0.1/"}])}, "dila_site_url_invalid"),
         )
         for change, reason in cases:
@@ -183,11 +183,32 @@ class DILAMunicipalDomainsTests(unittest.TestCase):
 
     def test_untrusted_shared_and_social_hosts_rejected(self):
         for url in ("https://facebook.com/mairie", "https://www.wordpress.com",
-                    "http://www.ville-les-bois.fr/",
                     "https://127.0.0.1/", "https://localhost/",
                     "https://www.ville-les-bois.fr:8080/"):
             self.assertIsNone(_host(url))
             self.assertFalse(municipal_site_hosts(CITY, payload(mairie(site=url))))
+
+    def test_dila_http_homepage_only_authorizes_https_candidate(self):
+        from collections import Counter
+        for source in ("http://www.ville-les-bois.fr/", "http://www.ville-les-bois.fr:80/"):
+            counts = Counter()
+            data = payload(mairie(site=source))
+            self.assertEqual(municipal_site_hosts(CITY, data, expected_insee="12345",
+                                                  diagnostics=counts),
+                             frozenset({"www.ville-les-bois.fr"}))
+            self.assertEqual(counts["dila_site_https_upgrade_candidate"], 1)
+            self.assertEqual(approved_municipal_page_host(PAGE, CITY, data),
+                             "agenda.ville-les-bois.fr")
+            self.assertIsNone(approved_municipal_page_host(source, CITY, data))
+            self.assertIsNone(approved_municipal_page_host(
+                "https://external.example/lieu", CITY, data))
+            self.assertIsNone(_host(source))
+        for source in ("http://127.0.0.1/", "http://localhost/",
+                       "http://facebook.com/", "http://user@ville-les-bois.fr/",
+                       "http://ville-les-bois.fr:8080/", "http://ville-les-bois.fr:bad/",
+                       "http://ville-les-bois.fr/path", "http://ville-les-bois.fr/?x=1",
+                       "http://ville-les-bois.fr/#fragment"):
+            self.assertFalse(municipal_site_hosts(CITY, payload(mairie(site=source))))
 
     def test_unrelated_and_deceptive_subdomains_rejected(self):
         resp = payload(mairie())

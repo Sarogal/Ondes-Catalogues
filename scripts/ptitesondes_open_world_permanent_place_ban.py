@@ -41,6 +41,7 @@ BAN_DIAGNOSTIC_CODES = (
     "directory_geo_dila_site_url_invalid",
     "directory_geo_dila_site_not_homepage",
     "directory_geo_dila_site_http_only",
+    "directory_geo_dila_site_https_upgrade_candidate",
     "hint_missing", "hint_not_authenticated", "hint_not_dedicated",
     "page_unavailable", "homepage_unavailable", "exact_link_missing",
     "official_identity_unmatched", "official_access_restricted",
