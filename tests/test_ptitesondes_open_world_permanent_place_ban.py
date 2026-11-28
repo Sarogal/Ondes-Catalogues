@@ -368,6 +368,41 @@ class OfficialPlaceBANTests(unittest.TestCase):
         pages[PAGE] = HTML.replace(VENUE, "Autre lieu")
         self.assertIsNone(discover_official_ban(row, **kwargs))
 
+    def test_municipal_attested_alias_requires_exact_cultural_address_and_code(self):
+        alias = "Maison des jeux"
+        home = "https://www.ville-les-bois.fr/"
+        record = {"commune": CITY, "nom_du_lieu": VENUE,
+                  "nom_usuel_du_lieu": alias, "code_commune": "12345",
+                  "code_postal": "12345", "numero_et_libelle_voie": "12 Rue des Jeux",
+                  "adresse_complete": f"12 Rue des Jeux 12345 {CITY}"}
+        pages = {home: f'<a href="{PAGE}">{alias}</a>',
+                 PAGE: HTML.replace(VENUE, alias)}
+        calls = []
+        def read(url):
+            calls.append(url)
+            return pages[url]
+        kwargs = dict(directory_fetch=lambda _: DIR, page_read=read,
+                      cultural_lookup=lambda *_: record,
+                      ban_fetch=lambda _: BAN, admin_fetch=lambda *_: ADMIN)
+        row = {"city": CITY, "venue": VENUE}
+        result = discover_official_ban(row, **kwargs)
+        self.assertIsNotNone(result)
+        self.assertEqual(result["venue"], VENUE)
+        self.assertEqual(calls, [home, PAGE])
+        for wrong in (dict(record, code_commune="99999"),
+                      dict(record, nom_du_lieu="Autre lieu"),
+                      dict(record, adresse_complete=f"14 Rue des Jeux 12345 {CITY}")):
+            calls.clear()
+            self.assertIsNone(discover_official_ban(
+                row, **dict(kwargs, cultural_lookup=lambda *_: wrong)))
+            self.assertEqual(calls, [home])
+        pages[PAGE] = pages[PAGE].replace("12 Rue", "14 Rue")
+        self.assertIsNone(discover_official_ban(row, **dict(kwargs,
+            ban_fetch=lambda _: self.fail("contradictory alias address"))))
+        pages[PAGE] = HTML.replace(VENUE, alias)
+        pages[home] += f'<a href="{home}other">{VENUE}</a>'
+        self.assertIsNone(discover_official_ban(row, **kwargs))
+
     def test_nested_municipal_sections_bounded_and_exact(self):
         home = "https://www.ville-les-bois.fr/"
         culture, library = home + "culture", home + "bibliotheques"

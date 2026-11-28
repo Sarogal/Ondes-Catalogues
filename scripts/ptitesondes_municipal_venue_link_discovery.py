@@ -62,7 +62,7 @@ class VisibleLinks(HTMLParser):
                 return
 
 
-def exact_named_venue_page(venue, current_url, html, city, dila_response):
+def exact_named_venue_page(venue, current_url, html, city, dila_response, *, verified_aliases=()):
     """Find ONE approved same-site link whose visible text is the venue name.
 
     The site-scope policy relies exclusively on DILA, not OSM/OA claims.
@@ -85,7 +85,7 @@ def exact_named_venue_page(venue, current_url, html, city, dila_response):
         return None
     matches = set()
     for href, label in parser.links:
-        if norm(label) != norm(venue):
+        if norm(label) not in ({norm(venue)} | {norm(alias) for alias in verified_aliases}):
             continue
         candidate = urljoin(current_url, href)
         try:
