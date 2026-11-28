@@ -468,6 +468,43 @@ class StandaloneVenueSourceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 evidence.verify_venue_source(source, VENUE, fetch=lambda *a: html)
 
+    def test_registered_named_document_unique_postal_footer(self):
+        source = "https://unknown-room.fr/agenda/"
+        page = ("<head><title>Programmation — New Room</title></head>"
+                "<h1>Programmation</h1>"
+                "<footer><p>19 rue des Jardins, 68000 Colmar</p></footer>")
+        with patch.object(evidence, "registered_venue_source", return_value=source), \
+             patch.object(evidence.geo, "verify",
+                          return_value=(OSM, 48.08, 7.36, "named-site-point")) as geo:
+            proof = evidence.verify_venue_source(source, VENUE, fetch=lambda *a: page)
+            self.assertEqual(proof["venuePatch"]["address"], "19 rue des Jardins")
+            self.assertEqual(proof["venuePatch"]["postalCode"], "68000")
+            self.assertEqual(geo.call_args.kwargs["official_website"], source)
+            self.assertFalse(proof["publicationAllowed"])
+            self.assertFalse(proof["publisherAuthorityGranted"])
+        for bad in (
+                page.replace("New Room</title>", "Other Room</title>"),
+                page.replace("Colmar", "Paris"),
+                page.replace("<footer>", "<footer hidden>"),
+                page.replace("<p>", "<p hidden>"),
+                page.replace("19 rue", "Billetterie : 19 rue"),
+                page.replace("</footer>", "<p>21 rue des Jardins, 68000 Colmar</p></footer>"),
+                page.replace("</footer>", "<p>19 rue des Jardins, 75018 Paris</p></footer>"),
+                page.replace("</footer>", "<p>Other Room: 21 rue des Jardins, 68000 Colmar</p></footer>")):
+            with self.subTest(bad=bad), \
+                 patch.object(evidence, "registered_venue_source", return_value=source), \
+                 patch.object(evidence.geo, "verify", side_effect=AssertionError("unsafe footer")):
+                with self.assertRaises(ValueError):
+                    evidence.verify_venue_source(source, VENUE, fetch=lambda *a: bad)
+        with patch.object(evidence, "registered_venue_source", return_value=None), \
+             patch.object(evidence.geo, "verify", side_effect=AssertionError("unregistered source")):
+            with self.assertRaises(ValueError):
+                evidence.verify_venue_source(source, VENUE, fetch=lambda *a: page)
+        with patch.object(evidence, "registered_venue_source", return_value=source), \
+             patch.object(evidence.geo, "verify", side_effect=ValueError("named OSM mismatch")):
+            with self.assertRaises(ValueError):
+                evidence.verify_venue_source(source, VENUE, fetch=lambda *a: page)
+
     def test_standalone_follows_only_visible_exact_practical_page(self):
         source = "https://unknown-room.fr/"
         link = '<nav><a href="/infos/">Infos pratiques</a></nav>'
