@@ -120,5 +120,31 @@ jobs:
           name: radio-production-unsigned-seed
           path: ${{ runner.temp }}/radio-seed/
           if-no-files-found: error
+      - name: Exercise production trust contract with ephemeral key on real V10 bytes
+        run: |
+          PYTHONPATH=radio-catalog-lab/tools python - <<'PY'
+          import base64, os
+          from pathlib import Path
+          from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+          from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+          from radio_daily_baseline_verify import strict_json
+          from radio_daily_v9_generator import digest
+          from radio_production_trust import verify_release
+          from test_radio_daily_baseline_selection import signed
+          root = Path(os.environ["RUNNER_TEMP"])/"radio-seed"
+          raw = (root/"unsigned-catalogue.json").read_bytes()
+          doc = strict_json(raw)
+          key = Ed25519PrivateKey.generate()
+          public = key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+          kid = "radio-prod-" + digest(public)[:24]
+          pointer, body = signed(doc,key,kid)
+          assert body == raw
+          receipt = verify_release(pointer, body,
+              public_key=base64.b64encode(public).decode(),key_id=kid,
+              expected_sha=digest(raw),expected_sequence=10)
+          assert receipt["signature_verified"] and not receipt["publication_allowed"]
+          assert not receipt["deployment_verified"] and not receipt["rights_verified"]
+          print("RADIO_PRODUCTION_EPHEMERAL_TRUST_OK", receipt["sequence"], receipt["sha256"])
+          PY
       - name: Radio regression suite
         run: python -m unittest discover -s radio-catalog-lab/tools -p 'test_radio_*.py' -v
