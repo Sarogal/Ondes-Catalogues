@@ -1,0 +1,79 @@
+name: Grosses Ondes — strict live production candidate rehearsal
+on:
+  push:
+    branches: [feature/radio-production-publisher-integration-20261129]
+    paths: ['radio-catalog-lab/tools/**','.github/workflows/radio-production-strict-candidate-rehearsal.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check "cryptography==45.0.7" "jsonschema==4.23.0" "Pillow==11.3.0"
+      - uses: actions/checkout@v4
+        with:
+          ref: 85704d48a7f669de79265ff45b39027b55fe27af
+          path: radio-audit-source
+          persist-credentials: false
+      - name: Authenticate and reconstruct exact V10
+        env:
+          LAB_PUBLIC_KEY: ${{ vars.RADIO_LAB_PUBLIC_KEY }}
+        run: |
+          python radio-catalog-lab/tools/radio_production_seed.py \
+            --rehearsal radio-audit-source \
+            --expected-sha 08f25acfab1d8dd8617206939f50bb7d2c86d0e7f06d7ccaf064110db732ce67 \
+            --expected-sequence 9 --lab-public-key "$LAB_PUBLIC_KEY" \
+            --timestamp 2026-11-28T00:00:00Z --out "$RUNNER_TEMP/radio-seed"
+      - name: Load exact fourth collection observations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/Sarogal/Ondes-Catalogues/actions/artifacts/15284377540/zip > "$RUNNER_TEMP/state.zip"
+          echo "6e9061734a59ebc153df241a69fc2e0fdf1bf843f76c907391f1e21ec346b1e1  $RUNNER_TEMP/state.zip" | sha256sum -c -
+      - name: Recompute strict release gates on authentic evidence
+        run: |
+          PYTHONPATH=radio-catalog-lab/tools python - <<'PY'
+          import os,zipfile,datetime
+          from pathlib import Path
+          from radio_production_collection_archive import restore,NAMES,MANIFEST
+          from radio_production_strict_candidate_rehearsal import rehearse
+          from radio_daily_v9_generator import encode
+          root=Path(os.environ["RUNNER_TEMP"])
+          source=root/"archive"
+          source.mkdir()
+          with zipfile.ZipFile(root/"state.zip") as z:
+              assert len(z.namelist())==len(set(z.namelist())) and set(z.namelist())==set(NAMES)|{MANIFEST}
+              for n in (*NAMES,MANIFEST):
+                  info=z.getinfo(n)
+                  assert 0<info.file_size<=12*1024*1024
+                  (source/n).write_bytes(z.read(info))
+          sha="170386cc58f81e711e41f2526759a06693294e2226dfe115ce930a39ce5f1a5c"
+          restored=root/"restored"
+          restore(source,restored,sha=sha,day=datetime.datetime.now(datetime.timezone.utc).date().isoformat(),
+              expected_manifest_sha="4ea4904e0f6da0ba4292273782a9c239508130f2cd60c9cf93b1215ef83ea95c",
+              expected_run_id=46197689880,expected_code_sha="534a1ec9a6c1caaa5789825dbd4858985dfd99c4")
+          candidate,report=rehearse((root/"radio-seed"/"unsigned-catalogue.json").read_bytes(),
+              {n:(restored/n).read_bytes() for n in NAMES},expected_sha=sha)
+          out=root/"strict-candidate"
+          out.mkdir()
+          (out/"report.json").write_bytes(encode(report))
+          if candidate is not None:
+              (out/"unsigned-candidate.json").write_bytes(candidate)
+          print("RADIO_PRODUCTION_STRICT_CANDIDATE_REHEARSAL",report)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: radio-production-strict-candidate
+          path: ${{ runner.temp }}/strict-candidate/
+          if-no-files-found: error
+      - name: Run complete Radio regression suite
+        run: PYTHONPATH=radio-catalog-lab/tools python -m unittest discover -s radio-catalog-lab/tools -p 'test_radio_*.py'
