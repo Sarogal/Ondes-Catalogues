@@ -8,7 +8,7 @@ from pathlib import Path
 
 from radio_daily_baseline_verify import verify_baseline
 from radio_daily_logo_plan import EXTENSIONS
-from radio_artwork_negative_evidence import reject_reason
+from radio_artwork_negative_evidence import reject_reason, confirmed_logo_removals
 from radio_catalog_logo_pilot_probe import decode_image, MAX_LOGO_BYTES
 
 LAB_KEY_ID = "radio-lab-63c5d2d1105b457c56f83baf"
@@ -52,6 +52,7 @@ def qualify(doc, objects):
     return {"reference_count": len(references), "distinct_count": len(verified),
             "missing_logo_count": len(doc["stations"]) - len(references) - len(rejected),
             "rejected_references": rejected, "rejected_count": len(rejected),
+            "confirmed_logo_removals": confirmed_logo_removals(doc),
             "eligible_distinct_count": len({r["sha256"] for r in references}),
             "references": references, "publication_allowed": False,
             "rights_review_required": True}
