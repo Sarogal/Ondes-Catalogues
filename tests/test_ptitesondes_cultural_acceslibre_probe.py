@@ -15,6 +15,34 @@ class CulturalAcceslibreProbeTests(unittest.TestCase):
         self.assertEqual(inspect_official_content(lead, html.replace("Jeux pour enfants", "Activités")), "page_family_service_unconfirmed")
         self.assertEqual(inspect_official_content(lead, html.replace("Accès libre", "Accès réservé")), "page_access_restricted")
 
+    def test_address_diagnostics_distinguish_format_from_missing_without_relaxing_gate(self):
+        from collections import Counter
+        from ptitesondes_cultural_acceslibre_probe import inspect_official_content
+        lead = {"nom_du_lieu": "Ludothèque A", "commune": "Les Bois",
+                "code_commune": "01234", "code_postal": "01230",
+                "numero_et_libelle_voie": "Rue des Jeux", "adresse_complete": "Rue des Jeux"}
+        template = "<main><h1>Ludothèque A</h1>{}<p>Jeux pour enfants</p><p>Accès libre</p></main>"
+        address = "<address>Rue des Jeux 01230 Les Bois</address>"
+        cases = [
+            (dict(lead, adresse_complete=None), address, "directory_address_conflict",
+             "directory_full_address_missing"),
+            (dict(lead, adresse_complete="Rue des Jeux\n01230 Les Bois"), address,
+             "directory_address_conflict", "directory_full_address_whitespace_variant"),
+            (dict(lead, adresse_complete="Autre rue"), address, "directory_address_conflict",
+             "directory_full_address_components_unconfirmed"),
+            (lead, "<p>Rue des Jeux</p><p>01230 Les Bois</p>", "page_address_unconfirmed",
+             "page_address_adjacent_blocks"),
+            (lead, "<address>Rue des Jeux Les Bois 01230</address>", "page_address_unconfirmed",
+             "page_address_component_order_or_country"),
+        ]
+        for row, html, expected, detail in cases:
+            with self.subTest(detail=detail):
+                counts = Counter()
+                self.assertEqual(inspect_official_content(row, template.format(html), diagnostics=counts),
+                                 expected)
+                self.assertEqual(counts, {detail: 1})
+                self.assertNotIn("Les Bois", str(counts))
+
     def test_identity_diagnostics_do_not_relax_gate(self):
         from collections import Counter
         from ptitesondes_cultural_acceslibre_probe import inspect_official_content
@@ -95,6 +123,28 @@ class CulturalAcceslibreProbeTests(unittest.TestCase):
             self.assertEqual(result, {"municipal_homepage_read": 1, "municipal_research_unavailable": 1,
                                       "municipal_failed_dedicated_page": 1})
             self.assertEqual(calls, [home])
+
+    def test_municipal_address_diagnostics_are_propagated(self):
+        from unittest.mock import patch
+        from ptitesondes_cultural_acceslibre_probe import inspect_municipal
+        lead = {"nom_du_lieu": "Ludothèque A", "commune": "Les Bois",
+                "code_commune": "01234", "code_postal": "01230",
+                "numero_et_libelle_voie": "Rue des Jeux", "adresse_complete": None}
+        home = "https://mairie.example/"
+        target = home + "ludotheque"
+        body = "<main><h1>Ludothèque A</h1><address>Rue des Jeux 01230 Les Bois</address><p>Jeux pour enfants</p><p>Accès libre</p></main>"
+        module = "ptitesondes_dila_municipal_domains."
+        def read(url, *_):
+            return url, body if url == target else "<main>Accueil</main>"
+        with patch(module + "municipal_site_hosts", return_value={"mairie.example"}), \
+             patch(module + "approved_municipal_page_host", return_value=True), \
+             patch("ptitesondes_municipal_venue_link_discovery.exact_named_venue_page", return_value=target):
+            result = inspect_municipal(lead, hit={"website_hint": target},
+                                       directory_fetch=lambda _: {}, page_read=read)
+        self.assertEqual(result["municipal_listed_directory_full_address_missing"], 1)
+        self.assertEqual(result["municipal_directory_full_address_missing"], 1)
+        self.assertEqual(result["municipal_directory_address_conflict"], 1)
+        self.assertNotIn("Les Bois", str(result))
 
     def test_municipal_homepage_failure_is_reported_without_url(self):
         from unittest.mock import patch
