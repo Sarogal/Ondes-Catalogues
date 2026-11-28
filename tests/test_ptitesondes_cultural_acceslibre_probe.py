@@ -15,6 +15,34 @@ class CulturalAcceslibreProbeTests(unittest.TestCase):
         self.assertEqual(inspect_official_content(lead, html.replace("Jeux pour enfants", "Activités")), "page_family_service_unconfirmed")
         self.assertEqual(inspect_official_content(lead, html.replace("Accès libre", "Accès réservé")), "page_access_restricted")
 
+    def test_address_diagnostics_distinguish_format_from_missing_without_relaxing_gate(self):
+        from collections import Counter
+        from ptitesondes_cultural_acceslibre_probe import inspect_official_content
+        lead = {"nom_du_lieu": "Ludothèque A", "commune": "Les Bois",
+                "code_commune": "01234", "code_postal": "01230",
+                "numero_et_libelle_voie": "Rue des Jeux", "adresse_complete": "Rue des Jeux"}
+        template = "<main><h1>Ludothèque A</h1>{}<p>Jeux pour enfants</p><p>Accès libre</p></main>"
+        address = "<address>Rue des Jeux 01230 Les Bois</address>"
+        cases = [
+            (dict(lead, adresse_complete=None), address, "directory_address_conflict",
+             "directory_full_address_missing"),
+            (dict(lead, adresse_complete="Rue des Jeux\\n01230 Les Bois"), address,
+             "directory_address_conflict", "directory_full_address_whitespace_variant"),
+            (dict(lead, adresse_complete="Autre rue"), address, "directory_address_conflict",
+             "directory_full_address_components_unconfirmed"),
+            (lead, "<p>Rue des Jeux</p><p>01230 Les Bois</p>", "page_address_unconfirmed",
+             "page_address_adjacent_blocks"),
+            (lead, "<address>Rue des Jeux Les Bois 01230</address>", "page_address_unconfirmed",
+             "page_address_component_order_or_country"),
+        ]
+        for row, html, expected, detail in cases:
+            with self.subTest(detail=detail):
+                counts = Counter()
+                self.assertEqual(inspect_official_content(row, template.format(html), diagnostics=counts),
+                                 expected)
+                self.assertEqual(counts, {detail: 1})
+                self.assertNotIn("Les Bois", str(counts))
+
     def test_identity_diagnostics_do_not_relax_gate(self):
         from collections import Counter
         from ptitesondes_cultural_acceslibre_probe import inspect_official_content
