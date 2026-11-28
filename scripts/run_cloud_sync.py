@@ -4,6 +4,8 @@ import json
 import os
 from pathlib import Path
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
+from time import sleep
 from zoneinfo import ZoneInfo
 from merge_policy import merge,ORIGIN
 from private_intake import latest
@@ -89,17 +91,37 @@ def public_summary(report):
     )
 
 
+def read_production_reference(*, opener=None, pause=None):
+    """Bounded retry of the same public reference; no local-cache fallback."""
+    opener = opener or urlopen
+    pause = pause or sleep
+    request = Request(ORIGIN, headers={"User-Agent": "OndesCatalogues/1.0",
+                                       "Accept": "application/json"})
+    for attempt in range(3):
+        try:
+            with opener(request, timeout=30) as response:
+                data = response.read(9_000_001)
+        except HTTPError as exc:
+            if exc.code not in (408, 429, 500, 502, 503, 504) or attempt == 2:
+                raise
+        except (URLError, TimeoutError, ConnectionError):
+            if attempt == 2:
+                raise
+        else:
+            if len(data) > 9_000_000:
+                raise ValueError("Production trop volumineuse")
+            return json.loads(data.decode("utf-8-sig"))
+        print("Référence publique temporairement indisponible ; nouvelle tentative bornée.")
+        pause((3, 9)[attempt])
+
+
 def main():
     secret=os.getenv("PRIVATE_INTAKE_READ_TOKEN","")
     if not secret:
         raise RuntimeError("PRIVATE_INTAKE_READ_TOKEN absent : publication bloquée")
     as_of_utc=datetime.now(timezone.utc)
     today=as_of_utc.astimezone(ZoneInfo("Europe/Paris")).date()
-    req=Request(ORIGIN,headers={"User-Agent":"OndesCatalogues/1.0","Accept":"application/json"})
-    with urlopen(req,timeout=30) as response:
-        data=response.read(9_000_001)
-    if len(data)>9_000_000:raise ValueError("Production trop volumineuse")
-    reference=json.loads(data.decode("utf-8-sig"))
+    reference=read_production_reference()
     current=json.loads(CATALOGUE.read_text(encoding="utf-8"))
     ledger=json.loads(LEDGER_PATH.read_text(encoding="utf-8"))
     effective_reference=reconcile(reference,current,ledger)
