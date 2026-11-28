@@ -268,6 +268,33 @@ class CulturalAcceslibreProbeTests(unittest.TestCase):
         self.assertNotIn("next_page", sample)
         self.assertNotIn("Ludothèque", str(sample))
 
+    def test_empty_partial_sample_retries_without_mixing_snapshots(self):
+        from ptitesondes_cultural_acceslibre_probe import collect_research_sample
+        calls, delays = [], []
+        def collect(research_sample):
+            self.assertEqual(research_sample, {})
+            calls.append(1)
+            research_sample["sample_status"] = ("partial_directory_changed"
+                                                if len(calls) == 1 else "bounded_sample_complete")
+            return [] if len(calls) == 1 else [{"city": "Example"}]
+        leads, sample = collect_research_sample(collect=collect, sleep=delays.append)
+        self.assertEqual(leads, [{"city": "Example"}])
+        self.assertEqual(sample, {"sample_status": "bounded_sample_complete",
+                                  "empty_partial_retry": True})
+        self.assertEqual((len(calls), delays), (2, [3]))
+
+    def test_complete_empty_sample_is_not_retried(self):
+        from ptitesondes_cultural_acceslibre_probe import collect_research_sample
+        calls = []
+        def collect(research_sample):
+            calls.append(1)
+            research_sample["sample_status"] = "bounded_sample_complete"
+            return []
+        self.assertEqual(collect_research_sample(collect=collect,
+            sleep=lambda _: self.fail("unexpected retry")),
+            ([], {"sample_status": "bounded_sample_complete"}))
+        self.assertEqual(len(calls), 1)
+
     def test_broader_sample_is_bounded_and_stops_at_directory_end(self):
         from urllib.parse import parse_qs, urlsplit
         from ptitesondes_cultural_acceslibre_probe import candidates, MAX_PROBE_PAGES
