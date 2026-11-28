@@ -345,6 +345,21 @@ class CulturalAcceslibreProbeTests(unittest.TestCase):
                 candidates(fetch, pages=invalid)
         self.assertEqual(calls, [1, 2])
 
+    def test_disjoint_sample_start_respects_budget_and_directory_end(self):
+        from urllib.parse import parse_qs, urlsplit
+        from ptitesondes_cultural_acceslibre_probe import candidates
+        from ptitesondes_cultural_directory_discovery import PAGE_SIZE
+        calls = []
+        def fetch(url):
+            page = int(parse_qs(urlsplit(url).query)["page"][0])
+            calls.append(page)
+            return {"meta": {"total": PAGE_SIZE * 39}, "data": [{} for _ in range(PAGE_SIZE)]}
+        self.assertEqual(candidates(fetch, start_page=37, pages=24), [])
+        self.assertEqual(calls, [37, 38, 39])
+        for bad in (0, True, -1, 100001):
+            with self.assertRaises(ValueError):
+                candidates(fetch, start_page=bad)
+
     def test_broader_sample_rejects_directory_drift(self):
         from ptitesondes_cultural_acceslibre_probe import candidates
         from ptitesondes_cultural_directory_discovery import PAGE_SIZE
