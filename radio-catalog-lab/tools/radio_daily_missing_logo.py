@@ -24,6 +24,8 @@ from radio_catalog_logo_pilot_probe import fetch_strict_https,decode_image,MAX_L
 from radio_daily_qualification_dossiers import MAX_BYTES
 from radio_stream_recheck_ledger import parse_day,SHA256_RE
 
+from radio_artwork_negative_evidence import social_link, social_icon_url
+
 MAX_STATIONS=8
 MAX_IMAGES=2
 ANALYZER_VERSION=7
@@ -45,7 +47,11 @@ class ArtworkPage(Page):
         self.visible_identity=[]
         self.identity_tag=None
         self.logo_images=[]
+        self.social_anchor=False
+        self.social_images=set()
     def handle_starttag(self,tag,attrs):
+        if tag=="a":
+            self.social_anchor=social_link(dict(attrs).get("href", ""))
         if tag=="meta" and not self.ignored:
             a=dict(attrs)
             k=(a.get("property") or a.get("name") or "").lower()
@@ -67,7 +73,9 @@ class ArtworkPage(Page):
                 src=""
             else:
                 src=src or lazy
-            if src and alt and not any(k in a for k in ("hidden","aria-hidden")):
+            if src and self.social_anchor:
+                self.social_images.add(src)
+            if src and alt and not self.social_anchor and not any(k in a for k in ("hidden","aria-hidden")):
                 self.logo_images.append((src,alt))
         if tag in ("title","h1") and not self.ignored:
             self.identity_tag=tag
@@ -78,6 +86,8 @@ class ArtworkPage(Page):
             self.visible_identity[-1]=(self.visible_identity[-1]+data)[:500]
         super().handle_data(data)
     def handle_endtag(self,tag):
+        if tag=="a":
+            self.social_anchor=False
         if tag==self.identity_tag:
             self.identity_tag=None
         super().handle_endtag(tag)
@@ -98,6 +108,9 @@ def image_values(value):
 def candidates(station,final,body):
     p=ArtworkPage()
     p.feed(body.decode("utf-8",errors="replace"))
+    blocked={urljoin(final,u) for u in p.social_images}
+    def eligible_image(u):
+        return u not in blocked and not social_icon_url(u)
     name=name_key(station["display_name"])
     if len(name)<4 or name in GENERIC:
         return {}
@@ -130,7 +143,9 @@ def candidates(station,final,body):
     for key,kind in (("logo","typed_station_logo"),("image","typed_station_image")):
         for n in matched:
             for v in image_values(n.get(key)):
-                typed.setdefault(urljoin(final,v),kind)
+                u=urljoin(final,v)
+                if eligible_image(u):
+                    typed.setdefault(u,kind)
     # A logo declared for another station on the same page is ambiguous.
     other={urljoin(final,v) for n in nodes if n not in matched for key in ("logo","image")
            for v in image_values(n.get(key))}
@@ -149,14 +164,14 @@ def candidates(station,final,body):
         if len(players)==1 and players<=known:
             labels={name+" logo","logo "+name}
             found={urljoin(final,src):"named_player_html_logo" for src,alt in p.logo_images
-                   if name_key(alt) in labels}
+                   if name_key(alt) in labels and eligible_image(urljoin(final,src))}
             # Named HTML is kept same-host; CDN support requires typed proof.
             if found and all(related_host(u,final) for u in found):
                 return found
     if (not alternate and not nodes and p.og_titles and all(name_key(t)==name for t in p.og_titles)
             and any(name_key(t)==name for t in p.visible_identity)):
         # No favicon fallback; OG image is a lower-confidence hypothesis.
-        return {urljoin(final,v):"named_page_og_image" for v in p.og_images if v}
+        return {urljoin(final,v):"named_page_og_image" for v in p.og_images if v and eligible_image(urljoin(final,v))}
     return {}
 
 def bound_page(station, requested, final, body):
