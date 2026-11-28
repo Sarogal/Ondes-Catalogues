@@ -123,13 +123,14 @@ jobs:
       - name: Exercise production trust contract with ephemeral key on real V10 bytes
         run: |
           PYTHONPATH=radio-catalog-lab/tools python - <<'PY'
-          import base64, os
+          import base64, os, subprocess, tempfile
           from pathlib import Path
           from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
           from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
           from radio_daily_baseline_verify import strict_json
           from radio_daily_v9_generator import digest
           from radio_production_trust import verify_release
+          from radio_production_local_publication import rehearse_initial
           from test_radio_daily_baseline_selection import signed
           root = Path(os.environ["RUNNER_TEMP"])/"radio-seed"
           raw = (root/"unsigned-catalogue.json").read_bytes()
@@ -145,6 +146,26 @@ jobs:
           assert receipt["signature_verified"] and not receipt["publication_allowed"]
           assert not receipt["deployment_verified"] and not receipt["rights_verified"]
           print("RADIO_PRODUCTION_EPHEMERAL_TRUST_OK", receipt["sequence"], receipt["sha256"])
+          with tempfile.TemporaryDirectory() as tmp:
+              repo = Path(tmp)/"local.git"
+              subprocess.run(["git","init","--bare",str(repo)],check=True,capture_output=True)
+              anchor = dict(public_key=base64.b64encode(public).decode(),key_id=kid,
+                            expected_sha=digest(raw),expected_sequence=10)
+              objects = Path("radio-audit-source/objects/sha256")
+              def stop(phase):
+                  if phase == "after_resources":
+                      raise RuntimeError("intentional interruption")
+              try:
+                  rehearse_initial(repo,pointer,body,objects,anchor=anchor,checkpoint=stop)
+              except RuntimeError as e:
+                  assert str(e) == "intentional interruption"
+              else:
+                  raise AssertionError("interruption did not occur")
+              result = rehearse_initial(repo,pointer,body,objects,anchor=anchor)
+              retry = rehearse_initial(repo,pointer,body,objects,anchor=anchor)
+              assert result["resumed"] and retry["commit"] == result["commit"]
+              assert not retry["publication_allowed"] and not retry["deployment_verified"]
+              print("RADIO_PRODUCTION_LOCAL_CAS_RECOVERY_OK", result["sequence"])
           PY
       - name: Radio regression suite
         run: python -m unittest discover -s radio-catalog-lab/tools -p 'test_radio_*.py' -v
