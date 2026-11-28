@@ -201,6 +201,38 @@ def titled_future_announcement(html, parsed, row):
     return False
 
 
+def linked_surface_status(html, row):
+    """A linked page can nominate a raster, but never inherit edition proof.
+
+    Explicit old headings, conflicting calendar dates and cancellation are
+    rejected before reading image bytes. Neutral access pages stay research
+    only; an image can still be examined, but not supply contextual claims.
+    """
+    parsed = page(html)
+    start = date.fromisoformat(row["startDate"])
+    end = date.fromisoformat(row["endDate"])
+    title = _EditionTitle()
+    title.feed(html)
+    title.close()
+    blocks = parsed.relevant()
+    headings = [" ".join(title.parts)] + [
+        b["text"] for b in blocks if b["tag"] == "h1"]
+    years = {int(y) for heading in headings
+             for y in re.findall(r"\b20[2-4]\d\b", calendar_fold(heading))}
+    if years - {start.year}:
+        return "LINK_EDITION_CONFLICT"
+    if any(CANCEL.search(calendar_fold(b["text"])) for b in parsed.blocks):
+        return "LINK_EDITION_CONFLICT"
+    ranges = {(first, last) for b in blocks
+              for _, _, first, last in explicit_ranges(calendar_fold(b["text"]), start.year)}
+    if any(not start <= first <= last <= end
+           or (first != last and (first, last) != (start, end))
+           for first, last in ranges):
+        return "LINK_EDITION_CONFLICT"
+    return ("LINK_EXACT_DATES" if dominant_visible_range(ranges) == (start, end)
+            else "LINK_CONTEXT_ONLY")
+
+
 def unordered_identity_flags(row, words):
     """Diagnostic tokens only; never join columns or grant edition proof."""
     if not _valid_cached_words(words) or not words:
@@ -395,15 +427,30 @@ def scan(catalogue, today, tick=0, slug=None, *, fetch=fetch_public_html,
                                    "outcome": "LINK_RATE_LIMITED"} for r in eligible)
             continue
         for row in eligible:
-            urls = sorted({u for h in surfaces for u in candidates(h, site, row)})
+            origins = {u: {"ROOT_EXACT_DATES"} for u in candidates(html, site, row)}
+            rejected_links = 0
+            for surface in surfaces[1:]:
+                try:
+                    status = linked_surface_status(surface, row)
+                except (OSError, ValueError, TypeError, UnicodeError, KeyError):
+                    rejected_links += 1
+                    continue
+                if status == "LINK_EDITION_CONFLICT":
+                    rejected_links += 1
+                    continue
+                for u in candidates(surface, site, row):
+                    origins.setdefault(u, set()).add(status)
+            urls = sorted(origins)
             report["external_candidates"] += len(urls)
-            diagnostic = {"slug": row["slug"], "candidates": len(urls), "outcome": "NO_CANDIDATE"}
+            diagnostic = {"slug": row["slug"], "candidates": len(urls), "outcome": "NO_CANDIDATE",
+                          "linked_surfaces_rejected": rejected_links}
             report["rows"].append(diagnostic)
             if len(urls) != 1 or monotonic() >= deadline:
                 if len(urls) > 1:
                     diagnostic["outcome"] = "AMBIGUOUS"
                 continue
             url = urls[0]
+            diagnostic["candidate_origins"] = sorted(origins[url])
             raster_host = urlsplit(url).hostname
             if raster_host in limited_raster_hosts:
                 diagnostic["outcome"] = "RATE_LIMITED_EARLIER"
@@ -414,8 +461,9 @@ def scan(catalogue, today, tick=0, slug=None, *, fetch=fetch_public_html,
                 words = recognize(mime, body)
                 result = poster_review_claims(row, {"status": "review_only",
                     "review_only": True, "words": words})
+                contextual_only = origins[url] == {"LINK_CONTEXT_ONLY"}
                 diagnostic.update(outcome=result["status"], qualification=result["diagnostics"],
-                                  claim_types=sorted(result["claims"]),
+                                  claim_types=[] if contextual_only else sorted(result["claims"]),
                                   unordered_identity=unordered_identity_flags(row, words))
                 if (not alternate_used and monotonic() + 15 < deadline
                         and result["diagnostics"].get("ambiguous_line_geometry") is True):
