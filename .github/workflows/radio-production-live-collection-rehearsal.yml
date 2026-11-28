@@ -1,0 +1,364 @@
+name: Grosses Ondes — production V10 live collection rehearsal
+on:
+  push:
+    branches: [feature/radio-production-preparation-20261128]
+    paths: ['.github/workflows/radio-production-live-collection-rehearsal.yml']
+permissions:
+  contents: read
+concurrency:
+  group: radio-production-live-collection-rehearsal
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/feature/radio-production-preparation-20261128'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check "cryptography==45.0.7" "jsonschema==4.23.0" "Pillow==11.3.0"
+      - name: Exact authenticated source
+        uses: actions/checkout@v4
+        with:
+          ref: 85704d48a7f669de79265ff45b39027b55fe27af
+          path: radio-audit-source
+          persist-credentials: false
+      - name: Rebuild exact unsigned V10 and isolate rehearsal state
+        env:
+          LAB_PUBLIC_KEY: ${{ vars.RADIO_LAB_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          python radio-catalog-lab/tools/radio_production_seed.py \
+            --rehearsal radio-audit-source \
+            --expected-sha 08f25acfab1d8dd8617206939f50bb7d2c86d0e7f06d7ccaf064110db732ce67 \
+            --expected-sequence 9 --lab-public-key "$LAB_PUBLIC_KEY" \
+            --timestamp 2026-11-28T00:00:00Z --out "$RUNNER_TEMP/radio-seed"
+          sha="$(sha256sum "$RUNNER_TEMP/radio-seed/unsigned-catalogue.json" | cut -d' ' -f1)"
+          test "$sha" = 170386cc58f81e711e41f2526759a06693294e2226dfe115ce930a39ce5f1a5c
+          cp "$RUNNER_TEMP/radio-seed/unsigned-catalogue.json" "$RUNNER_TEMP/go-radio-production-baseline.json"
+          echo "BASELINE_SHA256=$sha" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/go-radio-production-preview" "$RUNNER_TEMP/go-radio-production-previous"
+      - name: Real Radio Browser scan with rotated taxonomy (no allowlist)
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/go-radio-production-preview"
+          python radio-catalog-lab/tools/radio_daily_discovery.py \
+            --page-size 100 --max-pages 3 --crawl-delay 0.3 \
+            --retry-output "$root/discovery-retry.json" --output "$root/candidates.json"
+          python radio-catalog-lab/tools/radio_catalog_daily_candidate_reconcile.py \
+            --catalog "$RUNNER_TEMP/go-radio-production-baseline.json" \
+            --discovery "$root/candidates.json" --output "$root/reconciliation-v8.json"
+      - name: Retain cross-day candidates without approving any stream
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f "$RUNNER_TEMP/go-radio-production-previous/ledger.json" ]]; then
+            python radio-catalog-lab/tools/radio_daily_candidate_ledger.py \
+              --scan "$RUNNER_TEMP/go-radio-production-preview/candidates.json" \
+              --output "$RUNNER_TEMP/go-radio-production-preview/ledger.json" \
+              --previous "$RUNNER_TEMP/go-radio-production-previous/ledger.json"
+          else
+            python radio-catalog-lab/tools/radio_daily_candidate_ledger.py \
+              --scan "$RUNNER_TEMP/go-radio-production-preview/candidates.json" \
+              --output "$RUNNER_TEMP/go-radio-production-preview/ledger.json"
+          fi
+      - name: Bounded audio byte sampling of new candidates
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          root = Path(os.environ["RUNNER_TEMP"]) / "go-radio-production-preview"
+          discovery = json.loads((root / "candidates.json").read_text())
+          reconciliation = json.loads((root / "reconciliation-v8.json").read_text())
+          assert discovery["publicationAllowed"] is False
+          assert reconciliation["automaticAdmissionAllowed"] is False
+          candidates = {r["stationuuid"] for r in reconciliation["candidates"]
+                        if r["classification"] == "unmapped_candidate"}
+          discovery["candidates"] = [r for r in discovery["candidates"]
+                                     if r["stationuuid"] in candidates
+                                     and r.get("editorialSignal") != "electronic_context_review"]
+          (root / "probe-candidates.json").write_text(json.dumps(discovery))
+          PY
+          previous=()
+          if [[ -f "$RUNNER_TEMP/go-radio-production-previous/stream-evidence.json" ]]; then
+            previous=(--previous-evidence "$RUNNER_TEMP/go-radio-production-previous/stream-evidence.json")
+          fi
+          python radio-catalog-lab/tools/radio_stream_technical_probe.py \
+            --discovery "$RUNNER_TEMP/go-radio-production-preview/probe-candidates.json" \
+            --output "$RUNNER_TEMP/go-radio-production-preview/technical-probes.json" \
+            --limit 20 --workers 4 --allow-network "${previous[@]}"
+      - name: Track technical samples over separate days (never approve streams)
+        shell: bash
+        run: |
+          set -euo pipefail
+          previous=()
+          if [[ -f "$RUNNER_TEMP/go-radio-production-previous/stream-evidence.json" ]]; then
+            previous=(--previous "$RUNNER_TEMP/go-radio-production-previous/stream-evidence.json")
+          fi
+          python radio-catalog-lab/tools/radio_stream_recheck_ledger.py \
+            --probe "$RUNNER_TEMP/go-radio-production-preview/technical-probes.json" \
+            --output "$RUNNER_TEMP/go-radio-production-preview/stream-evidence.json" \
+            "${previous[@]}"
+      - name: Preview candidate logo sources (no approval)
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/go-radio-production-preview"
+          previous=()
+          if [[ -f "$RUNNER_TEMP/go-radio-production-previous/logo-preview.json" ]]; then
+            previous=(--previous "$RUNNER_TEMP/go-radio-production-previous/logo-preview.json")
+          fi
+          python radio-catalog-lab/tools/radio_daily_logo_preview.py \
+            --discovery "$root/candidates.json" \
+            --reconciliation "$root/reconciliation-v8.json" \
+            --stream "$root/stream-evidence.json" \
+            --output "$root/logo-preview.json" --limit 8 --allow-network "${previous[@]}"
+      - name: Collect independent homepage format indications (no approval)
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/go-radio-production-preview"
+          previous=()
+          if [[ -f "$RUNNER_TEMP/go-radio-production-previous/editorial-preview.json" ]]; then
+            previous=(--previous "$RUNNER_TEMP/go-radio-production-previous/editorial-preview.json")
+          fi
+          python radio-catalog-lab/tools/radio_daily_editorial_preview.py \
+            --discovery "$root/candidates.json" --reconciliation "$root/reconciliation-v8.json" \
+            --output "$root/editorial-preview.json" --limit 8 --allow-network "${previous[@]}"
+      - name: Observe spaced audio windows on one connection
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/go-radio-production-preview"
+          previous=()
+          if [[ -f "$RUNNER_TEMP/go-radio-production-previous/continuity-preview.json" ]]; then
+            previous=(--previous "$RUNNER_TEMP/go-radio-production-previous/continuity-preview.json")
+          fi
+          python radio-catalog-lab/tools/radio_daily_continuity_preview.py \
+            --discovery "$root/candidates.json" --reconciliation "$root/reconciliation-v8.json" \
+            --audio "$root/stream-evidence.json" --editorial "$root/editorial-preview.json" \
+            --output "$root/continuity-preview.json" --limit 6 --allow-network "${previous[@]}"
+      - name: Inspect bounded HLS manifest progression
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/go-radio-production-preview"
+          previous=()
+          if [[ -f "$RUNNER_TEMP/go-radio-production-previous/hls-preview.json" ]]; then
+            previous=(--previous "$RUNNER_TEMP/go-radio-production-previous/hls-preview.json")
+          fi
+          python radio-catalog-lab/tools/radio_daily_hls_preview.py \
+            --discovery "$root/candidates.json" --reconciliation "$root/reconciliation-v8.json" \
+            --audio "$root/stream-evidence.json" --output "$root/hls-preview.json" \
+            --limit 4 --allow-network "${previous[@]}"
+      - name: Join qualification evidence by UUID (no admission)
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/go-radio-production-preview"
+          previous=()
+          if [[ -f "$RUNNER_TEMP/go-radio-production-previous/qualification-dossiers.json" ]]; then
+            previous=(--previous "$RUNNER_TEMP/go-radio-production-previous/qualification-dossiers.json")
+          fi
+          python radio-catalog-lab/tools/radio_daily_qualification_dossiers.py \
+            --discovery "$root/candidates.json" --reconciliation "$root/reconciliation-v8.json" \
+            --ledger "$root/ledger.json" --stream "$root/stream-evidence.json" \
+            --logo "$root/logo-preview.json" --editorial "$root/editorial-preview.json" --continuity "$root/continuity-preview.json" --hls "$root/hls-preview.json" --output "$root/qualification-dossiers.json" \
+            --baseline-sha256 "$BASELINE_SHA256" "${previous[@]}"
+      - name: Evaluate decision policy (staging review only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/go-radio-production-preview"
+          python radio-catalog-lab/tools/radio_daily_decision_preview.py \
+            --discovery "$root/candidates.json" --dossiers "$root/qualification-dossiers.json" \
+            --baseline-sha256 "$BASELINE_SHA256" --output "$root/decision-preview.json"
+      - name: Observe bounded ICY, HLS ID3 and alternative artist hints (no editorial approval)
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/go-radio-production-preview"
+          previous=()
+          if [[ -f "$RUNNER_TEMP/go-radio-production-previous/metadata-preview.json" ]]; then
+            previous=(--previous "$RUNNER_TEMP/go-radio-production-previous/metadata-preview.json")
+          fi
+          python radio-catalog-lab/tools/radio_daily_metadata_preview.py \
+            --discovery "$root/candidates.json" --reconciliation "$root/reconciliation-v8.json" \
+            --continuity "$root/continuity-preview.json" --decisions "$root/decision-preview.json" --hls "$root/hls-preview.json" \
+            --output "$root/metadata-preview.json" --transient-titles "$RUNNER_TEMP/go-radio-production-transient-titles.json" --limit 6 --allow-network "${previous[@]}"
+      - name: Research observed artist names in MusicBrainz (hypotheses only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/go-radio-production-preview"
+          previous=()
+          if [[ -f "$RUNNER_TEMP/go-radio-production-previous/artist-research-preview.json" ]]; then
+            previous=(--previous "$RUNNER_TEMP/go-radio-production-previous/artist-research-preview.json")
+          fi
+          python radio-catalog-lab/tools/radio_daily_artist_research.py \
+            --metadata "$root/metadata-preview.json" --output "$root/artist-research-preview.json" \
+            --limit 8 --allow-network "${previous[@]}"
+      - name: Corroborate artist and title via recording credits (hypotheses only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/go-radio-production-preview"
+          titles="$RUNNER_TEMP/go-radio-production-transient-titles.json"
+          trap 'rm -f "$titles"' EXIT
+          previous=()
+          if [[ -f "$RUNNER_TEMP/go-radio-production-previous/recording-preview.json" ]]; then
+            previous=(--previous "$RUNNER_TEMP/go-radio-production-previous/recording-preview.json")
+          fi
+          python radio-catalog-lab/tools/radio_daily_recording_preview.py \
+            --metadata "$root/metadata-preview.json" --research "$root/artist-research-preview.json" \
+            --titles "$titles" --output "$root/recording-preview.json" --limit 4 --allow-network "${previous[@]}"
+      - name: Research independent Wikidata artist and genre hints
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/go-radio-production-preview"
+          previous=()
+          if [[ -f "$RUNNER_TEMP/go-radio-production-previous/wikidata-preview.json" ]]; then
+            previous=(--previous "$RUNNER_TEMP/go-radio-production-previous/wikidata-preview.json")
+          fi
+          python radio-catalog-lab/tools/radio_daily_wikidata_preview.py \
+            --metadata "$root/metadata-preview.json" --output "$root/wikidata-preview.json" \
+            --limit 6 --allow-network "${previous[@]}"
+      - name: Summarize cumulative programme hints without admission
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/go-radio-production-preview"
+          python radio-catalog-lab/tools/radio_daily_programme_preview.py \
+            --metadata "$root/metadata-preview.json" --research "$root/artist-research-preview.json" \
+            --decisions "$root/decision-preview.json" --wikidata "$root/wikidata-preview.json" \
+            --recordings "$root/recording-preview.json" --output "$root/programme-preview.json"
+      - name: Compare shadow V3 qualification with unchanged V2 decisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/go-radio-production-preview"
+          python radio-catalog-lab/tools/radio_daily_qualification_v3_preview.py \
+            --decisions "$root/decision-preview.json" --programme "$root/programme-preview.json" \
+            --baseline-sha256 "$BASELINE_SHA256" \
+            --output "$root/qualification-v3-preview.json"
+      - name: Sample current signed catalogue streams for maintenance review
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/go-radio-production-preview"
+          previous=()
+          if [[ -f "$RUNNER_TEMP/go-radio-production-previous/maintenance-preview.json" ]]; then
+            previous=(--previous "$RUNNER_TEMP/go-radio-production-previous/maintenance-preview.json")
+          fi
+          python radio-catalog-lab/tools/radio_daily_maintenance_preview.py \
+            --baseline "$RUNNER_TEMP/go-radio-production-baseline.json" --baseline-sha256 "$BASELINE_SHA256" \
+            --output "$root/maintenance-preview.json" --limit 20 --workers 4 --allow-network "${previous[@]}"
+      - name: Search replacement stream identities (review only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/go-radio-production-preview"
+          previous=()
+          if [[ -f "$RUNNER_TEMP/go-radio-production-previous/repair-preview.json" ]]; then
+            previous=(--previous "$RUNNER_TEMP/go-radio-production-previous/repair-preview.json")
+          fi
+          python radio-catalog-lab/tools/radio_daily_repair_preview.py \
+            --baseline "$RUNNER_TEMP/go-radio-production-baseline.json" --baseline-sha256 "$BASELINE_SHA256" \
+            --maintenance "$root/maintenance-preview.json" --discovery "$root/candidates.json" \
+            --output "$root/repair-preview.json" --limit 4 --allow-network "${previous[@]}"
+      - name: Confirm replacement hints against broadcaster (review only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/go-radio-production-preview"
+          previous=()
+          if [[ -f "$RUNNER_TEMP/go-radio-production-previous/repair-confirmation-preview.json" ]]; then
+            previous=(--previous "$RUNNER_TEMP/go-radio-production-previous/repair-confirmation-preview.json")
+          fi
+          python radio-catalog-lab/tools/radio_daily_repair_confirmation.py \
+            --baseline "$RUNNER_TEMP/go-radio-production-baseline.json" --baseline-sha256 "$BASELINE_SHA256" --repair "$root/repair-preview.json" \
+            --output "$root/repair-confirmation-preview.json" --limit 4 --allow-network "${previous[@]}"
+      - name: Generate digest-only maintenance repair plan (never a catalogue)
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/go-radio-production-preview"
+          python radio-catalog-lab/tools/radio_daily_repair_plan.py \
+            --baseline "$RUNNER_TEMP/go-radio-production-baseline.json" --baseline-sha256 "$BASELINE_SHA256" --maintenance "$root/maintenance-preview.json" \
+            --repair "$root/repair-preview.json" --confirmation "$root/repair-confirmation-preview.json" \
+            --output "$root/repair-plan-preview.json"
+      - name: Review quarantine and restoration transitions (no writes)
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/go-radio-production-preview"
+          previous=()
+          if [[ -f "$RUNNER_TEMP/go-radio-production-previous/status-transition-preview.json" ]]; then
+            previous=(--previous "$RUNNER_TEMP/go-radio-production-previous/status-transition-preview.json")
+          fi
+          python radio-catalog-lab/tools/radio_daily_status_preview.py \
+            --baseline "$RUNNER_TEMP/go-radio-production-baseline.json" --baseline-sha256 "$BASELINE_SHA256" --maintenance "$root/maintenance-preview.json" \
+            --repair-plan "$root/repair-plan-preview.json" --output "$root/status-transition-preview.json" \
+            --limit 4 --allow-network "${previous[@]}"
+      - name: Audit existing signed logo sources (no artwork writes)
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/go-radio-production-preview"
+          previous=()
+          if [[ -f "$RUNNER_TEMP/go-radio-production-previous/logo-maintenance-preview.json" ]]; then
+            previous=(--previous "$RUNNER_TEMP/go-radio-production-previous/logo-maintenance-preview.json")
+          fi
+          python radio-catalog-lab/tools/radio_daily_logo_maintenance.py \
+            --baseline "$RUNNER_TEMP/go-radio-production-baseline.json" --baseline-sha256 "$BASELINE_SHA256" --output "$root/logo-maintenance-preview.json" \
+            --limit 8 --allow-network "${previous[@]}"
+      - name: Search station-bound missing artwork (review only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/go-radio-production-preview"
+          previous=()
+          if [[ -f "$RUNNER_TEMP/go-radio-production-previous/missing-logo-preview.json" ]]; then
+            previous=(--previous "$RUNNER_TEMP/go-radio-production-previous/missing-logo-preview.json")
+          fi
+          python radio-catalog-lab/tools/radio_daily_missing_logo.py \
+            --baseline "$RUNNER_TEMP/go-radio-production-baseline.json" --baseline-sha256 "$BASELINE_SHA256" --output "$root/missing-logo-preview.json" \
+            --limit 8 --allow-network "${previous[@]}"
+      - name: Check evidence binding and record rehearsal outcome
+        run: |
+          PYTHONPATH=radio-catalog-lab/tools python - <<'PY'
+          import os
+          from pathlib import Path
+          from radio_daily_baseline_verify import strict_json
+          from radio_daily_v9_generator import encode
+          root=Path(os.environ["RUNNER_TEMP"])/"go-radio-production-preview"
+          sha=os.environ["BASELINE_SHA256"]
+          reports={p.name:strict_json(p.read_bytes()) for p in root.glob("*.json")}
+          for name in ("maintenance-preview.json","repair-preview.json","repair-confirmation-preview.json","status-transition-preview.json","logo-maintenance-preview.json","missing-logo-preview.json","qualification-dossiers.json","decision-preview.json"):
+              r=reports[name]
+              assert r.get("catalogBaselineSha256")==sha, name
+              assert r.get("publicationAllowed") is False, name
+          discovery=reports["candidates.json"]
+          assert discovery["publicationAllowed"] is False
+          assert discovery["successfulPageCount"]>0
+          receipt=dict(baseline_sequence=10,baseline_sha256=sha,real_network_collection=True,
+              baseline_signed_in_production=False,production_state_written=False,
+              publication_allowed=False,scan_complete=discovery["scanComplete"],
+              observed=discovery["observedUniqueUuidCount"],reports=sorted(reports))
+          (root/"production-collection-rehearsal.json").write_bytes(encode(receipt))
+          print("RADIO_PRODUCTION_LIVE_COLLECTION_REHEARSAL",receipt)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: radio-production-live-collection-rehearsal
+          path: ${{ runner.temp }}/go-radio-production-preview/
+          if-no-files-found: warn
+          retention-days: 7
