@@ -8,6 +8,7 @@ from pathlib import Path
 
 from radio_daily_baseline_verify import verify_baseline
 from radio_daily_logo_plan import EXTENSIONS
+from radio_artwork_negative_evidence import reject_reason
 from radio_catalog_logo_pilot_probe import decode_image, MAX_LOGO_BYTES
 
 LAB_KEY_ID = "radio-lab-63c5d2d1105b457c56f83baf"
@@ -19,6 +20,7 @@ def qualify(doc, objects):
     """All referenced objects must match exact signed descriptors; no URL fetch."""
     verified = {}
     references = []
+    rejected = []
     for station in doc["stations"]:
         logo = station.get("logo")
         if logo is None:
@@ -39,11 +41,18 @@ def qualify(doc, objects):
             verified[sha] = (mime, width, height, len(data))
         if verified[sha] != expected or logo["asset_id"] != "sha256:" + sha:
             raise ValueError("artwork descriptor mismatch: " + filename)
+        reason = reject_reason(sha, logo["url"])
+        if reason:
+            rejected.append({"station_id": station["go_station_id"], "sha256": sha,
+                             "reason": reason, "recommended_action": "replace_with_verified_logo_or_null"})
+            continue
         references.append({"station_id": station["go_station_id"],
                            "source_url": logo["url"], "sha256": sha,
                            "production_url": PRODUCTION_BASE + filename})
     return {"reference_count": len(references), "distinct_count": len(verified),
-            "missing_logo_count": len(doc["stations"]) - len(references),
+            "missing_logo_count": len(doc["stations"]) - len(references) - len(rejected),
+            "rejected_references": rejected, "rejected_count": len(rejected),
+            "eligible_distinct_count": len({r["sha256"] for r in references}),
             "references": references, "publication_allowed": False,
             "rights_review_required": True}
 
