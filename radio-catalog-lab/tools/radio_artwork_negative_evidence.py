@@ -39,3 +39,18 @@ def social_icon_url(url):
 def reject_reason(sha256, url=""):
     return REJECTED_DIGESTS.get(sha256) or (
         "social_platform_icon_url" if social_icon_url(url) else None)
+
+def confirmed_logo_removals(doc):
+    """Produce an unsigned, station-local correction plan, not a new release.
+
+    Only positively identified non-station bytes justify removal. A suspicious
+    filename alone must not strip a previously signed logo.
+    """
+    return [
+        {"station_id": station["go_station_id"],
+         "expected_logo_sha256": station["logo"]["sha256"],
+         "replacement": None,
+         "reason": REJECTED_DIGESTS[station["logo"]["sha256"]]}
+        for station in doc["stations"]
+        if station.get("logo") and station["logo"]["sha256"] in REJECTED_DIGESTS
+    ]
