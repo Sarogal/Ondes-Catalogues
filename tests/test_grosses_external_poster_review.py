@@ -180,3 +180,45 @@ class ExternalRasterTests(unittest.TestCase):
         self.assertFalse(result["publication_authorized"])
         self.assertNotIn("Montpellier", str(result))
         self.assertNotIn("34000", str(result))
+
+    def test_linked_surfaces_do_not_inherit_root_dates(self):
+        from grossesondes_external_poster_review import linked_surface_status
+        img = '<img src="' + URL.replace("&", "&amp;") + '">'
+        neutral = "<main><h1>Informations pratiques</h1>" + img + "</main>"
+        current = ("<main><h1>Festival Exemple 2027</h1>"
+                   "<p>Du 13 au 15 août 2027</p>" + img + "</main>")
+        self.assertEqual(linked_surface_status(neutral, ROW), "LINK_CONTEXT_ONLY")
+        self.assertEqual(linked_surface_status(current, ROW), "LINK_EXACT_DATES")
+        for html in (neutral.replace("Informations pratiques", "Festival Exemple 2026"),
+                     current.replace("13 au 15 août", "14 au 16 août"),
+                     current.replace("</main>", "<p>Festival annulé</p></main>"),
+                     "<title>Archives 2026</title>" + neutral):
+            self.assertEqual(linked_surface_status(html, ROW), "LINK_EDITION_CONFLICT")
+            root = ("<main><h1>Festival Exemple 2027</h1>"
+                    "<p>Festival Exemple du 13 au 15 août 2027</p>"
+                    '<a href="/infos-pratiques/">Informations pratiques</a></main>')
+            read = Mock()
+            report = scan(CAT, "2026-11-28",
+                          fetch=lambda url: root if url == SITE else html, read=read)
+            read.assert_not_called()
+            self.assertEqual(report["rows"][0]["linked_surfaces_rejected"], 1)
+            self.assertFalse(report["publication_authorized"])
+
+    def test_neutral_link_is_research_only_even_when_ocr_returns_claims(self):
+        from unittest.mock import patch
+        root = ("<main><h1>Festival Exemple 2027</h1>"
+                "<p>Festival Exemple du 13 au 15 août 2027</p>"
+                '<a href="/infos-pratiques/">Informations pratiques</a></main>')
+        neutral = ('<main><h1>Informations pratiques</h1><img src="' +
+                   URL.replace("&", "&amp;") + '"></main>')
+        with patch("grossesondes_external_poster_review.poster_review_claims",
+                   return_value={"status": "edition_matches_review_only",
+                                 "diagnostics": {}, "claims": {"venue": "Example"}}):
+            report = scan(CAT, "2026-11-28",
+                          fetch=lambda url: root if url == SITE else neutral,
+                          read=Mock(return_value=("image/png", b"fake")),
+                          recognize=Mock(return_value=[]))
+        self.assertEqual(report["images_read"], 1)
+        self.assertEqual(report["rows"][0]["candidate_origins"], ["LINK_CONTEXT_ONLY"])
+        self.assertEqual(report["rows"][0]["claim_types"], [])
+        self.assertFalse(report["publication_authorized"])
