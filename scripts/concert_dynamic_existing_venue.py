@@ -437,7 +437,9 @@ def _visible_artist_labels(section, name):
             continue
         # A neutral genre badge may precede a relevant one. Unknown short
         # fragments (including "not", "influences", etc.) end the label group.
-        if normal(text) in {"pop", "synth pop", "synthpop", "darkwave",
+        # A broad Rock badge is not a positive genre proof. It must not
+        # hide an explicit individual subgenre in the following biography.
+        if normal(text) in {"rock", "pop", "synth pop", "synthpop", "darkwave",
                            "dark wave", "coldwave", "cold wave", "new wave",
                            "electro", "electronic", "jazz", "folk", "goth",
                            "cinematic", "indie", "dream pop", "rap", "hip hop"}:
