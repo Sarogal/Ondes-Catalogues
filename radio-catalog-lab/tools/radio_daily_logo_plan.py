@@ -14,6 +14,8 @@ from radio_daily_editorial_preview import homepage_url, related_host
 from radio_daily_repair_preview import page_key
 from radio_catalog_logo_pilot_probe import decode_image, MAX_LOGO_BYTES
 
+from radio_artwork_negative_evidence import reject_reason
+
 EXTENSIONS={"image/png":"png","image/jpeg":"jpg","image/webp":"webp"}
 # Dedicated public raw Git ref for the isolated rehearsal only. No production Pages changes.
 # This URL does not activate publication or make the preview workflow write catalogues.
@@ -92,6 +94,8 @@ def stage(station, proposal, material, *, decode=decode_image):
     if (previous is None)!=(proposal["operation"]=="attach_logo"):
         raise ValueError("artwork operation mismatch")
     sha=image["imageSha256"]
+    if reject_reason(sha, source):
+        raise ValueError("confirmed non-station artwork")
     path=sha+"."+EXTENSIONS[mime]
     descriptor={"asset_id":"sha256:"+sha,"sha256":sha,"revision":previous["revision"]+1 if previous else 1,
         "url":PREVIEW_BASE+path,"byte_size":len(data),"width":width,"height":height,"mime_type":mime}
