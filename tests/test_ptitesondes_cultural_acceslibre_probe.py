@@ -124,6 +124,28 @@ class CulturalAcceslibreProbeTests(unittest.TestCase):
                                       "municipal_failed_dedicated_page": 1})
             self.assertEqual(calls, [home])
 
+    def test_municipal_address_diagnostics_are_propagated(self):
+        from unittest.mock import patch
+        from ptitesondes_cultural_acceslibre_probe import inspect_municipal
+        lead = {"nom_du_lieu": "Ludothèque A", "commune": "Les Bois",
+                "code_commune": "01234", "code_postal": "01230",
+                "numero_et_libelle_voie": "Rue des Jeux", "adresse_complete": None}
+        home = "https://mairie.example/"
+        target = home + "ludotheque"
+        body = "<main><h1>Ludothèque A</h1><address>Rue des Jeux 01230 Les Bois</address><p>Jeux pour enfants</p><p>Accès libre</p></main>"
+        module = "ptitesondes_dila_municipal_domains."
+        def read(url, *_):
+            return url, body if url == target else "<main>Accueil</main>"
+        with patch(module + "municipal_site_hosts", return_value={"mairie.example"}), \
+             patch(module + "approved_municipal_page_host", return_value=True), \
+             patch("ptitesondes_municipal_venue_link_discovery.exact_named_venue_page", return_value=target):
+            result = inspect_municipal(lead, hit={"website_hint": target},
+                                       directory_fetch=lambda _: {}, page_read=read)
+        self.assertEqual(result["municipal_listed_directory_full_address_missing"], 1)
+        self.assertEqual(result["municipal_directory_full_address_missing"], 1)
+        self.assertEqual(result["municipal_directory_address_conflict"], 1)
+        self.assertNotIn("Les Bois", str(result))
+
     def test_municipal_homepage_failure_is_reported_without_url(self):
         from unittest.mock import patch
         from ptitesondes_cultural_acceslibre_probe import inspect_municipal
