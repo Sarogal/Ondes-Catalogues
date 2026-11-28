@@ -1,0 +1,83 @@
+name: Grosses Ondes — restore real production rehearsal observations
+on:
+  push:
+    branches: [feature/radio-production-preparation-20261128]
+    paths: ['.github/workflows/radio-production-collection-restore-qualification.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  restore:
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/feature/radio-production-preparation-20261128'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check "cryptography==45.0.7" "jsonschema==4.23.0" "Pillow==11.3.0"
+      - name: Retrieve exact successful real collection ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/Sarogal/Ondes-Catalogues/actions/runs/46193907291 > "$RUNNER_TEMP/source-run.json"
+          gh api repos/Sarogal/Ondes-Catalogues/actions/artifacts/15282608518 > "$RUNNER_TEMP/source-artifact.json"
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          root=Path(os.environ["RUNNER_TEMP"])
+          run=json.loads((root/"source-run.json").read_bytes())
+          a=json.loads((root/"source-artifact.json").read_bytes())
+          assert run["id"]==46193907291 and run["conclusion"]=="success"
+          assert run["head_sha"]=="86ba7fe7c44350910a9e709673dfc97246128972"
+          assert run["head_repository"]["id"]==1438875064
+          assert run["path"]==".github/workflows/radio-production-live-collection-rehearsal.yml"
+          assert a["id"]==15282608518 and a["workflow_run"]["id"]==run["id"]
+          assert a["name"]=="radio-production-live-collection-rehearsal" and not a["expired"]
+          assert a["digest"]=="sha256:0117875680b4807c0d5d155bfbc8704c64c35e4c222cc716e3ee065053d41b8f"
+          PY
+          gh api repos/Sarogal/Ondes-Catalogues/actions/artifacts/15282608518/zip > "$RUNNER_TEMP/source.zip"
+          echo "0117875680b4807c0d5d155bfbc8704c64c35e4c222cc716e3ee065053d41b8f  $RUNNER_TEMP/source.zip" | sha256sum -c -
+      - name: Restore real reports without fresh network probes
+        run: |
+          PYTHONPATH=radio-catalog-lab/tools python - <<'PY'
+          import os,zipfile,datetime
+          from pathlib import Path
+          from radio_production_collection_archive import archive,restore,NAMES,MANIFEST
+          from radio_daily_v9_generator import digest,encode
+          from radio_daily_baseline_verify import strict_json
+          root=Path(os.environ["RUNNER_TEMP"])
+          raw=root/"source-reports"
+          raw.mkdir()
+          with zipfile.ZipFile(root/"source.zip") as z:
+              names=z.namelist()
+              assert len(names)==len(set(names))
+              for name in NAMES:
+                  info=z.getinfo(name)
+                  assert 0<info.file_size<=12*1024*1024
+                  (raw/name).write_bytes(z.read(info))
+              receipt=strict_json(z.read("production-collection-rehearsal.json"))
+          sha="170386cc58f81e711e41f2526759a06693294e2226dfe115ce930a39ce5f1a5c"
+          assert receipt["baseline_sha256"]==sha and receipt["real_network_collection"] is True
+          assert receipt["publication_allowed"] is False and receipt["observed"]==975
+          saved=root/"collection-archive"
+          out=root/"restored-collection"
+          code="86ba7fe7c44350910a9e709673dfc97246128972"
+          m=archive(raw,saved,sha=sha,run_id=46193907291,code_sha=code)
+          manifest_sha=digest((saved/MANIFEST).read_bytes())
+          result=restore(saved,out,sha=sha,day=datetime.datetime.now(datetime.timezone.utc).date().isoformat(),
+              expected_manifest_sha=manifest_sha,expected_run_id=46193907291,expected_code_sha=code)
+          assert m==result
+          assert all((raw/n).read_bytes()==(out/n).read_bytes() for n in NAMES)
+          print("RADIO_PRODUCTION_REAL_COLLECTION_RESTORE_OK",len(NAMES),manifest_sha)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: radio-production-verified-collection-state
+          path: ${{ runner.temp }}/restored-collection/
+          if-no-files-found: error
+          retention-days: 14

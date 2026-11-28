@@ -19,6 +19,10 @@ class ProductionCollectionArchiveTests(unittest.TestCase):
         self.out=self.root/"out"
         for name in NAMES:
             doc=dict(schemaVersion=1,publicationAllowed=False,scanDate=DAY)
+            if name=="stream-evidence.json":
+                doc["observationDate"]=doc.pop("scanDate")
+            if name=="discovery-retry.json":
+                doc["pending"]=[]
             if name in BOUND:
                 doc["catalogBaselineSha256"]=SHA
             if name=="candidates.json":
@@ -64,3 +68,12 @@ class ProductionCollectionArchiveTests(unittest.TestCase):
         self.save()
         with self.assertRaisesRegex(ValueError,"manifest digest"):
             self.recover(expected_manifest_sha="0"*64)
+
+    def test_wrong_audio_date(self):
+        (self.source/"stream-evidence.json").write_bytes(encode(dict(schemaVersion=1,publicationAllowed=False,scanDate=DAY)))
+        with self.assertRaisesRegex(ValueError,"invalid observation binding"):
+            self.save()
+    def test_invalid_retry_state(self):
+        (self.source/"discovery-retry.json").write_bytes(encode(dict(schemaVersion=1,publicationAllowed=False,scanDate=DAY,pending=[{}])))
+        with self.assertRaises(ValueError):
+            self.save()

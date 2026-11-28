@@ -16,7 +16,7 @@ BOUND=("maintenance-preview.json","repair-preview.json","repair-confirmation-pre
        "qualification-dossiers.json","decision-preview.json")
 OBS=("candidates.json","ledger.json","stream-evidence.json","logo-preview.json",
      "editorial-preview.json","continuity-preview.json","hls-preview.json","metadata-preview.json",
-     "artist-research-preview.json","recording-preview.json","wikidata-preview.json")
+     "artist-research-preview.json","recording-preview.json","wikidata-preview.json","discovery-retry.json")
 NAMES=BOUND+OBS
 MANIFEST="collection-manifest.json"
 
@@ -28,11 +28,14 @@ def check_reports(files,*,sha,day):
         report=strict_json(raw)
         if (not isinstance(report,dict) or report.get("schemaVersion")!=1
                 or report.get("publicationAllowed") is not False
-                or report.get("scanDate")!=day):
+                or report.get("observationDate" if name=="stream-evidence.json" else "scanDate")!=day):
             raise ValueError("invalid observation binding: "+name)
         binding=report.get("catalogBaselineSha256")
         if (name in BOUND or binding is not None) and binding!=sha:
             raise ValueError("mixed catalogue evidence: "+name)
+    from datetime import date
+    from radio_daily_discovery_retry import load
+    load(strict_json(files["discovery-retry.json"]),date.fromisoformat(day))
     discovery=strict_json(files["candidates.json"])
     if discovery.get("source")!="Radio Browser" or type(discovery.get("successfulPageCount")) is not int or discovery["successfulPageCount"]<1:
         raise ValueError("no successful directory observation")
