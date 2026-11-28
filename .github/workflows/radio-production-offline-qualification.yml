@@ -132,6 +132,7 @@ jobs:
           from radio_production_trust import verify_release
           from radio_production_local_publication import rehearse_initial
           from radio_production_deterministic_stage import stage_initial
+          from radio_production_pipeline_rehearsal import rehearse_pipeline
           from radio_daily_git_lab_transport import LocalGitLabTransport
           from test_radio_daily_baseline_selection import signed
           root = Path(os.environ["RUNNER_TEMP"])/"radio-seed"
@@ -174,6 +175,11 @@ jobs:
               two = stage_initial(LocalGitLabTransport(repo2),pointer,body,objects,anchor=anchor)
               assert one == two
               print("RADIO_PRODUCTION_REAL_BYTES_DETERMINISTIC_COMMITS_OK", result["sequence"])
+          result = rehearse_pipeline(pointer,body,objects,anchor=anchor)
+          assert result["artwork_verified"] == 187
+          assert result["simulated"] and result["local_git_transfer_verified"]
+          assert not result["deployment_verified"] and not result["publication_allowed"]
+          print("RADIO_PRODUCTION_END_TO_END_LOCAL_PIPELINE_OK", result["sequence"],result["artwork_verified"])
           PY
       - name: Radio regression suite
         run: python -m unittest discover -s radio-catalog-lab/tools -p 'test_radio_*.py' -v
