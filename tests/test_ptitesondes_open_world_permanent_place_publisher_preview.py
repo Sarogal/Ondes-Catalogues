@@ -73,6 +73,61 @@ class OpenWorldPlacePublisherPreviewTests(unittest.TestCase):
         self.assertEqual(calls, [])
         self.assertEqual(result["counts"]["osm_directory_geo_unmatched"], 1)
 
+    def test_publisher_nominal_dila_outage_keeps_independent_numberless_route(self):
+        from test_ptitesondes_dila_municipal_domains import mairie, payload
+        from ptitesondes_open_world_permanent_place_publisher_preview import review_drafts
+        def down(_):
+            raise OSError("name unavailable")
+        kwargs = dict(directory_fetch=down,
+                      code_directory_fetch=lambda city, code: payload(
+                          mairie(city=city, site="https://venue.example/", insee=code)),
+                      commune_fetch=lambda _: [{"nom": CITY, "code": "12345"}],
+                      page_read=lambda _: HTML, admin_fetch=lambda *_: ADMIN,
+                      osm_fetch=lambda *_: OSM)
+        drafts, result = review_drafts(state(), DAY, **kwargs)
+        self.assertEqual(len(drafts), 1)
+        self.assertEqual(result["counts"]["directory_name_unavailable"], 1)
+        self.assertEqual(result["counts"]["osm_directory_geo_found"], 1)
+        self.assertEqual(drafts[0]["address"], "Rue des Jeux, 12345 Ville")
+        drafts, result = review_drafts(state(), DAY, **dict(kwargs,
+            commune_fetch=lambda _: [{"nom": CITY, "code": "12345"},
+                                     {"nom": CITY, "code": "99999"}],
+            osm_fetch=lambda *_: self.fail("ambiguous municipality")))
+        self.assertEqual(drafts, [])
+        self.assertEqual(result["counts"]["osm_directory_geo_unmatched"], 1)
+        drafts, result = review_drafts(state(), DAY, **dict(kwargs,
+            code_directory_fetch=None, commune_fetch=None,
+            osm_fetch=lambda *_: self.fail("no authenticated directory")))
+        self.assertEqual(drafts, [])
+
+    def test_publisher_nominal_dila_outage_keeps_independent_ban_route(self):
+        from test_ptitesondes_open_world_permanent_place_ban import (
+            CITY as town, VENUE as venue, PAGE, HTML as page, DIR, BAN, ADMIN as admin)
+        from ptitesondes_open_world_permanent_place_publisher_preview import review_drafts
+        s = {"schema": STATE_SCHEMA, "records": [{
+            "city": town, "venue": venue, "public_eligible": False,
+            "status": "independent_evidence_found",
+            "evidence": {"public_eligible": False,
+                         "method": "dila_official_place_address_plus_ban",
+                         "official_url": PAGE, "lat": 0, "lng": 0}}]}
+        def down(_):
+            raise OSError("name unavailable")
+        kwargs = dict(directory_fetch=down,
+                      code_directory_fetch=lambda *_: DIR,
+                      cultural_lookup=lambda *_: None,
+                      commune_fetch=lambda _: [{"nom": town, "code": "12345"}],
+                      page_read=lambda _: page, ban_fetch=lambda _: BAN,
+                      admin_fetch=lambda *_: admin,
+                      osm_fetch=lambda *_: self.fail("BAN route does not need OSM"))
+        drafts, result = review_drafts(s, DAY, **kwargs)
+        self.assertEqual(len(drafts), 1)
+        self.assertEqual((drafts[0]["lat"], drafts[0]["lng"]), (45.1, 3.1))
+        self.assertEqual(result["counts"]["directory_name_unavailable"], 1)
+        drafts, result = review_drafts(s, DAY, **dict(kwargs,
+            code_directory_fetch=lambda *_: {"total_count": 0, "results": []},
+            page_read=lambda _: self.fail("unconfirmed authority")))
+        self.assertEqual(drafts, [])
+
     def test_cultural_route_uses_same_safe_reader_as_research(self):
         s = state()
         s["records"][0]["evidence"]["method"] = "culture_directory_official_place_address_plus_ban"

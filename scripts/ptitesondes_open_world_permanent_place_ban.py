@@ -31,6 +31,16 @@ BAN_DIAGNOSTIC_CODES = (
     "directory_geo_dila_code_unmatched", "directory_geo_dila_site_field_missing_or_invalid",
     "directory_geo_dila_no_eligible_homepage", "directory_geo_dila_invalid_identity",
     "directory_geo_dila_scope_ambiguous",
+    "directory_geo_dila_record_canonical_url_invalid",
+    "directory_geo_dila_record_name_mismatch",
+    "directory_geo_dila_record_provenance_invalid",
+    "directory_geo_dila_record_structure_invalid",
+    "directory_geo_dila_record_pivot_mismatch",
+    "directory_geo_dila_record_address_mismatch",
+    "directory_geo_dila_site_labelled",
+    "directory_geo_dila_site_url_invalid",
+    "directory_geo_dila_site_not_homepage",
+    "directory_geo_dila_site_http_only",
     "hint_missing", "hint_not_authenticated", "hint_not_dedicated",
     "page_unavailable", "homepage_unavailable", "exact_link_missing",
     "official_identity_unmatched", "official_access_restricted",
@@ -274,16 +284,25 @@ def _section_pages(home, html, city, directory):
     parser.close()
     if len(parser.links) >= MAX_ANCHORS:
         return []
-    sections = set()
+    sections = {}
     for href, label in parser.links:
-        if not re.fullmatch(r"(?:culture(?: et (?:loisirs|patrimoine))?|bibliotheques?|mediatheques?|ludotheques?|equipements culturels|jeunesse|enfance(?: jeunesse)?|lecture publique)", norm_text(label)):
+        name = norm_text(label)
+        if re.fullmatch(r"(?:bibliotheques?|mediatheques?|ludotheques?|lecture publique|equipements culturels|(?:les |nos )?(?:bibliotheques|mediatheques|ludotheques))", name):
+            priority = 0
+        elif re.fullmatch(r"(?:culture(?: et (?:loisirs|patrimoine|sports?))?|vie culturelle|jeunesse|enfance(?: (?:et )?jeunesse)?|petite enfance|familles?|loisirs(?: et culture)?)", name):
+            priority = 1
+        elif re.fullmatch(r"(?:vie locale|vie pratique|vie quotidienne|vivre (?:ici|a la ville)|(?:les |vos |nos )?equipements(?: municipaux| publics)?|(?:les |vos |nos )?services municipaux)", name):
+            priority = 2
+        else:
             continue
         url = urljoin(home, href)
         p = urlsplit(url)
         if (p.path.strip("/") and not p.query and not p.fragment
                 and approved_municipal_page_host(url, city, directory)):
-            sections.add(url)
-    return sorted(sections)[:3]
+            sections[url] = min(priority, sections.get(url, priority))
+    # Prefer specific cultural services over broad municipal navigation.
+    # The existing three-page / two-hop budgets remain unchanged.
+    return sorted(sections, key=lambda url: (sections[url], url))[:3]
 
 
 def fetch_communes_by_name(city):

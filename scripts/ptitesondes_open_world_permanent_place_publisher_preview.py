@@ -131,7 +131,14 @@ def review_drafts(private, today, *, osm_fetch=fetch_named, page_read=read_unkno
                     counts["draft_facts_not_complete"] += 1
                 continue
             if city not in cache:
-                cache[city] = directory_fetch(city)
+                try:
+                    cache[city] = directory_fetch(city)
+                except (ValueError, OSError, TypeError, KeyError, OverflowError, UnicodeError):
+                    # A failed nominal lookup is not a negative identity
+                    # result. Preserve the independent INSEE fallback in
+                    # both publication routes, without reading unknown sites.
+                    cache[city] = None
+                    counts["directory_name_unavailable"] += 1
             directory = cache[city]
             if lead.get("ban_route"):
                 fresh = discover_official_ban(lead, directory_fetch=lambda _: directory,
@@ -167,6 +174,9 @@ def review_drafts(private, today, *, osm_fetch=fetch_named, page_read=read_unkno
                 if bound_code is None:
                     counts["osm_directory_geo_unmatched"] += 1
                     continue
+            if directory is None:
+                counts["independent_source_unavailable"] += 1
+                continue
             pages = {}
             maps = []
             def mapped(city, venue):
