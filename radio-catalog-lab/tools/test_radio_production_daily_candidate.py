@@ -49,3 +49,37 @@ class ProductionDailyCandidateTests(unittest.TestCase):
         with patch("radio_production_daily_candidate.compose",return_value=encode(self.doc)):
             with self.assertRaisesRegex(ValueError,"artificial"):
                 self.run_daily({"status":{}})
+
+    def test_recovery_reuses_independent_status_gate(self):
+        from test_radio_daily_status_preview import setup,run,DAY
+        from radio_daily_repair_preview import build as repair
+        from radio_daily_repair_confirmation import build as confirm
+        from radio_daily_repair_plan import plan
+        from radio_daily_status_preview import build as status_build
+        from radio_daily_status_release_validation import expected_status_release
+        doc=strict_json(setup(quarantined=True)[0])
+        doc["release_sequence"]=10
+        for row in doc["stations"]:
+            row["logo"]=None
+            row["streams"][0]["state"]="candidate"
+        self.pointer,self.raw=signed(doc,self.key,self.anchor["key_id"])
+        sha=digest(self.raw)
+        self.anchor["expected_sha"]=sha
+        m=st=None
+        for day in ("2026-11-24","2026-11-25",DAY):
+            m,st=run(self.raw,sha,day,m,st,positive=True)
+        discovery=dict(schemaVersion=1,scanDate=DAY,publicationAllowed=False,candidates=[])
+        repair_report=repair(self.raw,m,discovery,expected=sha)
+        confirmation=confirm(self.raw,repair_report,expected=sha)
+        repairs=plan(self.raw,m,repair_report,confirmation,expected=sha)
+        st=status_build(self.raw,m,repairs,expected=sha,prior=st)
+        evidence=dict(maintenance=m,repair=repair_report,confirmation=confirmation,status=st)
+        candidate=expected_status_release(self.raw,expected_sha=sha,expected_sequence=10,day=DAY,**evidence)
+        result,report=self.run_daily({"status":{"candidate":candidate,"evidence":evidence}},day=DAY)
+        self.assertEqual(result,candidate)
+        restored=strict_json(result)["stations"][0]
+        self.assertEqual(restored["status"]["state"],"active")
+        self.assertEqual(restored["streams"][0]["state"],"verified")
+        self.assertEqual(restored["legacy_aliases"],doc["stations"][0]["legacy_aliases"])
+        self.assertEqual(report["candidate_sequence"],11)
+        self.assertFalse(report["publication_allowed"])
