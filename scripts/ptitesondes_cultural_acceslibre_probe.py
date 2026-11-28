@@ -10,7 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import urlencode
 from ptitesondes_acceslibre_geo_hints import download, COLUMNS, MAX_FIELD, MAX_BYTES, _row
-from ptitesondes_cultural_directory_discovery import PAGE_SIZE, parse_page, identity, is_family_lead
+from ptitesondes_cultural_directory_discovery import PAGE_SIZE, MAX_TOTAL, parse_page, identity, is_family_lead
 from ptitesondes_national_cultural_directory_probe import URL, _fetch
 from ptitesondes_cultural_directory_identity import directory_identity
 from ptitesondes_cultural_directory_geo_probe import classify, point, distance
@@ -30,15 +30,17 @@ class CulturePageError(ValueError):
         super().__init__(self.reason)
 
 
-def candidates(fetch=_fetch, *, pages=MAX_PROBE_PAGES, research_sample=None):
+def candidates(fetch=_fetch, *, pages=MAX_PROBE_PAGES, start_page=1, research_sample=None):
     """Bounded broader sample, with no selection by venue or municipality."""
     if type(pages) is not int or not 1 <= pages <= MAX_PROBE_PAGES:
         raise ValueError("invalid_probe_budget")
+    if type(start_page) is not int or not 1 <= start_page <= MAX_TOTAL // PAGE_SIZE:
+        raise ValueError("invalid_probe_start")
     found = {}
     total = None
     accepted_pages = 0
     sample_status = "bounded_sample_complete"
-    for page in range(1, pages + 1):
+    for page in range(start_page, start_page + pages):
         try:
             doc = fetch(URL.split("?")[0] + "?" + urlencode({"page": page, "page_size": PAGE_SIZE}))
             _, current_total = parse_page(doc, page)
@@ -490,8 +492,10 @@ def collect_research_sample(*, collect=candidates, sleep=None):
     return leads, sample
 
 
-def probe():
-    leads, sample = collect_research_sample()
+def probe(*, start_page=1):
+    leads, sample = collect_research_sample(
+        collect=lambda **kwargs: candidates(start_page=start_page, **kwargs))
+    sample['sample_start_page'] = start_page
     if not leads:
         return compare([], []) | sample
     with TemporaryDirectory() as tmp:
@@ -518,7 +522,11 @@ def probe():
 
 if __name__ == "__main__":
     try:
-        print(json.dumps(probe(), sort_keys=True))
+        import argparse
+        parser = argparse.ArgumentParser()
+        parser.add_argument('--start-page', type=int, default=1)
+        args = parser.parse_args()
+        print(json.dumps(probe(start_page=args.start_page), sort_keys=True))
     except ProbeFailure as exc:
         print("::error::Acceslibre cultural comparison failed: " + str(exc))
         raise SystemExit(1) from None
