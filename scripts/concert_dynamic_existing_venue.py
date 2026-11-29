@@ -742,6 +742,7 @@ def event_genres(raw, official_url, *, fetch=None, cache=None, html=None,
     # be replaced by prose. All fields are replayed by the Publisher.
     linked = []
     visible_linked = []
+    same_as_linked = []
     visible_links = (_visible_official_artist_links(html, raw.get("name"), names, official_url)
                      if raw.get("url") == official_url else {})
     for person in people:
@@ -768,6 +769,16 @@ def event_genres(raw, official_url, *, fetch=None, cache=None, html=None,
         from_visible = target in (None, "") and name.strip() in visible_links
         if from_visible:
             target = visible_links[name.strip()]
+        if target in (None, "") and raw.get("url") == official_url:
+            # A canonical authenticated event can explicitly identify its
+            # performer via sameAs instead of url. Reuse discovery's bounded
+            # dedicated-site filter, but never its cached research as proof.
+            # Competing destinations are held, not resolved by genre.
+            from automation.concerts import open_world_site_research as research
+            targets = research._performer_same_as(person, official_url)
+            if len(targets) == 1:
+                same_as_linked.append((name.strip(), next(iter(targets))))
+            continue
         host = intake.valid_https(target)
         if not host:
             continue
@@ -798,12 +809,25 @@ def event_genres(raw, official_url, *, fetch=None, cache=None, html=None,
     if tail and type(profile_scan_day) is dt.date:
         offset = profile_scan_day.toordinal() % len(tail)
         selected_links += (tail[offset:] + tail[:offset])[:4]
+    # Do not change the existing signed-profile order or rotation. Only
+    # consume unused request slots for sameAs, and never relax profile
+    # identity to biography prose on this additional evidence path.
+    remaining = (8 if type(profile_scan_day) is dt.date else 4) - len(selected_links)
+    new_links = [pair for pair in dict.fromkeys(same_as_linked)
+                 if pair not in unique_links]
+    if new_links and type(profile_scan_day) is dt.date:
+        offset = profile_scan_day.toordinal() % len(new_links)
+        new_links = new_links[offset:] + new_links[:offset]
+    same_as_selected = set(new_links[:remaining])
+    selected_links += new_links[:remaining]
     for name, target in selected_links:
         try:
             html = fetch(target, shared)
             try:
                 labels = profiles.profile_genres(html, name)
             except profiles.MissingStructuredArtistGenre:
+                if (name, target) in same_as_selected:
+                    continue
                 if intake.valid_https(target) == intake.valid_https(official_url):
                     # A same-venue page must independently identify the exact
                     # musician in structured data. Do not infer an artist genre
