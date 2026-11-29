@@ -22,7 +22,8 @@ def row(name, ident, minutes, event="schedule", status="completed",
             "status": status, "conclusion": conclusion,
             "created_at": start.isoformat(),
             "updated_at": (start + dt.timedelta(minutes=4)).isoformat(),
-            "display_title": title or name}
+            "display_title": title or name,
+            "path": r.PUBLISHER_PATH if name == r.PUBLISHER_NAME else ".github/workflows/" + r.INTAKE}
 
 
 class RecoveryTests(unittest.TestCase):
@@ -72,6 +73,24 @@ class RecoveryTests(unittest.TestCase):
                                  after + dt.timedelta(hours=2),
                                  lambda i, n: i != 3)[0])
         self.assertFalse(r.decide([], [pub], after, self.ok)[0])
+
+    def test_actual_dispatch_run_name_does_not_repeat(self):
+        # Exact public API fields of the first recovered run, 29 November.
+        intake = row(r.INTAKE_NAME, 46262818769, 60, "workflow_dispatch")
+        intake.update(created_at="2026-11-29T12:32:34Z", updated_at="2026-11-29T12:37:49Z")
+        pub = row(r.PUBLISHER_NAME, 46267201236, 25, "workflow_dispatch", title=r.PUBLISH_TITLE)
+        pub.update(name=r.PUBLISH_TITLE, created_at="2026-11-29T13:23:26Z", updated_at="2026-11-29T13:28:21Z")
+        now = dt.datetime(2026,11,29,13,47,tzinfo=dt.timezone.utc)
+        self.assertEqual(r.decide([intake], [pub], now, self.ok),
+                         (False, "publisher-rotation-already-processed"))
+        self.assertEqual(r.decide([intake], [dict(pub, status="in_progress", conclusion=None)], now, self.ok),
+                         (False, "publisher-already-active"))
+        self.assertEqual(r.decide([intake], [dict(pub, conclusion="failure")], now, self.ok),
+                         (False, "publisher-retry-grace"))
+        for fake in (dict(pub, path=".github/workflows/other.yml"),
+                     dict(pub, event="push"), dict(pub, head_repository={"full_name": "fork/other"}),
+                     dict(pub, name=r.PREVIEW_TITLE, display_title=r.PREVIEW_TITLE)):
+            self.assertTrue(r.decide([intake], [fake], now, self.ok)[0])
 
     def test_pending_publisher_never_duplicates(self):
         for status in r.ACTIVE:
