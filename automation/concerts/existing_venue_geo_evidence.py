@@ -673,21 +673,77 @@ def registered_venue_source(venue):
 
 
 class _PracticalTitle(HTMLParser):
-    """Retain only the document title, not arbitrary text or metadata."""
+    """Read only HTML document titles, never graphics or inert subtrees.
+
+    A leading title in an implicit head is supported for HTML fragments.
+    Multiple actual document titles remain ambiguous; a body title cannot
+    establish the venue's identity.
+    """
+    _INERT = {"svg", "math", "template", "noscript", "object", "iframe"}
+    _HEAD = {"html", "head", "base", "link", "meta", "script", "style", "title"}
+
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.in_title = False
         self.titles = []
+        self._head_ended = False
+        self._explicit_head = False
+        self._ignored = []
+        self._invalid_title = False
+
     def handle_starttag(self, tag, attrs):
-        if tag == "title":
+        if self._ignored:
+            if tag in self._INERT:
+                self._ignored.append(tag)
+            return
+        if self.in_title:
+            # HTMLParser is not an HTML5 RCDATA parser. Fail closed on
+            # unexpected markup rather than concatenate a fabricated name.
+            self._invalid_title = True
+            return
+        if tag == "head" and not self._head_ended:
+            self._explicit_head = True
+        if tag in self._INERT:
+            if not self._explicit_head and tag not in {"template", "noscript"}:
+                self._head_ended = True
+            self._ignored.append(tag)
+            return
+        if tag not in self._HEAD:
+            self._head_ended = True
+        if tag == "title" and not self._head_ended:
             self.in_title = True
             self.titles.append("")
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+        self.handle_endtag(tag)
+
     def handle_data(self, data):
         if self.in_title:
             self.titles[-1] += data
+
     def handle_endtag(self, tag):
-        if tag == "title":
-            self.in_title = False
+        if self._ignored:
+            if tag == self._ignored[-1]:
+                self._ignored.pop()
+            return
+        if self.in_title:
+            if tag == "title":
+                self.in_title = False
+            else:
+                self._invalid_title = True
+            return
+        if tag in {"head", "body", "html"}:
+            self._head_ended = True
+
+    def close(self):
+        super().close()
+        # Some HTMLParser versions deliver title RCDATA as literal text.
+        # Reject markup-like angle brackets in either parser mode, even
+        # if entity-escaped; such titles cannot establish exact identity.
+        if (self.in_title or self._invalid_title
+                or any("<" in value or ">" in value for value in self.titles)):
+            self.titles.clear()
 
 
 def _arrival_postal_line(value, city):
