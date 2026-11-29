@@ -116,6 +116,8 @@ def _individual_event(html, url, when, venue, *, accept_generic=False,
                         node, venue, url))):
             rejected["venue_name_or_location_mismatch"] += 1
             continue
+        if accept_generic:
+            node = dynamic.canonical_dated_artist_badge(node, nodes, html, url, when)
         # Complete the missing schema.org bill only from THIS exact
         # first-party Event detail's unique H1 and per-artist genre labels.
         # Nonempty contradictory structured performers must never be replaced.
