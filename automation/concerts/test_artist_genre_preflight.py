@@ -78,6 +78,29 @@ class OfficialArtistGenrePreflightTests(unittest.TestCase):
                 self.assertEqual(r["reasonCounts"],
                                  {"profile_not_independently_proven": 1})
 
+    def test_documented_official_direct_description_remains_private(self):
+        page = "<title>QUIET BANDS</title><p>QUIET BANDS is a death metal band.</p>"
+        report = check(page=page)
+        self.assertEqual(report["verifiedArtistCount"], 1)
+        fact = report["verifiedArtists"][0]
+        self.assertEqual(fact["genres"], ["Death Metal"])
+        self.assertEqual(fact["evidenceKind"], "first-party-artist-visible-direct-description")
+        self.assertFalse(fact["eventDateLocationAndLineupProved"])
+        self.assertFalse(report["publicationAllowed"])
+        self.assertEqual(report["approvalsProposed"], 0)
+        self.assertEqual(report["reasonCounts"]["direct_description_verified"], 1)
+        self.assertEqual(len(preflight.retained_facts(
+            report, [SOURCE], [], CATALOGUE, DAY)), 1)
+        for bad in (
+                page + HTML.replace("Punk", "Jazz"),
+                page + HTML.replace("QUIET BANDS", "OTHER GROUP"),
+                page.replace("QUIET BANDS is", "OTHER GROUP is"),
+                page.replace("death metal band", "band influenced by death metal"),
+                page.replace("death metal", "hardcore techno")):
+            with self.subTest(bad=bad):
+                self.assertEqual(check(page=bad)["verifiedArtistCount"], 0)
+        self.assertEqual(check(page=page, actual="https://quiet.example/other")["verifiedArtistCount"], 0)
+
     def test_private_funnel_counts_verified_artist_without_granting_approval(self):
         pre = check()
         row = {"candidate": {
