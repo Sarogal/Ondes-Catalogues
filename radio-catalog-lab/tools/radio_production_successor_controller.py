@@ -21,7 +21,7 @@ from radio_daily_github_transfer_contract import DESTINATION
 from radio_production_public_acceptance import verify_production_https
 from radio_stream_recheck_ledger import parse_day
 
-ROLES={"prepare":"","finalize":"radio-prod-transport","sign":"radio-prod-signing","transport":"radio-prod-transport","readback":"radio-prod-readback"}
+ROLES={"prepare":"radio-prod-observations-read","finalize":"radio-prod-transport","sign":"radio-prod-signing","transport":"radio-prod-transport","readback":"radio-prod-readback"}
 REPORTS=dict(discovery="candidates.json",dossiers="qualification-dossiers.json",
              maintenance="maintenance-preview.json",repair="repair-preview.json",
              confirmation="repair-confirmation-preview.json",status="status-transition-preview.json",

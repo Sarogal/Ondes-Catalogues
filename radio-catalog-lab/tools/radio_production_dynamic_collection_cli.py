@@ -10,6 +10,7 @@ from radio_production_collection_archive import NAMES,MANIFEST
 from radio_production_dynamic_collection import select_accepted,prior_reports,INITIAL_SHA
 from radio_production_controller import REPO,REPO_ID,CODE_REF
 from radio_production_cutover_guard import require_sha,OID
+from radio_production_observation_remote import PrivateCheckpoint,REPO_ID as OBS_REPO_ID
 
 PATH=".github/workflows/radio-production-dynamic-collection.yml"
 ARTIFACT="radio-production-dynamic-collection-state"
@@ -41,23 +42,50 @@ def get_archive(root,c,selected,token,*,allow_seed=True):
         return json.loads(subprocess.check_output(["gh","api",repo+path],env=env,timeout=60))
     runs=api("actions/workflows/radio-production-dynamic-collection.yml/runs?branch=feature/radio-production-controller-20261129&status=success&per_page=30")
     current=int(os.environ["GITHUB_RUN_ID"])
-    candidates=[v for v in runs["workflow_runs"] if v.get("id",0)<current and v.get("path")==PATH
+    allowed={c["reviewed_commit"],*c["reviewed_previous_shas"]}
+    def valid_run(v):
+        return (type(v.get("id")) is int and v["id"]<current and v.get("path")==PATH
                 and v.get("head_repository",{}).get("id")==REPO_ID
-                and v.get("head_branch")=="feature/radio-production-controller-20261129"
-                and v.get("event")=="workflow_dispatch" and v.get("conclusion")=="success"]
-    seed=not candidates
-    if seed:
-        if not allow_seed:
-            raise ValueError("no successful dynamic production collection")
-        if runs.get("total_count")!=0 or selected["anchor"]["expected_sequence"]!=11:
-            raise ValueError("no reviewed predecessor collection; refuse cold start")
-        run=dict(id=SEED_RUN,head_sha=SEED_CODE)
-        name="radio-production-resumed-collection-state"
-    else:
-        run=max(candidates,key=lambda x:x["id"])
-        if run["head_sha"] not in {c["reviewed_commit"],*c["reviewed_previous_shas"]}:
-            raise ValueError("latest successful collection uses unreviewed code")
-        name=ARTIFACT
+                and v.get("head_branch")==CODE_REF.removeprefix("refs/heads/")
+                and v.get("event")=="workflow_dispatch" and v.get("head_sha") in allowed)
+    def job_results(run):
+        listing=api("actions/runs/"+str(run["id"])+"/jobs?filter=latest&per_page=100")
+        jobs=listing["jobs"]
+        if listing["total_count"]!=len(jobs) or len({j["name"] for j in jobs})!=len(jobs):
+            raise ValueError("incomplete collection job inventory")
+        return {j["name"]:j["conclusion"] for j in jobs}
+    candidates=[]
+    for v in runs["workflow_runs"]:
+        if v["id"]>=current:
+            continue
+        if not valid_run(v):
+            raise ValueError("unreviewed production collection history")
+        if v.get("conclusion")=="success" and job_results(v)=={"collect":"success","checkpoint":"success"}:
+            candidates.append(v)
+    day=datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+    private_token=os.environ.pop("RADIO_OBSERVATIONS_READ_TOKEN")
+    with PrivateCheckpoint(repo_id=OBS_REPO_ID,read_token=private_token,allowed_shas=allowed,day=day) as storage:
+        meta,files,raw=storage.store.read(storage.loaded,day=day)
+        if storage.head()!=storage.loaded:
+            raise ValueError("observation checkpoint changed during selection")
+        latest=max(candidates,key=lambda x:x["id"]) if candidates else None
+        if meta is not None:
+            run=api("actions/runs/"+str(meta["source_run_id"]))
+            if not valid_run(run) or run["status"]!="completed" or run["head_sha"]!=meta["code_sha"]:
+                raise ValueError("private checkpoint source run identity mismatch")
+            jobs=job_results(run)
+            if jobs.get("collect")!="success" or (latest and latest["id"]>run["id"]):
+                raise ValueError("private checkpoint is older than successful collection")
+            if not allow_seed and (latest is None or latest["id"]!=run["id"] or jobs.get("checkpoint")!="success"):
+                raise ValueError("publisher requires fully successful durable collection")
+            return files,strict_json(raw),False
+        if latest is not None or candidates:
+            raise ValueError("successful collection without durable checkpoint")
+    if not allow_seed or selected["anchor"]["expected_sequence"]!=11:
+        raise ValueError("no durable production observation checkpoint")
+    seed=True
+    run=dict(id=SEED_RUN,head_sha=SEED_CODE)
+    name="radio-production-resumed-collection-state"
     listing=api("actions/runs/"+str(run["id"])+"/artifacts?per_page=100")
     if listing["total_count"]!=len(listing["artifacts"]):
         raise ValueError("incomplete artifact inventory")

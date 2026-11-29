@@ -12,7 +12,7 @@ def main():
     assert wf["concurrency"]==dict(group="radio-production-controller",**{"cancel-in-progress":"false"})
     jobs=wf["jobs"]
     assert list(jobs)==["prepare","sign","transport","readback","finalize"]
-    roles={"prepare":(None,None,{"contents":"read","actions":"read"}),
+    roles={"prepare":(None,"radio-prod-observations-read",{"contents":"read","actions":"read"}),
            "sign":("prepare","radio-prod-signing",{"contents":"read","actions":"read"}),
            "transport":(["prepare","sign"],"radio-prod-transport",{"contents":"write"}),
            "readback":("transport","radio-prod-readback",{"contents":"read"}),
@@ -27,6 +27,9 @@ def main():
                     assert step["with"]["persist-credentials"]=="false"
             for key,val in step.get("env",{}).items():
                 if "secrets." in val:
+                    if key=="RADIO_OBSERVATIONS_READ_TOKEN":
+                        assert name in ("prepare","sign") and (step["run"].endswith("successor_cli.py prepare") or step["run"].endswith("successor_cli.py check-sign"))
+                        continue
                     assert name=="sign" and key in ("RADIO_PROD_ENCRYPTED_KEY","RADIO_PROD_PASSPHRASE")
                     assert step["run"].endswith("successor_cli.py sign")
                     assert "RADIO_PROD_JOB_TOKEN" not in step["env"]

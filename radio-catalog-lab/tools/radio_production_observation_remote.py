@@ -14,6 +14,7 @@ from radio_daily_github_executor import _credential,_run
 from radio_production_observation_checkpoint import Checkpoint,REF
 
 REPO="Sarogal/Ondes-Radio-Observations"
+REPO_ID=1476602884
 DESTINATION="https://github.com/"+REPO+".git"
 
 def check_identity(doc,repo_id,*,write=False):
@@ -61,8 +62,8 @@ def persist(store,old,new,*,day,read_head,read_snapshot,execute):
 
 class PrivateCheckpoint:
     def __init__(self,*,repo_id,read_token,allowed_shas,day,write_token=None,authorized=False):
-        if type(repo_id) is not int or repo_id<=0:
-            raise ValueError("explicit private repository ID required")
+        if type(repo_id) is not int or repo_id!=REPO_ID:
+            raise ValueError("unreviewed private repository ID")
         self.repo_id=repo_id
         self.read_token=read_token
         self.read_header=_credential(read_token)

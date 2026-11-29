@@ -79,7 +79,7 @@ class SchedulerTests(unittest.TestCase):
             self.choose()
     def test_job_inventory_distinguishes_skipped_and_no_change(self):
         jobs={
-            1:{"collect":"skipped"},2:{"collect":"success"},
+            1:{"collect":"skipped","checkpoint":"skipped"},2:{"collect":"success","checkpoint":"success"},
             3:dict(prepare="success",sign="skipped",transport="skipped",readback="skipped",finalize="skipped"),
             4:dict(prepare="skipped",sign="skipped",transport="skipped",readback="skipped",finalize="skipped"),
             5:dict(prepare="success",sign="skipped",transport="success",readback="success",finalize="success")}

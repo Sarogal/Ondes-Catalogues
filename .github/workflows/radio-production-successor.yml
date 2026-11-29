@@ -10,11 +10,14 @@ env:
 jobs:
   prepare:
     if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/feature/radio-production-controller-20261129' && vars.RADIO_PROD_SUCCESSORS_ENABLED == 'true' && github.sha == vars.RADIO_PROD_REVIEWED_SHA
+    environment: radio-prod-observations-read
     permissions:
       contents: read
       actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      RADIO_PROD_ROLE_ENV: radio-prod-observations-read
     outputs:
       mode: ${{ steps.prepare.outputs.mode }}
     steps:
@@ -30,6 +33,7 @@ jobs:
         id: prepare
         env:
           RADIO_PROD_JOB_TOKEN: ${{ github.token }}
+          RADIO_OBSERVATIONS_READ_TOKEN: ${{ secrets.RADIO_OBSERVATIONS_READ_TOKEN }}
         run: PYTHONPATH=radio-catalog-lab/tools python radio-catalog-lab/tools/radio_production_successor_cli.py prepare
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -64,6 +68,7 @@ jobs:
       - name: Independently requalify exact candidate without signing secrets
         env:
           RADIO_PROD_JOB_TOKEN: ${{ github.token }}
+          RADIO_OBSERVATIONS_READ_TOKEN: ${{ secrets.RADIO_OBSERVATIONS_READ_TOKEN }}
         run: PYTHONPATH=radio-catalog-lab/tools python radio-catalog-lab/tools/radio_production_successor_cli.py check-sign
       - name: Sign exact same-runner qualified bytes offline
         env:
