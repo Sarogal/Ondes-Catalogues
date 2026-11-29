@@ -1,4 +1,5 @@
 name: P'tites Ondes — synchronisation cloud securisee
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('P''tites Ondes Publisher — {0}', inputs.mode) || 'P''tites Ondes — synchronisation cloud securisee' }}
 
 on:
   push:
