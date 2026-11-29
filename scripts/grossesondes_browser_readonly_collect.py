@@ -24,7 +24,7 @@ _AUTOMATION_DIR = str(Path(__file__).resolve().parents[1] / "festival-automation
 if _AUTOMATION_DIR not in sys.path:
     sys.path.insert(0, _AUTOMATION_DIR)
 
-from dns_pinned_https import safe_public_url, fetch_public_html
+from dns_pinned_https import safe_public_url, fetch_public_html, OfficialHTMLSizeError
 from grossesondes_archived_html_intake import organizer_homepage
 from grossesondes_official_browser_probe import rendered_html, BrowserEvidenceError
 from grossesondes_existing_official_updates import linked_pages, page, signed_rotation
@@ -147,17 +147,23 @@ def prioritize_unavailable(published, history, today, slot, *,
     incomplete = {row.get("officialSite") for row in published["festivals"]
                   if isinstance(row, dict) and "bands" in row
                   and row.get("bands") in (None, 0) and not row.get("lineup")}
+    dated_incomplete = {row.get("officialSite") for row in published["festivals"]
+                        if isinstance(row, dict) and row.get("officialSite") in incomplete
+                        and row.get("startDate") and row.get("endDate")}
     def probe(url):
         try:
             parsed = page(fetch(url))
             if url in incomplete and not linked_pages(url, parsed, prefer_programme=True):
                 return "linkless"
             return "ok"
+        except OfficialHTMLSizeError:
+            return "oversized_roster" if url in dated_incomplete else "unavailable"
         except (OSError, TimeoutError, ValueError, UnicodeError, TypeError):
             return "unavailable"
     with ThreadPoolExecutor(max_workers=6) as pool:
         outcomes = list(zip(candidates, pool.map(probe, candidates)))
-    failures = [url for url, state in outcomes if state == "unavailable"]
+    failures = [url for url, state in outcomes if state in ("unavailable", "oversized_roster")]
+    oversized = {url for url, state in outcomes if state == "oversized_roster"}
     linkless = [url for url, state in outcomes if state == "linkless"]
     # Stable daily rotation through unavailable sites; do not repeatedly
     # select the first five when more than five require browser recovery.
@@ -170,9 +176,25 @@ def prioritize_unavailable(published, history, today, slot, *,
     missing_geo = [(url, url) for url in failures if url in unlocated]
     other = [(url, url) for url in failures if url not in unlocated]
     geo_quota = min(len(missing_geo), MAX_FAILURE_SLOTS - min(2, len(other)))
-    selected = [url for _, url in _rotate(missing_geo, rotation, geo_quota)]
-    selected += [url for _, url in _rotate(
-        other, rotation, MAX_FAILURE_SLOTS - len(selected))]
+    def failure_cohort(group, quota):
+        # Oversized signed editions with missing rosters need browser proof
+        # before the Publisher can spend its sitemap slot. Alternate one
+        # priority slot per existing cohort with a complete ordinary rotation.
+        # Retain the quotas, and advance the ordinary rotation once per pair
+        # so alternating passes cannot skip part of a cohort indefinitely.
+        priority = [pair for pair in group if pair[1] in oversized]
+        if not priority or quota <= 0:
+            return [url for _, url in _rotate(group, rotation, quota)]
+        pair_tick = rotation // 2
+        chosen = [url for _, url in _rotate(group, pair_tick, quota)]
+        if rotation % 2:
+            preferred = _rotate(priority, pair_tick, 1)[0][1]
+            if preferred not in chosen:
+                chosen[-1] = preferred
+        return chosen
+
+    selected = failure_cohort(missing_geo, geo_quota)
+    selected += failure_cohort(other, MAX_FAILURE_SLOTS - len(selected))
     selected += [url for _, url in _rotate(
         [(url, url) for url in linkless], rotation, MAX_FAILURE_SLOTS - len(selected))]
     if not selected:
