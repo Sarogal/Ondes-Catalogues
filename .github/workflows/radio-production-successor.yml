@@ -110,6 +110,7 @@ jobs:
         run: PYTHONPATH=radio-catalog-lab/tools python radio-catalog-lab/tools/radio_production_successor_cli.py transport
   readback:
     needs: transport
+    if: always() && !cancelled() && needs.transport.result == 'success'
     environment: radio-prod-readback
     permissions:
       contents: read
@@ -142,6 +143,7 @@ jobs:
           retention-days: 14
   finalize:
     needs: readback
+    if: always() && !cancelled() && needs.readback.result == 'success'
     environment: radio-prod-transport
     permissions:
       contents: write

@@ -85,6 +85,8 @@ def get_archive(root,c,selected,token,*,allow_seed=True):
         manifest_raw=z.read(MANIFEST)
         files={n:z.read(n) for n in NAMES}
     m=strict_json(manifest_raw)
+    if encode(m)!=manifest_raw:
+        raise ValueError("noncanonical collection manifest")
     if (m!=dict(schema_version=1,mode="isolated_unsigned_rehearsal",baseline_sha256=m["baseline_sha256"],
                 scan_date=m["scan_date"],source_run_id=run["id"],code_sha=run["head_sha"],
                 publication_allowed=False,files={n:dict(sha256=digest(v),length=len(v)) for n,v in sorted(files.items())})
