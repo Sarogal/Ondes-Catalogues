@@ -1169,7 +1169,18 @@ def _address_revision():
     return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 
 
-def _address_retry_memory(prior, standalone, today):
+def _geo_revision():
+    """Revision of the complete standalone independent verification path."""
+    digest = hashlib.sha256()
+    for path in (Path(__file__), Path(geo.__file__), Path(address_source.__file__),
+                 HERE / "osm_read_only_fallback.py", Path(probe.__file__)):
+        digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+def _address_retry_memory(prior, standalone, today, *,
+                          field="standaloneAddressRetryMemory",
+                          reason="standalone_named_address_unconfirmed"):
     """Only bounded scheduling data; legacy reports seed one fresh retry."""
     if (not isinstance(prior, dict) or prior.get("schema") != SCHEMA + ".scan"
             or prior.get("publicationAllowed") is not False
@@ -1180,7 +1191,7 @@ def _address_retry_memory(prior, standalone, today):
             return {}
     except (KeyError, TypeError, ValueError):
         return {}
-    saved = prior.get("standaloneAddressRetryMemory")
+    saved = prior.get(field)
     if isinstance(saved, dict):
         return {vid: revision for vid, revision in saved.items()
                 if vid in standalone and isinstance(revision, str)
@@ -1192,7 +1203,7 @@ def _address_retry_memory(prior, standalone, today):
             if isinstance(row, dict) and isinstance(row.get("venueId"), str)
             and row["venueId"] in standalone
             and isinstance(row.get("reasonCounts"), dict)
-            and row["reasonCounts"].get("standalone_named_address_unconfirmed") == 1}
+            and row["reasonCounts"].get(reason) == 1}
 
 
 def scan(catalogue, today, *, slot=0, limit=4, per_venue=2, verify_one=verify,
@@ -1241,10 +1252,16 @@ def scan(catalogue, today, *, slot=0, limit=4, per_venue=2, verify_one=verify,
     revision = _address_revision()
     retry_memory = _address_retry_memory(prior, standalone, today)
     stale = {vid for vid, previous in retry_memory.items() if previous != revision}
+    geo_revision = _geo_revision()
+    geo_memory = _address_retry_memory(
+        prior, standalone, today, field="standaloneGeoRetryMemory",
+        reason="standalone_independent_geo_unconfirmed")
+    geo_stale = {vid for vid, previous in geo_memory.items() if previous != geo_revision}
+    pending = stale | geo_stale
     prioritized = None
     # Spend at most one existing slot, never suppress normal rotation.
-    if limit >= 2 and not stale.intersection(chosen):
-        prioritized = next((vid for vid in ranked if vid in stale and vid not in chosen), None)
+    if limit >= 2 and not pending.intersection(chosen):
+        prioritized = next((vid for vid in ranked if vid in pending and vid not in chosen), None)
         if prioritized is not None:
             chosen[-1] = prioritized
     report = {"schema": SCHEMA + ".scan", "asOf": today.isoformat(),
@@ -1255,7 +1272,10 @@ def scan(catalogue, today, *, slot=0, limit=4, per_venue=2, verify_one=verify,
               "examinedVenues": len(chosen), "eventPagesExamined": 0,
               "addressExtractorRevision": revision,
               "changedAddressRetryPendingBefore": len(stale),
-              "changedAddressPriorityChecks": int(prioritized is not None),
+              "changedAddressPriorityChecks": int(prioritized in stale),
+              "standaloneGeoVerifierRevision": geo_revision,
+              "changedGeoRetryPendingBefore": len(geo_stale),
+              "changedGeoPriorityChecks": int(prioritized in geo_stale and prioritized not in stale),
               "proposals": [], "held": [], "reasonCounts": {},
               "publicationAllowed": False, "publisherAuthorityGranted": False}
     cache = {}
@@ -1268,6 +1288,7 @@ def scan(catalogue, today, *, slot=0, limit=4, per_venue=2, verify_one=verify,
         _touch(recent_venues, vid)
         if vid in standalone:
             retry_memory.pop(vid, None)
+            geo_memory.pop(vid, None)
             report["standaloneSourcesExamined"] += 1
             try:
                 report["proposals"].append(verify_standalone(
@@ -1277,6 +1298,8 @@ def scan(catalogue, today, *, slot=0, limit=4, per_venue=2, verify_one=verify,
                 reasons[code] += 1
                 if code == "standalone_named_address_unconfirmed":
                     retry_memory[vid] = revision
+                elif code == "standalone_independent_geo_unconfirmed":
+                    geo_memory[vid] = geo_revision
                 row = {"venueId": vid, "reason": "no_verified_address",
                        "reasonCounts": {code: 1}}
                 if isinstance(exc, StandaloneAddressHeld) and exc.stage in StandaloneAddressHeld.STAGES:
@@ -1323,6 +1346,9 @@ def scan(catalogue, today, *, slot=0, limit=4, per_venue=2, verify_one=verify,
     report["standaloneAddressRetryMemory"] = dict(sorted(retry_memory.items()))
     report["changedAddressRetryPendingAfter"] = sum(
         previous != revision for previous in retry_memory.values())
+    report["standaloneGeoRetryMemory"] = dict(sorted(geo_memory.items()))
+    report["changedGeoRetryPendingAfter"] = sum(
+        previous != geo_revision for previous in geo_memory.values())
     report["recentVenueIds"] = recent_venues
     report["recentEventIdsByVenue"] = dict(sorted(recent_events.items()))
     return report
