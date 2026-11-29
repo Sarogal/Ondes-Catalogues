@@ -70,6 +70,24 @@ jobs:
               (out/"unsigned-candidate.json").write_bytes(candidate)
           print("RADIO_PRODUCTION_STRICT_CANDIDATE_REHEARSAL",report)
           PY
+      - name: Recover source provenance for existing artwork (no rights grant)
+        run: |
+          PYTHONPATH=radio-catalog-lab/tools python - <<'PY'
+          import os,datetime
+          from pathlib import Path
+          from radio_daily_baseline_verify import strict_json
+          from radio_daily_v9_generator import encode
+          from radio_production_artwork_source_review import review
+          root=Path(os.environ["RUNNER_TEMP"])
+          source=Path("radio-audit-source")
+          pointer=strict_json((source/"pointer.json").read_bytes())
+          old=(source/pointer["content_path"]).read_bytes()
+          raw=(root/"radio-seed"/"unsigned-catalogue.json").read_bytes()
+          result=review(old,raw,expected_sha="170386cc58f81e711e41f2526759a06693294e2226dfe115ce930a39ce5f1a5c",
+              day=datetime.datetime.now(datetime.timezone.utc).date().isoformat(),limit=8)
+          (root/"strict-candidate"/"artwork-source-review.json").write_bytes(encode(result))
+          print("RADIO_PRODUCTION_ARTWORK_SOURCE_REVIEW",result["attempted"],result["eligible"],result["counts"])
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: radio-production-strict-candidate
