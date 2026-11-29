@@ -66,9 +66,114 @@ def inspect_schema(raw):
             "publication_ready": False, "public_writes": 0}
 
 
+def library_index(raw):
+    """Index exact named library/address identities, retaining ambiguity.
+
+    Reuse the bounded schema validation before the second parsing pass.
+    No approximation, inferred RCR, or publication permission.
+    """
+    from ptitesondes_family_national_source_preflight import norm_text
+    from ptitesondes_cultural_directory_geo_probe import point
+    inspect_schema(raw)
+    index = {}
+    for _, elem in iterparse(BytesIO(raw), events=("end",)):
+        if elem.tag != "INSTITUTION":
+            continue
+        fields = elem.findall("XML_FIELD")
+        if len(fields) != 1:
+            elem.clear()
+            continue
+        field = fields[0]
+        dids = field.findall("DID_SEL")
+        if len(dids) != 1:
+            elem.clear()
+            continue
+        did = dids[0]
+        names = {norm_text(n.text) for key in ("NOMETABLISSEMENT", "NOMCOURT1", "NOMCOURT2", "NOMETABAFF")
+                 for n in did.findall(key) if isinstance(n.text, str) and len(n.text) <= 180} - {""}
+        ids = did.findall("CODERCR")
+        rcr = ids[0].text.strip() if len(ids) == 1 and isinstance(ids[0].text, str) else ""
+        for address in field.findall("ADRESSES_SEL/ADRESSE_SET"):
+            def single(key):
+                entries = address.findall(key)
+                return entries[0].text.strip() if len(entries) == 1 and isinstance(entries[0].text, str) else ""
+            town, postcode = norm_text(single("ADRES_COMMUNE")), single("ADRES_CODEPOSTAL")
+            if not town or not re.fullmatch(r"\d{5}", postcode):
+                continue
+            country = norm_text(single("ADRES_PAYS"))
+            loc = point(single("ADRES_LATITUDE"), single("ADRES_LONGITUDE"))
+            street = norm_text(single("ADRES_NOMRUE"))
+            valid = bool(re.fullmatch(r"\d{9}", rcr) and country in ("fr", "france") and loc and street)
+            hit = (rcr, street, loc) if valid else None
+            for name in names:
+                key = town, postcode, name
+                bucket = index.setdefault(key, [])
+                if len(bucket) < 2:
+                    bucket.append(hit)
+        elem.clear()
+    return index
+
+
+def compare_cultural(leads, index):
+    """Exact name, commune, postcode, single RCR and point; counts only."""
+    from ptitesondes_family_national_source_preflight import norm_text
+    from ptitesondes_cultural_directory_geo_probe import classify, point, distance
+    from ptitesondes_cultural_directory_identity import address_format, directory_identity
+    counts, numberless = Counter(), Counter()
+    for lead in leads:
+        names = {norm_text(lead.get(k)) for k in ("nom_du_lieu", "nom_usuel_du_lieu")} - {""}
+        town, postcode = norm_text(lead.get("commune")), lead.get("code_postal")
+        hits = set()
+        ambiguous = False
+        for name in names:
+            bucket = index.get((town, postcode, name), [])
+            if len(bucket) > 1:
+                ambiguous = True
+            hits.update(bucket)
+        if ambiguous or len(hits) > 1:
+            reason = "ambiguous_library"
+        elif not hits:
+            reason = "no_exact_library"
+        elif None in hits:
+            reason = "invalid_library_record"
+        elif classify(lead) != "distinct_directory_point_unverified":
+            reason = "culture_point_unverified"
+        else:
+            _, street, loc = next(iter(hits))
+            culture = point(lead.get("latitude"), lead.get("longitude"))
+            if distance(culture, loc) > 65:
+                reason = "point_conflict"
+            elif street != norm_text(lead.get("numero_et_libelle_voie")):
+                reason = "point_concordant_address_unconfirmed"
+            elif not address_format(lead.get("adresse_complete"), street, postcode, lead["commune"]):
+                reason = "point_concordant_directory_address_unconfirmed"
+            else:
+                reason = "point_and_street_concordant_hint"
+        counts[reason] += 1
+        diagnostics = Counter()
+        directory_identity(lead.get("commune"), lead.get("nom_du_lieu") or lead.get("nom_usuel_du_lieu"), lead, diagnostics)
+        if diagnostics.get("numbered_street_missing"):
+            numberless[reason] += 1
+    return {"leads": len(leads), "counts": dict(counts), "numberless_counts": dict(numberless),
+            "publication_ready": False, "public_writes": 0}
+
+
+def live_comparison(raw):
+    from ptitesondes_cultural_acceslibre_probe import candidates, collect_research_sample
+    index = library_index(raw)
+    samples = []
+    for start in (1, 37):
+        leads, sample = collect_research_sample(
+            collect=lambda **kwargs: candidates(start_page=start, **kwargs))
+        samples.append({"sample_start_page": start, **sample, **compare_cultural(leads, index)})
+    return {"samples": samples, "publication_ready": False, "public_writes": 0}
+
+
 if __name__ == "__main__":
     try:
-        print(json.dumps(inspect_schema(fetch_export()), sort_keys=True))
+        raw = fetch_export()
+        print(json.dumps(inspect_schema(raw), sort_keys=True))
+        print(json.dumps(live_comparison(raw), sort_keys=True))
     except (OSError, ValueError, SyntaxError, OverflowError, UnicodeError):
         print("::error::CCFr official export or XML schema unavailable")
         raise SystemExit(1) from None
