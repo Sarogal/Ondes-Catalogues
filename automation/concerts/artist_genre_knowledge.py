@@ -20,6 +20,12 @@ from urllib.parse import urlsplit
 from triage import genre_evidence, words
 
 SCHEMA = "grossesondes.concert.artist-genre-evidence.v1"
+# Shared artist-only evidence kinds; none authorize an event or a publication.
+OFFICIAL_ARTIST_EVIDENCE_KINDS = frozenset({
+    "first-party-artist-structured-profile",
+    "first-party-artist-visible-linked-bio",
+    "first-party-artist-visible-direct-description",
+})
 REVIEW_SCHEMA = "grossesondes.concert.artist-genre-review.v1"
 _DISALLOWED = (
     "hardcore techno", "techno hardcore", "electronic hardcore",
@@ -102,11 +108,7 @@ def private_genre_review(registry, catalogue, as_of, artist_preflight=None):
             if (not dt.timedelta(0) <= as_of - verified_day <= dt.timedelta(days=60)
                     or fact.get("schema") != SCHEMA
                     or fact.get("scope") != "individual_artist_not_event"
-                    or fact.get("evidenceKind") not in {
-                        "first-party-artist-structured-profile",
-                        "first-party-artist-visible-linked-bio",
-                        "first-party-artist-visible-direct-description",
-                    }
+                    or fact.get("evidenceKind") not in OFFICIAL_ARTIST_EVIDENCE_KINDS
                     or fact.get("publicationAllowed") is not False
                     or fact.get("eventDateLocationAndLineupProved") is not False
                     or not isinstance(fact.get("sourceUrl"), str)

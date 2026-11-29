@@ -87,6 +87,57 @@ class FairGenreReviewSlots(unittest.TestCase):
         self.assertEqual(pipeline._individual_genre_leads(
             queue, ambiguous, TODAY, evidence), set())
 
+    def test_direct_official_description_reopens_review_once_without_approval(self):
+        queue = [row("unknown", i) for i in range(40)]
+        for item in queue[-5:]:
+            item[3]["leadArtist"] = "Example Act"
+        catalogue = {**CATALOGUE, "artists": [
+            {"id": "example-act", "name": "Example Act", "aliases": []}]}
+        fact = {
+            "schema": pipeline.artist_knowledge.SCHEMA,
+            "artistId": "example-act", "artistName": "Example Act",
+            "verifiedAt": TODAY.isoformat(), "scope": "individual_artist_not_event",
+            "evidenceKind": "first-party-artist-visible-direct-description",
+            "sourceUrl": "https://artist-fixture.example.com/",
+            "genres": ["Death Metal"], "publicationAllowed": False,
+            "approvalsProposed": 0, "eventDateLocationAndLineupProved": False,
+        }
+        evidence = {"schema": "grossesondes.concert.artist-genre-source-preflight.v1",
+                    "publicationAllowed": False, "approvalsProposed": 0,
+                    "verifiedArtists": [fact]}
+        keys = [pipeline._review_key(r) for r in queue]
+        prior = {"schema": pipeline.SCHEMA, "publicationAllowed": False,
+                 "privateApprovalApplied": False, "recentReviewKeys": keys,
+                 "researchHintMemory": {key: 1 for key in keys[-5:]}}
+        for invalid in (
+                {**fact, "evidenceKind": "unverified-origin-artist-visible-direct-description"},
+                {**fact, "artistId": "other"},
+                {**fact, "verifiedAt": "2025-01-01"},
+                {**fact, "eventDateLocationAndLineupProved": True},
+                {**fact, "publicationAllowed": True}):
+            self.assertEqual(pipeline._individual_genre_leads(
+                queue, catalogue, TODAY, {**evidence, "verifiedArtists": [invalid]}),
+                set())
+        with mock.patch.object(pipeline, "eligible", return_value=queue), \
+             mock.patch.object(pipeline, "propose",
+                               side_effect=ValueError("Independent proof missing")):
+            out, first = pipeline.build({}, catalogue, BEFORE, TODAY,
+                                        limit=12, prior=prior, artist_evidence=evidence)
+            self.assertEqual(first["individualGenreResearchLeadsEligible"], 5)
+            self.assertEqual(first["newResearchHintRevisitDue"], 5)
+            self.assertEqual(first["newResearchHintRevisitExamined"], 3)
+            self.assertEqual(first["examined"], 12)
+            self.assertEqual(out, BEFORE)
+            self.assertFalse(first["publicationAllowed"])
+            out, second = pipeline.build({}, catalogue, BEFORE, TODAY,
+                                         limit=12, prior=first, artist_evidence=evidence)
+            self.assertEqual(second["newResearchHintRevisitDue"], 2)
+            self.assertEqual(second["newResearchHintRevisitExamined"], 2)
+            out, third = pipeline.build({}, catalogue, BEFORE, TODAY,
+                                        limit=12, prior=second, artist_evidence=evidence)
+            self.assertEqual(third["newResearchHintRevisitDue"], 0)
+            self.assertEqual(out, BEFORE)
+
     def test_new_hint_reopens_already_reviewed_candidates_once(self):
         queue = [row("unknown", i) for i in range(40)]
         for item in queue[-5:]:
