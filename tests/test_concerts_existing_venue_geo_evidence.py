@@ -670,6 +670,77 @@ class StandaloneVenueSourceTests(unittest.TestCase):
                     evidence.verify_venue_source(source, VENUE,
                         fetch=lambda url, cache: link if url == source else bad)
 
+    def test_document_title_excludes_graphics_and_inert_subtrees(self):
+        for html, expected in (
+                ("<head><title>New &amp; Room</title></head><body>"
+                 "<svg><title>Logo</title><svg><title>Nested</title></svg>"
+                 "<foreignObject><title>Other Room</title></foreignObject></svg>"
+                 "<math><title>Equation</title></math></body>", ["New & Room"]),
+                ("<head><template><title>Other Room</title></template>"
+                 "<noscript><title>Other Room</title></noscript>"
+                 "<title>New Room</title></head><body><svg/></body>", ["New Room"]),
+                ("<title>New Room</title><h1>Page</h1><svg><title>Icon</title></svg>",
+                 ["New Room"]),
+                ("<head><title>Other Room</title></head><body>"
+                 "<svg><title>New Room</title></svg><title>New Room</title></body>",
+                 ["Other Room"]),
+                ("<head></head><body><svg><title>New Room</title></svg></body>", []),
+                ("<body><title>New Room</title></body>", []),
+                ("<div><title>New Room</title></div>", []),
+                ("<head><title>New Room</title><title>Other Room</title></head>",
+                 ["New Room", "Other Room"]),
+                ("<head><title>New Room", []),
+                ("<head><title>New <b>Room</b></title></head>", [])):
+            with self.subTest(html=html):
+                parser = evidence._PracticalTitle()
+                parser.feed(html)
+                parser.close()
+                self.assertEqual(parser.titles, expected)
+
+    def test_svg_titles_do_not_block_exact_venue_arrival_or_replace_identity(self):
+        source = "https://unknown-room.fr/"
+        link = '<nav><a href="/infos/">Infos pratiques</a></nav>'
+        page = ("<head><title>Infos pratiques – New Room</title></head>"
+                "<body><svg><title>Menu</title></svg>"
+                "<h1>Infos pratiques</h1><h2>Venir à New Room</h2>"
+                "<p><strong>Adresse</strong><br/>19 rue des Jardins, 68000 Colmar</p>"
+                "<h2>Restaurant</h2><p>21 rue des Jardins, 68000 Colmar</p>"
+                "<svg><title>New Room</title></svg></body>")
+        with patch.object(evidence, "registered_venue_source", return_value=source), \
+             patch.object(evidence.geo, "verify",
+                          return_value=(OSM, 48.08, 7.36, "named-site-point")) as geo:
+            proof = evidence.verify_venue_source(source, VENUE,
+                fetch=lambda url, cache: link if url == source else page)
+            self.assertEqual(proof["venuePatch"]["address"], "19 rue des Jardins")
+            self.assertEqual(proof["venuePatch"]["postalCode"], "68000")
+            self.assertEqual(geo.call_args.args[0]["address"], "19 rue des Jardins")
+            self.assertFalse(proof["publicationAllowed"])
+            self.assertFalse(proof["publisherAuthorityGranted"])
+            geo.reset_mock()
+            for bad in (
+                    page.replace("Infos pratiques – New Room</title>", "Other Room</title>"),
+                    page.replace("<title>Infos pratiques – New Room</title>", ""),
+                    page.replace("</head>", "<title>Other Room</title></head>"),
+                    page.replace("<h2>Restaurant</h2>", "<h2>Accès</h2>"),
+                    page.replace("68000 Colmar", "75018 Paris", 1)):
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    evidence.verify_venue_source(source, VENUE,
+                        fetch=lambda url, cache: link if url == source else bad)
+            geo.assert_not_called()
+
+    def test_svg_titles_do_not_block_unique_named_document_footer(self):
+        page = ("<head><title>Programmation – New Room</title></head>"
+                "<body><svg><title>Logo</title></svg>"
+                "<footer><p>19 rue des Jardins, 68000 Colmar</p></footer></body>")
+        site = evidence._registered_document_footer_address(page, VENUE)
+        self.assertEqual(site["address"], "19 rue des Jardins")
+        for bad in (
+                page.replace("Programmation – New Room", "Other Room").replace("Logo", "New Room"),
+                page.replace("</head>", "<title>Other Room</title></head>"),
+                page.replace("</footer>", "<p>21 rue des Jardins, 68000 Colmar</p></footer>")):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                evidence._registered_document_footer_address(bad, VENUE)
+
     def test_changed_address_extractor_retries_one_held_room_without_starvation(self):
         day = dt.date(2026, 11, 25)
         venues = [dict(VENUE, id=f"room-{i}") for i in range(6)]
