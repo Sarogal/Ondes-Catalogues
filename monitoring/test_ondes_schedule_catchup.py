@@ -1,10 +1,11 @@
 """Offline adversarial tests for the two-motor schedule rescue (no GitHub writes)."""
 import datetime as dt
 import os
+import json
 import sys
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ondes_schedule_catchup as recovery
@@ -23,6 +24,31 @@ def run(hours, conclusion="success", status="completed",
 
 
 class RecoveryTests(unittest.TestCase):
+    def test_real_jobs_response_schema_and_fixed_endpoint(self):
+        job = {"name": "run-private", "conclusion": "success", "steps": [
+            {"name": recovery.OUTINGS_STEP, "conclusion": "success"},
+            {"name": recovery.OUTINGS_WRITE_STEP, "conclusion": "success"}]}
+        payload = {"total_count": 1, "jobs": [job]}
+        response = MagicMock()
+        response.__enter__.return_value = response
+        response.status = 200
+        response.read.return_value = json.dumps(payload).encode()
+        with patch.object(recovery, "urlopen", return_value=response) as opener:
+            result = recovery.read_outings_jobs("fixture", 46274763813)
+            self.assertEqual(result, payload)
+            self.assertEqual(recovery.outings_job_result(result), "outings_write_success")
+            req = opener.call_args.args[0]
+            self.assertEqual(req.full_url, recovery.API + "/actions/runs/46274763813/jobs?per_page=30")
+            self.assertEqual(req.get_method(), "GET")
+            response.read.assert_called_once_with(1_000_001)
+            for invalid in ({"workflow_runs": []}, dict(payload, total_count=2),
+                            {"total_count": 0, "jobs": []}):
+                response.read.return_value = json.dumps(invalid).encode()
+                with self.assertRaises(ValueError):
+                    recovery.read_outings_jobs("fixture", 46274763813)
+            with self.assertRaises(ValueError):
+                recovery.read_outings_jobs("fixture", "../other")
+
     def test_only_two_existing_first_party_targets(self):
         self.assertEqual(set(recovery.TARGETS), {"festivals", "sorties"})
         f = recovery.TARGETS["festivals"]

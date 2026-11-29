@@ -10,6 +10,8 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import os
+import json
+from urllib.request import Request, urlopen
 from types import MappingProxyType
 
 from concerts_schedule_catchup import iso, request
@@ -248,6 +250,24 @@ def plan(run_history, now, *, read_outings_jobs=None, outings_paused=False):
     return decision
 
 
+def read_outings_jobs(token, run_id):
+    """Read the fixed jobs endpoint, not the workflow_runs response schema."""
+    if type(run_id) is not int or run_id <= 0:
+        raise ValueError("Invalid outings run ID")
+    req = Request(API + "/actions/runs/" + str(run_id) + "/jobs?per_page=30",
+                  headers={"Authorization": "Bearer " + token,
+                           "Accept": "application/vnd.github+json",
+                           "X-GitHub-Api-Version": "2022-11-28"})
+    with urlopen(req, timeout=20) as response:
+        raw = response.read(1_000_001)
+        if response.status != 200 or len(raw) > 1_000_000:
+            raise ValueError("Invalid GitHub jobs response")
+    doc = json.loads(raw)
+    # Preserve the existing completeness, ambiguity and step checks.
+    outings_job_result(doc)
+    return doc
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--execute", action="store_true")
@@ -265,7 +285,7 @@ def main():
         rows = request(token, url)["workflow_runs"]
         history[name] = rows
     decisions = plan(history, dt.datetime.now(dt.timezone.utc),
-                     read_outings_jobs=lambda rid: request(token, API + "/actions/runs/" + str(rid) + "/jobs?per_page=30"),
+                     read_outings_jobs=lambda rid: read_outings_jobs(token, rid),
                      outings_paused=os.getenv("PTITESONDES_PUBLIC_INTAKE") == "paused")
     for key, spec in TARGETS.items():
         result = decisions[key]
