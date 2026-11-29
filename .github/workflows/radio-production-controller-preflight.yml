@@ -85,3 +85,5 @@ jobs:
           echo "67ed4823cf4254db5ce887018c586a149b7e0278a20a1baf81ee8f55659546aa  $RUNNER_TEMP/successor-state.zip" | sha256sum -c -
       - name: Qualify successor controller with actual V10 and V11 bytes
         run: PYTHONPATH=radio-catalog-lab/tools python radio-catalog-lab/tools/radio_production_successor_controller_qualification.py
+      - name: Qualify durable journal restart and compare-and-swap on real catalogues
+        run: PYTHONPATH=radio-catalog-lab/tools python radio-catalog-lab/tools/radio_production_journal_qualification.py
