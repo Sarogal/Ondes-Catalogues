@@ -927,7 +927,9 @@ class AddressReplayHeld(ValueError):
                        "text_canonical_unconfirmed", "text_catalogue_address_unusable",
                        "text_address_shape_unusable", "text_parallel_address_conflict",
                        "text_parallel_country_conflict", "text_parallel_description_conflict",
-                       "text_postcode_not_unique_exact", "text_country_or_official_binding_missing",
+                       "text_postcode_not_unique_exact", "text_postcode_absent",
+                       "text_postcode_multiple", "text_postcode_conflict",
+                       "text_country_or_official_binding_missing",
                        "text_access_prefix_without_official_binding",
                        "text_normalized_postal_core_mismatch"})
 
@@ -1236,7 +1238,11 @@ def _exact_text_postal_address(raw, event, venue, *, diagnostics=None,
     if place.get("description") not in (None, "") and not _exact_location_description(
             dict(place, address={}), venue):
         return reject("text_parallel_description_conflict")
-    addr = re.sub(r"\b(\d{2})\s+(\d{3})\b(?=\s)", r"\1\2", addr)
+    # Structured text may retain HTML character references (e.g. nbsp).
+    # Decode once, never strip arbitrary HTML or infer absent address parts.
+    from html import unescape
+    addr = unescape(addr)
+    addr = re.sub(r"\b([0-9]{2})\s+([0-9]{3})\b(?=\s|[,;–—-]|$)", r"\1\2", addr)
     expected = normal(" ".join(venue[k] for k in ("address", "postalCode", "city")))
     actual = normal(addr)
     # An identity-bound official room can describe access via a named
@@ -1251,7 +1257,12 @@ def _exact_text_postal_address(raw, event, venue, *, diagnostics=None,
             addr.strip(), flags=re.I)
         if access and not geo.NONVENUE.search(normal(access[1])):
             actual = normal(access[2])
-    if re.findall(r"\b\d{5}\b", addr) != [venue["postalCode"]]:
+    postal_codes = re.findall(r"\b[0-9]{5}\b", addr)
+    if postal_codes != [venue["postalCode"]]:
+        if diagnostics is not None:
+            diagnostics.add("text_postcode_absent" if not postal_codes else
+                            "text_postcode_multiple" if len(postal_codes) > 1 else
+                            "text_postcode_conflict")
         return reject("text_postcode_not_unique_exact")
     if actual in {expected + " france", expected + " fr"}:
         return True
