@@ -46,6 +46,8 @@ def main():
         if meta is not None and (meta["source_run_id"]!=SEED_RUN or prior_raw!=raw or prior!=files):
             raise ValueError("existing checkpoint is not the exact seed")
         if write:
+            # Exact existing seed is idempotent. Never create a replacement
+            # commit after a successful push followed by failed verification.
             result=remote.save(files,raw,baseline_sha=m["baseline_sha256"],run_id=SEED_RUN,code_sha=SEED_CODE)
             print("RADIO_PRIVATE_SEED_SAVED",result["commit"],digest(raw),len(files))
         else:

@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 from radio_daily_baseline_verify import strict_json
 from radio_daily_git_lab_transport import LocalGitLabTransport,OID,ZERO
@@ -103,15 +104,21 @@ class PrivateCheckpoint:
 
     def _identity(self,write=False):
         token=self.write_token if write else self.read_token
-        try:
-            r=subprocess.run([self.gh,"api","--hostname","github.com","repos/"+REPO],
-                  env=dict(self.env,GH_TOKEN=token),cwd=self.root,stdin=subprocess.DEVNULL,
-                  capture_output=True,check=True,timeout=30)
-        except (OSError,subprocess.SubprocessError):
-            raise ValueError("private repository identity unavailable") from None
-        if not 0<len(r.stdout)<=65536:
-            raise ValueError("private repository metadata budget")
-        check_identity(strict_json(r.stdout),self.repo_id,write=write)
+        for attempt in range(3):
+            try:
+                r=subprocess.run([self.gh,"api","--hostname","github.com","repos/"+REPO],
+                      env=dict(self.env,GH_TOKEN=token),cwd=self.root,stdin=subprocess.DEVNULL,
+                      capture_output=True,check=True,timeout=30)
+            except (OSError,subprocess.SubprocessError):
+                if attempt==2:
+                    raise ValueError("private repository identity unavailable after bounded retry") from None
+                time.sleep(2**attempt)
+                continue
+            # Never retry or bypass a successful response with the wrong identity.
+            if not 0<len(r.stdout)<=65536:
+                raise ValueError("private repository metadata budget")
+            check_identity(strict_json(r.stdout),self.repo_id,write=write)
+            return
 
     def _env(self,header):
         settings=[("http.sslVerify","true"),("http.followRedirects","false"),("http.proxy",""),
