@@ -27,7 +27,10 @@ if _AUTOMATION_DIR not in sys.path:
 from dns_pinned_https import safe_public_url, fetch_public_html, OfficialHTMLSizeError
 from grossesondes_archived_html_intake import organizer_homepage
 from grossesondes_official_browser_probe import rendered_html, BrowserEvidenceError
-from grossesondes_existing_official_updates import linked_pages, page, signed_rotation
+from grossesondes_existing_official_updates import (
+    linked_pages, page, signed_rotation, signed_historical_programme_audit,
+    historical_programme_links,
+)
 
 SCHEMA = "grossesondes.browser-official-evidence.v1"
 MAX_ENTRIES = 8
@@ -258,9 +261,11 @@ def programme_link_inventory(html, parsed, selected):
     }
 
 
-def collect(urls, renderer=rendered_html, *, diagnostics=None):
-    """Visit signed roots, then at most two safely discovered official links."""
+def collect(urls, renderer=rendered_html, *, diagnostics=None,
+            published=None, today=None, audit_tick=None, audit_fetch=fetch_public_html):
+    """Visit signed roots and at most two bounded link reads per root."""
     result, seen = [], set()
+    audit_budget = 1
     if diagnostics is None:
         diagnostics = []
     for url in urls:
@@ -287,7 +292,36 @@ def collect(urls, renderer=rendered_html, *, diagnostics=None):
             # select hidden links or to grant publication authority.
             if not links:
                 diagnostics[-1].update(programme_link_inventory(html, parsed, links))
-            for index, link in enumerate(links, 1):
+            # A completely linkless signed root may use its two otherwise
+            # unused link reads for one signed audit page and one programme.
+            # This is navigation only; never recurse or render a guessed URL.
+            if not parsed.links and audit_budget and isinstance(published, dict):
+                audit = signed_historical_programme_audit(
+                    url, published.get("festivals", []), today, audit_tick)
+                if audit and audit not in seen:
+                    audit_budget -= 1
+                    detail = {"url": url, "link_slot": 1, "role": "historical_navigation"}
+                    try:
+                        audit_html = audit_fetch(audit)
+                        links = historical_programme_links(audit, audit_html)[:1]
+                        if links:
+                            result.append({"officialSite": audit, "sha256": sha256(
+                                audit_html.encode("utf-8")).hexdigest(), "html": audit_html})
+                            seen.add(audit)
+                        diagnostics.append(dict(detail, status=(
+                            "audit_programme_found" if links else "audit_no_programme")))
+                    except Exception as exc:
+                        links = []
+                        reason = ("http_429" if getattr(exc, "status_code", None) == 429
+                                  else "audit_unavailable")
+                        diagnostics.append(dict(detail, status=reason))
+                    # The audit read spent one of the two link slots.
+                    first_link_slot = 2
+                else:
+                    first_link_slot = 1
+            else:
+                first_link_slot = 1
+            for index, link in enumerate(links, first_link_slot):
                 # Never disclose an untrusted discovered URL in diagnostics.
                 detail = {"url": url, "link_slot": index,
                           "role": "programme" if re.search(
@@ -350,7 +384,8 @@ def main():
     print("SIGNED_BROWSER_RAW_PROBES:", raw_probed)
     print("SIGNED_BROWSER_RAW_UNAVAILABLE:", raw_unavailable)
     diagnostics = []
-    report = collect(targets, diagnostics=diagnostics)
+    report = collect(targets, diagnostics=diagnostics, published=published,
+                     today=now.date().isoformat(), audit_tick=slot)
     print("SIGNED_BROWSER_ROTATION:", rotation)
     print("SIGNED_BROWSER_DIAGNOSTICS:", json.dumps(diagnostics, ensure_ascii=True))
     report["date"] = now.date().isoformat()

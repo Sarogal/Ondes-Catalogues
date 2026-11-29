@@ -1324,7 +1324,9 @@ def load_isolated_browser_evidence(path, published, archive, today):
         if isinstance(row, dict) and isinstance(row.get("officialSite"), str)
     }
     from grossesondes_archived_html_intake import organizer_homepage
-    from grossesondes_existing_official_updates import linked_pages, page
+    from grossesondes_existing_official_updates import (
+        linked_pages, page, signed_historical_programme_audit, historical_programme_links,
+    )
     from dns_pinned_https import safe_public_url
     result = {}
     for item in data["entries"]:
@@ -1342,14 +1344,39 @@ def load_isolated_browser_evidence(path, published, archive, today):
     # in the SAME artifact's signed home DOM and pass the signed code's
     # strict same-host link filter. No private patch may supply a URL.
     admissible_links = set()
+    historical_navigation = set()
+    historical_links = set()
+    # Only the eligible evening half-day of this signed date can have
+    # produced a historical navigation pair. The actual Publisher still
+    # re-fetches the audit page and verifies the programme link in real time.
+    audit_tick = date.fromisoformat(today).toordinal() * 2 + 1
     for home in allowed.intersection(result):
         try:
-            admissible_links.update(linked_pages(home, page(result[home], rendered=True), prefer_programme=True)[:2])
+            parsed = page(result[home], rendered=True)
+            admissible_links.update(linked_pages(home, parsed, prefer_programme=True)[:2])
+            if parsed.links:
+                continue
+            audit = signed_historical_programme_audit(
+                home, published.get("festivals", []), today, audit_tick)
+            if audit and audit in result:
+                links = historical_programme_links(audit, result[audit])[:1]
+                if links:
+                    # The programme render may have failed; retain ordinary
+                    # root proofs while excluding this navigation-only entry.
+                    historical_navigation.add(audit)
+                    historical_links.update(links)
         except (ValueError, TypeError, UnicodeError):
             continue
-    if any(url not in allowed and url not in admissible_links for url in result):
+    if len(historical_navigation) > 1:
+        raise ValueError("Historical browser navigation budget exceeded")
+    if any(url not in allowed and url not in admissible_links
+           and url not in historical_navigation and url not in historical_links
+           for url in result):
         raise ValueError("Unsigned browser link not anchored to official DOM")
-    return result
+    # The extra audit page is navigation-only, not independently admissible
+    # field evidence or a new browser root.
+    return {url: html for url, html in result.items()
+            if url not in historical_navigation or url in allowed or url in admissible_links}
 
 
 def browser_needed_for_pending_patch(patch, published_slugs):

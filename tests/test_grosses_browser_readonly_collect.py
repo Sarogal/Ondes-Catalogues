@@ -417,6 +417,67 @@ class IsolatedBrowserArtifactTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.read()
 
+    def test_linkless_root_historical_navigation_is_bounded_and_revalidated(self):
+        from dns_pinned_https import OfficialHTTPStatusError
+        from grossesondes_official_browser_probe import BrowserEvidenceError
+        self.payload["date"] = "2026-11-29"
+        today = self.payload["date"]
+        tick = date.fromisoformat(today).toordinal() * 2 + 1
+        self.assertEqual(tick % 4, 3)
+        audit = "https://www.mozhell.fr/fr/infos"
+        route = "https://www.mozhell.fr/fr/lineup"
+        self.pub["festivals"][0].update(
+            endDate="2027-07-25", bands=None, auditSources=[HOME, audit])
+        root = "<main>Loading</main>"
+        navigation = ('<main><a href="/fr/lineup">Programme</a>'
+                      '<a href="https://elsewhere.example/lineup">Other</a></main>')
+        calls = []
+        def render(url):
+            calls.append(("render", url))
+            return root if url == HOME else HTML
+        def fetch(url):
+            calls.append(("raw", url))
+            self.assertEqual(url, audit)
+            return navigation
+        kwargs = dict(published=self.pub, today=today, audit_tick=tick, audit_fetch=fetch)
+        proof = collect([HOME], renderer=render, **kwargs)
+        self.assertEqual(calls, [("render", HOME), ("raw", audit), ("render", route)])
+        self.payload["entries"] = proof["entries"]
+        def read():
+            self.path.write_text(json.dumps(self.payload), encoding="utf-8")
+            return load_isolated_browser_evidence(self.path, self.pub, self.history, today)
+        self.assertEqual(read(), {HOME: root, route: HTML})
+        # No arbitrary second hop, no hidden or unsigned navigation.
+        nav = self.payload["entries"][1]
+        saved = dict(nav)
+        nav["html"] = '<main><div hidden><a href="/fr/lineup">Programme</a></div></main>'
+        nav["sha256"] = sha256(nav["html"].encode()).hexdigest()
+        with self.assertRaises(ValueError):
+            read()
+        nav.update(saved)
+        self.pub["festivals"][0]["auditSources"] = [HOME]
+        with self.assertRaises(ValueError):
+            read()
+        self.pub["festivals"][0]["auditSources"] = [HOME, audit]
+        self.payload["entries"] = proof["entries"][:2]
+        self.assertEqual(read(), {HOME: root})
+        # A rate limit on the navigation read never triggers a render.
+        calls.clear()
+        def limited(url):
+            calls.append(("raw", url))
+            raise OfficialHTTPStatusError(429)
+        kwargs["audit_fetch"] = limited
+        diagnostics = []
+        stopped = collect([HOME], renderer=render, diagnostics=diagnostics, **kwargs)
+        self.assertEqual(calls, [("render", HOME), ("raw", audit)])
+        self.assertEqual(len(stopped["entries"]), 1)
+        self.assertEqual(diagnostics[-1]["status"], "http_429")
+        # Ordinary half-day passes retain the original network budget.
+        calls.clear()
+        kwargs["audit_tick"] = tick-1
+        self.assertEqual(len(collect([HOME], renderer=render, **kwargs)["entries"]), 1)
+        self.assertEqual(calls, [("render", HOME)])
+
     def test_missing_browser_artifact_fails_closed(self):
         self.assertEqual(load_isolated_browser_evidence(
             self.path, self.pub, self.history, DAY), {})
