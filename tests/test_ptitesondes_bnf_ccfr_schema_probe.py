@@ -130,3 +130,26 @@ class CCFrSchemaProbeTests(unittest.TestCase):
         restricted = library_metadata(document(record.replace(b"Acces libre et gratuit", b"Acces reserve")))["012345678"]
         self.assertFalse(restricted["youth_hint"])
         self.assertTrue(restricted["restricted_hint"])
+
+    def test_review_offset_selects_disjoint_bounded_lots(self):
+        from ptitesondes_bnf_ccfr_schema_probe import compare_acceslibre
+        index, rows = {}, []
+        for i in range(9):
+            name = "bibliotheque " + str(i)
+            index[("les bois", "01230", name)] = [(str(i).zfill(9), "rue des jeux", (45., 3.))]
+            rows.append({"id": str(i), "name": name, "commune": "Les Bois",
+                         "code_insee": "01234", "postal_code": "01230", "numero": "",
+                         "voie": "Rue des jeux", "latitude": "45", "longitude": "3", "site_internet": ""})
+        calls = []
+        def inspect(hit, *_):
+            calls.append(hit["erp_id"])
+            return {"checked": 1}
+        first = compare_acceslibre(index, rows, inspect=inspect)
+        second = compare_acceslibre(index, rows, inspect=inspect, review_offset=4)
+        self.assertEqual(calls, list(map(str, range(8))))
+        self.assertEqual(first["review_eligible"], 9)
+        self.assertEqual(second["official_inspected"], 4)
+        self.assertEqual(second["review_offset"], 4)
+        self.assertEqual(compare_acceslibre(index, rows, inspect=inspect, review_offset=8)["official_inspected"], 1)
+        with self.assertRaises(ValueError):
+            compare_acceslibre(index, rows, review_offset=-1)
