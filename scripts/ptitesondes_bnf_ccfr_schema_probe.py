@@ -513,6 +513,37 @@ def youth_directory_review(index, metadata, *, inspect=None, offset=0, numberles
             "publication_ready": False, "public_writes": 0}
 
 
+def research_postcode_conflict(lead, loc, doc, *, ban_fetch=None):
+    """Measure alternative official postcodes without rewriting the BnF record."""
+    from ptitesondes_open_world_permanent_place_draft import administrative_identity
+    if not isinstance(doc, list) or len(doc) != 1 or not isinstance(doc[0], dict):
+        return {"postcode_research_admin_invalid": 1}
+    codes = doc[0].get("codesPostaux")
+    if (not isinstance(codes, list) or not 1 <= len(codes) <= 8
+            or any(not isinstance(p, str) or not re.fullmatch(r"[0-9]{5}", p) for p in codes)
+            or lead["code_postal"] in codes):
+        return {"postcode_research_admin_invalid": 1}
+    if not all(administrative_identity(doc, lead["commune"], p) for p in codes):
+        return {"postcode_research_commune_unconfirmed": 1}
+    street = lead["numero_et_libelle_voie"]
+    match = re.fullmatch(r"([0-9]{1,4}(?: (?:bis|ter|quater|[a-z]))?) (.{3,120})", street)
+    if not match:
+        return {"postcode_research_numberless": 1}
+    counts = Counter()
+    matches = 0
+    for postcode in sorted(set(codes)):
+        hit = {"city": lead["commune"], "postcode": postcode, "code_insee": doc[0]["code"],
+               "number": match[1], "street": match[2], "lat_hint": loc[0], "lng_hint": loc[1]}
+        reason = corroborate_numbered_address(hit, loc, street, ban_fetch=ban_fetch)
+        counts["postcode_research_" + reason] += 1
+        matches += reason == "ban_third_point_concordant"
+    if matches == 1 and not counts.get("postcode_research_ban_unavailable"):
+        counts["postcode_research_unique_address_hint"] += 1
+    elif matches > 1:
+        counts["postcode_research_ambiguous"] += 1
+    return counts
+
+
 def inspect_youth_directory(lead, loc, *, admin_fetch=None, ban_fetch=None, official_inspect=None, municipal_inspect=None):
     from ptitesondes_open_world_permanent_place_draft import fetch_admin, administrative_identity
     from ptitesondes_cultural_acceslibre_probe import inspect_official
@@ -532,6 +563,8 @@ def inspect_youth_directory(lead, loc, *, admin_fetch=None, ban_fetch=None, offi
             reason = ("commune_name_mismatch" if norm_text(doc[0].get("nom")) != norm_text(lead["commune"])
                       else "administrative_fields_unconfirmed")
         counts["youth_admin_" + reason] += 1
+        if reason == "postcode_mismatch":
+            counts.update(research_postcode_conflict(lead, loc, doc, ban_fetch=ban_fetch))
         return counts
     code = doc[0]["code"]
     street = lead["numero_et_libelle_voie"]
