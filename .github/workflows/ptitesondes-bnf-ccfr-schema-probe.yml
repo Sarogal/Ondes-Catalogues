@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       review_offset:
-        description: Décalage du lot de quatre établissements
+        description: Décalage du lot borné d'établissements
         type: number
-        default: 8
+        default: 12
 permissions:
   contents: read
 jobs:
@@ -31,4 +31,4 @@ jobs:
       - name: Live official XML schema (aggregate only)
         env:
           REVIEW_OFFSET: ${{ github.event.inputs.review_offset }}
-        run: python scripts/ptitesondes_bnf_ccfr_schema_probe.py --review-offset "${REVIEW_OFFSET:-8}"
+        run: python scripts/ptitesondes_bnf_ccfr_schema_probe.py --review-offset "${REVIEW_OFFSET:-12}"
