@@ -1,0 +1,59 @@
+name: Concerts — diagnostic temporaire sur annonces publiques de relecture
+on:
+  push:
+    branches: ['diagnostics/concerts-public-replay-20261129']
+    paths: ['.github/workflows/concerts-live-replay-diagnostic-20261129.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'f038616f0c85ed43e4271b87b060828af3e0e440'
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Relecture sans écriture ni approbation
+        run: |
+          python - <<'PY'
+          import json
+          from scripts import concert_dynamic_existing_venue as dynamic
+          from automation.concerts import dynamic_first_party_venue_proposals as proposals
+
+          cases = [
+              ("2026-12-04", "la-maison-bleue-strasbourg", "https://www.lamaisonbleue-stbg.com/evenements/arabrot-4-decembre-2026-strasbourg-la-maison-bleue/"),
+              ("2027-02-14", "la-cigale-paris", "https://lacigale.fr/evenements/the-molotovs/"),
+              ("2027-03-10", "le-forum-vaureal", "https://leforum.cergypontoise.fr/agenda/stevenseagulls"),
+              ("2027-10-09", "la-cigale-paris", "https://lacigale.fr/evenements/no-one-is-innocent-8/"),
+          ]
+          venues = {v["id"]: v for v in json.load(open("docs/grossesondes/concerts.json"))["venues"]}
+          def emit(record):
+              print("DIAGNOSTIC " + json.dumps(record, ensure_ascii=True, default=str)[:5000])
+          cache = {}
+          for when, venue_id, url in cases:
+              venue = venues[venue_id]
+              emit({"case": url, "expected": {k: venue.get(k) for k in ("name", "city", "address", "postalCode", "geoPrecision")}})
+              try:
+                  html = dynamic.safe_fetch(url, cache)
+                  nodes = dynamic.individual_event_nodes(html, accept_generic=True)
+                  emit({"case": url, "length": len(html), "nodes": len(nodes)})
+                  for node in nodes[:12]:
+                      loc = node.get("location")
+                      performers = node.get("performer")
+                      performers = performers if isinstance(performers, list) else [performers]
+                      emit({"case": url, "node": {k: node.get(k) for k in ("@type", "name", "url", "startDate", "eventStatus", "genre")},
+                            "location": {k: loc.get(k) for k in ("@type", "name", "address")} if isinstance(loc, dict) else loc,
+                            "performers": [{k: person.get(k) for k in ("@type", "name", "genre")} if isinstance(person, dict) else type(person).__name__ for person in performers[:20]],
+                            "visibleBill": dynamic.visible_named_bill(html, node.get("name"))})
+                  try:
+                      result = proposals._individual_event(html, url, when, venue, accept_generic=True, fetch=dynamic.safe_fetch, cache=cache)
+                      emit({"case": url, "proposal": result})
+                  except Exception as exc:
+                      emit({"case": url, "proposalHeld": str(exc)[:400]})
+              except Exception as exc:
+                  emit({"case": url, "fetchHeld": type(exc).__name__, "reason": str(exc)[:400]})
+          PY
