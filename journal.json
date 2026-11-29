@@ -1,20 +1,35 @@
 {
-  "accepted": null,
-  "accepted_receipt": null,
+  "accepted": {
+    "commit": "f7159f4b4e766a8f0af73647fe3fe8f2263bff7f",
+    "pointer_sha256": "6982d125e2ef5e3b5e1e1a338251fb483ac889e586bdcbb6643b27c17afde878",
+    "sequence": 11,
+    "sha256": "d28105c34c3fb5ab8937025d24ba2ab511a5f8f9ad001e9c795e0134bb5db7fa"
+  },
+  "accepted_receipt": {
+    "activation_receipt_verified": true,
+    "artwork_verified": 187,
+    "catalogue_path": "https://raw.githubusercontent.com/Sarogal/Ondes-Catalogues/refs/heads/radio-catalog-production/releases/d28105c34c3fb5ab8937025d24ba2ab511a5f8f9ad001e9c795e0134bb5db7fa.json",
+    "commit": "f7159f4b4e766a8f0af73647fe3fe8f2263bff7f",
+    "controller_run_id": 46282820723,
+    "deployment_verified": false,
+    "length": 588738,
+    "pending_journal_commit": "5f03018a85344ae3cacc3df7142a415207d5b4ea",
+    "pointer_path": "https://raw.githubusercontent.com/Sarogal/Ondes-Catalogues/refs/heads/radio-catalog-production/pointer.json",
+    "public_bytes_verified": true,
+    "public_key_sha256": "34731a702ab84930cea41e40cd07d8ac5dd563e1ff9a81345b3b77df1e7b9edd",
+    "publication_allowed": false,
+    "remote_readback_verified": true,
+    "reviewed_commit": "e6a2be7412efcf000fb0a2098e551560e17c09dc",
+    "rights_verified": false,
+    "sequence": 11,
+    "sha256": "d28105c34c3fb5ab8937025d24ba2ab511a5f8f9ad001e9c795e0134bb5db7fa",
+    "signature_verified": true,
+    "transaction_binding": "dcb3c8cfc67eee54b4206da573e54976750f5129140b71aad024b91b2e74ce2a"
+  },
   "bootstrap_sequence": 11,
   "bootstrap_sha256": "d28105c34c3fb5ab8937025d24ba2ab511a5f8f9ad001e9c795e0134bb5db7fa",
   "key_fingerprint": "34731a702ab84930cea41e40cd07d8ac5dd563e1ff9a81345b3b77df1e7b9edd",
-  "pending": {
-    "manifest_sha256": "dcb3c8cfc67eee54b4206da573e54976750f5129140b71aad024b91b2e74ce2a",
-    "parent": "0000000000000000000000000000000000000000",
-    "release": {
-      "commit": "f7159f4b4e766a8f0af73647fe3fe8f2263bff7f",
-      "pointer_sha256": "6982d125e2ef5e3b5e1e1a338251fb483ac889e586bdcbb6643b27c17afde878",
-      "sequence": 11,
-      "sha256": "d28105c34c3fb5ab8937025d24ba2ab511a5f8f9ad001e9c795e0134bb5db7fa"
-    },
-    "resource_commit": "5581cc8fa4720b87bcb26554a0ddf9d1dbe31f1d"
-  },
+  "pending": null,
   "schema_version": 1,
   "simulation": false
 }
