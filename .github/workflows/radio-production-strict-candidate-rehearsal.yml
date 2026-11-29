@@ -108,5 +108,7 @@ jobs:
         run: PYTHONPATH=radio-catalog-lab/tools python -m unittest discover -s radio-catalog-lab/tools -p 'test_radio_production_successor_stage.py' -v
       - name: Qualify successor transfer and interruption recovery
         run: PYTHONPATH=radio-catalog-lab/tools python -m unittest discover -s radio-catalog-lab/tools -p 'test_radio_production_successor_transfer.py' -v
+      - name: Qualify protected successor executor
+        run: PYTHONPATH=radio-catalog-lab/tools python -m unittest discover -s radio-catalog-lab/tools -p 'test_radio_production_successor_executor.py' -v
       - name: Run complete Radio regression suite
         run: PYTHONPATH=radio-catalog-lab/tools python -m unittest discover -s radio-catalog-lab/tools -p 'test_radio_*.py'
