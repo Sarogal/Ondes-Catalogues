@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-11-29T17:19:03+01:00",
+  "updated_at": "2026-11-29T19:44:41+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -23819,6 +23819,46 @@
       "geo_precision": "venue",
       "lat": 50.729135,
       "lng": 3.14511
+    },
+    {
+      "id": "openagenda-78308184-2027-01-06",
+      "title": "Bulles sonores",
+      "category": "eveil-musical",
+      "category_label": "Éveil musical",
+      "date_start": "2027-01-06",
+      "date_end": "2027-01-06",
+      "time": "10:00 ; 11:00",
+      "city": "Tourcoing",
+      "department": "Nord",
+      "region": "Hauts-de-France",
+      "venue": "Médiathèque André Malraux",
+      "source_url": "https://openagenda.com/reseau-des-idees-mediatheques-de-tourcoing/events/78308184_bulles-sonores-5212326",
+      "source_label": "Programmation culturelle du réseau des médiathèques de Tourcoing — Licence Ouverte 2.0 — données mises à jour le 25/10/2026",
+      "verified_at": "2026-11-29",
+      "geo_verified_at": "2026-11-29",
+      "geo_precision": "venue",
+      "lat": 50.716502,
+      "lng": 3.160323
+    },
+    {
+      "id": "openagenda-53169286-2026-12-06",
+      "title": "Il était une fois .. les contes de Noël",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2026-12-06",
+      "date_end": "2026-12-06",
+      "time": "10:30",
+      "city": "Neuilly-sur-Seine",
+      "department": "Hauts-de-Seine",
+      "region": "Île-de-France",
+      "venue": "Parvis de l'hôtel de Ville de Neuilly-sur-Seine",
+      "source_url": "https://openagenda.com/rncap/events/53169286_il-etait-une-fois-les-contes-de-noel-4521598",
+      "source_label": "RNCAP — Licence Ouverte 2.0 — données mises à jour le 24/11/2026",
+      "verified_at": "2026-11-29",
+      "geo_verified_at": "2026-11-29",
+      "geo_precision": "venue",
+      "lat": 48.884743,
+      "lng": 2.26941
     }
   ]
 }
