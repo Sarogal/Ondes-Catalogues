@@ -179,3 +179,22 @@ class CCFrSchemaProbeTests(unittest.TestCase):
         inspect_concordant_library(hit, (45., 3.), "rue des jeux",
                                    metadata=dict(good, restricted_hint=True), **kwargs)
         self.assertEqual(len(calls), 1)
+
+    def test_ban_corroboration_never_uses_numberless_street_centroid(self):
+        from ptitesondes_bnf_ccfr_schema_probe import corroborate_numbered_address
+        hit = {"city": "Les Bois", "postcode": "01230", "code_insee": "01234",
+               "number": "12", "street": "Rue des jeux", "lat_hint": 45., "lng_hint": 3.}
+        def response(*_):
+            return {"type": "FeatureCollection", "features": [{"type": "Feature",
+                "geometry": {"type": "Point", "coordinates": [3., 45.]},
+                "properties": {"type": "housenumber", "citycode": "01234", "postcode": "01230",
+                               "city": "Les Bois", "housenumber": "12", "street": "Rue des jeux",
+                               "label": "12 Rue des jeux 01230 Les Bois", "score": 0.99}}]}
+        self.assertEqual(corroborate_numbered_address(hit, (45., 3.), "12 rue des jeux",
+                                                     ban_fetch=response), "ban_third_point_concordant")
+        self.assertEqual(corroborate_numbered_address(hit, (46., 3.), "12 rue des jeux",
+                                                     ban_fetch=response), "ban_point_conflict")
+        self.assertEqual(corroborate_numbered_address(hit, (45., 3.), "rue des jeux",
+            ban_fetch=lambda *_: self.fail("street centroid forbidden")), "ban_numberless_not_applicable")
+        self.assertEqual(corroborate_numbered_address(hit, (45., 3.), "13 rue des jeux",
+            ban_fetch=lambda *_: self.fail("address conflict")), "ban_address_components_unconfirmed")
