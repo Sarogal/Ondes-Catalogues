@@ -95,40 +95,101 @@ def linked_official_biography(tour_html, source_url, actual_tour_url):
 
 
 class _OfficialBio(HTMLParser):
+    """One real document title and visible, individual artist paragraphs."""
+    _SKIP_TAGS = {"script", "style", "nav", "aside", "footer", "noscript",
+                  "svg", "math", "template", "iframe", "object", "form"}
+    _VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input",
+             "link", "meta", "param", "source", "track", "wbr"}
+    _HEAD = {"html", "head", "base", "link", "meta", "title", "script",
+             "style", "template", "noscript"}
+
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.title = ""
         self.paragraphs = []
+        self._titles = []
         self._title = False
+        self._bad_title = False
+        self._head_ended = False
         self._p = False
         self._parts = []
-        self._skip = 0
+        self._bad_p = False
+        self._skip = []
 
     def handle_starttag(self, tag, attrs):
-        if tag in {"script", "style", "nav", "aside", "footer", "noscript"}:
-            self._skip += 1
+        if self._skip:
+            if tag == self._skip[-1][0]:
+                name, depth = self._skip[-1]
+                self._skip[-1] = (name, depth + 1)
+            return
+        if self._title:
+            self._bad_title = True
+            return
+        if tag not in self._HEAD:
+            self._head_ended = True
+        attributes = dict(attrs)
+        hidden = ("hidden" in attributes or "inert" in attributes
+                  or (attributes.get("aria-hidden") or "").strip().lower() == "true"
+                  or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden",
+                               attributes.get("style") or "", re.I))
+        if tag in self._SKIP_TAGS or hidden:
+            if self._p:
+                self._bad_p = True
+            if tag not in self._VOID:
+                self._skip.append((tag, 1))
+            return
         if tag == "title":
-            self._title = True
-        elif tag == "p" and not self._skip:
+            if not self._head_ended:
+                self._title = True
+                self._titles.append("")
+            else:
+                self._skip.append((tag, 1))
+        elif tag == "p":
             self._p = True
             self._parts = []
+            self._bad_p = False
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+        self.handle_endtag(tag)
 
     def handle_data(self, data):
+        if self._skip:
+            return
         if self._title:
-            self.title += data[:250]
-        if self._p and not self._skip:
+            self._titles[-1] += data
+        elif self._p:
             self._parts.append(data)
 
     def handle_endtag(self, tag):
-        if tag == "title":
-            self._title = False
-        elif tag == "p" and self._p:
-            self.paragraphs.append(" ".join(" ".join(self._parts).split())[:1400])
+        if self._skip:
+            name, depth = self._skip[-1]
+            if tag == name:
+                if depth == 1:
+                    self._skip.pop()
+                else:
+                    self._skip[-1] = (name, depth - 1)
+            return
+        if self._title:
+            if tag == "title":
+                self._title = False
+            else:
+                self._bad_title = True
+            return
+        if tag in {"head", "body", "html"}:
+            self._head_ended = True
+        if tag == "p" and self._p:
+            if not self._bad_p:
+                self.paragraphs.append(" ".join(" ".join(self._parts).split())[:1400])
             self._parts = []
             self._p = False
-        if tag in {"script", "style", "nav", "aside", "footer", "noscript"}:
-            self._skip = max(self._skip - 1, 0)
 
+    def close(self):
+        super().close()
+        if (not self._title and not self._bad_title and len(self._titles) == 1
+                and len(self._titles[0]) <= 1000
+                and "<" not in self._titles[0] and ">" not in self._titles[0]):
+            self.title = self._titles[0]
 
 
 def direct_artist_description(html, name):
@@ -214,6 +275,7 @@ def verify_official_biography(source, catalogue, bio_html, actual_bio_url,
         raise ValueError("Alias artiste ambigu")
     parser = _OfficialBio()
     parser.feed(bio_html)
+    parser.close()
     title = words(parser.title)
     if not any(re.search(r"(?<!\w)" + re.escape(n) + r"(?!\w)", title)
                for n in known_names):
