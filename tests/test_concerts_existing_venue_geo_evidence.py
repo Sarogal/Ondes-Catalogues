@@ -699,6 +699,48 @@ class StandaloneVenueSourceTests(unittest.TestCase):
                     evidence.verify_venue_source(source, VENUE,
                         fetch=lambda url, cache: link if url == source else bad)
 
+    def test_private_fetch_diagnostics_keep_security_and_retry_contract(self):
+        import socket
+        import ssl
+        source = "https://unknown-room.fr/"
+        failures = (
+            (ValueError("robots.txt forbids the candidate page"), "robots_denied"),
+            (ValueError("Source returned non-success HTTP status"), "http_non_success"),
+            (ValueError("First-party page missing"), "http_missing"),
+            (ValueError("Source response over cap"), "response_cap"),
+            (ValueError("All independently verified public IP transports unavailable"), "transport_unavailable"),
+            (ValueError("DNS origin has unsafe or missing address"), "dns_unsafe_or_missing"),
+            (ValueError("Untrusted HTTPS origin"), "unsafe_origin"),
+            (socket.gaierror("private raw DNS error"), "dns"),
+            (ssl.SSLError("private raw TLS error"), "tls"),
+            (TimeoutError("private raw timeout"), "timeout"),
+            (OSError("private raw transport"), "transport"),
+            (ValueError("private raw unexpected error"), "other"),
+        )
+        for exc, expected in failures:
+            for practical in (False, True):
+                def fetch(url, cache):
+                    if practical and url == source:
+                        return '<a href="/infos/">Infos pratiques</a>'
+                    raise exc
+                with self.subTest(expected=expected, practical=practical), \
+                     patch.object(evidence, "registered_venue_source", return_value=source), \
+                     patch.object(evidence.geo, "verify", side_effect=AssertionError("fetch failure reached geo")):
+                    with self.assertRaises(evidence.StandaloneAddressHeld) as held:
+                        evidence.verify_venue_source(source, VENUE, fetch=fetch)
+                    self.assertEqual(held.exception.code, "standalone_named_address_unconfirmed")
+                    self.assertEqual(held.exception.stage, "practical_fetch" if practical else "source_fetch")
+                    self.assertEqual(held.exception.fetch_failure, expected)
+                    report = evidence.scan({"venues": [VENUE], "events": []},
+                        dt.date(2026, 11, 29),
+                        verify_standalone=lambda *a, **kw: (_ for _ in ()).throw(held.exception))
+                    self.assertEqual(report["standaloneFetchFailureCounts"], {expected: 1})
+                    self.assertEqual(report["held"][0]["fetchFailure"], expected)
+                    self.assertEqual(report["proposals"], [])
+                    self.assertFalse(report["publicationAllowed"])
+                    self.assertFalse(report["publisherAuthorityGranted"])
+                    self.assertNotIn("private raw", str(report))
+
     def test_standalone_address_stage_diagnostics_keep_stable_retry_reason(self):
         source = "https://unknown-room.fr/"
         cases = (

@@ -15,6 +15,8 @@ from collections import Counter
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 import re
+import socket
+import ssl
 from pathlib import Path
 import sys
 
@@ -47,6 +49,33 @@ class EvidenceHeld(ValueError):
         super().__init__(code)
 
 
+def _fetch_failure(exc):
+    """Classify the existing fail-closed reader without leaking raw errors."""
+    if isinstance(exc, ssl.SSLError):
+        return "tls"
+    if isinstance(exc, socket.gaierror):
+        return "dns"
+    if isinstance(exc, TimeoutError):
+        return "timeout"
+    if isinstance(exc, OSError):
+        return "transport"
+    if isinstance(exc, ValueError):
+        return {
+            "robots.txt forbids the candidate page": "robots_denied",
+            "Source returned non-success HTTP status": "http_non_success",
+            "First-party page missing": "http_missing",
+            "Source response over cap": "response_cap",
+            "All independently verified public IP transports unavailable": "transport_unavailable",
+            "DNS origin has unsafe or missing address": "dns_unsafe_or_missing",
+            "Untrusted HTTPS origin": "unsafe_origin",
+            "Untrusted HTTPS host or URI": "unsafe_origin",
+            "Invalid first-party URI": "unsafe_origin",
+            "Existing venue geo evidence: invalid venue page": "invalid_response",
+            "Existing venue geo evidence: invalid practical page": "invalid_response",
+        }.get(str(exc), "other")
+    return "other"
+
+
 class StandaloneAddressHeld(EvidenceHeld):
     """Coarse reason remains stable for retry; stage is bounded telemetry only."""
     STAGES = frozenset({"source_fetch", "footer_address", "practical_link_missing",
@@ -54,11 +83,15 @@ class StandaloneAddressHeld(EvidenceHeld):
                         "practical_document_identity", "practical_arrival_section",
                         "practical_address"})
 
-    def __init__(self, stage):
+    def __init__(self, stage, *, fetch_failure=None):
         if stage not in self.STAGES:
             raise ValueError("Invalid standalone address diagnostic")
         super().__init__("standalone_named_address_unconfirmed")
         self.stage = stage
+        self.fetch_failure = fetch_failure if fetch_failure in {
+            "tls", "dns", "timeout", "transport", "robots_denied", "http_non_success",
+            "http_missing", "response_cap", "transport_unavailable", "dns_unsafe_or_missing",
+            "unsafe_origin", "invalid_response", "other"} else None
 
 
 class MissingVenueAddress(ValueError):
@@ -800,7 +833,7 @@ def _standalone_practical_address(html, source, venue, fetch, cache):
         require(isinstance(page, str) and 0 < len(page) <= probe.MAX_BYTES,
                 "invalid practical page")
     except (ValueError, TypeError, KeyError, OSError, TimeoutError) as exc:
-        raise StandaloneAddressHeld("practical_fetch") from exc
+        raise StandaloneAddressHeld("practical_fetch", fetch_failure=_fetch_failure(exc)) from exc
     addresses = set()
     try:
         footer = _named_footer_address(page, venue)
@@ -917,7 +950,7 @@ def verify_venue_source(source, venue, *, fetch=probe.safe_fetch, cache=None):
         require(isinstance(html, str) and 0 < len(html) <= probe.MAX_BYTES,
                 "invalid venue page")
     except (ValueError, TypeError, KeyError, OSError, TimeoutError) as exc:
-        raise StandaloneAddressHeld("source_fetch") from exc
+        raise StandaloneAddressHeld("source_fetch", fetch_failure=_fetch_failure(exc)) from exc
     try:
         site = _named_footer_address(html, venue)
     except MissingVenueAddress:
@@ -1117,6 +1150,7 @@ def scan(catalogue, today, *, slot=0, limit=4, per_venue=2, verify_one=verify,
     cache = {}
     reasons = Counter()
     standalone_stages = Counter()
+    standalone_fetch_failures = Counter()
     for vid in chosen:
         _touch(recent_venues, vid)
         if vid in standalone:
@@ -1135,6 +1169,9 @@ def scan(catalogue, today, *, slot=0, limit=4, per_venue=2, verify_one=verify,
                 if isinstance(exc, StandaloneAddressHeld) and exc.stage in StandaloneAddressHeld.STAGES:
                     row["addressStage"] = exc.stage
                     standalone_stages[exc.stage] += 1
+                    if exc.fetch_failure is not None and exc.stage in {"source_fetch", "practical_fetch"}:
+                        row["fetchFailure"] = exc.fetch_failure
+                        standalone_fetch_failures[exc.fetch_failure] += 1
                 report["held"].append(row)
             continue
         rows = sorted(groups[vid], key=lambda e: (e["date"], e["id"]))
@@ -1162,6 +1199,7 @@ def scan(catalogue, today, *, slot=0, limit=4, per_venue=2, verify_one=verify,
                                    "reasonCounts": dict(sorted(venue_reasons.items()))})
     report["reasonCounts"] = dict(sorted(reasons.items()))
     report["standaloneAddressStageCounts"] = dict(sorted(standalone_stages.items()))
+    report["standaloneFetchFailureCounts"] = dict(sorted(standalone_fetch_failures.items()))
     report["standaloneAddressRetryMemory"] = dict(sorted(retry_memory.items()))
     report["changedAddressRetryPendingAfter"] = sum(
         previous != revision for previous in retry_memory.values())
