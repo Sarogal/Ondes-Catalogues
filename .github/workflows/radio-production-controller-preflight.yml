@@ -1,0 +1,37 @@
+name: Grosses Ondes — production controller public identity preflight
+on:
+  push:
+    branches: [feature/radio-production-controller-20261129]
+    paths:
+      - 'radio-catalog-lab/production-public-pin.json'
+      - 'radio-catalog-lab/tools/**'
+      - '.github/workflows/radio-production-controller-preflight.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/feature/radio-production-controller-20261129'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check cryptography==45.0.7 jsonschema==4.23.0 Pillow==11.3.0
+      - name: Verify owner public identity and disabled cutover
+        run: |
+          PYTHONPATH=radio-catalog-lab/tools python - <<'PY'
+          from pathlib import Path
+          from radio_daily_baseline_verify import strict_json
+          from radio_production_trust import validate_public_pin
+          p=strict_json(Path("radio-catalog-lab/production-public-pin.json").read_bytes())
+          assert set(p)=={"schema_version","catalog_id","key_id","public_key_base64","public_key_sha256","production_enabled","publication_allowed"}
+          assert p["schema_version"]==1 and p["catalog_id"]=="grosses-ondes-radio"
+          assert p["production_enabled"] is False and p["publication_allowed"] is False
+          assert validate_public_pin(p["public_key_base64"],p["key_id"])==p["public_key_sha256"]
+          assert p["public_key_sha256"]=="34731a702ab84930cea41e40cd07d8ac5dd563e1ff9a81345b3b77df1e7b9edd"
+          print("RADIO_CONTROLLER_PUBLIC_PIN_VERIFIED",p["key_id"],"activation=false secrets=false writes=false")
+          PY
