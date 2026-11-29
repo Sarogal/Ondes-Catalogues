@@ -110,6 +110,55 @@ class OfficialLinkedBioEvidenceTests(unittest.TestCase):
                 SOURCE, CATALOGUE, html, "https://band.example/bio/",
                 "https://band.example/bio/", DAY)
 
+    def test_document_title_ignores_graphics_but_not_competing_html_titles(self):
+        description = "<p>7WEEKS are a heavy rock band.</p>"
+        icon = "<svg><title>Different Artist</title></svg>"
+        page = "<head><title>7WEEKS</title></head><body>" + icon + description
+        self.assertEqual(bio.direct_artist_description(page, "7WEEKS"), ["Heavy Rock"])
+        link = "https://band.example/bio/"
+        self.assertEqual(bio.verify_official_biography(
+            SOURCE, CATALOGUE, BIO.replace("<main>", icon + "<main>"),
+            link, link, DAY)["genres"], ["Heavy Rock"])
+        for head in (
+                "<head><title>Other Artist</title></head>",
+                "<head><title>7WEEKS</title><title>Other Artist</title></head>",
+                "<head><title>7<b>WEEKS</b></title></head>",
+                "<head><template><title>7WEEKS</title></template></head>",
+                "<body><title>7WEEKS</title>",
+                "<head></head>"):
+            bad = head + '<svg><title>7WEEKS</title></svg>' + description
+            with self.subTest(head=head), self.assertRaises(ValueError):
+                bio.direct_artist_description(bad, "7WEEKS")
+            with self.subTest(head=head), self.assertRaises(ValueError):
+                bio.verify_official_biography(SOURCE, CATALOGUE, bad, link, link, DAY)
+
+    def test_hidden_or_inert_paragraphs_cannot_establish_genre(self):
+        title = "<title>7WEEKS</title>"
+        description = "<p>7WEEKS are a heavy rock band.</p>"
+        link = "https://band.example/bio/"
+        for start, end in (
+                ('<div hidden>', '</div>'),
+                ('<div inert>', '</div>'),
+                ('<div aria-hidden="TRUE">', '</div>'),
+                ('<div style="display: none">', '</div>'),
+                ('<div style="visibility:hidden">', '</div>'),
+                ('<template>', '</template>'),
+                ('<svg><foreignObject>', '</foreignObject></svg>'),
+                ('<div hidden><div><div>', '</div></div></div>')):
+            bad = title + start + description + end
+            with self.subTest(start=start), self.assertRaises(ValueError):
+                bio.direct_artist_description(bad, "7WEEKS")
+            with self.subTest(start=start), self.assertRaises(ValueError):
+                bio.verify_official_biography(SOURCE, CATALOGUE, bad, link, link, DAY)
+        for paragraph in (
+                '<p hidden>7WEEKS are a heavy rock band.</p>',
+                '<p>7WEEKS are a <span hidden>heavy rock</span> band.</p>',
+                '<p>7WEEKS are <span hidden>not</span> a heavy rock band.</p>'):
+            with self.subTest(paragraph=paragraph), self.assertRaises(ValueError):
+                bio.direct_artist_description(title + paragraph, "7WEEKS")
+        mixed = title + '<div hidden><img><p>Other act plays death metal.</p></div>' + description
+        self.assertEqual(bio.direct_artist_description(mixed, "7WEEKS"), ["Heavy Rock"])
+
     def test_robots_denial_prevents_bio_fetch(self):
         fetched = []
         def fetch(url, **kwargs):
