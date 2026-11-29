@@ -1976,6 +1976,46 @@ class LinkedArtistGridTests(unittest.TestCase):
         self.assertEqual(len(calls), 2)
         self.assertEqual({row["budget_lane"] for row in report["sitemap_checks"]}, {"shared"})
 
+    def test_sitemap_alternate_pass_prioritizes_linkless_rendered_root(self):
+        from dns_pinned_https import OfficialHTMLSizeError
+        sites = ["https://festival-" + name + ".fr/" for name in ("alpha", "beta", "gamma", "delta")]
+        original = doc(*(festival("festival-" + str(i), site)
+                         for i, site in enumerate(sites)))
+        order = [url for url, _ in signed_rotation(original, DAY, limit=8,
+                                                   tick=1, rotate_within_batch=True)]
+        browser_sites = (order[0], order[2])
+        ordinary, linkless = browser_sites
+        visits = []
+        def fetch(url):
+            if url == linkless:
+                raise OfficialHTMLSizeError("bounded raw response")
+            return "<main>Site officiel</main>"
+        def browser(url):
+            visits.append(url)
+            return ("<main>Loading</main>" if url == linkless else
+                    '<main><a href="/mentions-legales">Mentions légales</a></main>')
+        def reader(url):
+            return b'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>'
+        out, report = apply_independently_verified_updates(
+            original, original, DAY, tick=1, limit=8, fetch=fetch,
+            browser_sites=browser_sites, browser_fetch=browser,
+            sitemap_reader=reader, commune_resolver=lambda *_: None)
+        self.assertEqual(out, original)
+        self.assertEqual(report["sitemap_linkless_priority"], [linkless])
+        self.assertEqual(len(report["sitemap_checks"]), 2)
+        self.assertEqual([x["official_site"] for x in report["sitemap_checks"]
+                          if x["budget_lane"] == "browser"], [linkless])
+        self.assertEqual([x for x in report["checked_official_sources"]
+                          if x not in browser_sites],
+                         [x for x in order if x not in browser_sites])
+        self.assertEqual(visits.count(linkless), 1)
+        _, normal = apply_independently_verified_updates(
+            original, original, DAY, tick=0, limit=8, fetch=fetch,
+            browser_sites=browser_sites, browser_fetch=browser,
+            sitemap_reader=reader, commune_resolver=lambda *_: None)
+        self.assertEqual(normal["sitemap_linkless_priority"], [])
+        self.assertEqual(len(normal["sitemap_checks"]), 2)
+
     def test_sitemap_fallback_when_only_access_link_is_selected(self):
         site = "https://festival-exemple.fr/"
         url = site + "en/lineup"
