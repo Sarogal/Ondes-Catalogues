@@ -622,6 +622,105 @@ def visible_named_bill(html, title):
     return valid[0] if len(valid) == 1 else None
 
 
+def canonical_dated_artist_badge(raw, nodes, html, url, when):
+    """Recover a sole named act from an exact dated visible artist card.
+
+    Some canonical Event pages omit performer or use a generic Organization.
+    Never coerce that type by itself. Require an independent matching H1,
+    repeated named artist heading, complete dated card and literal genre
+    badge. A contradictory or multiple structured bill is never replaced.
+    Source, location and address are verified by the existing callers.
+    """
+    import official_html_evidence as visible
+
+    title = raw.get("name")
+    if (len(nodes) != 1 or raw.get("url") != url
+            or discover.iso_day(raw.get("startDate")) != when
+            or not isinstance(title, str) or not 2 <= len(title.strip()) <= 120
+            or discover.reject_listing(title)
+            or re.search(r"[+/&,;]|\\b(?:feat|featuring|festival)\\b", title, re.I)
+            or raw.get("genre") not in (None, "", [])
+            or not isinstance(html, str) or not 0 < len(html) <= probe.MAX_BYTES):
+        return raw
+    performer = raw.get("performer")
+    if performer not in (None, "", []):
+        if (not isinstance(performer, dict)
+                or bridge._event_types(performer.get("@type")) != {"Organization"}
+                or normal(performer.get("name")) != normal(title)
+                or set(performer) - {"@type", "name"}):
+            return raw
+
+    class PublicBlocks(visible.VisibleBlocks):
+        def handle_starttag(self, tag, attrs):
+            values = dict(attrs)
+            if not self.ignored and tag not in visible.VOID and (
+                    tag == "template" or "hidden" in values
+                    or normal(values.get("aria-hidden")) == "true"
+                    or re.search(r"display\\s*:\\s*none|visibility\\s*:\\s*hidden",
+                                 values.get("style") or "", re.I)):
+                self.ignored = 1
+                return
+            super().handle_starttag(tag, attrs)
+
+    def day(value):
+        # French short months, always with a complete day and year.
+        result = visible._date_in(value)
+        if result:
+            return result
+        found = re.fullmatch(
+            r"(?:(?:lun|mar|mer|jeu|ven|sam|dim) )?([0-3]?\\d) "
+            r"(janv|fevr|mars|avr|mai|juin|juil|aout|sept|oct|nov|dec) (20\\d{2})",
+            normal(value))
+        if not found:
+            return None
+        months = ("janv", "fevr", "mars", "avr", "mai", "juin",
+                  "juil", "aout", "sept", "oct", "nov", "dec")
+        try:
+            return dt.date(int(found[3]), months.index(found[2]) + 1,
+                           int(found[1])).isoformat()
+        except ValueError:
+            return "_invalid_date"
+
+    parsed = PublicBlocks()
+    parsed.feed(html)
+    parsed.close()
+    blocks = parsed.blocks
+    headings = [i for i, (kind, _) in enumerate(blocks) if kind == "h1"]
+    if len(headings) != 1 or normal(blocks[headings[0]][1]) != normal(title):
+        return raw
+    tail = blocks[headings[0]+1:]
+    section = []
+    for kind, value in tail:
+        if normal(value) in visible.END_SECTION | {
+                "a voir aussi", "vous devriez aimer", "autres evenements"}:
+            break
+        section.append((kind, value))
+    matches = [i for i, (kind, value) in enumerate(section)
+               if kind in {"h2", "h3", "h4"} and normal(value) == normal(title)]
+    if len(matches) != 1:
+        return raw
+    i = matches[0]
+    # Only a compact event header: full date(s) before the repeated artist
+    # heading and its own date + standalone genre immediately afterwards.
+    before = section[:i]
+    after = section[i+1:i+3]
+    if (not 1 <= len(before) <= 3 or any(k not in {"span", "text", "p", "time", "li"}
+                or day(v) != when for k, v in before)
+            or len(after) != 2
+            or any(k not in {"span", "text", "p", "time", "li", "strong"} for k, _ in after)
+            or day(after[0][1]) != when):
+        return raw
+    badge = normal(after[1][1])
+    allowed = {normal(g): g.title() for g in triage.POSITIVE_GENRES
+               if normal(g) != "hardcore"}
+    # Exact Rock is already an accepted explicitly named EVENT card label.
+    allowed["rock"] = "Rock"
+    if badge not in allowed:
+        return raw
+    return {**raw, "performer": {"@type": "MusicGroup", "name": title.strip()},
+            "genre": [allowed[badge]]}
+
+
 def _visible_official_artist_links(html, title, names, event_url):
     """Exact named artist section + explicitly labelled official website.
 
@@ -1359,7 +1458,7 @@ def _event(raw, event, venue, artists, *, accept_generic=False,
             require(normal(country) in {"fr", "france", "republique francaise"},
                     "event takes place outside France")
             require(normal(addr.get("addressLocality")) == normal(venue["city"]) and
-                    str(addr.get("postalCode")) == venue.get("postalCode"),
+                    str(addr.get("postalCode")).strip() == venue.get("postalCode"),
                     "first-party postal address differs from published venue")
             # Missing street number is acceptable. It must still identify the site.
             require(normal(addr.get("streetAddress")) == normal(venue.get("address")),
@@ -1523,6 +1622,7 @@ def validate(approval, venues, artists, today, *, fetch=None):
         import event_site_pair_recheck as paired
         attested = []
         for raw in events:
+            raw = canonical_dated_artist_badge(raw, events, html, event["officialUrl"], event["date"])
             if raw.get("performer") in (None, "", []):
                 names = paired._visible_artist_genres_from_this_event(
                     html, raw.get("name"))

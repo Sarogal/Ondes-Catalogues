@@ -905,6 +905,63 @@ class UnlistedExistingVenueTests(unittest.TestCase):
                 dynamic.validate(signed, venues, artists, TODAY,
                                  fetch=fake_fetch({"primary": changed}))
 
+    def test_canonical_dated_artist_badge_replays_with_missing_or_mistyped_bill(self):
+        from automation.concerts import dynamic_first_party_venue_proposals as proposals
+        signed = signed_approval()
+        name, aid = NAMES[0], IDS[0]
+        signed["event"].update(title=name, artistIds=[aid], genres=["Rock"])
+        signed["newArtists"] = [{"id": aid, "name": name}]
+        proof = signed["officialEvidence"][0]
+        proof.update(proofType=dynamic.OSM_SINGLE_PROFILE,
+                     officialArtistNames=[name], officialGenreLabels=["Rock"])
+        proof.pop("corroboratingEventUrl")
+        node = next(dynamic.discover.read_ld(page(EVENT, names=[name], music=False, genres=False)))
+        node["location"]["address"]["postalCode"] += " "
+        venue = next(v for v in BASE["venues"] if v["id"] == VENUE_ID)
+        venues = {v["id"]: v for v in BASE["venues"]}
+        artists = {a["id"]: a for a in BASE["artists"]}
+
+        card = ("<h1>" + name + "</h1><span>ven. 05 Mars 2027</span>"
+                "<h3>" + name + "</h3><span>ven. 05 Mars 2027</span>"
+                "<div>Rock</div><p>Réserver</p>")
+        def body(raw, visible=card):
+            return "<main>" + visible + "<script type='application/ld+json'>" + json.dumps(raw) + "</script></main>"
+        for value in ("", {"@type": "Organization", "name": name}):
+            raw = {**node, "performer": value}
+            html = body(raw)
+            fetch = fake_fetch({"primary": html})
+            self.assertEqual(proposals._individual_event(
+                html, EVENT, signed["event"]["date"], venue, accept_generic=True,
+                fetch=fetch, cache={}), ([name], ["Rock"]))
+            self.assertTrue(dynamic.validate(signed, venues, artists, TODAY, fetch=fetch))
+            with mock.patch.object(dynamic, "safe_fetch", side_effect=fetch):
+                result, counts = publisher.merge(BASE, BASE,
+                    {"schema": publisher.SCHEMA, "approvals": [signed]}, TODAY)
+                self.assertEqual(counts["newEvents"], 1)
+        raw = {**node, "performer": ""}
+        for changed in (
+            card.replace("05 Mars", "06 Mars"),
+            card.replace("<h3>" + name, "<h3>Other artist"),
+            card.replace("<div>Rock</div>", "<div>Jazz</div>"),
+            card.replace("<div>Rock</div>", "<div hidden>Rock</div>"),
+            card.replace("<h3>", "<h2>À voir aussi</h2><h3>"),
+            card.replace("<div>Rock</div>", "<div>Influenced by Rock</div>"),
+        ):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                dynamic.validate(signed, venues, artists, TODAY,
+                                 fetch=fake_fetch({"primary": body(raw, changed)}))
+        for changed in ({**raw, "url": None}, {**raw, "url": WITNESS},
+                        {**raw, "performer": {"@type": "Organization", "name": "Other"}},
+                        {**raw, "genre": ["Jazz"]}):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                dynamic.validate(signed, venues, artists, TODAY,
+                                 fetch=fake_fetch({"primary": body(changed)}))
+        wrong = copy.deepcopy(raw)
+        wrong["location"]["address"]["postalCode"] = "31521 "
+        with self.assertRaises(ValueError):
+            dynamic.validate(signed, venues, artists, TODAY,
+                             fetch=fake_fetch({"primary": body(wrong)}))
+
     def test_canonical_performer_sameas_reaches_real_publisher(self):
         from automation.concerts import dynamic_first_party_venue_proposals as proposals
         signed = signed_approval()
