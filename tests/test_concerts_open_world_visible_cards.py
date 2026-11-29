@@ -162,6 +162,36 @@ class OpenWorldVisibleCardTests(unittest.TestCase):
                                      "<p>" + title.replace(names[-1], "Different Artist") + "</p>")
         self.assertIsNone(cards.verified_detail(conflicting, "Trabendo", "Paris", "2027-04-22"))
 
+    def test_presenter_detail_requires_named_room_exact_address_and_full_roster(self):
+        html = (
+            "<main><article><h1>Named Band</h1><p>Thrash Metal</p>"
+            "<p>28/04/2027</p><p>New Room, 92 bis boulevard des Arts - Paris</p>"
+            "<p>Billetterie</p><p>Independent Production présente Named Band + Support Band</p>"
+            "<p>Artist biography.</p></article></main>")
+        kwargs = dict(address="92 bis boulevard des Arts", postal="75018")
+        self.assertEqual(cards.verified_detail(
+            html, "New Room", "Paris", "2027-04-28", **kwargs),
+            (["Named Band", "Support Band"], ["Thrash Metal"]))
+        for bad in (
+            html.replace("New Room,", "Adjacent Pub,"),
+            html.replace("92 bis", "92"),
+            html.replace(" - Paris", " - Lyon"),
+            html.replace("Thrash Metal", "Not Metal"),
+            html.replace("28/04/2027", "28/04/2028"),
+            html.replace("Named Band + Support Band", "Other Band + Support Band"),
+            html.replace("Support Band", "GUEST"),
+            html.replace("<p>Thrash Metal", "<p hidden>Thrash Metal"),
+            html.replace("Thrash Metal", "Thrash<span hidden> pop </span> Metal"),
+            html.replace("<p>Artist biography.</p>", "<p>Concert annulé.</p>"),
+            html.replace("<p>Artist biography.</p>", "<p>29/04/2027</p>"),
+            html.replace("<p>Artist biography.</p>", "<p>Other Production présente Named Band + Other Band</p>"),
+            html.replace("<p>Independent Production", "<p>Vous devriez aimer</p><p>Independent Production"),
+        ):
+            with self.subTest(bad=bad):
+                self.assertIsNone(cards.verified_detail(
+                    bad, "New Room", "Paris", "2027-04-28", **kwargs))
+        self.assertIsNone(cards.verified_detail(html, "New Room", "Paris", "2027-04-28"))
+
     def test_strict_input_bounds(self):
         html = page("Klone", "Metal", "22 ― avril 2027")
         self.assertEqual(cards.extract(html, "Trabendo", "Paris",
