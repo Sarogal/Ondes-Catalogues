@@ -26,8 +26,7 @@ def exact_args(old,new):
         "--",DESTINATION,new+":"+REF)
 
 
-def execute_initial(source,pointer,body,objects,*,anchor,resource_commit,final_commit,
-                    read_head,read_tree,write_token,authorized=False,timeout=120):
+def _executor(source,*,leases,write_token,authorized,timeout):
     if authorized is not True:
         raise ValueError("explicit production transfer authorization required")
     if not isinstance(source,LocalGitLabTransport):
@@ -35,7 +34,9 @@ def execute_initial(source,pointer,body,objects,*,anchor,resource_commit,final_c
     if type(timeout) is not int or not 1<=timeout<=300:
         raise ValueError("invalid production transfer timeout")
     header=_credential(write_token)
-    allowed={exact_args(ZERO,resource_commit),exact_args(resource_commit,final_commit)}
+    allowed={exact_args(old,new) for old,new in leases}
+    if len(allowed)!=2:
+        raise ValueError("exact two-phase transfer required")
     git=shutil.which("git",path=os.defpath)
     if not git or not os.path.isabs(git):
         raise ValueError("trusted system Git unavailable")
@@ -67,6 +68,24 @@ def execute_initial(source,pointer,body,objects,*,anchor,resource_commit,final_c
                 push_env["GIT_CONFIG_KEY_"+str(i)]=key
                 push_env["GIT_CONFIG_VALUE_"+str(i)]=value
             _run(git,["--git-dir="+str(repo),*args],cwd=tmp,env=push_env,timeout=timeout)
+    return execute
+
+
+def execute_initial(source,pointer,body,objects,*,anchor,resource_commit,final_commit,
+                    read_head,read_tree,write_token,authorized=False,timeout=120):
+    execute=_executor(source,leases=((ZERO,resource_commit),(resource_commit,final_commit)),
+                      write_token=write_token,authorized=authorized,timeout=timeout)
     return transfer_initial(source,pointer,body,objects,anchor=anchor,
         resource_commit=resource_commit,final_commit=final_commit,
         read_head=read_head,read_tree=read_tree,execute=execute)
+
+
+def execute_successor(source,accepted,pointer,body,objects,*,accepted_commit,resource_commit,
+                      final_commit,read_head,read_tree,write_token,authorized=False,timeout=120,**anchors):
+    # Local import avoids a dependency cycle with exact_args.
+    from radio_production_successor_transfer import transfer_successor
+    execute=_executor(source,leases=((accepted_commit,resource_commit),(resource_commit,final_commit)),
+                      write_token=write_token,authorized=authorized,timeout=timeout)
+    return transfer_successor(source,accepted,pointer,body,objects,
+        accepted_commit=accepted_commit,resource_commit=resource_commit,final_commit=final_commit,
+        read_head=read_head,read_tree=read_tree,execute=execute,**anchors)

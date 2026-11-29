@@ -18,7 +18,7 @@ from radio_daily_live_maintenance_release_preview import preview_status, preview
 from radio_daily_live_combined_preview import combine_and_rehearse
 
 
-def qualify_operations(pointer, raw, *, anchor, day, discovery, dossiers, maintenance, repair, confirmation, logo_maintenance, missing_logo, status, cache_dirs=None):
+def qualify_operations(pointer, raw, *, anchor, day, discovery, dossiers, maintenance, repair, confirmation, logo_maintenance, missing_logo, status, cache_dirs=None, allow_logo=True):
     verify_baseline(pointer, raw, **anchor)
     sha = anchor["expected_sha"]
     if any(r.get("scanDate") != day for r in (discovery, dossiers, maintenance, repair, confirmation)):
@@ -42,11 +42,14 @@ def qualify_operations(pointer, raw, *, anchor, day, discovery, dossiers, mainte
         if material is not None:
             operations[kind] = material
         results[kind] = result
-    try:
-        results["logo"] = preview_logo(pointer, raw, anchor=anchor, day=day,
-            logo_maintenance=logo_maintenance, missing_logo=missing_logo, operations=operations)
-    except ValueError:
-        results["logo"] = dict(outcome="strict_gate_held", candidateSha256=None)
+    if allow_logo:
+        try:
+            results["logo"] = preview_logo(pointer, raw, anchor=anchor, day=day,
+                logo_maintenance=logo_maintenance, missing_logo=missing_logo, operations=operations)
+        except ValueError:
+            results["logo"] = dict(outcome="strict_gate_held", candidateSha256=None)
+    else:
+        results["logo"] = dict(outcome="production_rights_held", candidateSha256=None)
     for kind, operation, extra in (("status", preview_status, dict(status=status)),
                                   ("merge", preview_merge, {})):
         try:

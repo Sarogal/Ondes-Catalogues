@@ -1,0 +1,265 @@
+name: Grosses Ondes — strict live production candidate rehearsal
+on:
+  push:
+    branches: [feature/radio-production-publisher-integration-20261129]
+    paths: ['radio-catalog-lab/tools/**','.github/workflows/radio-production-strict-candidate-rehearsal.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check "cryptography==45.0.7" "jsonschema==4.23.0" "Pillow==11.3.0"
+      - uses: actions/checkout@v4
+        with:
+          ref: 85704d48a7f669de79265ff45b39027b55fe27af
+          path: radio-audit-source
+          persist-credentials: false
+      - name: Authenticate and reconstruct exact V10
+        env:
+          LAB_PUBLIC_KEY: ${{ vars.RADIO_LAB_PUBLIC_KEY }}
+        run: |
+          python radio-catalog-lab/tools/radio_production_seed.py \
+            --rehearsal radio-audit-source \
+            --expected-sha 08f25acfab1d8dd8617206939f50bb7d2c86d0e7f06d7ccaf064110db732ce67 \
+            --expected-sequence 9 --lab-public-key "$LAB_PUBLIC_KEY" \
+            --timestamp 2026-11-28T00:00:00Z --out "$RUNNER_TEMP/radio-seed"
+      - name: Rehearse exact real V10 to V11 publication locally (ephemeral key, no rights authorization)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/Sarogal/Ondes-Catalogues/actions/artifacts/15298269916/zip > "$RUNNER_TEMP/qualified-v11.zip"
+          echo "85beec8275e5f2c32071ba1d8c5a922781931275e84226317b40f6be5b30ad41  $RUNNER_TEMP/qualified-v11.zip" | sha256sum -c -
+          PYTHONPATH=radio-catalog-lab/tools python - <<'PY'
+          import os,base64,zipfile,subprocess
+          from pathlib import Path
+          from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+          from radio_daily_baseline_verify import FIELDS,strict_json
+          from radio_daily_v9_generator import digest,encode
+          from radio_production_local_publication import rehearse_initial,public_files,REF
+          from radio_daily_git_lab_transport import LocalGitLabTransport
+          from radio_production_successor_stage import stage_successor,successor_files
+          from radio_production_successor_transfer import transfer_successor
+          root=Path(os.environ["RUNNER_TEMP"])
+          old=(root/"radio-seed"/"unsigned-catalogue.json").read_bytes()
+          old_sha="170386cc58f81e711e41f2526759a06693294e2226dfe115ce930a39ce5f1a5c"
+          new_sha="d28105c34c3fb5ab8937025d24ba2ab511a5f8f9ad001e9c795e0134bb5db7fa"
+          assert digest(old)==old_sha
+          with zipfile.ZipFile(root/"qualified-v11.zip") as z:
+              assert len(z.namelist())==len(set(z.namelist()))
+              for n in ("report.json","unsigned-candidate.json"):
+                  assert 0<z.getinfo(n).file_size<=10485760
+              report=strict_json(z.read("report.json"))
+              new=z.read("unsigned-candidate.json")
+          assert digest(new)==new_sha and report["candidate_sha256"]==new_sha
+          assert report["candidate_sequence"]==11 and report["baseline_sha256"]==old_sha
+          assert report["operations"]==["status"] and report["publication_allowed"] is False
+          assert report["strict_gate_results"]["status"]["selectedCount"]==1
+          key=Ed25519PrivateKey.generate()
+          pub=key.public_key().public_bytes_raw()
+          kid="radio-prod-"+digest(pub)[:24]
+          def sign(body,seq):
+              doc=strict_json(body)
+              assert doc["release_sequence"]==seq
+              sha=digest(body)
+              p=dict(schema_version=1,catalog_id="grosses-ondes-radio",release_sequence=seq,
+                  published_at=doc["generated_at"],content_sha256=sha,content_length=len(body),
+                  content_path="releases/"+sha+".json")
+              msg=("GO-RADIO-CATALOG-POINTER-V1\n"+"".join(str(p[k])+"\n" for k in FIELDS)+kid+"\n").encode()
+              p["signature"]=dict(algorithm="Ed25519",key_id=kid,signature_base64=base64.b64encode(key.sign(msg)).decode())
+              return encode(p),dict(public_key=base64.b64encode(pub).decode(),key_id=kid,
+                  expected_sha=sha,expected_sequence=seq)
+          p10,a10=sign(old,10)
+          p11,a11=sign(new,11)
+          objects=Path("radio-audit-source/objects/sha256")
+          repo=root/"real-candidate-local.git"
+          subprocess.run(["git","init","--bare",str(repo)],check=True)
+          initial=rehearse_initial(repo,p10,old,objects,anchor=a10)
+          git=LocalGitLabTransport(repo)
+          _,accepted,_=public_files(p10,old,objects,anchor=a10)
+          anchors=dict(old_anchor=a10,new_anchor=a11,bootstrap_sequence=10,bootstrap_sha=old_sha)
+          resources,final=successor_files(accepted,p11,new,objects,**anchors)
+          start=initial["commit"]
+          res,end=stage_successor(git,start,accepted,p11,new,objects,**anchors)
+          snapshots={start:accepted,res:resources,end:final}
+          def head(dest,ref):
+              return git._git("rev-parse",REF).decode().strip()
+          def tree(dest,commit):
+              git._verify_tree(commit,snapshots[commit])
+              return snapshots[commit]
+          def execute(args):
+              # Translate the reviewed transfer contract into local CAS only. No push.
+              target=args[-1].split(":")[0]
+              before=head(None,None)
+              assert target in (res,end)
+              assert any(x.endswith(":"+before) and x.startswith("--force-with-lease=") for x in args)
+              git._git("update-ref",REF,target,before)
+          def checkpoint(phase):
+              if phase=="after_resources":
+                  assert git._git("show",res+":pointer.json")==p10
+                  raise RuntimeError("deliberate local interruption")
+          kw=dict(accepted_commit=start,resource_commit=res,final_commit=end,
+              read_head=head,read_tree=tree,execute=execute,**anchors)
+          try:
+              transfer_successor(git,accepted,p11,new,objects,checkpoint=checkpoint,**kw)
+          except RuntimeError as exc:
+              assert str(exc)=="deliberate local interruption"
+          else:
+              raise AssertionError("interruption not exercised")
+          assert head(None,None)==res
+          receipt=transfer_successor(git,accepted,p11,new,objects,**kw)
+          assert receipt["resumed"] and receipt["adapter_readback_verified"] and not receipt["publication_allowed"]
+          assert git._git("show",end+":history/10.json")==p10
+          assert git._git("show",end+":pointer.json")==p11
+          assert head(None,None)==end
+          before={s["go_station_id"]:s for s in strict_json(old)["stations"]}
+          after={s["go_station_id"]:s for s in strict_json(new)["stations"]}
+          changed=[sid for sid in before if before[sid]["status"]!=after[sid]["status"]]
+          assert len(changed)==1
+          print("RADIO_REAL_SUCCESSOR_LOCAL_REHEARSAL",dict(restored_station=changed[0],
+              old_state=before[changed[0]]["status"]["state"],new_state=after[changed[0]]["status"]["state"],
+              sequence=11,sha256=new_sha,history_preserved=True,interruption_recovered=True,
+              ephemeral_key=True,remote_writes=False,rights_authorized=False,publication_allowed=False))
+          PY
+      - name: Load exact fifth collection observations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/Sarogal/Ondes-Catalogues/actions/artifacts/15299475946/zip > "$RUNNER_TEMP/state.zip"
+          echo "67ed4823cf4254db5ce887018c586a149b7e0278a20a1baf81ee8f55659546aa  $RUNNER_TEMP/state.zip" | sha256sum -c -
+      - name: Recompute strict release gates on authentic evidence
+        run: |
+          PYTHONPATH=radio-catalog-lab/tools python - <<'PY'
+          import os,zipfile,datetime
+          from pathlib import Path
+          from radio_production_collection_archive import restore,NAMES,MANIFEST
+          from radio_production_strict_candidate_rehearsal import rehearse
+          from radio_daily_v9_generator import encode
+          root=Path(os.environ["RUNNER_TEMP"])
+          source=root/"archive"
+          source.mkdir()
+          with zipfile.ZipFile(root/"state.zip") as z:
+              assert len(z.namelist())==len(set(z.namelist())) and set(z.namelist())==set(NAMES)|{MANIFEST}
+              for n in (*NAMES,MANIFEST):
+                  info=z.getinfo(n)
+                  assert 0<info.file_size<=12*1024*1024
+                  (source/n).write_bytes(z.read(info))
+          sha="170386cc58f81e711e41f2526759a06693294e2226dfe115ce930a39ce5f1a5c"
+          restored=root/"restored"
+          restore(source,restored,sha=sha,day=datetime.datetime.now(datetime.timezone.utc).date().isoformat(),
+              expected_manifest_sha="30d4ce9b9ccb6bdee008fcd0641d9944fb30a1ddc9dfda89ab4db48b26b70507",
+              expected_run_id=46233950095,expected_code_sha="534a1ec9a6c1caaa5789825dbd4858985dfd99c4")
+          candidate,report=rehearse((root/"radio-seed"/"unsigned-catalogue.json").read_bytes(),
+              {n:(restored/n).read_bytes() for n in NAMES},expected_sha=sha)
+          out=root/"strict-candidate"
+          out.mkdir()
+          (out/"report.json").write_bytes(encode(report))
+          if candidate is not None:
+              (out/"unsigned-candidate.json").write_bytes(candidate)
+          print("RADIO_PRODUCTION_STRICT_CANDIDATE_REHEARSAL",report)
+          PY
+      - name: Retrieve exact prior artwork source review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/Sarogal/Ondes-Catalogues/actions/artifacts/15299437866/zip > "$RUNNER_TEMP/prior-artwork.zip"
+          echo "d997e14dd0ceba7155df3a82476209e4d88a47c5730592675aa0226eacf6e32d  $RUNNER_TEMP/prior-artwork.zip" | sha256sum -c -
+      - name: Recover source provenance for existing artwork (no rights grant)
+        run: |
+          PYTHONPATH=radio-catalog-lab/tools python - <<'PY'
+          import os,datetime,zipfile
+          from pathlib import Path
+          from radio_daily_baseline_verify import strict_json
+          from radio_daily_v9_generator import encode
+          from radio_production_artwork_source_review import review
+          root=Path(os.environ["RUNNER_TEMP"])
+          source=Path("radio-audit-source")
+          pointer=strict_json((source/"pointer.json").read_bytes())
+          old=(source/pointer["content_path"]).read_bytes()
+          raw=(root/"radio-seed"/"unsigned-catalogue.json").read_bytes()
+          with zipfile.ZipFile(root/"prior-artwork.zip") as z:
+              info=z.getinfo("artwork-source-review.json")
+              assert 0<info.file_size<=12*1024*1024
+              prior=strict_json(z.read(info))
+          result=review(old,raw,prior=prior,expected_sha="170386cc58f81e711e41f2526759a06693294e2226dfe115ce930a39ce5f1a5c",
+              day=datetime.datetime.now(datetime.timezone.utc).date().isoformat(),limit=8)
+          (root/"strict-candidate"/"artwork-source-review.json").write_bytes(encode(result))
+          print("RADIO_PRODUCTION_ARTWORK_SOURCE_REVIEW",result["attempted"],result["eligible"],result["counts"],"cumulative",result["cumulative_reviewed"],result["cumulative_counts"])
+          PY
+      - name: Export deduplicated artwork rights review queue (no permission inferred)
+        run: |
+          PYTHONPATH=radio-catalog-lab/tools python - <<'PY'
+          import os
+          from collections import Counter
+          from urllib.parse import urlsplit
+          from pathlib import Path
+          from radio_daily_baseline_verify import strict_json
+          from radio_daily_v9_generator import digest,encode
+          from radio_production_provenance import inventory
+          root=Path(os.environ["RUNNER_TEMP"])
+          source=Path("radio-audit-source")
+          pointer=strict_json((source/"pointer.json").read_bytes())
+          old=(source/pointer["content_path"]).read_bytes()
+          raw=(root/"radio-seed"/"unsigned-catalogue.json").read_bytes()
+          assert digest(raw)=="170386cc58f81e711e41f2526759a06693294e2226dfe115ce930a39ce5f1a5c"
+          rows=inventory(strict_json(old),strict_json(raw))["records"]
+          stations={s["go_station_id"]:s for s in strict_json(raw)["stations"]}
+          current=strict_json((root/"strict-candidate"/"artwork-source-review.json").read_bytes())
+          reviews={r["station_id"]:r for r in current["records"]}
+          groups={}
+          for row in rows:
+              sha=row["logo_sha256"]
+              if not sha:
+                  continue
+              sid=row["station_id"]
+              entry=groups.setdefault(sha,dict(sha256=sha,stations=[],rights_status="unreviewed"))
+              station=stations[sid]
+              review=reviews.get(sid,{})
+              entry["stations"].append(dict(station_id=sid,name=station.get("name") or station.get("display_name"),
+                  homepage=row["homepage"],prior_url=row["prior_url"],source_category=row["action"],
+                  source_review_outcome=review.get("outcome"),observed_source_url=review.get("source_url")))
+          entries=sorted(groups.values(),key=lambda e:(-len(e["stations"]),e["sha256"]))
+          assert len(entries)==187 and sum(len(e["stations"]) for e in entries)==263
+          hosts=Counter(urlsplit(s["prior_url"] or "").hostname or "unknown" for e in entries for s in e["stations"])
+          out=dict(schema_version=1,baseline_sha256=digest(raw),distinct_artworks=len(entries),
+              station_references=263,rights_verified=False,publication_allowed=False,
+              inherited_source_hosts=dict(hosts.most_common()),records=entries)
+          candidate=root/"strict-candidate"/"unsigned-candidate.json"
+          if candidate.exists():
+              body=candidate.read_bytes()
+              new=strict_json(body)
+              old_logos={s["go_station_id"]:s["logo"] for s in stations.values()}
+              new_logos={s["go_station_id"]:s["logo"] for s in new["stations"]}
+              assert old_logos==new_logos
+              out["same_artwork_candidate_sha256"]=digest(body)
+          (root/"strict-candidate"/"artwork-rights-review-queue.json").write_bytes(encode(out))
+          print("RADIO_ARTWORK_RIGHTS_QUEUE",dict(distinct=len(entries),references=263,
+              top_group_sizes=[len(e["stations"]) for e in entries[:10]],
+              inherited_source_hosts=dict(hosts.most_common(10)),rights_verified=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: radio-production-strict-candidate
+          path: ${{ runner.temp }}/strict-candidate/
+          if-no-files-found: error
+      - name: Qualify successor staging
+        run: PYTHONPATH=radio-catalog-lab/tools python -m unittest discover -s radio-catalog-lab/tools -p 'test_radio_production_successor_stage.py' -v
+      - name: Qualify successor transfer and interruption recovery
+        run: PYTHONPATH=radio-catalog-lab/tools python -m unittest discover -s radio-catalog-lab/tools -p 'test_radio_production_successor_transfer.py' -v
+      - name: Qualify protected successor executor
+        run: PYTHONPATH=radio-catalog-lab/tools python -m unittest discover -s radio-catalog-lab/tools -p 'test_radio_production_successor_executor.py' -v
+      - name: Qualify protected initial signer (temporary test keys only)
+        run: PYTHONPATH=radio-catalog-lab/tools python -m unittest discover -s radio-catalog-lab/tools -p 'test_radio_production_initial_signer.py' -v
+      - name: Run complete Radio regression suite
+        run: PYTHONPATH=radio-catalog-lab/tools python -m unittest discover -s radio-catalog-lab/tools -p 'test_radio_*.py'
