@@ -2228,9 +2228,16 @@ def apply_independently_verified_updates(
             from official_programme_sitemap import discover_programme_urls
             sitemap_budget[sitemap_lane] -= 1
             discovery_diagnostic = {}
+            # Alternate the fixed root XML with an explicitly declared
+            # robots.txt sitemap only for the otherwise linkless oversized
+            # browser lane. Both paths keep two total discovery reads.
+            robots_first = (oversized_root_recovered
+                            and site in report["sitemap_linkless_priority"]
+                            and type(tick) is int and (tick // 2) % 2 == 1)
             urls = discover_programme_urls(site, fetch=sitemap_reader,
                                            tick=date.fromisoformat(today).toordinal(),
-                                           diagnostic=discovery_diagnostic)
+                                           diagnostic=discovery_diagnostic,
+                                           robots_first=robots_first)
             diagnostic = {"official_site": site, "programme_urls": len(urls),
                           "pages_fetched": 0, "rosters_qualified": 0,
                           "budget_lane": sitemap_lane,
