@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "catalog_id": "grosses-ondes-radio",
+  "key_id": "radio-prod-34731a702ab84930cea41e40",
+  "public_key_base64": "AtJaCPSLHgo6pGJv/aOkU4bkjtrIQYv1Dz78vKdLc24=",
+  "public_key_sha256": "34731a702ab84930cea41e40cd07d8ac5dd563e1ff9a81345b3b77df1e7b9edd",
+  "production_enabled": false,
+  "publication_allowed": false
+}
