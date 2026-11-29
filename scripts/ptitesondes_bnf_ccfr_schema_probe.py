@@ -476,9 +476,12 @@ def youth_directory_review(index, metadata, *, inspect=None, offset=0):
         counts["explicit_youth_hint"] += 1
         if meta.get("public_hint"):
             counts["public_access_hint"] += 1
-        if not 1 <= len(meta.get("websites", [])) <= 4:
+        websites = meta.get("websites", [])
+        if len(websites) > 4:
             counts["website_missing_or_ambiguous"] += 1
             continue
+        if not websites:
+            counts["website_missing_municipal_route"] += 1
         library_names = {name for name in names if re.search(
             r"\b(?:bibliotheque|mediatheque|ludotheque)\b", name)}
         if not library_names:
@@ -491,7 +494,7 @@ def youth_directory_review(index, metadata, *, inspect=None, offset=0):
         names_sorted = sorted(library_names, key=lambda n: (n not in youth_names, -len(n), n))
         lead = {"nom_du_lieu": names_sorted[0], "commune": city, "code_postal": postcode,
                 "numero_et_libelle_voie": street, "adresse_complete": street,
-                "site_internet_et_autres_liens": meta["websites"]}
+                "site_internet_et_autres_liens": websites}
         if len(names_sorted) > 1:
             lead["nom_usuel_du_lieu"] = names_sorted[1]
         eligible.append((lead, loc))
@@ -516,6 +519,17 @@ def inspect_youth_directory(lead, loc, *, admin_fetch=None, ban_fetch=None, offi
     doc = admin_fetch(*loc)
     if not administrative_identity(doc, lead["commune"], lead["code_postal"]):
         counts["youth_admin_unconfirmed"] += 1
+        if not isinstance(doc, list) or any(not isinstance(row, dict) for row in doc):
+            reason = "invalid_response"
+        elif len(doc) != 1:
+            reason = "ambiguous_commune" if doc else "no_commune"
+        elif not isinstance(doc[0].get("codesPostaux"), list) or lead["code_postal"] not in doc[0]["codesPostaux"]:
+            reason = "postcode_mismatch"
+        else:
+            from ptitesondes_family_national_source_preflight import norm_text
+            reason = ("commune_name_mismatch" if norm_text(doc[0].get("nom")) != norm_text(lead["commune"])
+                      else "administrative_fields_unconfirmed")
+        counts["youth_admin_" + reason] += 1
         return counts
     code = doc[0]["code"]
     street = lead["numero_et_libelle_voie"]
@@ -532,7 +546,10 @@ def inspect_youth_directory(lead, loc, *, admin_fetch=None, ban_fetch=None, offi
     if reason != "ban_third_point_concordant":
         return counts
     bound_lead = dict(lead, code_commune=code)
-    detail = (official_inspect or inspect_official)(bound_lead, hit)
+    if bound_lead.get("site_internet_et_autres_liens"):
+        detail = (official_inspect or inspect_official)(bound_lead, hit)
+    else:
+        detail = {"website_missing": 1}
     counts.update({"youth_editorial_" + k: v for k, v in detail.items()})
     if (not detail.get("page_content_concordant_unverified")
             and not detail.get("page_access_restricted")):
