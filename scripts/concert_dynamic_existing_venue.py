@@ -602,7 +602,101 @@ def _recover_visible_bill(section, names):
     return people if bridge.official_named_bill(people) else None
 
 
-def visible_named_bill(html, title):
+def _promotional_release_bill(html, title, city):
+    """A bracketed release-party title and a complete set of artist cards.
+
+    Only strip a literal release-party format label. The visible H1 must
+    still equal the full structured title; the cards may be ordered
+    differently, but the signed roster retains the title order.
+    """
+    import official_html_evidence as visible
+
+    prefix = re.fullmatch(r"\[(?:release party|release parties)\]\s+(.+)",
+                          title.strip(), flags=re.I)
+    if not prefix or not normal(city) or not isinstance(html, str) or not 0 < len(html) <= probe.MAX_BYTES:
+        return None
+    names = [s.strip() for s in re.split(r"\s+\+\s+", prefix[1])]
+    keys = [normal(n) for n in names]
+    if (not all(2 <= len(n) <= 120 for n in names) or not all(keys)
+            or len(set(keys)) != len(keys)
+            or any(bridge.is_unnamed_performer(n) for n in names)
+            or any(re.search(r"[\[\]/]", n) for n in names)):
+        return None
+
+    class PublicCards(visible.VisibleBlocks):
+        def __init__(self):
+            super().__init__(leaf_divs=True, complete_blocks=True)
+            self.tainted = False
+
+        def handle_starttag(self, tag, attrs):
+            flags = dict(attrs)
+            hidden = (tag in {"template", "math", "iframe", "object"}
+                      or "hidden" in flags or "inert" in flags
+                      or normal(flags.get("aria-hidden")) == "true"
+                      or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden",
+                                   flags.get("style") or "", re.I))
+            if not self.ignored and (hidden or tag in visible.IGNORE):
+                if self.frames and any(f[0] in {"h1", "h2", "h3", "h4", "p", "span", "strong"}
+                                       for f in self.frames):
+                    self.tainted = True
+                if tag not in visible.VOID:
+                    self.ignored = 1
+                return
+            super().handle_starttag(tag, attrs)
+
+    parser = PublicCards()
+    parser.feed(html)
+    parser.close()
+    if parser.tainted:
+        return None
+    blocks = parser.blocks
+    main = [(i, t) for i, (k, t) in enumerate(blocks) if k == "h1"]
+    if len(main) != 1 or normal(main[0][1]) != normal(title):
+        return None
+    section = []
+    for kind, text in blocks[main[0][0] + 1:]:
+        if normal(text) in visible.END_SECTION | {
+                "vous devriez aimer", "nous vous recommandons egalement",
+                "we also recommend", "a voir aussi"}:
+            break
+        section.append((kind, text))
+    # A format label does not grant license to omit an extra artist.
+    # In this narrow card layout every subordinate heading is an artist.
+    headings = [(i, normal(t)) for i, (k, t) in enumerate(section)
+                if k in {"h2", "h3", "h4", "h5"}]
+    if len(headings) != len(keys) or {key for _, key in headings} != set(keys):
+        return None
+
+    allowed = {normal(g): g.title() for g in triage.POSITIVE_GENRES
+               if normal(g) not in {"hardcore", "rock"}}
+    neutral = {"noise", "rock", "pop", "jazz", "folk", "electro", "rap", "hip hop",
+               "techno", "electronic", "chanson", "soul", "reggae"}
+    cards = {}
+    for index, key in headings:
+        # A literal local-origin credit (style · exact venue city) is not
+        # a biography, comparison or event-wide genre. Neutral styles prove
+        # the identity of that card only; at least one act needs a true genre.
+        if index + 1 >= len(section):
+            return None
+        kind, value = section[index + 1]
+        if kind not in {"p", "span", "strong", "text", "div"}:
+            return None
+        parts = value.split("·")
+        if len(parts) != 2 or normal(parts[1]) != normal(city):
+            return None
+        label = normal(parts[0])
+        if label not in allowed and label not in neutral:
+            return None
+        cards[key] = allowed.get(label)
+    if not any(cards.values()):
+        return None
+    people = [{"@type": "MusicGroup", "name": name,
+               **({"genre": [cards[key]]} if cards[key] else {})}
+              for name, key in zip(names, keys)]
+    return people if bridge.official_named_bill(people) else None
+
+
+def visible_named_bill(html, title, *, city=None):
     """Recover an absent bill from its exact H1 and individual credits.
 
     Every title artist must be independently named in order, either by
@@ -613,6 +707,8 @@ def visible_named_bill(html, title):
     """
     if not isinstance(title, str):
         return None
+    if re.match(r"^\\[release part(?:y|ies)\\]", title.strip(), re.I):
+        return _promotional_release_bill(html, title, city)
     section = _visible_artist_sections(html, title)
     legacy = [s.strip() for s in re.split(r"\s+\+\s+", title)]
     slash = [s.strip() for s in re.split(r"\s+(?:\+|/)\s+", title)]
@@ -1627,7 +1723,7 @@ def validate(approval, venues, artists, today, *, fetch=None):
                 names = paired._visible_artist_genres_from_this_event(
                     html, raw.get("name"))
                 if names is None:
-                    names = visible_named_bill(html, raw.get("name"))
+                    names = visible_named_bill(html, raw.get("name"), city=venue.get("city"))
                 if names is not None:
                     raw = {**raw, "performer": names}
             attested.append(raw)
