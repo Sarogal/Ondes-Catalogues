@@ -390,7 +390,40 @@ def inspect_concordant_library(hit, loc, street, *, metadata=None, admin_fetch=N
     return counts
 
 
-def live_acceslibre(index, metadata, *, review_offset=0, geo_only=False):
+def review_triple_editorial(hit, loc, street, *, metadata=None, geo_review=None, official_inspect=None):
+    """Fresh triple concordance gates direct research of BnF-listed public sites.
+
+    A unique institutional record may suggest its own website. The resulting
+    content is a research signal only, not an authority or admission decision.
+    """
+    from ptitesondes_cultural_acceslibre_probe import inspect_official
+    counts = Counter((geo_review or review_geography)(hit, loc, street, metadata=metadata))
+    if counts.get("ban_third_point_concordant") != 1:
+        return counts
+    if not metadata or metadata.get("restricted_hint"):
+        counts["triple_editorial_metadata_missing_or_restricted"] += 1
+        return counts
+    links = metadata.get("websites", [])
+    if not 1 <= len(links) <= 4:
+        counts["triple_editorial_website_missing_or_ambiguous"] += 1
+        return counts
+    lead = {"nom_du_lieu": hit["name"], "commune": hit["city"],
+            "code_commune": hit["code_insee"], "code_postal": hit["postcode"],
+            "numero_et_libelle_voie": street, "adresse_complete": street,
+            "site_internet_et_autres_liens": links}
+    counts["triple_editorial_attempted"] += 1
+    detail = (official_inspect or inspect_official)(lead, hit)
+    counts.update({"triple_editorial_" + k: v for k, v in detail.items()})
+    if (detail.get("page_content_concordant_unverified") == 1
+            and not any(detail.get(key) for key in ("page_access_restricted", "page_address_unconfirmed",
+                        "directory_address_conflict", "page_family_service_unconfirmed",
+                        "page_public_access_unconfirmed", "page_unavailable"))
+            and len(links) == 1):
+        counts["triple_editorial_complete_research_hint"] += 1
+    return counts
+
+
+def live_acceslibre(index, metadata, *, review_offset=0, geo_only=False, triple_editorial=False):
     import csv
     from pathlib import Path
     from tempfile import TemporaryDirectory
@@ -408,8 +441,8 @@ def live_acceslibre(index, metadata, *, review_offset=0, geo_only=False):
             fields = reader.fieldnames or []
             if not COLUMNS.issubset(fields) or len(fields) != len(set(fields)):
                 raise ValueError("invalid_export_schema")
-            if geo_only:
-                return compare_acceslibre(index, reader, inspect=review_geography, metadata=metadata,
+            if geo_only or triple_editorial:
+                return compare_acceslibre(index, reader, inspect=review_triple_editorial if triple_editorial else review_geography, metadata=metadata,
                                            review_offset=review_offset, review_limit=20)
             return compare_acceslibre(index, reader, inspect=lambda hit, loc, street, **kw: inspect_concordant_library(
                 hit, loc, street, address_inspect=corroborate_numbered_address, **kw),
@@ -420,11 +453,11 @@ def live_comparison(raw, *, review_offset=0, geo_only=False):
     from ptitesondes_cultural_acceslibre_probe import candidates, collect_research_sample
     index = library_index(raw)
     samples = []
-    for start in (() if geo_only else (1, 37)):
+    for start in (() if geo_only or triple_editorial else (1, 37)):
         leads, sample = collect_research_sample(
             collect=lambda **kwargs: candidates(start_page=start, **kwargs))
         samples.append({"sample_start_page": start, **sample, **compare_cultural(leads, index)})
-    return {"samples": samples, "acceslibre": live_acceslibre(index, library_metadata(raw), review_offset=review_offset, geo_only=geo_only),
+    return {"samples": samples, "acceslibre": live_acceslibre(index, library_metadata(raw), review_offset=review_offset, geo_only=geo_only, triple_editorial=triple_editorial),
             "publication_ready": False, "public_writes": 0}
 
 
@@ -434,10 +467,11 @@ if __name__ == "__main__":
         parser = argparse.ArgumentParser()
         parser.add_argument('--review-offset', type=int, default=0)
         parser.add_argument('--geo-only', action='store_true')
+        parser.add_argument('--triple-editorial', action='store_true')
         args = parser.parse_args()
         raw = fetch_export()
         print(json.dumps(inspect_schema(raw), sort_keys=True))
-        print(json.dumps(live_comparison(raw, review_offset=args.review_offset, geo_only=args.geo_only), sort_keys=True))
+        print(json.dumps(live_comparison(raw, review_offset=args.review_offset, geo_only=args.geo_only, triple_editorial=args.triple_editorial), sort_keys=True))
     except (OSError, ValueError, SyntaxError, OverflowError, UnicodeError):
         print("::error::CCFr official export or XML schema unavailable")
         raise SystemExit(1) from None
