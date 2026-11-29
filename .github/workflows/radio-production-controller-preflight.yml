@@ -87,3 +87,5 @@ jobs:
         run: PYTHONPATH=radio-catalog-lab/tools python radio-catalog-lab/tools/radio_production_successor_controller_qualification.py
       - name: Qualify durable journal restart and compare-and-swap on real catalogues
         run: PYTHONPATH=radio-catalog-lab/tools python radio-catalog-lab/tools/radio_production_journal_qualification.py
+      - name: Qualify fixed-ref journal transfer with actual local Git receiver
+        run: PYTHONPATH=radio-catalog-lab/tools python radio-catalog-lab/tools/radio_production_journal_github_qualification.py
