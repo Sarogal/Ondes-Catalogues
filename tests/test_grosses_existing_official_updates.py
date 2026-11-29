@@ -2118,6 +2118,50 @@ class LinkedArtistGridTests(unittest.TestCase):
                              diagnostic["discovery"]["audit_reads"], 2)
             self.assertEqual(diagnostic["rosters_qualified"], int(expected is not None))
 
+    def test_eligible_audit_passes_rotate_even_number_and_report_fetch_failure(self):
+        from dns_pinned_https import OfficialHTMLSizeError, OfficialHTTPStatusError
+        site = "https://festival-exemple.fr/"
+        other = "https://festival-autre.fr/"
+        audits = [site + "infos", site + "visite"]
+        route = site + "en/lineup"
+        row = festival("festival-exemple-2027", site, dates=("2027-06-17", "2027-06-20"))
+        row.update(name="Festival Exemple", bands=None, auditSources=[site] + audits)
+        row.pop("lineup")
+        original = doc(row, festival("festival-autre", other))
+        for tick, audit, error, expected in (
+                (3, audits[0], OfficialHTMLSizeError("private text"), "OfficialHTMLSizeError"),
+                (7, audits[1], OfficialHTTPStatusError(429), "HTTP_429"),
+                (11, audits[0], OSError("private text"), "OSError")):
+            calls = []
+            def fetch(url):
+                calls.append(url)
+                if url == site:
+                    raise OfficialHTMLSizeError("bounded root")
+                if url in audits:
+                    self.assertEqual(url, audit)
+                    return '<main><a href="/en/lineup">Programme</a><a href="/fr/lineup">Programme</a></main>'
+                if url in (route, site + "fr/lineup"):
+                    raise error
+                return "<main>Site officiel</main>"
+            def reader(url):
+                if url == site + "robots.txt":
+                    return b"User-agent: *\nDisallow:"
+                return b'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>'
+            out, report = apply_independently_verified_updates(
+                original, original, DAY, tick=tick, limit=8, fetch=fetch,
+                browser_sites=(site,), browser_fetch=lambda _: "<main>Loading</main>",
+                sitemap_reader=reader, commune_resolver=lambda *_: None)
+            self.assertEqual(out, original)
+            self.assertEqual([url for url in calls if url in audits], [audit])
+            diagnostic = next(x for x in report["sitemap_checks"] if x["official_site"] == site)
+            self.assertEqual(diagnostic["discovery"]["audit_outcome"], "AUDIT_ROUTES_FOUND")
+            self.assertEqual(diagnostic["programme_fetch_errors"],
+                             [expected] if expected == "HTTP_429" else [expected, expected])
+            self.assertEqual(diagnostic["pages_fetched"], 0)
+            self.assertEqual(diagnostic["rosters_qualified"], 0)
+            if expected == "HTTP_429":
+                self.assertNotIn(site + "fr/lineup", calls)
+
     def test_ticket_roster_review_only_exact_identity_count_and_links(self):
         from grossesondes_existing_official_updates import (
             ticket_roster_review_target, review_ticket_roster)
