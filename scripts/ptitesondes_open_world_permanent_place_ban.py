@@ -52,6 +52,7 @@ BAN_DIAGNOSTIC_CODES = (
     "admin_identity_unmatched", "historical_postcode_conflict", "proof_found",
     "section_discovery_attempted", "section_page_unavailable",
     "nested_section_discovery_attempted", "nested_section_page_unavailable",
+    "section_exact_identity_found", "section_exact_identity_ambiguous",
     "culture_directory_attempted", "culture_directory_unavailable",
     "culture_directory_no_exact_match", "culture_directory_hints_found",
     "culture_independent_attempted", "culture_independent_identity_unmatched",
@@ -503,6 +504,17 @@ def discover_official_ban(row, *, directory_fetch=None, page_read=None,
             home, homepage = read_page(home)
         except (OSError, ValueError, TypeError, UnicodeError):
             return _note("homepage_unavailable")
+        cached_sections = {}
+        def section_identity(url, html):
+            # A menu may point directly to the dedicated venue page. Require
+            # the same unique visible main H1; no generic section label or
+            # guessed URL is accepted as identity evidence.
+            if not approved_municipal_page_host(url, city, directory):
+                return False
+            parser = _parse_place_main(html, allow_role_main=True)
+            names = {norm_text(venue)} | {norm_text(alias) for alias in aliases}
+            return parser.seen_main and len(parser.headings) == 1 and parser.headings[0] in names
+
         url = exact_named_venue_page(venue, home, homepage, city, directory,
                                      verified_aliases=aliases)
         if not url:
@@ -520,7 +532,11 @@ def discover_official_ban(row, *, directory_fetch=None, page_read=None,
                     seen.add(section)
                     hit = exact_named_venue_page(venue, section, section_html,
                                                  city, directory, verified_aliases=aliases)
-                    if not hit:
+                    if section_identity(section, section_html):
+                        matches.add(section)
+                        cached_sections[section] = section_html
+                        _note("section_exact_identity_found")
+                    elif not hit:
                         nested.update(_section_pages(section, section_html, city, directory))
                 except (OSError, ValueError, TypeError, UnicodeError):
                     _note("section_page_unavailable")
@@ -540,6 +556,10 @@ def discover_official_ban(row, *, directory_fetch=None, page_read=None,
                         seen.add(final)
                         hit = exact_named_venue_page(venue, final, section_html, city, directory,
                                                      verified_aliases=aliases)
+                        if section_identity(final, section_html):
+                            matches.add(final)
+                            cached_sections[final] = section_html
+                            _note("section_exact_identity_found")
                     except (OSError, ValueError, TypeError, UnicodeError):
                         _note("nested_section_page_unavailable")
                         continue
@@ -547,10 +567,15 @@ def discover_official_ban(row, *, directory_fetch=None, page_read=None,
                         matches.add(hit)
             if len(matches) == 1:
                 url = next(iter(matches))
+            elif len(matches) > 1 and cached_sections:
+                return _note("section_exact_identity_ambiguous")
         if not url or url in pages:
             return _note("exact_link_missing")
         try:
-            url, html = read_page(url)
+            if url in cached_sections:
+                html = cached_sections[url]
+            else:
+                url, html = read_page(url)
         except (OSError, ValueError, TypeError, UnicodeError):
             return _note("page_unavailable")
         proof = qualify(url, html)

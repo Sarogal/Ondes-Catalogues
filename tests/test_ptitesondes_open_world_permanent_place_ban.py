@@ -339,6 +339,56 @@ class OfficialPlaceBANTests(unittest.TestCase):
         self.assertIsNotNone(proof)
         self.assertEqual(calls, [home, section, PAGE])
 
+    def test_generic_section_can_itself_be_the_exact_venue_page(self):
+        home = "https://www.ville-les-bois.fr/"
+        section = home + "ludotheque"
+        pages = {home: '<a href="/ludotheque">Ludothèque</a>', section: HTML}
+        calls = []
+        def read(url):
+            calls.append(url)
+            return pages[url]
+        row = {"city": CITY, "venue": VENUE}
+        kwargs = dict(directory_fetch=lambda _: DIR, page_read=read,
+                      ban_fetch=lambda _: BAN, admin_fetch=lambda *_: ADMIN)
+        proof = discover_official_ban(row, **kwargs)
+        self.assertIsNotNone(proof)
+        self.assertEqual(proof["official_url"], section)
+        self.assertFalse(proof["publication_ready"])
+        self.assertEqual(calls, [home, section])
+        for bad in (HTML.replace(VENUE, "Autre lieu"),
+                    HTML.replace("<h1>", "<h1 hidden>"),
+                    HTML.replace("12 Rue", "Rue"),
+                    HTML.replace("espace de jeux pour enfants", "Informations"),
+                    HTML.replace("</main>", "<h1>Autre lieu</h1></main>")):
+            pages[section] = bad
+            self.assertIsNone(discover_official_ban(row, **dict(kwargs,
+                ban_fetch=lambda _: self.fail("unproved section must not geocode"))))
+
+    def test_nested_generic_section_can_itself_be_venue_page(self):
+        home = "https://www.ville-les-bois.fr/"
+        section, venue_page = home + "culture", home + "ludotheque"
+        pages = {home: '<a href="/culture">Culture</a>',
+                 section: '<a href="/ludotheque">Ludothèque</a>',
+                 venue_page: HTML}
+        calls = []
+        def read(url):
+            calls.append(url)
+            return pages[url]
+        proof = discover_official_ban({"city": CITY, "venue": VENUE},
+            directory_fetch=lambda _: DIR, page_read=read,
+            ban_fetch=lambda _: BAN, admin_fetch=lambda *_: ADMIN)
+        self.assertIsNotNone(proof)
+        self.assertEqual(calls, [home, section, venue_page])
+
+    def test_two_section_identity_matches_remain_ambiguous(self):
+        home = "https://www.ville-les-bois.fr/"
+        pages = {home: '<a href="/ludotheque">Ludothèque</a><a href="/culture">Culture</a>',
+                 home + "ludotheque": HTML, home + "culture": HTML}
+        self.assertIsNone(discover_official_ban({"city": CITY, "venue": VENUE},
+            directory_fetch=lambda _: DIR, page_read=lambda url: pages[url],
+            ban_fetch=lambda _: self.fail("ambiguous venues must not geocode"),
+            admin_fetch=lambda *_: self.fail("ambiguous venues must not geocode")))
+
     def test_generic_municipal_menu_variants_and_priority_are_bounded(self):
         from ptitesondes_open_world_permanent_place_ban import _section_pages
         home = "https://www.ville-les-bois.fr/"
