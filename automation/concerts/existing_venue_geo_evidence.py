@@ -94,6 +94,27 @@ class StandaloneAddressHeld(EvidenceHeld):
             "unsafe_origin", "invalid_response", "other"} else None
 
 
+class StandaloneGeoHeld(EvidenceHeld):
+    """Keep the legacy hold reason, with bounded private diagnostics."""
+    STAGES = frozenset({"postcode_resolution", "address_eligibility",
+                        "registered_geo", "website_attribution",
+                        "source_origin_match", "independent_geo_replay",
+                        "feature_identity_match"})
+    DETAIL_CODES = (frozenset(geo.GovernmentAddressHeld.CODES)
+                    | geo.NamedFeatureHeld.CODES
+                    | {"unavailable_or_invalid"})
+
+    def __init__(self, stage, exc=None):
+        if stage not in self.STAGES:
+            raise ValueError("Invalid standalone geo diagnostic")
+        super().__init__("standalone_independent_geo_unconfirmed")
+        self.stage = stage
+        self.detail = (exc.code if isinstance(exc, (geo.GovernmentAddressHeld,
+                                                    geo.NamedFeatureHeld))
+                       and exc.code in self.DETAIL_CODES
+                       else "unavailable_or_invalid")
+
+
 class MissingVenueAddress(ValueError):
     """Dated event recognized, but no explicit address in its own body."""
 
@@ -1055,29 +1076,36 @@ def verify_venue_source(source, venue, *, fetch=probe.safe_fetch, cache=None):
         require(isinstance(body, str) and 0 < len(body) <= min(limit, probe.MAX_BYTES),
                 "independent geographical evidence unavailable")
         return body, endpoint
+    stage = "postcode_resolution"
     try:
         if site.get("postalCode") is None:
             # Complete only a genuinely absent postcode. Replay the normal
             # full BAN/OSM proof (including source attribution if unregistered).
             postcode = geo.independently_resolve_postcode(site, bounded)
             site = dict(site, postalCode=postcode)
+        stage = "address_eligibility"
         require(address_source.eligible_address(site), "non-geocodable postal identity")
         if registered:
+            stage = "registered_geo"
             feature, lat, lon, precision = geo.verify(
                 site, bounded, official_website=source)
         else:
             # The private URL is only a hint. Independently match the exact
             # postal address and named OSM feature, then its HTTPS website.
+            stage = "website_attribution"
             website, named_feature = address_source.website_from_address(
                 site, fetch=fetch, cache=cache)
+            stage = "source_origin_match"
             actual, expected = intake.valid_https(source), intake.valid_https(website)
             require(bool(actual and expected)
                     and actual.removeprefix("www.") == expected.removeprefix("www."),
                     "discovered source not independently attributed")
+            stage = "independent_geo_replay"
             feature, lat, lon, precision = geo.verify(site, bounded)
+            stage = "feature_identity_match"
             require(feature == named_feature, "named site identity changed")
     except (ValueError, TypeError, KeyError, OSError, TimeoutError) as exc:
-        raise EvidenceHeld("standalone_independent_geo_unconfirmed") from exc
+        raise StandaloneGeoHeld(stage, exc) from exc
     require(precision in {"named-site-point", "named-site-area"},
             "no independent named physical site")
     return {"schema": SCHEMA, "venueId": venue["id"], "eventId": None,
@@ -1234,6 +1262,8 @@ def scan(catalogue, today, *, slot=0, limit=4, per_venue=2, verify_one=verify,
     reasons = Counter()
     standalone_stages = Counter()
     standalone_fetch_failures = Counter()
+    standalone_geo_stages = Counter()
+    standalone_geo_details = Counter()
     for vid in chosen:
         _touch(recent_venues, vid)
         if vid in standalone:
@@ -1255,6 +1285,11 @@ def scan(catalogue, today, *, slot=0, limit=4, per_venue=2, verify_one=verify,
                     if exc.fetch_failure is not None and exc.stage in {"source_fetch", "practical_fetch"}:
                         row["fetchFailure"] = exc.fetch_failure
                         standalone_fetch_failures[exc.fetch_failure] += 1
+                if isinstance(exc, StandaloneGeoHeld):
+                    row["geoStage"] = exc.stage
+                    row["geoDetail"] = exc.detail
+                    standalone_geo_stages[exc.stage] += 1
+                    standalone_geo_details[exc.detail] += 1
                 report["held"].append(row)
             continue
         rows = sorted(groups[vid], key=lambda e: (e["date"], e["id"]))
@@ -1283,6 +1318,8 @@ def scan(catalogue, today, *, slot=0, limit=4, per_venue=2, verify_one=verify,
     report["reasonCounts"] = dict(sorted(reasons.items()))
     report["standaloneAddressStageCounts"] = dict(sorted(standalone_stages.items()))
     report["standaloneFetchFailureCounts"] = dict(sorted(standalone_fetch_failures.items()))
+    report["standaloneGeoStageCounts"] = dict(sorted(standalone_geo_stages.items()))
+    report["standaloneGeoDetailCounts"] = dict(sorted(standalone_geo_details.items()))
     report["standaloneAddressRetryMemory"] = dict(sorted(retry_memory.items()))
     report["changedAddressRetryPendingAfter"] = sum(
         previous != revision for previous in retry_memory.values())
