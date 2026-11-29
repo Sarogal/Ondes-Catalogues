@@ -136,6 +136,77 @@ def pages_pending_publisher_append(committed, served, receipt):
         return False
 
 
+HISTORY_LIMIT = 12
+HISTORY_DEPTH = 100
+
+
+def git_transitions():
+    """Read bounded first-parent catalogue transitions from the trusted checkout.
+
+    Each step carries the proof present at that exact commit, not an arbitrary
+    receipt from the latest tree. Missing/shallow history cannot authorize replay.
+    """
+    revisions = subprocess.check_output(
+        ["git", "log", "--first-parent", "--full-history", "--format=%H",
+         "-n", str(HISTORY_LIMIT), "HEAD", "--",
+         "docs/ptitesondes/sorties.json", "docs/ptitesondes/lieux.json"],
+        timeout=15, text=True).splitlines()
+
+    def read(ref, path, limit, optional=False):
+        try:
+            raw = subprocess.check_output(
+                ["git", "show", ref + ":" + str(path)],
+                stderr=subprocess.DEVNULL, timeout=15)
+        except subprocess.CalledProcessError:
+            if optional:
+                return None
+            raise
+        if len(raw) > limit:
+            raise ValueError("Historical proof oversized")
+        return json.loads(raw)
+
+    def pair(ref):
+        return {name: read(ref, "docs/ptitesondes/" + name, size)
+                for name, size in LIMITS.items()}
+
+    for ref in revisions:
+        if len(ref) != 40 or any(c not in "0123456789abcdef" for c in ref):
+            raise ValueError("Invalid historical revision")
+        before, after = pair(ref + "^1"), pair(ref)
+        if before == after:
+            continue
+        yield (before, after, read(ref, RECEIPT_PATH, 1024, optional=True),
+               read(ref, LEDGER_PATH, 1000000, optional=True))
+
+
+def pages_pending_verified_history(committed, served, transitions):
+    """Require an unbroken backwards path of individually authorized changes.
+
+    A historical append needs its exact receipt; GPS and Momo retain their
+    existing narrow validators. No arbitrary Git commit authorizes publication.
+    """
+    try:
+        if committed == served:
+            return False
+        current = committed
+        for index, (before, after, receipt, ledger) in enumerate(transitions):
+            if index >= HISTORY_LIMIT or after != current or before == after:
+                return False
+            validate_places(before["lieux.json"])
+            validate_places(after["lieux.json"])
+            if not (pages_pending_publisher_append(after, before, receipt)
+                    or pages_pending_momo_only(after, before)
+                    or pages_pending_gps_only(after, before, ledger)):
+                return False
+            if before == served:
+                return True
+            current = before
+        return False
+    except (ValueError, TypeError, KeyError, AttributeError, OverflowError,
+            OSError, subprocess.SubprocessError):
+        return False
+
+
 def record_publisher_append():
     """Called only inside the guarded archive step after independent checks."""
     before = {name: json.loads(subprocess.check_output(
@@ -152,7 +223,8 @@ def record_publisher_append():
     print("Reçu de publication : paire précédente et paire validée liées.")
 
 
-def status(read=get_json, root=ROOT, ledger_path=LEDGER_PATH, receipt_path=RECEIPT_PATH):
+def status(read=get_json, root=ROOT, ledger_path=LEDGER_PATH, receipt_path=RECEIPT_PATH,
+           history=None):
     committed = {
         name: json.loads((Path(root) / name).read_text(encoding="utf-8"))
         for name in LIMITS
@@ -182,17 +254,22 @@ def status(read=get_json, root=ROOT, ledger_path=LEDGER_PATH, receipt_path=RECEI
         ledger = json.loads(ledger_file.read_text(encoding="utf-8"))
         if pages_pending_gps_only(committed, served, ledger):
             return "approved_gps_only"
+    if history is not None and pages_pending_verified_history(committed, served, history()):
+        return "approved_publisher_history"
     return "unexpected_difference"
 
 
 def main():
     # An unreachable Pages endpoint must stop this special release (fail closed).
-    state = status()
-    pending = state in ("approved_momo_only", "approved_gps_only", "approved_publisher_append")
+    state = status(history=git_transitions)
+    pending = state in ("approved_momo_only", "approved_gps_only", "approved_publisher_append",
+                        "approved_publisher_history")
     if state == "identical":
         print("Pages identique à Git : aucun rattrapage nécessaire.")
     elif state == "approved_publisher_append":
         print("Ajout Publisher déjà validé dans Git, absent de Pages : rejeu exact autorisé.")
+    elif state == "approved_publisher_history":
+        print("Historique Git continu et vérifié : rejeu exact des versions archivées autorisé.")
     elif state == "approved_momo_only":
         print("Correction scolaire Momo approuvée dans Git, absente des Pages : déploiement autorisé.")
     elif state == "approved_gps_only":
@@ -203,7 +280,7 @@ def main():
     if output:
         with open(output, "a", encoding="utf-8") as handle:
             handle.write("changed=" + str(pending).lower() + "\n")
-            handle.write("replay=" + str(state == "approved_publisher_append").lower() + "\n")
+            handle.write("replay=" + str(state in ("approved_publisher_append", "approved_publisher_history")).lower() + "\n")
 
 
 if __name__ == "__main__":
