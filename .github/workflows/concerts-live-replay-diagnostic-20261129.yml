@@ -28,6 +28,34 @@ jobs:
           source = evidence.registered_venue_source(venue)
           print("DIAGNOSTIC " + json.dumps({"registered": source, "venue": venue["name"]}))
           if source:
+              from urllib.parse import urljoin, urlsplit
+              cache = {}
+              try:
+                  html = evidence.probe.safe_fetch(source, cache, page_cap=evidence.probe.REGISTERED_VENUE_HTML_BYTES)
+                  links = evidence.PracticalLinks()
+                  links.feed(html)
+                  links.close()
+                  print("DIAGNOSTIC " + json.dumps({"bytes": len(html.encode("utf-8")), "practicalLinks": links.links[:10]}))
+                  candidates = {urljoin(source, link) for link in links.links
+                      if urlsplit(urljoin(source, link)).netloc == urlsplit(source).netloc
+                      and urljoin(source, link).rstrip("/") != source.rstrip("/")
+                      and not urlsplit(urljoin(source, link)).query and not urlsplit(urljoin(source, link)).fragment}
+                  if len(candidates) == 1:
+                      target = next(iter(candidates))
+                      page = evidence.probe.safe_fetch(target, cache, page_cap=evidence.probe.REGISTERED_VENUE_HTML_BYTES)
+                      title = evidence._PracticalTitle()
+                      title.feed(page)
+                      title.close()
+                      parser = evidence.AddressBlocks()
+                      parser.feed(page)
+                      parser.close()
+                      import re
+                      rows = [(i, k, v[:180]) for i, (k, v) in enumerate(parser.blocks)
+                              if k.startswith("h") or evidence.POSTAL_LOOKING.search(v) or
+                              evidence.triage.words(venue["name"]) in evidence.triage.words(v)]
+                      print("DIAGNOSTIC " + json.dumps({"target": target, "titles": title.titles, "relevantBlocks": rows[:45]}))
+              except (ValueError, OSError, TimeoutError) as exc:
+                  print("DIAGNOSTIC " + json.dumps({"fetchHeld": str(exc)[:200]}))
               try:
                   result = evidence.verify_venue_source(source, venue)
                   print("DIAGNOSTIC " + json.dumps({"patch": result["venuePatch"], "publicationAllowed": result["publicationAllowed"]}))
