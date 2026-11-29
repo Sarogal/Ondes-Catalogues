@@ -12,6 +12,7 @@ from radio_daily_logo_plan import EXTENSIONS
 from radio_daily_publication_simulator import check_logo
 from radio_production_trust import verify_release
 from radio_production_local_publication import public_files
+from radio_production_deterministic_stage import deterministic_stage
 
 
 def history(files,*,anchor,bootstrap_sequence,bootstrap_sha):
@@ -90,8 +91,9 @@ def stage_successor(source,accepted_commit,accepted,pointer,body,objects,**kwarg
         raise ValueError("explicit accepted Git commit required")
     source._verify_tree(accepted_commit,accepted)
     resources,final=successor_files(accepted,pointer,body,objects,**kwargs)
-    resource_commit=source._stage(resources,accepted_commit)
-    final_commit=source._stage(final,resource_commit)
+    day=strict_json(pointer)["published_at"]
+    resource_commit=deterministic_stage(source,resources,accepted_commit,"Radio production successor immutable resources",day)
+    final_commit=deterministic_stage(source,final,resource_commit,"Radio production successor signed pointer",day)
     source._verify_tree(resource_commit,resources)
     source._verify_tree(final_commit,final)
     return resource_commit,final_commit
