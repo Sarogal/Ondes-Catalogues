@@ -152,6 +152,29 @@ class RecoveryTests(unittest.TestCase):
         for payload in (None, {}, {"workflow_run": []}):
             self.assertFalse(r.trusted_heartbeat(payload))
 
+    def test_concert_heartbeat_only_exact_trusted_success(self):
+        payload = self.heartbeat()
+        payload["workflow_run"].update(name=r.CONCERT_HEARTBEAT_NAME,
+            path=r.CONCERT_HEARTBEAT_PATH, event="workflow_run")
+        self.assertTrue(r.trusted_heartbeat(payload))
+        for event in ("schedule", "workflow_dispatch", "push"):
+            self.assertTrue(r.trusted_heartbeat({"workflow_run": dict(payload["workflow_run"], event=event)}))
+        for key, value in (("name", r.PUBLISHER_NAME), ("path", r.HEARTBEAT_PATH),
+                           ("head_repository", {"full_name": "fork/other"}),
+                           ("head_branch", "test"), ("event", "pull_request"),
+                           ("status", "in_progress"), ("conclusion", "skipped"),
+                           ("conclusion", "failure")):
+            with self.subTest(key=key, value=value):
+                self.assertFalse(r.trusted_heartbeat({"workflow_run": dict(payload["workflow_run"], **{key: value})}))
+
+    def test_actual_recovered_intake_without_publisher_nov29(self):
+        intake = row(r.INTAKE_NAME, 46262818769, 60, "workflow_dispatch")
+        intake.update(created_at="2026-11-29T12:32:34+00:00", updated_at="2026-11-29T12:37:49+00:00")
+        pub = row(r.PUBLISHER_NAME, 46261004353, 120, "workflow_dispatch", title=r.PUBLISH_TITLE)
+        pub.update(created_at="2026-11-29T12:11:56+00:00", updated_at="2026-11-29T12:16:00+00:00")
+        self.assertEqual(r.decide([intake], [pub], dt.datetime(2026,11,29,13,9,tzinfo=dt.timezone.utc), self.ok),
+                         (True, "successful-intake-without-publisher"))
+
     def test_heartbeat_context_rejects_before_api_and_runs_normal_decision(self):
         env = {"GITHUB_REPOSITORY": r.REPO, "GITHUB_REF": "refs/heads/main",
                "GITHUB_EVENT_NAME": "workflow_run", "GH_TOKEN": "dummy",
@@ -175,6 +198,7 @@ class RecoveryTests(unittest.TestCase):
         pub = (root / ".github/workflows/grossesondes-cloud-sync.yml").read_text()
         self.assertIn("contents: read", workflow)
         self.assertIn(r.HEARTBEAT_NAME, workflow)
+        self.assertIn(r.CONCERT_HEARTBEAT_NAME, workflow)
         self.assertIn("types: [completed]", workflow)
         self.assertIn("github.event.workflow_run.head_repository.full_name == github.repository", workflow)
         self.assertIn("github.event.workflow_run.event == 'schedule'", workflow)
