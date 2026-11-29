@@ -208,6 +208,51 @@ class IsolatedBrowserCollectionTests(unittest.TestCase):
         self.assertLessEqual(len(first), 8)
         self.assertLessEqual(len(second), 8)
 
+    def test_oversized_missing_rosters_rotate_without_expanding_failure_quota(self):
+        from dns_pinned_https import OfficialHTMLSizeError
+        pub, hist = fixtures()
+        pub["festivals"] = [
+            {"slug": f"festival-{i:02d}-2027",
+             "name": f"Festival Exemple {i} 2027",
+             "officialSite": f"https://festival-exemple-{i:02d}.fr/",
+             "startDate": "2027-08-19", "endDate": "2027-08-20",
+             "lat": None if i < 6 else 47.0,
+             "lon": None if i < 6 else 2.0,
+             "showOnMap": i >= 6, "bands": None}
+            for i in range(12)]
+        missing = {row["officialSite"] for row in pub["festivals"][:6]}
+        located = {row["officialSite"] for row in pub["festivals"][6:]}
+        oversized = {pub["festivals"][5]["officialSite"],
+                     pub["festivals"][11]["officialSite"]}
+        def fetch(url):
+            if url in oversized:
+                raise OfficialHTMLSizeError("bounded root")
+            raise OSError("HTTP unavailable")
+        ordinary_seen = set()
+        for rotation in range(12):
+            targets, probed, unavailable = prioritize_unavailable(
+                pub, hist, date.fromisoformat(DAY), 0, event_name="push",
+                fetch=fetch, rotation_tick=rotation)
+            self.assertEqual((probed, unavailable), (12, 12))
+            self.assertEqual(len(targets), len(set(targets)))
+            self.assertLessEqual(len(targets), 8)
+            self.assertIn(OTHER, targets)
+            self.assertEqual(len(set(targets[:5]) & missing), 3)
+            self.assertEqual(len(set(targets[:5]) & located), 2)
+            if rotation % 2:
+                self.assertTrue(oversized <= set(targets[:5]))
+            else:
+                ordinary_seen.update(targets[:5])
+        self.assertEqual(ordinary_seen, missing | located)
+        # A roster already published must not gain the new priority.
+        for row in pub["festivals"]:
+            row["bands"] = 4
+        targets, _, _ = prioritize_unavailable(
+            pub, hist, date.fromisoformat(DAY), 0, event_name="push",
+            fetch=fetch, rotation_tick=1)
+        self.assertEqual(targets[:3], sorted(missing)[3:])
+        self.assertEqual(targets[3:5], sorted(located)[2:4])
+
     def test_browser_diagnostics_only_fixed_categories_and_signed_roots(self):
         from grossesondes_official_browser_probe import BrowserEvidenceError
         diagnostics = []
