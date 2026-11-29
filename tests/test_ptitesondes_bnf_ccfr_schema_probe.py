@@ -66,3 +66,21 @@ class CCFrSchemaProbeTests(unittest.TestCase):
                          {"point_conflict": 1})
         duplicate = xml.replace(b"</INSTITUTIONS>", xml.split(b"<INSTITUTIONS>")[1].split(b"</INSTITUTIONS>")[0]+b"</INSTITUTIONS>")
         self.assertEqual(compare_cultural([row], library_index(duplicate))["counts"], {"ambiguous_library": 1})
+
+    def test_national_exact_join_counts_rcr_once_and_rejects_ambiguity(self):
+        from ptitesondes_bnf_ccfr_schema_probe import compare_acceslibre
+        hit = ("012345678", "rue des jeux", (45., 3.))
+        index = {("les bois", "01230", name): [hit] for name in ("ludotheque", "bibliotheque")}
+        row = {"id": "1", "name": "Ludotheque", "commune": "Les Bois",
+               "code_insee": "01234", "postal_code": "01230", "numero": "",
+               "voie": "Rue des jeux", "latitude": "45", "longitude": "3", "site_internet": ""}
+        rows = [row, dict(row, id="2", name="Bibliotheque")]
+        good = compare_acceslibre(index, rows)
+        self.assertEqual(good["matched_rcrs"], 1)
+        self.assertEqual(good["counts"], {"point_and_street_concordant_hint": 1})
+        self.assertFalse(good["publication_ready"])
+        self.assertEqual(compare_acceslibre(index, [row, dict(row, id="2")])["counts"],
+                         {"acceslibre_ambiguous_or_invalid": 1})
+        self.assertEqual(compare_acceslibre(index, [row, dict(row, id="2", name="Bibliotheque", latitude="46")])["counts"],
+                         {"alias_outcome_conflict": 1})
+        self.assertEqual(compare_acceslibre(index, [dict(row, postal_code="99999")])["matched_rcrs"], 0)
