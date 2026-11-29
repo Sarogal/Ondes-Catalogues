@@ -1,5 +1,7 @@
 """Offline recovery tests: no API requests or credentials."""
 import datetime as dt
+import json
+import tempfile
 import os
 from pathlib import Path
 import sys
@@ -99,11 +101,51 @@ class RecoveryTests(unittest.TestCase):
             self.assertEqual(api.call_count, 3)
             self.assertEqual(api.call_args.args[1:], (r.API + "/actions/workflows/" + r.PUBLISHER + "/dispatches", {"ref": "main", "inputs": {"mode": "publish"}}))
 
+    def heartbeat(self):
+        return {"workflow_run": {"name": r.HEARTBEAT_NAME, "path": r.HEARTBEAT_PATH,
+                "head_repository": {"full_name": r.REPO}, "head_branch": "main",
+                "event": "schedule", "status": "completed", "conclusion": "success"}}
+
+    def test_heartbeat_only_trusted_scheduled_main_success(self):
+        self.assertTrue(r.trusted_heartbeat(self.heartbeat()))
+        for key, value in (("name", "other"), ("path", "other.yml"),
+                           ("head_repository", {"full_name": "fork/other"}),
+                           ("head_branch", "test"), ("event", "pull_request"),
+                           ("event", "workflow_dispatch"), ("status", "in_progress"),
+                           ("conclusion", "failure")):
+            with self.subTest(key=key, value=value):
+                payload = self.heartbeat()
+                payload["workflow_run"][key] = value
+                self.assertFalse(r.trusted_heartbeat(payload))
+        for payload in (None, {}, {"workflow_run": []}):
+            self.assertFalse(r.trusted_heartbeat(payload))
+
+    def test_heartbeat_context_rejects_before_api_and_runs_normal_decision(self):
+        env = {"GITHUB_REPOSITORY": r.REPO, "GITHUB_REF": "refs/heads/main",
+               "GITHUB_EVENT_NAME": "workflow_run", "GH_TOKEN": "dummy",
+               "GROSSES_ONDES_CLOUD_SYNC": "enabled"}
+        with tempfile.TemporaryDirectory() as folder:
+            event_path = Path(folder) / "event.json"
+            env["GITHUB_EVENT_PATH"] = str(event_path)
+            with patch.dict(os.environ, env), patch.object(sys, "argv", ["recovery", "--execute"]), patch.object(r, "request") as api:
+                event_path.write_text(json.dumps({}), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    r.main()
+                api.assert_not_called()
+                event_path.write_text(json.dumps(self.heartbeat()), encoding="utf-8")
+                api.side_effect = [{"workflow_runs": []}, {"workflow_runs": []}]
+                r.main()
+                self.assertEqual(api.call_count, 2)  # no trusted intake, no dispatch
+
     def test_workflow_separation(self):
         root = Path(__file__).resolve().parents[1]
         workflow = (root / ".github/workflows/grossesondes-festivals-publisher-recovery.yml").read_text()
         pub = (root / ".github/workflows/grossesondes-cloud-sync.yml").read_text()
         self.assertIn("contents: read", workflow)
+        self.assertIn(r.HEARTBEAT_NAME, workflow)
+        self.assertIn("types: [completed]", workflow)
+        self.assertIn("github.event.workflow_run.head_repository.full_name == github.repository", workflow)
+        self.assertIn("github.event.workflow_run.event == 'schedule'", workflow)
         self.assertIn("actions: write", workflow)
         self.assertIn("persist-credentials: false", workflow)
         self.assertIn("GROSSES_ONDES_CLOUD_SYNC == 'enabled'", workflow)

@@ -8,6 +8,7 @@ import argparse
 import datetime as dt
 import json
 import os
+from pathlib import Path
 from urllib.request import Request, urlopen
 
 from concerts_schedule_catchup import iso, request
@@ -19,6 +20,8 @@ PUBLISHER = "grossesondes-cloud-sync.yml"
 INTAKE_NAME = "Grosses Ondes — moteur Festivals public, état privé protégé"
 PUBLISHER_NAME = "Grosses Ondes — synchronisation cloud securisee"
 PUBLISH_TITLE = "Festivals Publisher — publish"
+HEARTBEAT_NAME = "Ondes — rattrapage autonome Festivals et Sorties enfants"
+HEARTBEAT_PATH = ".github/workflows/ondes-national-schedule-catchup.yml"
 GRACE = dt.timedelta(minutes=20)
 RETRY = dt.timedelta(minutes=90)
 ACTIVE = {"requested", "queued", "in_progress", "pending", "waiting"}
@@ -98,14 +101,36 @@ def job_ok(token, run_id, name):
     return len(matches) == 1 and matches[0].get("conclusion") == "success"
 
 
+def trusted_heartbeat(payload):
+    """Only the existing successful scheduled main heartbeat may wake us."""
+    if not isinstance(payload, dict):
+        return False
+    run = payload.get("workflow_run")
+    if not isinstance(run, dict):
+        return False
+    repo = run.get("head_repository")
+    return (isinstance(repo, dict) and repo.get("full_name") == REPO
+            and run.get("head_branch") == "main"
+            and run.get("name") == HEARTBEAT_NAME
+            and run.get("path") == HEARTBEAT_PATH
+            and run.get("event") == "schedule"
+            and run.get("status") == "completed"
+            and run.get("conclusion") == "success")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--execute", action="store_true")
     args = parser.parse_args()
+    event = os.getenv("GITHUB_EVENT_NAME")
     if (os.getenv("GITHUB_REPOSITORY") != REPO
             or os.getenv("GITHUB_REF") != "refs/heads/main"
-            or os.getenv("GITHUB_EVENT_NAME") not in {"schedule", "push"}):
+            or event not in {"schedule", "push", "workflow_run"}):
         raise ValueError("Untrusted publisher recovery context")
+    if event == "workflow_run":
+        path = os.getenv("GITHUB_EVENT_PATH")
+        if not path or not trusted_heartbeat(json.loads(Path(path).read_text(encoding="utf-8"))):
+            raise ValueError("Untrusted publisher recovery heartbeat")
     if os.getenv("GROSSES_ONDES_CLOUD_SYNC") != "enabled":
         print("Publisher recovery disabled")
         return
