@@ -39,6 +39,10 @@ class OfficialHTTPStatusError(ValueError):
         super().__init__("HTTPS response not successful")
 
 
+class OfficialHTMLSizeError(ValueError):
+    """A verified HTTP 200 identity-encoded HTML document exceeded the cap."""
+
+
 def safe_public_url(value):
     """Canonical HTTPS URL, without userinfo, IP literal, query or fragments."""
     if (not isinstance(value, str) or not 12 <= len(value) <= MAX_URL
@@ -124,9 +128,16 @@ def _one_request(url):
         response = conn.getresponse()
         # Bounded even on errors/redirects. Never log the body or URL.
         body = response.read(MAX_HTML + 1)
-        if len(body) > MAX_HTML:
-            raise ValueError("Unbounded HTML body")
         headers = {k.lower(): v for k, v in response.getheaders()}
+        if len(body) > MAX_HTML:
+            if response.status == 429:
+                raise OfficialHTTPStatusError(429)
+            if (response.status == 200
+                    and headers.get("content-encoding", "identity").lower() == "identity"
+                    and headers.get("content-type", "").split(";", 1)[0].strip().lower()
+                    in ("text/html", "application/xhtml+xml")):
+                raise OfficialHTMLSizeError("Unbounded HTML body")
+            raise ValueError("Unbounded HTML body")
         return response.status, headers, body
     finally:
         conn.close()
@@ -164,8 +175,10 @@ def fetch_public_html(url, *, opener=None, max_redirects=2):
         mime = headers.get("content-type", "").split(";", 1)[0].strip().lower()
         if mime not in ("text/html", "application/xhtml+xml"):
             raise ValueError("Non-HTML response")
-        if not isinstance(body, bytes) or len(body) > MAX_HTML:
+        if not isinstance(body, bytes):
             raise ValueError("Invalid bounded HTML body")
+        if len(body) > MAX_HTML:
+            raise OfficialHTMLSizeError("Invalid bounded HTML body")
         charset_match = re.search(r"charset\s*=\s*([a-zA-Z0-9_-]+)",
                                   headers.get("content-type", ""), re.I)
         charset = charset_match.group(1) if charset_match else "utf-8"
