@@ -376,5 +376,90 @@ class BoundedHistoryTests(PublisherAppendReceiptTests):
                                     history=lambda: iter(chain[:1])), "unexpected_difference")
 
 
+class TransientPagesGateTests(unittest.TestCase):
+    def test_503_on_second_file_restarts_complete_pair(self):
+        from unittest.mock import Mock
+        from urllib.error import HTTPError
+        from ptitesondes_pages_release_gate import read_pages_pair, ORIGIN, LIMITS
+        calls = []
+        first, second = list(LIMITS)
+        def read(url, limit):
+            calls.append((url, limit))
+            if len(calls) == 2:
+                raise HTTPError(url, 503, "unavailable", {}, None)
+            return {"attempt": len(calls)}
+        pause = Mock()
+        self.assertEqual(read_pages_pair(read, pause),
+                         {first: {"attempt": 3}, second: {"attempt": 4}})
+        self.assertEqual(calls, [(ORIGIN + name, LIMITS[name])
+                                 for name in (first, second, first, second)])
+        pause.assert_called_once_with(5)
+
+    def test_repeated_transient_failure_is_bounded_and_fail_closed(self):
+        from unittest.mock import Mock, call
+        from urllib.error import HTTPError
+        from ptitesondes_pages_release_gate import read_pages_pair, ORIGIN
+        read = Mock(side_effect=HTTPError(ORIGIN, 503, "unavailable", {}, None))
+        pause = Mock()
+        with self.assertRaises(HTTPError):
+            read_pages_pair(read, pause)
+        self.assertEqual(read.call_count, 4)
+        self.assertEqual(pause.call_args_list, [call(5), call(15), call(30)])
+
+    def test_non_transient_http_and_invalid_payload_never_retried(self):
+        from unittest.mock import Mock
+        from urllib.error import HTTPError
+        from ptitesondes_pages_release_gate import read_pages_pair, ORIGIN
+        for error in (HTTPError(ORIGIN, 404, "missing", {}, None),
+                      HTTPError(ORIGIN, 403, "forbidden", {}, None),
+                      ValueError("invalid JSON or response")):
+            read = Mock(side_effect=error)
+            pause = Mock()
+            with self.assertRaises(type(error)):
+                read_pages_pair(read, pause)
+            read.assert_called_once()
+            pause.assert_not_called()
+
+    def test_recovered_transport_still_requires_exact_catalogue_proof(self):
+        import json
+        import tempfile
+        from unittest.mock import Mock
+        from urllib.error import URLError
+        from ptitesondes_pages_release_gate import status
+        fixture = PublisherAppendReceiptTests()
+        fixture.setUp()
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name, doc in fixture.after.items():
+                (root / name).write_text(json.dumps(doc), encoding="utf-8")
+            for live, expected in ((fixture.after, "identical"),
+                                   (fixture.before, "unexpected_difference")):
+                calls = []
+                def read(url, size):
+                    calls.append(url)
+                    if len(calls) == 1:
+                        raise URLError("temporary failure")
+                    return live[url.rsplit("/", 1)[-1]]
+                pause = Mock()
+                self.assertEqual(status(read, root, root / "no-ledger",
+                                        root / "no-receipt", pause=pause), expected)
+                pause.assert_called_once_with(5)
+
+    def test_persistent_failure_cannot_write_release_permission(self):
+        import os
+        import tempfile
+        from unittest.mock import patch
+        from urllib.error import HTTPError
+        import ptitesondes_pages_release_gate as gate
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / "outputs"
+            with patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}), \
+                 patch.object(gate, "status", side_effect=HTTPError(
+                     gate.ORIGIN, 503, "unavailable", {}, None)):
+                with self.assertRaises(HTTPError):
+                    gate.main()
+            self.assertFalse(output.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
