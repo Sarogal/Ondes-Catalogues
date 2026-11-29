@@ -59,5 +59,6 @@ jobs:
       - name: Rattraper uniquement les collectes manquantes via leurs pipelines proteges
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PTITESONDES_PUBLIC_INTAKE: ${{ vars.PTITESONDES_PUBLIC_INTAKE }}
           PYTHONDONTWRITEBYTECODE: '1'
         run: python monitoring/ondes_schedule_catchup.py --execute
