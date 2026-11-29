@@ -1022,6 +1022,95 @@ def review_ticket_roster(html, url, row, today, expected):
             else "VENDOR_CARD_COUNT_MISMATCH", len(names))
 
 
+def signed_direct_ticket_targets(published, today):
+    """Already signed organizer ticket pages only, never arbitrary vendor links."""
+    from official_ticket_links import provider_for_host
+    targets = []
+    for row in published["festivals"]:
+        try:
+            site = row["officialSite"]
+            start, end = date.fromisoformat(row["startDate"]), date.fromisoformat(row["endDate"])
+            brand = key(re.sub(r"\b20[2-4]\d\b", "", row["name"]))
+            if (row.get("bands") not in (None, 0) or row.get("lineup")
+                    or not isinstance(row.get("organizer"), str) or not row["organizer"].strip()
+                    or not row.get("city") or not 0 <= (start-date.fromisoformat(today)).days <= 30
+                    or not 0 <= (end-start).days <= 7 or len(brand) < 8
+                    or not isinstance(site, str) or safe_public_url(site) != site
+                    or site != row.get("source") or not isinstance(row.get("auditSources"), list)
+                    or site not in row["auditSources"]):
+                continue
+            parts = urlsplit(site)
+            if (not provider_for_host(parts.hostname) or "%" in parts.path
+                    or ".." in parts.path.split("/")
+                    or key(parts.path.rstrip("/").rsplit("/", 1)[-1])
+                       not in (brand, brand + str(start.year))):
+                continue
+            targets.append((site, row))
+        except (KeyError, ValueError, TypeError):
+            continue
+    return sorted(targets, key=lambda pair: (pair[1]["startDate"], pair[0], pair[1]["slug"]))
+
+
+def review_signed_direct_ticket(html, row, today):
+    """Diagnostic only: exact signed event and count of genre-labelled headings."""
+    from grossesondes_official_html_edition import festival_visible_content, explicit_ranges
+    from datetime import timedelta
+    try:
+        if not isinstance(html, str) or not 0 < len(html.encode("utf-8")) <= 650_000:
+            return "DIRECT_TICKET_UNPROVEN", 0, 0
+        class TicketContent(Page):
+            def handle_starttag(self, tag, attrs):
+                if tag in ("nav", "aside", "footer"):
+                    attrs = list(attrs) + [("hidden", None)]
+                super().handle_starttag("h3" if tag in ("h4", "h5", "h6") else tag, attrs)
+            def handle_endtag(self, tag):
+                super().handle_endtag("h3" if tag in ("h4", "h5", "h6") else tag)
+        doc = TicketContent()
+        doc.feed(html)
+        doc.close()
+        brand = key(re.sub(r"\b20[2-4]\d\b", "", row["name"]))
+        if {key(re.sub(r"\b20[2-4]\d\b", "", b["text"])) for b in doc.blocks
+                if b["tag"] == "h1"} != {brand}:
+            return "DIRECT_TICKET_UNPROVEN", 0, 0
+        visible, _ = festival_visible_content(html)
+        words = fold(visible)
+        start, end = date.fromisoformat(row["startDate"]), date.fromisoformat(row["endDate"])
+        ranges = {(first, last) for _, _, first, last in explicit_ranges(visible, start.year)}
+        days = {start + timedelta(days=i) for i in range((end-start).days+1)}
+        cities = [fold(city) for city in row["city"].split("/") if city.strip()]
+        if (not date.fromisoformat(today) <= start <= end or not 0 <= (end-start).days <= 7
+                or ((start, end) not in ranges and not all((d, d) in ranges for d in days))
+                or not cities or not all(re.search(r"\b" + re.escape(city) + r"\b", words) for city in cities)
+                or not re.search(r"\b" + re.escape(fold(row["organizer"])) + r"\b", words)
+                or SENSITIVE.search(words)):
+            return "DIRECT_TICKET_UNPROVEN", 0, 0
+        counts = {int(n) for n in re.findall(r"\b(\d{1,3})\s+(?:groupes|artistes|bands|artists)\b", words)}
+        if len(counts) != 1 or not 2 <= next(iter(counts)) <= 80:
+            return "DIRECT_TICKET_COUNT_UNPROVEN", 0, 0
+        expected = next(iter(counts))
+        # Explicit roster heading and genre-labelled subheadings only.
+        active, names = False, set()
+        for block in doc.blocks:
+            if block["tag"] not in ("h2", "h3"):
+                continue
+            if fold(block["text"]) in ("lineup", "line up", "programmation", "programme"):
+                active = True
+                continue
+            if not active:
+                continue
+            match = re.fullmatch(r"(.{2,110}?)\s*\(([^()]{3,100})\)", block["text"])
+            if match and re.search(r"\b(?:metal|rock|punk|hardcore|doom|sludge|grindcore|noise|core|omnicore|popcore)\b", fold(match[2])):
+                name = good_artist(match[1])
+                if name:
+                    names.add(key(name))
+            elif block["tag"] == "h2":
+                active = False
+        return ("DIRECT_TICKET_EXACT_COUNT_REVIEW_ONLY" if len(names) == expected
+                else "DIRECT_TICKET_CARD_COUNT_MISMATCH", expected, len(names))
+    except (KeyError, ValueError, TypeError, UnicodeError, RecursionError):
+        return "DIRECT_TICKET_UNPROVEN", 0, 0
+
+
 def good_artist(value):
     name = " ".join(str(value).strip().strip(" :;").split())
     # Preserve official acronyms ending in dot-separated initials
@@ -2170,6 +2259,26 @@ def apply_independently_verified_updates(
     report["ticket_location_checks"] = 0
     ticket_roster_review_budget = 1
     report["ticket_roster_review"] = []
+    report["signed_direct_ticket_review"] = []
+    # Share the existing one-vendor budget, alternating direct signed event
+    # pages and organizer-linked vendors. No extra network budget.
+    if type(tick) is int and tick % 2 == 0:
+        direct = signed_direct_ticket_targets(published, today)
+        if direct:
+            site, row = direct[(tick // 2) % len(direct)]
+            ticket_roster_review_budget -= 1
+            report["rechecked_pages"] += 1
+            verdict, expected, cards = "DIRECT_TICKET_FETCH_FAILED", 0, 0
+            try:
+                verdict, expected, cards = review_signed_direct_ticket(fetch(site), row, today)
+            except OfficialHTTPStatusError as exc:
+                if exc.status_code == 429:
+                    verdict = "DIRECT_TICKET_RATE_LIMITED"
+            except (OSError, TimeoutError, ValueError, TypeError, UnicodeError, RecursionError):
+                pass
+            report["signed_direct_ticket_review"].append({
+                "slug": row["slug"], "expected": expected, "cards": cards,
+                "outcome": verdict, "publication_authorized": False})
     report["sitemap_checks"] = []
     poster_rate_limited_hosts = set()
     rotation = signed_rotation(
