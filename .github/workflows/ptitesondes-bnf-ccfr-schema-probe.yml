@@ -17,6 +17,11 @@ jobs:
   probe:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        offset: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('[{0}]', github.event.inputs.review_offset) || '[0,4,8,12,16]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,5 +35,5 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_ptitesondes_bnf_ccfr_schema_probe.py' -v
       - name: Live official XML schema (aggregate only)
         env:
-          REVIEW_OFFSET: ${{ github.event.inputs.review_offset }}
-        run: python scripts/ptitesondes_bnf_ccfr_schema_probe.py --review-offset "${REVIEW_OFFSET:-0}" --youth-directory
+          REVIEW_OFFSET: ${{ matrix.offset }}
+        run: python scripts/ptitesondes_bnf_ccfr_schema_probe.py --review-offset "$REVIEW_OFFSET" --youth-directory
