@@ -88,6 +88,21 @@ class Recovery(unittest.TestCase):
                 1: doc(j("prepare"))}
         self.assertFalse(self.decision([source], [row(1, (13, 1))], jobs)[0])
 
+    def test_intake_started_before_slot_but_persisted_after_it(self):
+        source = row(2, (12, 0), workflow=r.INTAKE)
+        source["updated_at"] = NOW.replace(hour=13, minute=5).isoformat()
+        jobs = {2: doc(j("run-private", steps=[s(r.OUTINGS_STEP), s(r.OUTINGS_WRITE_STEP)]))}
+        self.assertTrue(self.decision([source], [row(1, (12, 30))], jobs)[0])
+
+    def test_latest_write_is_not_latest_creation(self):
+        earlier = row(2, (12, 0), workflow=r.INTAKE)
+        earlier["updated_at"] = NOW.replace(hour=14, minute=5).isoformat()
+        later = row(3, (13, 0), workflow=r.INTAKE)
+        jobs = {2: doc(j("run-private", steps=[s(r.OUTINGS_STEP, at=(14, 0)),
+                                               s(r.OUTINGS_WRITE_STEP, at=(14, 0))])),
+                3: doc(j("run-private", steps=[s(r.PLACE_STEP), s(r.OUTINGS_WRITE_STEP)]))}
+        self.assertTrue(self.decision([later, earlier], [row(1, (13, 30))], jobs)[0])
+
     def test_recent_write_allows_normal_chain(self):
         source = row(2, (14, 50), workflow=r.INTAKE)
         jobs = {2: doc(j("run-private", steps=[s(r.OUTINGS_STEP, at=(14, 50)),

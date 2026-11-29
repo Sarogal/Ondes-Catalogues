@@ -145,22 +145,28 @@ def decide(intakes, publishers, now, read_jobs):
     due = max(s for s in slots if s + GRACE <= now)
     sources = trusted_rows(intakes, INTAKE,
                            {"schedule", "workflow_dispatch", "push"}, now)
-    # Check latest actual successful private write since the due slot.
-    # A places-only write counts here, unlike the outings cadence watchdog.
+    # The private queue may start before a slot and persist after it.
+    # Compare completed writes, not creation order, and keep the latest.
+    writes = []
     for stamp, row in sources:
-        if stamp < due:
-            break
         if row.get("status") != "completed" or row.get("conclusion") != "success":
             continue
+        finished = iso(row.get("updated_at"))
+        if finished < stamp or finished > now + dt.timedelta(minutes=3):
+            raise ValueError("Invalid intake completion")
+        if finished < due:
+            continue
         write_at = intake_write_at(row, read_jobs)
-        if write_at is None:
+        if write_at is None or write_at < due:
             continue
         if write_at > now:
             raise ValueError("Future private write")
-        if now - write_at < GRACE:
+        writes.append(write_at)
+    if writes:
+        latest_write = max(writes)
+        if now - latest_write < GRACE:
             return False, "normal-chain-grace"
-        due = max(due, write_at)
-        break
+        due = max(due, latest_write)
     recent_attempt = False
     for stamp, row in targets:
         if stamp < due:
