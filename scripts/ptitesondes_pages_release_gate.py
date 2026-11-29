@@ -7,16 +7,20 @@ transition already recorded in the trusted Git ledger.
 The existing public Pages deployment workflow remains the sole publisher.
 """
 import json
+import hashlib
+import subprocess
 from datetime import datetime
 import os
 from pathlib import Path
 
-from merge_policy import MOMO_HISTORY_ID, historical_event_unchanged
+from merge_policy import MOMO_HISTORY_ID, historical_event_unchanged, byid
 from ptitesondes_pages_verify import ROOT, ORIGIN, LIMITS, get_json
-from ptitesondes_places import validate as validate_places
+from ptitesondes_places import validate as validate_places, assert_append_only
 from ptitesondes_historical_gps_ledger import reconcile, SCHEMA
 
 LEDGER_PATH = Path("reviews/ptitesondes-historical-gps-ledger.json")
+RECEIPT_PATH = Path("reviews/ptitesondes-pages-publisher-receipt.json")
+RECEIPT_SCHEMA = "ptitesondes.publisher_pages_receipt.v1"
 
 
 def pages_pending_momo_only(committed, served):
@@ -89,7 +93,66 @@ def pages_pending_gps_only(committed, served, ledger):
         return False
 
 
-def status(read=get_json, root=ROOT, ledger_path=LEDGER_PATH):
+def catalogue_digest(pair):
+    """Canonical digest of the two public JSON documents, not private input."""
+    return hashlib.sha256(json.dumps(pair, sort_keys=True, ensure_ascii=False,
+                                     separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest()
+
+
+def append_transition(before, after):
+    """Only an exact monotonic append; no new exception to historical guards."""
+    try:
+        if set(before) != set(after) or set(after) != set(LIMITS):
+            return False
+        old, new = before["sorties.json"], after["sorties.json"]
+        if (set(old) != set(new) or any(old[k] != new[k] for k in old
+                                        if k not in ("updated_at", "events"))):
+            return False
+        a, b = byid(old), byid(new)
+        if not all(b.get(uid) == row for uid, row in a.items()):
+            return False
+        x, y = datetime.fromisoformat(old["updated_at"]), datetime.fromisoformat(new["updated_at"])
+        if x.tzinfo is None or y.tzinfo is None or y < x:
+            return False
+        assert_append_only(before["lieux.json"], after["lieux.json"])
+        return len(b) > len(a) or len(after["lieux.json"]["places"]) > len(before["lieux.json"]["places"])
+    except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
+        return False
+
+
+def make_receipt(before, after):
+    if not append_transition(before, after):
+        return None
+    return {"schema": RECEIPT_SCHEMA, "before_sha256": catalogue_digest(before),
+            "after_sha256": catalogue_digest(after)}
+
+
+def pages_pending_publisher_append(committed, served, receipt):
+    """A replay is allowed only for the exact previous and next approved pair."""
+    try:
+        expected = make_receipt(served, committed)
+        return expected is not None and type(receipt) is dict and receipt == expected
+    except (ValueError, TypeError, OverflowError):
+        return False
+
+
+def record_publisher_append():
+    """Called only inside the guarded archive step after independent checks."""
+    before = {name: json.loads(subprocess.check_output(
+        ["git", "show", "HEAD:docs/ptitesondes/" + name], timeout=15))
+        for name in LIMITS}
+    after = {name: json.loads((ROOT / name).read_text(encoding="utf-8")) for name in LIMITS}
+    receipt = make_receipt(before, after)
+    if receipt is None:
+        print("Transition hors ajout strict : aucun nouveau reçu de rattrapage.")
+        return
+    if RECEIPT_PATH.is_symlink():
+        raise ValueError("Unsafe publisher receipt path")
+    RECEIPT_PATH.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+    print("Reçu de publication : paire précédente et paire validée liées.")
+
+
+def status(read=get_json, root=ROOT, ledger_path=LEDGER_PATH, receipt_path=RECEIPT_PATH):
     committed = {
         name: json.loads((Path(root) / name).read_text(encoding="utf-8"))
         for name in LIMITS
@@ -102,6 +165,16 @@ def status(read=get_json, root=ROOT, ledger_path=LEDGER_PATH):
     validate_places(served["lieux.json"])
     if committed == served:
         return "identical"
+    receipt_file = Path(receipt_path)
+    if receipt_file.is_file() and not receipt_file.is_symlink():
+        try:
+            if receipt_file.stat().st_size > 1024:
+                raise ValueError("Oversized receipt")
+            receipt = json.loads(receipt_file.read_text(encoding="utf-8"))
+            if pages_pending_publisher_append(committed, served, receipt):
+                return "approved_publisher_append"
+        except (ValueError, OSError, UnicodeError):
+            print("::warning::Reçu de publication non exploitable.")
     if pages_pending_momo_only(committed, served):
         return "approved_momo_only"
     ledger_file = Path(ledger_path)
@@ -115,9 +188,11 @@ def status(read=get_json, root=ROOT, ledger_path=LEDGER_PATH):
 def main():
     # An unreachable Pages endpoint must stop this special release (fail closed).
     state = status()
-    pending = state in ("approved_momo_only", "approved_gps_only")
+    pending = state in ("approved_momo_only", "approved_gps_only", "approved_publisher_append")
     if state == "identical":
         print("Pages identique à Git : aucun rattrapage nécessaire.")
+    elif state == "approved_publisher_append":
+        print("Ajout Publisher déjà validé dans Git, absent de Pages : rejeu exact autorisé.")
     elif state == "approved_momo_only":
         print("Correction scolaire Momo approuvée dans Git, absente des Pages : déploiement autorisé.")
     elif state == "approved_gps_only":
@@ -128,7 +203,14 @@ def main():
     if output:
         with open(output, "a", encoding="utf-8") as handle:
             handle.write("changed=" + str(pending).lower() + "\n")
+            handle.write("replay=" + str(state == "approved_publisher_append").lower() + "\n")
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--record-publisher-append", action="store_true")
+    if parser.parse_args().record_publisher_append:
+        record_publisher_append()
+    else:
+        main()
