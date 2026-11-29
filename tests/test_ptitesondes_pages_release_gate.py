@@ -230,6 +230,70 @@ class BoundedHistoryTests(PublisherAppendReceiptTests):
         latest, _ = self.chain()
         self.assertFalse(check(latest, self.before, broken()))
 
+    def mixed_pair(self):
+        from datetime import datetime, timedelta
+        from ptitesondes_pages_release_gate import make_mixed_receipt
+        gps = GPSPagesReleaseGateTests()
+        gps.setUp()
+        gps.pages["lieux.json"] = copy.deepcopy(self.before["lieux.json"])
+        gps.git["lieux.json"] = copy.deepcopy(self.before["lieux.json"])
+        latest = copy.deepcopy(gps.git)
+        latest["sorties.json"]["events"].append({"id": "same-commit-append"})
+        latest["sorties.json"]["updated_at"] = (
+            datetime.fromisoformat(latest["sorties.json"]["updated_at"])
+            + timedelta(seconds=1)).isoformat()
+        receipt = make_mixed_receipt(gps.pages, latest, gps.ledger)
+        return gps.pages, latest, gps.ledger, receipt
+
+    def test_exact_same_commit_append_and_gps_receipt(self):
+        from ptitesondes_pages_release_gate import (make_receipt,
+            pages_pending_publisher_mixed as check, pages_pending_verified_history)
+        old, latest, ledger, receipt = self.mixed_pair()
+        self.assertIsNotNone(receipt)
+        self.assertIsNone(make_receipt(old, latest))
+        self.assertTrue(check(latest, old, receipt, ledger))
+        self.assertTrue(pages_pending_verified_history(latest, old,
+                            [(old, latest, receipt, ledger)]))
+        self.assertFalse(check(latest, old, receipt, None))
+        self.assertFalse(check(latest, old, None, ledger))
+        self.assertFalse(check(latest, old, dict(receipt, ledger_sha256="0"*64), ledger))
+
+    def test_mixed_receipt_never_allows_unapproved_changes(self):
+        from ptitesondes_pages_release_gate import make_mixed_receipt
+        old, latest, ledger, receipt = self.mixed_pair()
+        for mode in ("mutate", "delete", "duplicate", "wrong_gps", "rewind"):
+            bad = copy.deepcopy(latest)
+            rows = bad["sorties.json"]["events"]
+            if mode == "mutate":
+                rows[1]["title"] = "unapproved"
+            elif mode == "delete":
+                del rows[1]
+            elif mode == "duplicate":
+                rows.append(copy.deepcopy(rows[0]))
+            elif mode == "wrong_gps":
+                rows[0]["lat"] = 44.6
+            else:
+                bad["sorties.json"]["updated_at"] = "2020-01-01T00:00:00+01:00"
+            self.assertIsNone(make_mixed_receipt(old, bad, ledger), mode)
+        self.assertIsNone(make_mixed_receipt(old, latest, {"schema": ledger["schema"], "repairs": {}}))
+
+    def test_status_replays_mixed_pair_only_with_exact_receipt_and_ledger(self):
+        import json
+        import tempfile
+        from ptitesondes_pages_release_gate import status
+        old, latest, ledger, receipt = self.mixed_pair()
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name, doc in latest.items():
+                (root / name).write_text(json.dumps(doc), encoding="utf-8")
+            proof, gps = root / "receipt", root / "ledger"
+            proof.write_text(json.dumps(receipt), encoding="utf-8")
+            gps.write_text(json.dumps(ledger), encoding="utf-8")
+            read = lambda url, _: old[url.rsplit("/", 1)[-1]]
+            self.assertEqual(status(read, root, gps, proof), "approved_publisher_append")
+            proof.unlink()
+            self.assertEqual(status(read, root, gps, proof), "unexpected_difference")
+
     def test_mixed_sequence_gps_then_append(self):
         from datetime import datetime, timedelta
         from ptitesondes_pages_release_gate import pages_pending_verified_history as check, make_receipt
