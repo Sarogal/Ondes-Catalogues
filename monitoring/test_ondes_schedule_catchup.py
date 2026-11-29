@@ -233,5 +233,53 @@ class RecoveryTests(unittest.TestCase):
             self.assertTrue(all(c.args[2:] == () for c in api.call_args_list))
 
 
+    def test_outings_slot_requires_collection_and_write_steps(self):
+        now = dt.datetime(2026, 11, 29, 12, tzinfo=UTC)
+        def row(hour, minute, rid, *, status="completed", conclusion="success", event="workflow_dispatch"):
+            return {"head_branch": "main", "event": event, "id": rid,
+                    "created_at": dt.datetime(2026, 11, 29, hour, minute, tzinfo=UTC).isoformat(),
+                    "status": status, "conclusion": conclusion}
+        def doc(collection, write, conclusion="success"):
+            return {"total_count": 1, "jobs": [{"name": "run-private", "conclusion": conclusion,
+                    "steps": [{"name": recovery.OUTINGS_STEP, "conclusion": collection},
+                              {"name": recovery.OUTINGS_WRITE_STEP, "conclusion": write}]}]}
+        evidence = {1: doc("success", "success"), 2: doc("skipped", "success"),
+                    3: doc("success", "skipped"), 4: doc("success", "success")}
+        rows = [row(7, 47, 1), row(10, 35, 2), row(10, 45, 3)]
+        self.assertEqual(recovery.outings_slot_decide(rows, now, evidence.__getitem__),
+                         (True, "expected-outings-slot-missing"))
+        self.assertEqual(recovery.outings_slot_decide(rows + [row(10, 50, 4)], now, evidence.__getitem__),
+                         (False, "outings-slot-succeeded"))
+        self.assertEqual(recovery.outings_slot_decide(rows + [row(10, 55, 5, status="queued", conclusion=None)], now, evidence.__getitem__),
+                         (False, "trusted-intake-active"))
+        self.assertEqual(recovery.outings_job_result(doc("success", "skipped")), "preview")
+        with self.assertRaises(ValueError):
+            recovery.outings_job_result({"total_count": 2, "jobs": []})
+
+    def test_outings_grace_failure_and_paris_day_boundary(self):
+        now = dt.datetime(2026, 11, 29, 11, 1, tzinfo=UTC)
+        row = {"head_branch": "main", "event": "schedule", "id": 1,
+               "created_at": dt.datetime(2026, 11, 29, 7, 50, tzinfo=UTC).isoformat(),
+               "status": "completed", "conclusion": "success"}
+        evidence = {"total_count": 1, "jobs": [{"name": "run-private", "conclusion": "success",
+                    "steps": [{"name": recovery.OUTINGS_STEP, "conclusion": "success"},
+                              {"name": recovery.OUTINGS_WRITE_STEP, "conclusion": "success"}]}]}
+        self.assertFalse(recovery.outings_slot_decide([row], now, lambda _: evidence)[0])
+        self.assertTrue(recovery.outings_slot_decide([row], now + dt.timedelta(minutes=2), lambda _: evidence)[0])
+        failed = dict(row, created_at=dt.datetime(2026, 11, 29, 10, 50, tzinfo=UTC).isoformat(), conclusion="failure")
+        bad_doc = {"total_count": 1, "jobs": [{"name": "run-private", "conclusion": "failure", "steps": []}]}
+        self.assertEqual(recovery.outings_slot_decide([failed], now + dt.timedelta(minutes=2), lambda _: bad_doc),
+                         (False, "outings-failure-retry-grace"))
+        self.assertTrue(recovery.outings_slot_decide([failed], now + dt.timedelta(hours=2), lambda _: bad_doc)[0])
+        self.assertEqual(recovery.outings_slot_decide([], dt.datetime(2026, 11, 29, 23, 30, tzinfo=UTC), lambda _: None),
+                         (False, "outings-paris-day-ended"))
+        self.assertFalse(recovery.outings_slot_decide([], dt.datetime(2026, 11, 30, 7, 45, tzinfo=UTC), lambda _: None)[0])
+
+    def test_outings_pause_does_not_stop_festivals(self):
+        result = recovery.plan({"festivals": [], "sorties": []}, NOW, outings_paused=True)
+        self.assertTrue(result["festivals"]["dispatch"])
+        self.assertEqual(result["sorties"], {"dispatch": False, "reason": "outings-paused"})
+
+
 if __name__ == "__main__":
     unittest.main()
