@@ -84,3 +84,32 @@ class CCFrSchemaProbeTests(unittest.TestCase):
         self.assertEqual(compare_acceslibre(index, [row, dict(row, id="2", name="Bibliotheque", latitude="46")])["counts"],
                          {"alias_outcome_conflict": 1})
         self.assertEqual(compare_acceslibre(index, [dict(row, postal_code="99999")])["matched_rcrs"], 0)
+
+    def test_concordant_library_review_requires_admin_and_unique_alias(self):
+        from ptitesondes_bnf_ccfr_schema_probe import compare_acceslibre, inspect_concordant_library
+        record = ("012345678", "rue des jeux", (45., 3.))
+        index = {("les bois", "01230", name): [record] for name in ("ludotheque", "bibliotheque")}
+        row = {"id": "1", "name": "Ludotheque", "commune": "Les Bois",
+               "code_insee": "01234", "postal_code": "01230", "numero": "",
+               "voie": "Rue des jeux", "latitude": "45", "longitude": "3", "site_internet": ""}
+        calls = []
+        def inspect(hit, loc, street):
+            calls.append(hit)
+            return {"checked": 1}
+        self.assertEqual(compare_acceslibre(index, [row], inspect=inspect)["official_counts"], {"checked": 1})
+        self.assertEqual(compare_acceslibre(index, [row, dict(row, id="2", name="Bibliotheque")], inspect=inspect)["official_counts"],
+                         {"review_alias_identity_ambiguous": 1})
+        hit = calls[0]
+        doc = [{"nom": "Les Bois", "code": "01234", "codesPostaux": ["01230"],
+                "codeDepartement": "01", "codeRegion": "84",
+                "departement": {"nom": "Ain", "code": "01"},
+                "region": {"nom": "Auvergne-Rhone-Alpes", "code": "84"}}]
+        def municipal(lead, *, hit):
+            self.assertEqual(lead["code_commune"], "01234")
+            return {"municipal_page_content_concordant_unverified": 1}
+        self.assertEqual(inspect_concordant_library(hit, (45., 3.), "rue des jeux",
+            admin_fetch=lambda *_: doc, municipal_inspect=municipal),
+            {"review_admin_concordant": 1, "municipal_page_content_concordant_unverified": 1})
+        self.assertEqual(inspect_concordant_library(hit, (45., 3.), "rue des jeux",
+            admin_fetch=lambda *_: [], municipal_inspect=lambda *_: self.fail("unexpected page")),
+            {"review_admin_unconfirmed": 1})
