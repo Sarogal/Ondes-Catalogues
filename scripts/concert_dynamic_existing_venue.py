@@ -636,8 +636,8 @@ def _promotional_release_bill(html, title, city):
                       or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden",
                                    flags.get("style") or "", re.I))
             if not self.ignored and (hidden or tag in visible.IGNORE):
-                if self.frames and any(f[0] in {"h1", "h2", "h3", "h4", "p", "span", "strong"}
-                                       for f in self.frames):
+                if any(f[0] in {"h1", "h2", "h3", "h4", "h5", "p", "span", "strong"}
+                       or (f[0] == "div" and not f[2]) for f in self.frames):
                     self.tainted = True
                 if tag not in visible.VOID:
                     self.ignored = 1
@@ -707,7 +707,7 @@ def visible_named_bill(html, title, *, city=None):
     """
     if not isinstance(title, str):
         return None
-    if re.match(r"^\\[release part(?:y|ies)\\]", title.strip(), re.I):
+    if re.match(r"^\[release part(?:y|ies)\]", title.strip(), re.I):
         return _promotional_release_bill(html, title, city)
     section = _visible_artist_sections(html, title)
     legacy = [s.strip() for s in re.split(r"\s+\+\s+", title)]
