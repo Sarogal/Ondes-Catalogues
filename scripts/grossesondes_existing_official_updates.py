@@ -1855,7 +1855,8 @@ def multivenue_department_from_access(html, row, city, fetch, *, diagnostic=None
 
 
 def independently_read_posters(site, row, html, rendered, reader, budget, *, linked_html=(),
-                               rate_limited_hosts=None):
+                               rate_limited_hosts=None, external_reader=None,
+                               external_proofs=None):
     """Fresh bounded image reads from a current first-party page, not private OCR.
 
     Raw and rendered HTML may both contribute discovery but neither an image
@@ -1898,6 +1899,33 @@ def independently_read_posters(site, row, html, rendered, reader, budget, *, lin
         for url in current_official_poster_candidates(source, page_url, row):
             if url not in candidates:
                 candidates.append(url)
+    # External rasters are a strict fallback, not a competing source.
+    # Require a fresh exact raw root and independently exact linked pages.
+    # Never import the research cache or contextual-only image nominations.
+    external_origins = {}
+    if not candidates and external_reader is not None and budget[0] > 0:
+        from grossesondes_external_poster_review import (
+            candidates as external_candidates, exact_root_dates, linked_surface_status)
+        if (visible_official_edition(html, row["name"], start, end)
+                and exact_root_dates(page(html), row)
+                and linked_surface_status(html, row) == "LINK_EXACT_DATES"):
+            raw_allowed = set(linked_pages(site, page(html)))
+            raw_surfaces = [(site, html)] + [
+                (url, source) for url, source in linked_html
+                if url != site and url in raw_allowed]
+            for page_url, source in raw_surfaces:
+                if (not isinstance(source, str)
+                        or not 0 < len(source.encode("utf-8")) <= 650_000
+                        or not visible_official_edition(source, row["name"], start, end)
+                        or linked_surface_status(source, row) != "LINK_EXACT_DATES"):
+                    continue
+                for url in external_candidates(source, site, row):
+                    external_origins.setdefault(url, set()).add(page_url)
+            if len(external_origins) == 1:
+                url = next(iter(external_origins))
+                if (rate_limited_hosts is None
+                        or urlsplit(url).hostname not in rate_limited_hosts):
+                    candidates.append(url)
     rosters, offers, sources = [], [], []
     for url in candidates:
         if budget[0] <= 0:
@@ -1905,7 +1933,8 @@ def independently_read_posters(site, row, html, rendered, reader, budget, *, lin
         budget[0] -= 1
         # Never consult an intake cache or accept a private proposal.
         try:
-            reading = reader(site, url, cache={})
+            reading = (external_reader(url) if url in external_origins
+                       else reader(site, url, cache={}))
         except OfficialHTTPStatusError as exc:
             reading = {"status": "rate_limited" if exc.status_code == 429 else "http_rejected"}
         except (OSError, ValueError, TypeError, UnicodeError):
@@ -1915,6 +1944,8 @@ def independently_read_posters(site, row, html, rendered, reader, budget, *, lin
         if reading.get("status") == "rate_limited":
             if rate_limited_hosts is not None:
                 rate_limited_hosts.add(site)
+                if url in external_origins:
+                    rate_limited_hosts.add(urlsplit(url).hostname)
             # Never publish earlier OCR fields from an interrupted check.
             return [], None, []
         if (not isinstance(reading.get("sha256"), str)
@@ -1922,10 +1953,20 @@ def independently_read_posters(site, row, html, rendered, reader, budget, *, lin
             continue
         typed = structured_poster_candidates(row, reading)
         names = typed["artists"]
-        if names and all(good_artist(n) for n in names):
-            rosters.append((names, url))
+        origin = sorted(external_origins[url])[0] if url in external_origins else url
+        valid_names = bool(names and all(good_artist(n) for n in names))
+        if valid_names:
+            rosters.append((names, origin))
         if typed["passes"]:
-            offers.append((typed["passes"], url))
+            offers.append((typed["passes"], origin))
+        if (url in external_origins and external_proofs is not None
+                and (valid_names or typed["passes"])):
+            external_proofs.append({
+                "slug": row["slug"], "official_pages": sorted(external_origins[url]),
+                "image_url": url, "sha256": reading["sha256"],
+                "artists": valid_names, "passes": bool(typed["passes"]),
+                "publication_authorized_by_ocr_alone": False,
+            })
     names = []
     if rosters and all({key(n) for n in nameset} == {key(n) for n in rosters[0][0]}
                        for nameset, _ in rosters):
@@ -1945,7 +1986,8 @@ def independently_read_posters(site, row, html, rendered, reader, budget, *, lin
 def apply_independently_verified_updates(
         target, published, today, fetch=fetch_public_html, limit=MAX_HOSTS,
         tick=None, commune_resolver=verified_commune, browser_fetch=None,
-        browser_sites=(), poster_reader=None, sitemap_reader=None):
+        browser_sites=(), poster_reader=None, sitemap_reader=None,
+        external_poster_reader=None):
     """Recheck signed artists/prices and exact first-party city proof.
 
     A commune marker is only an indicative administrative centre: no precise
@@ -1960,6 +2002,7 @@ def apply_independently_verified_updates(
               "private_proposal_is_authority": False}
     report["browser_roots_checked"] = 0
     poster_budget = [MAX_PUBLISHER_POSTERS]
+    report["fresh_external_poster_proofs"] = []
     ticket_location_budget = 2
     report["ticket_location_checks"] = 0
     sitemap_budget = 2
@@ -2268,7 +2311,9 @@ def apply_independently_verified_updates(
                         pass
                 poster_names, poster_price, poster_sources = independently_read_posters(
                     site, old, root_html, rendered, poster_reader, poster_budget,
-                    linked_html=html_pages[1:], rate_limited_hosts=poster_rate_limited_hosts)
+                    linked_html=html_pages[1:], rate_limited_hosts=poster_rate_limited_hosts,
+                    external_reader=external_poster_reader,
+                    external_proofs=report["fresh_external_poster_proofs"])
                 # Existing verified HTML roster takes precedence; never merge
                 # conflicting snapshots or displace its explicit billing.
                 if poster_names and not claims:

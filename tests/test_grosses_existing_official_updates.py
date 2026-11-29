@@ -2038,6 +2038,72 @@ class FreshPosterPublisherTests(unittest.TestCase):
             poster_reader=reader, commune_resolver=lambda *_: None)
         return original["festivals"][0], result["festivals"][0], report, reader
 
+    def test_external_poster_strict_fallback_keeps_official_audit_origin(self):
+        from unittest.mock import Mock
+        url = "https://cdn.public.fr/exemple-2027.jpg"
+        html = self.home.replace("/exemple-2027.jpg", url)
+        original = doc(self.row)
+        reader = Mock(return_value=self.reading)
+        external = Mock(return_value=self.reading)
+        out, report = apply_independently_verified_updates(
+            original, original, DAY, tick=0, fetch=lambda _: html,
+            poster_reader=reader, external_poster_reader=external,
+            commune_resolver=lambda *_: None)
+        reader.assert_not_called()
+        external.assert_called_once_with(url)
+        new = out["festivals"][0]
+        self.assertEqual(new["lineup"], ["Alpha", "New Artist"])
+        self.assertEqual(new["price"], "Tarifs annoncés — Pass 3 jours : 75 €")
+        self.assertIn(self.site, new["auditSources"])
+        self.assertNotIn(url, new["auditSources"])
+        self.assertTrue(_verified_official_update_delta(self.row, new))
+        self.assertEqual(report["fresh_external_poster_proofs"][0]["image_url"], url)
+        self.assertEqual(report["fresh_external_poster_proofs"][0]["sha256"], "a" * 64)
+        self.assertEqual(report["fresh_poster_images_read"], 1)
+
+    def test_external_fallback_rejects_ambiguous_or_wrong_origin(self):
+        from unittest.mock import Mock
+        from grossesondes_existing_official_updates import independently_read_posters
+        url = "https://cdn.public.fr/exemple-2027.jpg"
+        html = self.home.replace("/exemple-2027.jpg", url)
+        neutral = "<main><h1>Infos pratiques</h1><img src='" + url + "'></main>"
+        root = self.home.replace('<img src="/exemple-2027.jpg">',
+                                 '<a href="/programmation/">Programmation</a>')
+        for home, links in (
+            (html.replace("13 au 15", "14 au 16"), []),
+            (html.replace("</main>", '<img src="https://cdn.other.fr/exemple-2027.jpg"></main>'), []),
+            (root, [(self.site + "programmation/", neutral)]),
+            (root, [(self.site + "programmation/", html.replace("2027", "2026"))]),
+            (root, [("https://other.fr/programmation/", html)]),
+        ):
+            external = Mock(return_value=self.reading)
+            self.assertEqual(independently_read_posters(
+                self.site, self.row, home, None, Mock(), [2],
+                linked_html=links, external_reader=external), ([], None, []))
+            external.assert_not_called()
+
+    def test_external_fallback_requires_fresh_matching_ocr_and_shared_budget(self):
+        from unittest.mock import Mock
+        from grossesondes_existing_official_updates import independently_read_posters
+        url = "https://cdn.public.fr/exemple-2027.jpg"
+        html = self.home.replace("/exemple-2027.jpg", url)
+        for reading in (dict(self.reading, sha256=None), dict(self.reading, words=[]),
+                        {"status": "rate_limited"}):
+            external = Mock(return_value=reading)
+            blocked = set()
+            budget = [2]
+            self.assertEqual(independently_read_posters(
+                self.site, self.row, html, None, Mock(), budget,
+                rate_limited_hosts=blocked, external_reader=external), ([], None, []))
+            self.assertEqual(budget, [1])
+            if reading.get("status") == "rate_limited":
+                self.assertIn("cdn.public.fr", blocked)
+        external = Mock(return_value=self.reading)
+        self.assertEqual(independently_read_posters(
+            self.site, self.row, html, None, Mock(), [0], external_reader=external),
+            ([], None, []))
+        external.assert_not_called()
+
     def test_poster_budget_priority_rotates_without_changing_signed_batch(self):
         rows = [festival("festival-%d" % i, "https://festival-%d.fr/" % i)
                 for i in range(12)]
