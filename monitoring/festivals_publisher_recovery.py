@@ -22,6 +22,8 @@ PUBLISHER_NAME = "Grosses Ondes — synchronisation cloud securisee"
 PUBLISH_TITLE = "Festivals Publisher — publish"
 HEARTBEAT_NAME = "Ondes — rattrapage autonome Festivals et Sorties enfants"
 HEARTBEAT_PATH = ".github/workflows/ondes-national-schedule-catchup.yml"
+CONCERT_HEARTBEAT_NAME = "Grosses Ondes — concerts, synchronisation cloud sécurisée"
+CONCERT_HEARTBEAT_PATH = ".github/workflows/grossesondes-concerts-cloud-sync.yml"
 GRACE = dt.timedelta(minutes=20)
 RETRY = dt.timedelta(minutes=90)
 PUBLISHER_SLOTS_UTC = ((10, 47), (17, 45))
@@ -136,18 +138,22 @@ def job_ok(token, run_id, name):
 
 
 def trusted_heartbeat(payload):
-    """Only the existing successful scheduled main heartbeat may wake us."""
+    """Trusted existing main heartbeats only; never editorial authority."""
     if not isinstance(payload, dict):
         return False
     run = payload.get("workflow_run")
     if not isinstance(run, dict):
         return False
     repo = run.get("head_repository")
-    return (isinstance(repo, dict) and repo.get("full_name") == REPO
+    trusted_source = (
+        (run.get("name") == HEARTBEAT_NAME and run.get("path") == HEARTBEAT_PATH
+         and run.get("event") == "schedule")
+        or (run.get("name") == CONCERT_HEARTBEAT_NAME
+            and run.get("path") == CONCERT_HEARTBEAT_PATH
+            and run.get("event") in ("schedule", "workflow_run", "workflow_dispatch", "push"))
+    )
+    return (trusted_source and isinstance(repo, dict) and repo.get("full_name") == REPO
             and run.get("head_branch") == "main"
-            and run.get("name") == HEARTBEAT_NAME
-            and run.get("path") == HEARTBEAT_PATH
-            and run.get("event") == "schedule"
             and run.get("status") == "completed"
             and run.get("conclusion") == "success")
 

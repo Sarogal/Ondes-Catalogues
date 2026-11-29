@@ -923,7 +923,8 @@ class AddressReplayHeld(ValueError):
                        "visible_address_conflict", "visible_named_address_not_found",
                        "ambiguous_event_nodes", "structured_address_type_unsupported",
                        "structured_text_address_unconfirmed",
-                       "text_place_or_canonical_unconfirmed", "text_catalogue_address_unusable",
+                       "text_place_or_canonical_unconfirmed", "text_place_type_unconfirmed",
+                       "text_canonical_unconfirmed", "text_catalogue_address_unusable",
                        "text_address_shape_unusable", "text_parallel_address_conflict",
                        "text_parallel_country_conflict", "text_parallel_description_conflict",
                        "text_postcode_not_unique_exact", "text_country_or_official_binding_missing",
@@ -1189,7 +1190,8 @@ def official_place_city_suffix(raw, venue, url):
     return True
 
 
-def _exact_text_postal_address(raw, event, venue, *, diagnostics=None):
+def _exact_text_postal_address(raw, event, venue, *, diagnostics=None,
+                               unique_event_on_page=False):
     """Schema.org permits address as Text; require the full known French site."""
     def reject(code):
         if diagnostics is not None:
@@ -1200,10 +1202,18 @@ def _exact_text_postal_address(raw, event, venue, *, diagnostics=None):
     from venue_address_osm_source import eligible_address
     place = raw.get("location")
     if (not isinstance(place, dict)
-            or not bridge._event_types(place.get("@type")) & {"Place", "MusicVenue"}
-            or raw.get("url") != event.get("officialUrl")
-            ):
-        return reject("text_place_or_canonical_unconfirmed")
+            or not bridge._event_types(place.get("@type")) & {"Place", "MusicVenue"}):
+        return reject("text_place_type_unconfirmed")
+    canonical = raw.get("url")
+    if canonical != event.get("officialUrl"):
+        # A URL-less node is acceptable only on a uniquely identified live
+        # event page of the registered venue itself. All other event identity
+        # fields have already been checked by _event. Never accept a
+        # conflicting URL, an ambiguous page, or an unbound origin.
+        if not (canonical is None and unique_event_on_page is True
+                and normal(place.get("name")) == normal(venue.get("name"))
+                and official_source.official_origin(venue, event["officialUrl"])):
+            return reject("text_canonical_unconfirmed")
     if not eligible_address(venue) or geo.eligible(venue):
         return reject("text_catalogue_address_unusable")
     addr = place.get("address")
@@ -1292,7 +1302,9 @@ def _event(raw, event, venue, artists, *, accept_generic=False,
             and _official_incomplete_venue_address(raw, event, venue)):
         pass  # No venue mutation; the separate geographic preflight owns it.
     elif isinstance(addr, str) and addr and accept_generic:
-        if not _exact_text_postal_address(raw, event, venue, diagnostics=address_diagnostics):
+        if not _exact_text_postal_address(
+                raw, event, venue, diagnostics=address_diagnostics,
+                unique_event_on_page=allow_visible_address):
             if address_diagnostics is not None:
                 address_diagnostics.add("structured_text_address_unconfirmed")
             require(False, "physical venue address absent")
