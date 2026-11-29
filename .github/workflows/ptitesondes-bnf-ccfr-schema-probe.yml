@@ -6,6 +6,11 @@ on:
       - 'tests/test_ptitesondes_bnf_ccfr_schema_probe.py'
       - '.github/workflows/ptitesondes-bnf-ccfr-schema-probe.yml'
   workflow_dispatch:
+    inputs:
+      review_offset:
+        description: Décalage du lot de quatre établissements
+        type: number
+        default: 4
 permissions:
   contents: read
 jobs:
@@ -24,4 +29,6 @@ jobs:
           PYTHONPATH: scripts
         run: python -m unittest discover -s tests -p 'test_ptitesondes_bnf_ccfr_schema_probe.py' -v
       - name: Live official XML schema (aggregate only)
-        run: python scripts/ptitesondes_bnf_ccfr_schema_probe.py
+        env:
+          REVIEW_OFFSET: ${{ github.event.inputs.review_offset }}
+        run: python scripts/ptitesondes_bnf_ccfr_schema_probe.py --review-offset "${REVIEW_OFFSET:-4}"
