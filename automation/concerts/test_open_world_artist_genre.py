@@ -54,6 +54,29 @@ class OpenWorldArtistGenreTests(unittest.TestCase):
                 self.assertEqual(denied["memoryFactCount"], 0, changes)
                 self.assertFalse(denied["publicationAllowed"])
 
+    def test_embedded_profilepage_is_private_research_only(self):
+        subject = {"@type": "MusicGroup", "name": NAME, "genre": "Metalcore"}
+        profile = {"@type": "ProfilePage", "mainEntity": subject}
+        def html(node):
+            return '<script type="application/ld+json">' + json.dumps(node) + '</script>'
+        out = research.build(registry(), DAY, fetch=lambda *a: html(profile))
+        self.assertEqual(out["profilesRefreshed"], 1)
+        fact = next(iter(out["facts"].values()))
+        self.assertEqual(fact["genres"], ["Metalcore"])
+        self.assertFalse(fact["officialDomainVerified"])
+        self.assertFalse(fact["eventDateLocationAndLineupProved"])
+        self.assertFalse(out["publicationAllowed"])
+        self.assertEqual(out["approvalsProposed"], 0)
+        for node in (
+                {"@type": "Event", "mainEntity": subject},
+                {**profile, "mainEntity": [subject]},
+                {**profile, "mainEntity": {**subject, "name": "Other Act"}},
+                {"@graph": [profile, {**subject, "genre": "Death Metal"}]}):
+            with self.subTest(node=node):
+                denied = research.build(registry(), DAY, fetch=lambda *a: html(node))
+                self.assertEqual(denied["memoryFactCount"], 0)
+                self.assertFalse(denied["publicationAllowed"])
+
     def test_last_artist_in_large_named_bill_has_own_profile_research(self):
         names = [f"Unknown Act {i:03d}" for i in range(65)]
         reg = registry([{"name": names[-1], "url": URL}])
