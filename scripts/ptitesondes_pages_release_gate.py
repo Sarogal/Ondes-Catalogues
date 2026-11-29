@@ -12,6 +12,8 @@ import subprocess
 from datetime import datetime
 import os
 from pathlib import Path
+from time import sleep
+from urllib.error import HTTPError, URLError
 
 from merge_policy import MOMO_HISTORY_ID, historical_event_unchanged, byid
 from ptitesondes_pages_verify import ROOT, ORIGIN, LIMITS, get_json
@@ -281,17 +283,43 @@ def record_publisher_append():
     print("Reçu de publication : paire précédente et paire validée liées.")
 
 
+TRANSIENT_PAGES_HTTP = frozenset({408, 429, 500, 502, 503, 504})
+PAGES_RETRY_DELAYS = (5, 15, 30)
+
+
+def read_pages_pair(read, pause=None):
+    """Retry only transient transport failures, never an unverified snapshot.
+
+    Each attempt reads the entire pair anew from the existing fixed Pages
+    origin. A persistent failure is propagated: no cache, Git substitution
+    or permission to publish.
+    """
+    pause = pause or sleep
+    for attempt in range(len(PAGES_RETRY_DELAYS) + 1):
+        try:
+            return {name: read(ORIGIN + name, size) for name, size in LIMITS.items()}
+        except HTTPError as exc:
+            if exc.code not in TRANSIENT_PAGES_HTTP or attempt == len(PAGES_RETRY_DELAYS):
+                raise
+            reason = "HTTP " + str(exc.code)
+        except (URLError, TimeoutError, ConnectionError) as exc:
+            if attempt == len(PAGES_RETRY_DELAYS):
+                raise
+            reason = type(exc).__name__
+        delay = PAGES_RETRY_DELAYS[attempt]
+        print(f"::warning::Pages temporairement indisponible ({reason}); "
+              f"nouvelle lecture complète dans {delay} s.")
+        pause(delay)
+
+
 def status(read=get_json, root=ROOT, ledger_path=LEDGER_PATH, receipt_path=RECEIPT_PATH,
-           history=None):
+           history=None, pause=None):
     committed = {
         name: json.loads((Path(root) / name).read_text(encoding="utf-8"))
         for name in LIMITS
     }
     validate_places(committed["lieux.json"])
-    served = {
-        name: read(ORIGIN + name, size)
-        for name, size in LIMITS.items()
-    }
+    served = read_pages_pair(read, pause)
     validate_places(served["lieux.json"])
     if committed == served:
         return "identical"
