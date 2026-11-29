@@ -32,6 +32,104 @@ jobs:
             --expected-sha 08f25acfab1d8dd8617206939f50bb7d2c86d0e7f06d7ccaf064110db732ce67 \
             --expected-sequence 9 --lab-public-key "$LAB_PUBLIC_KEY" \
             --timestamp 2026-11-28T00:00:00Z --out "$RUNNER_TEMP/radio-seed"
+      - name: Rehearse exact real V10 to V11 publication locally (ephemeral key, no rights authorization)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/Sarogal/Ondes-Catalogues/actions/artifacts/15298269916/zip > "$RUNNER_TEMP/qualified-v11.zip"
+          echo "85beec8275e5f2c32071ba1d8c5a922781931275e84226317b40f6be5b30ad41  $RUNNER_TEMP/qualified-v11.zip" | sha256sum -c -
+          PYTHONPATH=radio-catalog-lab/tools python - <<'PY'
+          import os,base64,zipfile,subprocess
+          from pathlib import Path
+          from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+          from radio_daily_baseline_verify import FIELDS,strict_json
+          from radio_daily_v9_generator import digest,encode
+          from radio_production_local_publication import rehearse_initial,public_files,REF
+          from radio_daily_git_lab_transport import LocalGitLabTransport
+          from radio_production_successor_stage import stage_successor,successor_files
+          from radio_production_successor_transfer import transfer_successor
+          root=Path(os.environ["RUNNER_TEMP"])
+          old=(root/"radio-seed"/"unsigned-catalogue.json").read_bytes()
+          old_sha="170386cc58f81e711e41f2526759a06693294e2226dfe115ce930a39ce5f1a5c"
+          new_sha="d28105c34c3fb5ab8937025d24ba2ab511a5f8f9ad001e9c795e0134bb5db7fa"
+          assert digest(old)==old_sha
+          with zipfile.ZipFile(root/"qualified-v11.zip") as z:
+              assert len(z.namelist())==len(set(z.namelist()))
+              for n in ("report.json","unsigned-candidate.json"):
+                  assert 0<z.getinfo(n).file_size<=10485760
+              report=strict_json(z.read("report.json"))
+              new=z.read("unsigned-candidate.json")
+          assert digest(new)==new_sha and report["candidate_sha256"]==new_sha
+          assert report["candidate_sequence"]==11 and report["baseline_sha256"]==old_sha
+          assert report["operations"]==["status"] and report["publication_allowed"] is False
+          assert report["strict_gate_results"]["status"]["selectedCount"]==1
+          key=Ed25519PrivateKey.generate()
+          pub=key.public_key().public_bytes_raw()
+          kid="radio-prod-"+digest(pub)[:24]
+          def sign(body,seq):
+              doc=strict_json(body)
+              assert doc["release_sequence"]==seq
+              sha=digest(body)
+              p=dict(schema_version=1,catalog_id="grosses-ondes-radio",release_sequence=seq,
+                  published_at=doc["generated_at"],content_sha256=sha,content_length=len(body),
+                  content_path="releases/"+sha+".json")
+              msg=("GO-RADIO-CATALOG-POINTER-V1\n"+"".join(str(p[k])+"\n" for k in FIELDS)+kid+"\n").encode()
+              p["signature"]=dict(algorithm="Ed25519",key_id=kid,signature_base64=base64.b64encode(key.sign(msg)).decode())
+              return encode(p),dict(public_key=base64.b64encode(pub).decode(),key_id=kid,
+                  expected_sha=sha,expected_sequence=seq)
+          p10,a10=sign(old,10)
+          p11,a11=sign(new,11)
+          objects=Path("radio-audit-source/objects/sha256")
+          repo=root/"real-candidate-local.git"
+          subprocess.run(["git","init","--bare",str(repo)],check=True)
+          initial=rehearse_initial(repo,p10,old,objects,anchor=a10)
+          git=LocalGitLabTransport(repo)
+          _,accepted,_=public_files(p10,old,objects,anchor=a10)
+          anchors=dict(old_anchor=a10,new_anchor=a11,bootstrap_sequence=10,bootstrap_sha=old_sha)
+          resources,final=successor_files(accepted,p11,new,objects,**anchors)
+          start=initial["commit"]
+          res,end=stage_successor(git,start,accepted,p11,new,objects,**anchors)
+          snapshots={start:accepted,res:resources,end:final}
+          def head(dest,ref):
+              return git._git("rev-parse",REF).decode().strip()
+          def tree(dest,commit):
+              git._verify_tree(commit,snapshots[commit])
+              return snapshots[commit]
+          def execute(args):
+              # Translate the reviewed transfer contract into local CAS only. No push.
+              target=args[-1].split(":")[0]
+              before=head(None,None)
+              assert target in (res,end)
+              assert any(x.endswith(":"+before) and x.startswith("--force-with-lease=") for x in args)
+              git._git("update-ref",REF,target,before)
+          def checkpoint(phase):
+              if phase=="after_resources":
+                  assert git._git("show",res+":pointer.json")==p10
+                  raise RuntimeError("deliberate local interruption")
+          kw=dict(accepted_commit=start,resource_commit=res,final_commit=end,
+              read_head=head,read_tree=tree,execute=execute,**anchors)
+          try:
+              transfer_successor(git,accepted,p11,new,objects,checkpoint=checkpoint,**kw)
+          except RuntimeError as exc:
+              assert str(exc)=="deliberate local interruption"
+          else:
+              raise AssertionError("interruption not exercised")
+          assert head(None,None)==res
+          receipt=transfer_successor(git,accepted,p11,new,objects,**kw)
+          assert receipt["resumed"] and receipt["adapter_readback_verified"] and not receipt["publication_allowed"]
+          assert git._git("show",end+":history/10.json")==p10
+          assert git._git("show",end+":pointer.json")==p11
+          assert head(None,None)==end
+          before={s["go_station_id"]:s for s in strict_json(old)["stations"]}
+          after={s["go_station_id"]:s for s in strict_json(new)["stations"]}
+          changed=[sid for sid in before if before[sid]["status"]!=after[sid]["status"]]
+          assert len(changed)==1
+          print("RADIO_REAL_SUCCESSOR_LOCAL_REHEARSAL",dict(restored_station=changed[0],
+              old_state=before[changed[0]]["status"]["state"],new_state=after[changed[0]]["status"]["state"],
+              sequence=11,sha256=new_sha,history_preserved=True,interruption_recovered=True,
+              ephemeral_key=True,remote_writes=False,rights_authorized=False,publication_allowed=False))
+          PY
       - name: Load exact fifth collection observations
         env:
           GH_TOKEN: ${{ github.token }}
