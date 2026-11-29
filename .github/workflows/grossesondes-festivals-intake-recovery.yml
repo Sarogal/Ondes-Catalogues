@@ -1,0 +1,56 @@
+name: Grosses Ondes — secours indépendant du collecteur Festivals
+on:
+  pull_request:
+    paths:
+      - monitoring/festivals_intake_recovery.py
+      - monitoring/test_festivals_intake_recovery.py
+      - .github/workflows/grossesondes-festivals-intake-recovery.yml
+      - monitoring/festivals_publisher_recovery.py
+      - monitoring/ondes_schedule_catchup.py
+  push:
+    branches: [main]
+    paths:
+      - monitoring/festivals_intake_recovery.py
+      - monitoring/test_festivals_intake_recovery.py
+      - .github/workflows/grossesondes-festivals-intake-recovery.yml
+  workflow_run:
+    workflows: ['Grosses Ondes — rattrapage indépendant du Publisher Festivals']
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s monitoring -p 'test_festivals_intake_recovery.py' -v
+  recovery:
+    needs: offline
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_run' && (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'push') && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository))
+    concurrency:
+      group: ondes-national-schedule-catchup
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s monitoring -p 'test_festivals_intake_recovery.py' -v
+      - run: python monitoring/festivals_intake_recovery.py --execute
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
