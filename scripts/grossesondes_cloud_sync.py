@@ -1360,7 +1360,9 @@ def load_isolated_browser_evidence(path, published, archive, today):
                 home, published.get("festivals", []), today, audit_tick)
             if audit and audit in result:
                 links = historical_programme_links(audit, result[audit])[:1]
-                if links and links[0] in result:
+                if links:
+                    # The programme render may have failed; retain ordinary
+                    # root proofs while excluding this navigation-only entry.
                     historical_navigation.add(audit)
                     historical_links.update(links)
         except (ValueError, TypeError, UnicodeError):
