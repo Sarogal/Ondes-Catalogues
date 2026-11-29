@@ -449,7 +449,7 @@ def live_acceslibre(index, metadata, *, review_offset=0, geo_only=False, triple_
                 metadata=metadata, review_offset=review_offset)
 
 
-def youth_directory_review(index, metadata, *, inspect=None, offset=0):
+def youth_directory_review(index, metadata, *, inspect=None, offset=0, numberless=False):
     """Start with explicit youth hints, not overlap with another directory."""
     if type(offset) is not int or not 0 <= offset <= 100000:
         raise ValueError("invalid_review_offset")
@@ -487,8 +487,10 @@ def youth_directory_review(index, metadata, *, inspect=None, offset=0):
         if not library_names:
             counts["library_identity_unconfirmed"] += 1
             continue
-        if not re.fullmatch(r"([0-9]{1,4}(?: (?:bis|ter|quater|[a-z]))?) (.{3,120})", street):
+        numbered = bool(re.fullmatch(r"([0-9]{1,4}(?: (?:bis|ter|quater|[a-z]))?) (.{3,120})", street))
+        if not numbered:
             counts["numberless_separate_route_required"] += 1
+        if numbered == numberless:
             continue
         # Deterministic choice of two exact recorded aliases, never invented names.
         names_sorted = sorted(library_names, key=lambda n: (n not in youth_names, -len(n), n))
@@ -559,6 +561,31 @@ def inspect_youth_directory(lead, loc, *, admin_fetch=None, ban_fetch=None, offi
     return counts
 
 
+def inspect_numberless_youth(lead, loc, *, admin_fetch=None, official_inspect=None, municipal_inspect=None):
+    """Independent editorial research only; no street centroid or GPS approval."""
+    from ptitesondes_open_world_permanent_place_draft import fetch_admin, administrative_identity
+    from ptitesondes_cultural_acceslibre_probe import inspect_official, inspect_municipal
+    counts = Counter()
+    street = lead["numero_et_libelle_voie"]
+    if re.match(r"^[0-9]", street) or not street.strip():
+        return {"numberless_address_invalid": 1}
+    doc = (admin_fetch or fetch_admin)(*loc)
+    if not administrative_identity(doc, lead["commune"], lead["code_postal"]):
+        return {"numberless_admin_unconfirmed": 1}
+    counts["numberless_admin_concordant"] += 1
+    bound = dict(lead, code_commune=doc[0]["code"])
+    hit = {"name": lead["nom_du_lieu"], "city": lead["commune"], "postcode": lead["code_postal"],
+           "code_insee": doc[0]["code"], "number": "", "street": street,
+           "lat_hint": loc[0], "lng_hint": loc[1]}
+    detail = ((official_inspect or inspect_official)(bound, hit)
+              if bound.get("site_internet_et_autres_liens") else {"website_missing": 1})
+    counts.update({"numberless_editorial_" + k: v for k, v in detail.items()})
+    if not detail.get("page_content_concordant_unverified") and not detail.get("page_access_restricted"):
+        result = (municipal_inspect or inspect_municipal)(bound, hit=hit)
+        counts.update({"numberless_municipal_" + k: v for k, v in result.items()})
+    return counts
+
+
 def live_comparison(raw, *, review_offset=0, geo_only=False, triple_editorial=False):
     from ptitesondes_cultural_acceslibre_probe import candidates, collect_research_sample
     index = library_index(raw)
@@ -579,12 +606,14 @@ def main(argv=None):
     modes.add_argument('--geo-only', action='store_true')
     modes.add_argument('--triple-editorial', action='store_true')
     modes.add_argument('--youth-directory', action='store_true')
+    modes.add_argument('--numberless-youth', action='store_true')
     args = parser.parse_args(argv)
     raw = fetch_export()
     print(json.dumps(inspect_schema(raw), sort_keys=True))
-    if args.youth_directory:
+    if args.youth_directory or args.numberless_youth:
         print(json.dumps(youth_directory_review(library_index(raw), library_metadata(raw),
-              inspect=inspect_youth_directory, offset=args.review_offset), sort_keys=True))
+              inspect=inspect_numberless_youth if args.numberless_youth else inspect_youth_directory,
+              offset=args.review_offset, numberless=args.numberless_youth), sort_keys=True))
         return
     print(json.dumps(live_comparison(raw, review_offset=args.review_offset,
                                      geo_only=args.geo_only,
