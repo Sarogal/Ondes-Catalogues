@@ -158,6 +158,74 @@ def compare_cultural(leads, index):
             "publication_ready": False, "public_writes": 0}
 
 
+def compare_acceslibre(index, rows):
+    """National exact join, counting distinct RCRs, never publishing GPS."""
+    from ptitesondes_family_national_source_preflight import norm_text
+    from ptitesondes_cultural_directory_geo_probe import distance
+    from ptitesondes_acceslibre_geo_hints import _row
+    buckets = {}
+    scanned = 0
+    for row in rows:
+        scanned += 1
+        key = (norm_text(row.get("commune")), row.get("postal_code"), norm_text(row.get("name")))
+        if key not in index:
+            continue
+        bucket = buckets.setdefault(key, {})
+        rid = row.get("id")
+        parsed = _row(row) if isinstance(rid, str) and rid and len(rid) <= 100 else None
+        rid = rid if parsed else None
+        if rid in bucket and bucket[rid] != parsed:
+            bucket[None] = None
+        elif len(bucket) < 2:
+            bucket[rid] = parsed
+    outcomes = {}
+    ambiguous_keys = 0
+    for key, bucket in buckets.items():
+        libraries = index[key]
+        if len(libraries) != 1 or libraries[0] is None:
+            ambiguous_keys += 1
+            continue
+        rcr, street, loc = libraries[0]
+        if len(bucket) != 1 or None in bucket:
+            reason = "acceslibre_ambiguous_or_invalid"
+        else:
+            hit = next(iter(bucket.values()))
+            street2 = norm_text((hit["number"] + " " + hit["street"]).strip())
+            if distance(loc, (hit["lat_hint"], hit["lng_hint"])) > 65:
+                reason = "point_conflict"
+            elif street != street2:
+                reason = "point_concordant_address_unconfirmed"
+            else:
+                reason = "point_and_street_concordant_hint"
+        outcomes.setdefault(rcr, set()).add(reason)
+    counts = Counter(next(iter(reasons)) if len(reasons) == 1 else "alias_outcome_conflict"
+                     for reasons in outcomes.values())
+    return {"rows_scanned": scanned, "matched_exact_keys": len(buckets),
+            "ambiguous_bnf_keys": ambiguous_keys, "matched_rcrs": len(outcomes),
+            "counts": dict(counts), "publication_ready": False, "public_writes": 0}
+
+
+def live_acceslibre(index):
+    import csv
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+    from ptitesondes_acceslibre_geo_hints import download, MAX_FIELD, COLUMNS
+    from ptitesondes_cultural_acceslibre_probe import run_stage
+    with TemporaryDirectory() as tmp:
+        path = Path(tmp) / "national.csv"
+        run_stage("acceslibre_download", lambda: download(path), retry=True,
+                  reset=lambda: path.unlink(missing_ok=True))
+        csv.field_size_limit(MAX_FIELD)
+        with path.open(encoding="utf-8-sig", newline="") as stream:
+            header = stream.readline()
+            stream.seek(0)
+            reader = csv.DictReader(stream, delimiter=";" if ";" in header else ",", strict=True)
+            fields = reader.fieldnames or []
+            if not COLUMNS.issubset(fields) or len(fields) != len(set(fields)):
+                raise ValueError("invalid_export_schema")
+            return compare_acceslibre(index, reader)
+
+
 def live_comparison(raw):
     from ptitesondes_cultural_acceslibre_probe import candidates, collect_research_sample
     index = library_index(raw)
@@ -166,7 +234,8 @@ def live_comparison(raw):
         leads, sample = collect_research_sample(
             collect=lambda **kwargs: candidates(start_page=start, **kwargs))
         samples.append({"sample_start_page": start, **sample, **compare_cultural(leads, index)})
-    return {"samples": samples, "publication_ready": False, "public_writes": 0}
+    return {"samples": samples, "acceslibre": live_acceslibre(index),
+            "publication_ready": False, "public_writes": 0}
 
 
 if __name__ == "__main__":
