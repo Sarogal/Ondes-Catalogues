@@ -31,4 +31,4 @@ jobs:
       - name: Live official XML schema (aggregate only)
         env:
           REVIEW_OFFSET: ${{ github.event.inputs.review_offset }}
-        run: python scripts/ptitesondes_bnf_ccfr_schema_probe.py --review-offset "${REVIEW_OFFSET:-0}" --triple-editorial
+        run: python scripts/ptitesondes_bnf_ccfr_schema_probe.py --review-offset "${REVIEW_OFFSET:-0}" --youth-directory
