@@ -313,3 +313,31 @@ class CCFrSchemaProbeTests(unittest.TestCase):
         inspect_youth_directory(lead, (46., 3.),
                      official_inspect=lambda *_: self.fail("conflicting coordinates"), **kwargs)
         self.assertEqual(len(called), 1)
+        missing_site = dict(lead, site_internet_et_autres_liens=[])
+        result = inspect_youth_directory(missing_site, (45., 3.),
+                     official_inspect=lambda *_: self.fail("no directory website"), **kwargs)
+        self.assertEqual(result["youth_editorial_website_missing"], 1)
+        self.assertEqual(result["youth_municipal_municipal_page_content_concordant_unverified"], 1)
+        self.assertEqual(len(called), 2)
+        result = inspect_youth_directory(missing_site, (45., 3.),
+                     **dict(kwargs, admin_fetch=lambda *_: []))
+        self.assertEqual(result, {"youth_admin_unconfirmed": 1, "youth_admin_no_commune": 1})
+        self.assertEqual(len(called), 2)
+
+    def test_missing_website_does_not_block_municipal_discovery(self):
+        from ptitesondes_bnf_ccfr_schema_probe import youth_directory_review
+        index = {
+            ("les bois", "01230", "bibliotheque jeunesse"): [("000000001", "12 rue des jeux", (45., 3.))],
+            ("les bois", "01230", "mediatheque jeunesse"): [("000000002", "14 rue des jeux", (45., 3.))],
+        }
+        metadata = {
+            "000000001": {"websites": [], "restricted_hint": False},
+            "000000002": {"websites": [], "restricted_hint": True},
+        }
+        calls = []
+        result = youth_directory_review(index, metadata, inspect=lambda lead, loc: calls.append(lead) or {})
+        self.assertEqual(result["eligible"], 1)
+        self.assertEqual(result["counts"]["website_missing_municipal_route"], 1)
+        self.assertEqual(calls[0]["site_internet_et_autres_liens"], [])
+        self.assertFalse(result["publication_ready"])
+        self.assertEqual(result["public_writes"], 0)
