@@ -31,6 +31,10 @@ def s(name, conclusion="success", at=(13, 0)):
                 started_at=NOW.replace(hour=at[0], minute=at[1]).isoformat())
 
 
+def verified_noop():
+    return doc(j("prepare", steps=[s(r.NOOP_VERIFY_STEP)]), j("deploy", "skipped"))
+
+
 class Recovery(unittest.TestCase):
     def decision(self, sources=(), targets=(), jobs=None):
         return r.decide(list(sources), list(targets), NOW,
@@ -44,12 +48,38 @@ class Recovery(unittest.TestCase):
 
     def test_scheduled_noop_counts(self):
         self.assertFalse(self.decision(targets=[row(1, (12, 30))],
-                                       jobs={1: doc(j("prepare"))})[0])
+                                       jobs={1: verified_noop()})[0])
 
     def test_manual_publish_noop_counts(self):
         self.assertFalse(self.decision(targets=[row(1, (13, 0), event="workflow_dispatch",
                                                        title=r.PUBLISH_TITLE)],
-                                       jobs={1: doc(j("prepare"))})[0])
+                                       jobs={1: verified_noop()})[0])
+
+    def test_green_prepare_without_noop_attestation_does_not_count(self):
+        target = row(1, (13, 0))
+        for proof in (doc(j("prepare"), j("deploy", "skipped")),
+                      doc(j("prepare", steps=[s(r.NOOP_VERIFY_STEP, "skipped")]),
+                          j("deploy", "skipped")),
+                      doc(j("prepare", steps=[s(r.NOOP_VERIFY_STEP)]),
+                          j("deploy", "failure")),
+                      doc(j("prepare"), j("deploy", steps=[s(r.VERIFY_STEP, "skipped")]))):
+            self.assertTrue(self.decision(targets=[target], jobs={1: proof})[0])
+
+    def test_preview_and_legacy_cannot_claim_verified_noop(self):
+        for title in (r.PREVIEW_TITLE, None):
+            target = row(1, (13, 0), event="workflow_dispatch", title=title)
+            self.assertTrue(self.decision(targets=[target], jobs={1: verified_noop()})[0])
+
+    def test_workflow_attestation_is_guarded_and_checks_committed_pair(self):
+        from pathlib import Path
+        workflow = (Path(__file__).resolve().parents[1] /
+                    ".github/workflows/ptitesondes-cloud-sync.yml").read_text()
+        block = workflow.split("- name: " + r.NOOP_VERIFY_STEP, 1)[1].split("- name:", 1)[0]
+        for proof in ("steps.decision.outputs.deploy == 'false'",
+                      "vars.PTITESONDES_CLOUD_SYNC == 'enabled'",
+                      "inputs.mode == 'publish'", "git diff --exit-code HEAD",
+                      "python scripts/ptitesondes_pages_verify.py"):
+            self.assertIn(proof, block)
 
     def test_preview_never_counts_or_blocks_retry(self):
         self.assertTrue(self.decision(targets=[row(1, (14, 55), event="workflow_dispatch",
@@ -85,7 +115,7 @@ class Recovery(unittest.TestCase):
         source = row(2, (13, 0), workflow=r.INTAKE)
         source["updated_at"] = NOW.replace(hour=13, minute=5).isoformat()
         jobs = {2: doc(j("run-private", steps=[s(r.OUTINGS_STEP), s(r.OUTINGS_WRITE_STEP)])),
-                1: doc(j("prepare"))}
+                1: verified_noop()}
         self.assertFalse(self.decision([source], [row(1, (13, 1))], jobs)[0])
 
     def test_intake_started_before_slot_but_persisted_after_it(self):
@@ -142,7 +172,7 @@ class Recovery(unittest.TestCase):
         import concerts_schedule_catchup as client
         response = MagicMock()
         response.status = 200
-        response.read.return_value = json.dumps(doc(j("prepare"))).encode()
+        response.read.return_value = json.dumps(verified_noop()).encode()
         with patch.object(client, "urlopen") as http:
             http.return_value.__enter__.return_value = response
             result = r.decide([], [row(1, (13, 0))], NOW,

@@ -147,6 +147,12 @@ jobs:
             echo "deploy=false" >> "$GITHUB_OUTPUT"
             echo "Prévisualisation seulement ou aucune fiche indépendante vérifiée."
           fi
+      - name: Attester les JSON Git et Pages sans nouveau déploiement
+        if: ${{ steps.decision.outputs.deploy == 'false' && vars.PTITESONDES_CLOUD_SYNC == 'enabled' && (github.event_name != 'workflow_dispatch' || inputs.mode == 'publish') }}
+        run: |
+          set -euo pipefail
+          git diff --exit-code HEAD -- docs/ptitesondes/sorties.json docs/ptitesondes/lieux.json
+          python scripts/ptitesondes_pages_verify.py
       - name: Archiver le nouveau catalogue dans Git
         if: ${{ steps.decision.outputs.deploy == 'true' && (steps.sync.outputs.changed == 'true' || steps.place_release.outputs.changed == 'true') }}
         run: |
