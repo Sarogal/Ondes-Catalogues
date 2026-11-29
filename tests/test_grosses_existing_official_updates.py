@@ -2016,6 +2016,50 @@ class LinkedArtistGridTests(unittest.TestCase):
         self.assertEqual(normal["sitemap_linkless_priority"], [])
         self.assertEqual(len(normal["sitemap_checks"]), 2)
 
+    def test_oversized_linkless_declared_sitemap_qualifies_only_exact_grid(self):
+        from dns_pinned_https import OfficialHTMLSizeError
+        site = "https://festival-exemple.fr/"
+        other = "https://festival-autre.fr/"
+        row = festival("festival-exemple-2027", site, dates=("2027-06-17", "2027-06-20"))
+        row.update(name="Festival Exemple", bands=None)
+        row.pop("lineup")
+        original = doc(row, festival("festival-autre", other))
+        route = site + "en/lineup"
+        declared = site + "public-pages.xml"
+        grid = ('<main><h1>Festival Exemple 2027</h1><h2>Line-Up</h2>'
+                '<div>Thursday 17 June Friday 18 June Saturday 19 June Sunday 20 June</div>'
+                '<a href="/artist/alpha">Alpha</a><a href="/artist/beta">Beta</a>'
+                '<p>Pass 4 jours 100 €</p></main>')
+        xml = ('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+               '<url><loc>' + route + '</loc></url></urlset>').encode()
+        for html, expected in ((grid, 2), (grid.replace("2027", "2026"), None)):
+            calls = []
+            def fetch(url):
+                if url == site:
+                    raise OfficialHTMLSizeError("bounded raw response")
+                return html if url == route else "<main>Site officiel</main>"
+            def reader(url):
+                calls.append(url)
+                if url == site + "robots.txt":
+                    return ("Sitemap: " + declared).encode()
+                if url == declared:
+                    return xml
+                return b'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>'
+            out, report = apply_independently_verified_updates(
+                original, original, DAY, tick=3, limit=8, fetch=fetch,
+                browser_sites=(site,), browser_fetch=lambda _: "<main>Loading</main>",
+                sitemap_reader=reader, commune_resolver=lambda *_: None)
+            self.assertEqual(out["festivals"][0]["bands"], expected)
+            self.assertIsNone(out["festivals"][0]["price"])
+            self.assertEqual(len(calls), 3)
+            self.assertEqual(set(calls), {other + "sitemap.xml", site + "robots.txt", declared})
+            self.assertEqual(len(report["sitemap_checks"]), 2)
+            diagnostic = next(x for x in report["sitemap_checks"] if x["official_site"] == site)
+            self.assertEqual(diagnostic["discovery"]["outcome"], "DECLARED_ROUTES_FOUND")
+            self.assertEqual(diagnostic["rosters_qualified"], int(expected is not None))
+            if expected:
+                self.assertTrue(_verified_official_update_delta(row, out["festivals"][0]))
+
     def test_sitemap_fallback_when_only_access_link_is_selected(self):
         site = "https://festival-exemple.fr/"
         url = site + "en/lineup"
