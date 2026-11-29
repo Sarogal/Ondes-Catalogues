@@ -513,7 +513,7 @@ def youth_directory_review(index, metadata, *, inspect=None, offset=0, numberles
             "publication_ready": False, "public_writes": 0}
 
 
-def research_postcode_conflict(lead, loc, doc, *, ban_fetch=None):
+def research_postcode_conflict(lead, loc, doc, *, ban_fetch=None, editorial_inspect=None):
     """Measure alternative official postcodes without rewriting the BnF record."""
     from ptitesondes_open_world_permanent_place_draft import administrative_identity
     if not isinstance(doc, list) or len(doc) != 1 or not isinstance(doc[0], dict):
@@ -530,21 +530,33 @@ def research_postcode_conflict(lead, loc, doc, *, ban_fetch=None):
     if not match:
         return {"postcode_research_numberless": 1}
     counts = Counter()
-    matches = 0
+    matches = []
     for postcode in sorted(set(codes)):
         hit = {"city": lead["commune"], "postcode": postcode, "code_insee": doc[0]["code"],
                "number": match[1], "street": match[2], "lat_hint": loc[0], "lng_hint": loc[1]}
         reason = corroborate_numbered_address(hit, loc, street, ban_fetch=ban_fetch)
         counts["postcode_research_" + reason] += 1
-        matches += reason == "ban_third_point_concordant"
-    if matches == 1 and not counts.get("postcode_research_ban_unavailable"):
+        if reason == "ban_third_point_concordant":
+            matches.append(hit)
+    if len(matches) == 1 and not any(counts.get("postcode_research_" + reason)
+            for reason in ("ban_unavailable", "ban_point_conflict")):
         counts["postcode_research_unique_address_hint"] += 1
-    elif matches > 1:
+        if editorial_inspect is not None:
+            hit = dict(matches[0], name=lead["nom_du_lieu"])
+            bound = dict(lead, code_postal=hit["postcode"], code_commune=hit["code_insee"],
+                         adresse_complete=street)
+            counts["postcode_research_editorial_attempted"] += 1
+            try:
+                detail = editorial_inspect(bound, hit)
+                counts.update({"postcode_research_editorial_" + key: val for key, val in detail.items()})
+            except (OSError, ValueError, TypeError, KeyError, UnicodeError, OverflowError):
+                counts["postcode_research_editorial_unavailable"] += 1
+    elif len(matches) > 1:
         counts["postcode_research_ambiguous"] += 1
     return counts
 
 
-def inspect_youth_directory(lead, loc, *, admin_fetch=None, ban_fetch=None, official_inspect=None, municipal_inspect=None):
+def inspect_youth_directory(lead, loc, *, admin_fetch=None, ban_fetch=None, official_inspect=None, municipal_inspect=None, postcode_editorial=False):
     from ptitesondes_open_world_permanent_place_draft import fetch_admin, administrative_identity
     from ptitesondes_cultural_acceslibre_probe import inspect_official
     counts = Counter()
@@ -564,7 +576,16 @@ def inspect_youth_directory(lead, loc, *, admin_fetch=None, ban_fetch=None, offi
                       else "administrative_fields_unconfirmed")
         counts["youth_admin_" + reason] += 1
         if reason == "postcode_mismatch":
-            counts.update(research_postcode_conflict(lead, loc, doc, ban_fetch=ban_fetch))
+            def review(bound, hit):
+                from ptitesondes_cultural_acceslibre_probe import inspect_municipal
+                result = Counter((official_inspect or inspect_official)(bound, hit)
+                                 if bound.get("site_internet_et_autres_liens") else {"website_missing": 1})
+                if not result.get("page_content_concordant_unverified") and not result.get("page_access_restricted"):
+                    municipal = (municipal_inspect or inspect_municipal)(bound, hit=hit)
+                    result.update({"municipal_" + key: val for key, val in municipal.items()})
+                return result
+            counts.update(research_postcode_conflict(lead, loc, doc, ban_fetch=ban_fetch,
+                          editorial_inspect=review if postcode_editorial else None))
         return counts
     code = doc[0]["code"]
     street = lead["numero_et_libelle_voie"]
@@ -645,7 +666,8 @@ def main(argv=None):
     print(json.dumps(inspect_schema(raw), sort_keys=True))
     if args.youth_directory or args.numberless_youth:
         print(json.dumps(youth_directory_review(library_index(raw), library_metadata(raw),
-              inspect=inspect_numberless_youth if args.numberless_youth else inspect_youth_directory,
+              inspect=inspect_numberless_youth if args.numberless_youth else
+                      lambda lead, loc: inspect_youth_directory(lead, loc, postcode_editorial=True),
               offset=args.review_offset, numberless=args.numberless_youth), sort_keys=True))
         return
     print(json.dumps(live_comparison(raw, review_offset=args.review_offset,
