@@ -173,8 +173,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api repos/Sarogal/Ondes-Catalogues/actions/artifacts/15299041792/zip > "$RUNNER_TEMP/prior-artwork.zip"
-          echo "7c3edb7183e33462df3b8adaac2a761854e0c71e18d77e49725e1dddbc9ce016  $RUNNER_TEMP/prior-artwork.zip" | sha256sum -c -
+          gh api repos/Sarogal/Ondes-Catalogues/actions/artifacts/15299437866/zip > "$RUNNER_TEMP/prior-artwork.zip"
+          echo "d997e14dd0ceba7155df3a82476209e4d88a47c5730592675aa0226eacf6e32d  $RUNNER_TEMP/prior-artwork.zip" | sha256sum -c -
       - name: Recover source provenance for existing artwork (no rights grant)
         run: |
           PYTHONPATH=radio-catalog-lab/tools python - <<'PY'
@@ -196,6 +196,57 @@ jobs:
               day=datetime.datetime.now(datetime.timezone.utc).date().isoformat(),limit=8)
           (root/"strict-candidate"/"artwork-source-review.json").write_bytes(encode(result))
           print("RADIO_PRODUCTION_ARTWORK_SOURCE_REVIEW",result["attempted"],result["eligible"],result["counts"],"cumulative",result["cumulative_reviewed"],result["cumulative_counts"])
+          PY
+      - name: Export deduplicated artwork rights review queue (no permission inferred)
+        run: |
+          PYTHONPATH=radio-catalog-lab/tools python - <<'PY'
+          import os
+          from collections import Counter
+          from urllib.parse import urlsplit
+          from pathlib import Path
+          from radio_daily_baseline_verify import strict_json
+          from radio_daily_v9_generator import digest,encode
+          from radio_production_provenance import inventory
+          root=Path(os.environ["RUNNER_TEMP"])
+          source=Path("radio-audit-source")
+          pointer=strict_json((source/"pointer.json").read_bytes())
+          old=(source/pointer["content_path"]).read_bytes()
+          raw=(root/"radio-seed"/"unsigned-catalogue.json").read_bytes()
+          assert digest(raw)=="170386cc58f81e711e41f2526759a06693294e2226dfe115ce930a39ce5f1a5c"
+          rows=inventory(strict_json(old),strict_json(raw))["records"]
+          stations={s["go_station_id"]:s for s in strict_json(raw)["stations"]}
+          current=strict_json((root/"strict-candidate"/"artwork-source-review.json").read_bytes())
+          reviews={r["station_id"]:r for r in current["records"]}
+          groups={}
+          for row in rows:
+              sha=row["logo_sha256"]
+              if not sha:
+                  continue
+              sid=row["station_id"]
+              entry=groups.setdefault(sha,dict(sha256=sha,stations=[],rights_status="unreviewed"))
+              station=stations[sid]
+              review=reviews.get(sid,{})
+              entry["stations"].append(dict(station_id=sid,name=station.get("name") or station.get("display_name"),
+                  homepage=row["homepage"],prior_url=row["prior_url"],source_category=row["action"],
+                  source_review_outcome=review.get("outcome"),observed_source_url=review.get("source_url")))
+          entries=sorted(groups.values(),key=lambda e:(-len(e["stations"]),e["sha256"]))
+          assert len(entries)==187 and sum(len(e["stations"]) for e in entries)==263
+          hosts=Counter(urlsplit(s["prior_url"] or "").hostname or "unknown" for e in entries for s in e["stations"])
+          out=dict(schema_version=1,baseline_sha256=digest(raw),distinct_artworks=len(entries),
+              station_references=263,rights_verified=False,publication_allowed=False,
+              inherited_source_hosts=dict(hosts.most_common()),records=entries)
+          candidate=root/"strict-candidate"/"unsigned-candidate.json"
+          if candidate.exists():
+              body=candidate.read_bytes()
+              new=strict_json(body)
+              old_logos={s["go_station_id"]:s["logo"] for s in stations.values()}
+              new_logos={s["go_station_id"]:s["logo"] for s in new["stations"]}
+              assert old_logos==new_logos
+              out["same_artwork_candidate_sha256"]=digest(body)
+          (root/"strict-candidate"/"artwork-rights-review-queue.json").write_bytes(encode(out))
+          print("RADIO_ARTWORK_RIGHTS_QUEUE",dict(distinct=len(entries),references=263,
+              top_group_sizes=[len(e["stations"]) for e in entries[:10]],
+              inherited_source_hosts=dict(hosts.most_common(10)),rights_verified=False))
           PY
       - uses: actions/upload-artifact@v4
         with:
