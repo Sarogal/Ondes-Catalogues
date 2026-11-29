@@ -1,0 +1,177 @@
+name: Grosses Ondes — protected initial Radio production (dormant)
+# Register on the default branch only after separate review. Never schedule this seed.
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: radio-production-controller
+  cancel-in-progress: false
+env:
+  RADIO_PROD_INITIAL_CONFIG: ${{ vars.RADIO_PROD_INITIAL_CONFIG }}
+jobs:
+  prepare:
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/feature/radio-production-controller-20261129' && github.event_name == 'workflow_dispatch' && vars.RADIO_PROD_INITIAL_ENABLED == 'true' && github.sha == vars.RADIO_PROD_REVIEWED_SHA
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check cryptography==45.0.7 jsonschema==4.23.0 Pillow==11.3.0
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ fromJSON(vars.RADIO_PROD_INITIAL_CONFIG).artwork_commit }}
+          path: radio-prod-artwork
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ fromJSON(vars.RADIO_PROD_INITIAL_CONFIG).rights_commit }}
+          path: radio-prod-rights
+          persist-credentials: false
+      - name: Retrieve explicitly approved artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          id="$(jq -er '.candidate_artifact_id | select(type=="number" and .>0 and floor==.) | tostring' <<<"$RADIO_PROD_INITIAL_CONFIG")"
+          [[ "$id" =~ ^[1-9][0-9]*$ ]]
+          gh api "repos/Sarogal/Ondes-Catalogues/actions/artifacts/$id/zip" > "$RUNNER_TEMP/radio-prod-candidate.zip"
+      - name: Verify public candidate and exact owner authorization
+        env:
+          RADIO_PROD_INITIAL_MARKER: ${{ vars.RADIO_PROD_INITIAL_MARKER }}
+        run: PYTHONPATH=radio-catalog-lab/tools python radio-catalog-lab/tools/radio_production_controller_cli.py prepare --unsigned "$RUNNER_TEMP/radio-prod-unsigned" --artwork-source radio-prod-artwork --rights-source radio-prod-rights --archive "$RUNNER_TEMP/radio-prod-candidate.zip"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: radio-prod-initial-unsigned
+          path: ${{ runner.temp }}/radio-prod-unsigned/
+          if-no-files-found: error
+          retention-days: 14
+  sign:
+    needs: prepare
+    environment: radio-prod-signing
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RADIO_PROD_ROLE_ENV: radio-prod-signing
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check cryptography==45.0.7 jsonschema==4.23.0 Pillow==11.3.0
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ fromJSON(vars.RADIO_PROD_INITIAL_CONFIG).artwork_commit }}
+          path: radio-prod-artwork
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: radio-prod-initial-unsigned
+          path: ${{ runner.temp }}/radio-prod-unsigned
+      - name: Verify signing inputs before accessing credentials
+        run: PYTHONPATH=radio-catalog-lab/tools python radio-catalog-lab/tools/radio_production_controller_cli.py check-sign --unsigned "$RUNNER_TEMP/radio-prod-unsigned" --artwork-source radio-prod-artwork 
+      - name: Sign only the exact approved bytes
+        env:
+          RADIO_PROD_ENCRYPTED_KEY: ${{ secrets.RADIO_PROD_ENCRYPTED_KEY }}
+          RADIO_PROD_PASSPHRASE: ${{ secrets.RADIO_PROD_PASSPHRASE }}
+        run: PYTHONPATH=radio-catalog-lab/tools python radio-catalog-lab/tools/radio_production_controller_cli.py sign --unsigned "$RUNNER_TEMP/radio-prod-unsigned" --artwork-source radio-prod-artwork --signed "$RUNNER_TEMP/radio-prod-signed"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: radio-prod-initial-signed
+          path: ${{ runner.temp }}/radio-prod-signed/
+          if-no-files-found: error
+          retention-days: 14
+  transport:
+    needs: sign
+    environment: radio-prod-transport
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      RADIO_PROD_ROLE_ENV: radio-prod-transport
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check cryptography==45.0.7 jsonschema==4.23.0 Pillow==11.3.0
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ fromJSON(vars.RADIO_PROD_INITIAL_CONFIG).artwork_commit }}
+          path: radio-prod-artwork
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: radio-prod-initial-unsigned
+          path: ${{ runner.temp }}/radio-prod-unsigned
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: radio-prod-initial-signed
+          path: ${{ runner.temp }}/radio-prod-signed
+      - name: Transfer exact deterministic public commits
+        env:
+          RADIO_PROD_JOB_TOKEN: ${{ github.token }}
+        run: PYTHONPATH=radio-catalog-lab/tools python radio-catalog-lab/tools/radio_production_controller_cli.py transport --unsigned "$RUNNER_TEMP/radio-prod-unsigned" --artwork-source radio-prod-artwork --signed "$RUNNER_TEMP/radio-prod-signed" --receipt "$RUNNER_TEMP/radio-prod-transfer.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: radio-prod-initial-transfer
+          path: ${{ runner.temp }}/radio-prod-transfer.json
+          if-no-files-found: error
+          retention-days: 14
+  readback:
+    needs: transport
+    environment: radio-prod-readback
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      RADIO_PROD_ROLE_ENV: radio-prod-readback
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check cryptography==45.0.7 jsonschema==4.23.0 Pillow==11.3.0
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ fromJSON(vars.RADIO_PROD_INITIAL_CONFIG).artwork_commit }}
+          path: radio-prod-artwork
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: radio-prod-initial-unsigned
+          path: ${{ runner.temp }}/radio-prod-unsigned
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: radio-prod-initial-signed
+          path: ${{ runner.temp }}/radio-prod-signed
+      - name: Independently verify exact Git ref, history and public HTTPS bytes
+        env:
+          RADIO_PROD_JOB_TOKEN: ${{ github.token }}
+        run: PYTHONPATH=radio-catalog-lab/tools python radio-catalog-lab/tools/radio_production_controller_cli.py readback --unsigned "$RUNNER_TEMP/radio-prod-unsigned" --artwork-source radio-prod-artwork --signed "$RUNNER_TEMP/radio-prod-signed" --receipt "$RUNNER_TEMP/radio-prod-acceptance.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: radio-prod-initial-acceptance
+          path: ${{ runner.temp }}/radio-prod-acceptance.json
+          if-no-files-found: error
+          retention-days: 30

@@ -24,7 +24,7 @@ REPO = "Sarogal/Ondes-Catalogues"
 REPO_ID = 1438875064
 CODE_REF = "refs/heads/feature/radio-production-controller-20261129"
 FINGERPRINT = "34731a702ab84930cea41e40cd07d8ac5dd563e1ff9a81345b3b77df1e7b9edd"
-ENVIRONMENTS = {"sign": "radio-prod-signing", "transport": "radio-prod-transport",
+ENVIRONMENTS = {"prepare": "", "sign": "radio-prod-signing", "transport": "radio-prod-transport",
                 "readback": "radio-prod-readback"}
 
 
