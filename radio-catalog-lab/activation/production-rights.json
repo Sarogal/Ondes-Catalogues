@@ -1,0 +1,1394 @@
+{
+  "candidate_sha256": "d28105c34c3fb5ab8937025d24ba2ab511a5f8f9ad001e9c795e0134bb5db7fa",
+  "policy": "retain_existing_artwork_pending_review",
+  "records": [
+    {
+      "rights_state": "not_documented",
+      "sha256": "00aaa66f5021abe8e54324c2b08fa60b10b60f4dfa7f7201bcb6cbf564520a4f",
+      "station_ids": [
+        "go-station-000286"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "025473f958093bdf26ecd569a6a23b847d363e50780dd6a111fde90dffb0abb9",
+      "station_ids": [
+        "go-station-000079"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "02c31c619f63eea5484b30a4eabf2387b5415df7d29e75296796c1cc13c5c435",
+      "station_ids": [
+        "go-station-000157"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "030a30f5396b4f216ccefbb148284ebb9f923a8bc9f2ea6cdb3b27b3a2c53744",
+      "station_ids": [
+        "go-station-000035",
+        "go-station-000254"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "05790a94c1cd0a83acf69d1c0fa176998caf1008ff8fd7860f65a1e15edb6d47",
+      "station_ids": [
+        "go-station-000076"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "0634de9ce196c1dd62e4350332a722a911b5d329fe6eb8983052c7b50e9cca91",
+      "station_ids": [
+        "go-station-000297"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "076004761be8f6581ae10eefbf6704b13582c494f383e85ebd3b381ea3d33189",
+      "station_ids": [
+        "go-station-000100"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "094e597ba0435a54d87e5c37d4752da362163976d24dabb2002031be6991f32e",
+      "station_ids": [
+        "go-station-000121"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "09dad8fa85745f051f410fabbb9357fb38937c701cfbcfa600ef75a8b858dcd0",
+      "station_ids": [
+        "go-station-000284"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "09fa7f315c638fcdbe7a34114b407b301838e82fd3a74299696d9ee3741a5a84",
+      "station_ids": [
+        "go-station-000281"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "0a2b8b624dbbf10171909ed4c1119aba5fbe28fef5fc319e7e6ac5d2243146ce",
+      "station_ids": [
+        "go-station-000168"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "0a83b738877ac1c5fe0146ad1c445d7a8d65444da56997802ae51aced3c696ec",
+      "station_ids": [
+        "go-station-000022"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "0c01e445b53c2d1edf8ba4624b0cfc3ce495770ae4f069505547fd579c654e07",
+      "station_ids": [
+        "go-station-000086"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "0f4b521f3dfa712863983134401185de2b6660cc16085ba4f6f42cb2388000af",
+      "station_ids": [
+        "go-station-000273"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "10097a6ec2ee624cf206e4c5306f6c946c811a65850aa1b31afbb42b762cec7e",
+      "station_ids": [
+        "go-station-000230"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "11a772bc028dea770f86a99f20d16317092c145738d5d673334089dc9d70acfa",
+      "station_ids": [
+        "go-station-000040"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "11b6d64582e607d0b3e2c0dba46d6e749b9d0e4f4a281970c528cd24249588a8",
+      "station_ids": [
+        "go-station-000251",
+        "go-station-000279"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "164f78b2eb48ff6f3f8fe445319b1a82970e1236a6f9cdacbb8a1fb187f1dde8",
+      "station_ids": [
+        "go-station-000001"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "16612976c806bc247b6f5d087ba637285b34886e98c359dda69450045c909c2d",
+      "station_ids": [
+        "go-station-000173"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "167047651c29f1570a3b64656acfd774ae16bf386009587d9c913ca582a34b46",
+      "station_ids": [
+        "go-station-000207"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "16d699e32cf376064184818d641fb2bda11ff223f8ce473e727cca59e90d04f5",
+      "station_ids": [
+        "go-station-000250"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "1725db18cd75eb17c7b39b814971c1baa5add3ea3ba8ac77069e2647ae5a6bed",
+      "station_ids": [
+        "go-station-000088"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "176c0194cfd4dd5afce7f94809e01f1f1e9e2f7324337cf86e19ec7b35f7ddbf",
+      "station_ids": [
+        "go-station-000056"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "19ff4c238dd2492fddd4775c14fd9fbe75e074f3d36034108230f713732f1095",
+      "station_ids": [
+        "go-station-000159"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "2041f40cafdf349d635dba7bf3995f336fdc88dab907d20032a780a2cd7444a7",
+      "station_ids": [
+        "go-station-000166"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "22c3182e1460d14647c54c351a6adcabc2e796dac7175dedbbeb73099f6c08ce",
+      "station_ids": [
+        "go-station-000263"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "22f76eca8c8a8a5c4b37870a432ce7f3dd110d2b58378829662f27104d36576d",
+      "station_ids": [
+        "go-station-000311"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "232a29856e2e3b807e1c86f21cc1547c93dd02d6c04634aa3c31ecb1c2ae31bd",
+      "station_ids": [
+        "go-station-000089"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "24947c80aeaad8cdf78837ec384aa282a3df79e9673c20fa7681a04ea6524f95",
+      "station_ids": [
+        "go-station-000026"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "279efca9e14013fca4322ff8133a2e493640d796eb16dba9af497e8d4a6c50ea",
+      "station_ids": [
+        "go-station-000222"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "28d696c9651c6277ae47aa69c6667a02526cb40d091a1d12a6b0d9d0ea968aed",
+      "station_ids": [
+        "go-station-000158"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "2a43d1966a5f1a891c741a921b1f36efc87d1844b64ec2959367bbde6626c126",
+      "station_ids": [
+        "go-station-000165"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "2ac3bbbd753682f6ea4ce4b4e7f2ea23fb13a9c576262eb10f5941ddea58687e",
+      "station_ids": [
+        "go-station-000212"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "2acdf30f7740c1894fb441ee0c3e265bff353ebeae9872d5f672a9c5568f2f6a",
+      "station_ids": [
+        "go-station-900010"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "2ba01e52927911b74df20f2b9d3e08847826ba5c01b2d2c612ca43937c539fee",
+      "station_ids": [
+        "go-station-000051"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "2c7a16770e8c0b8e21b08ecb0e1d7f54af3d8b054696fd0b66607427afb546ff",
+      "station_ids": [
+        "go-station-000169"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "2e9ca6f3a02c1a4036765d22e6472931169e4e2f9b9599f35b81634a2250c42c",
+      "station_ids": [
+        "go-station-000025",
+        "go-station-000034"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "327ec9c51b154f5296736534b5befe29b17592104b4d9ce5173b7486b9743df1",
+      "station_ids": [
+        "go-station-000302"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "336410f5471d938a35a3b8627914bf527498ef7e2938b172664bae0267ef54ec",
+      "station_ids": [
+        "go-station-000226"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "337088616cea39e471d62b67a41af7b146b500d44649af734d9e115eda8c44bb",
+      "station_ids": [
+        "go-station-000062"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "3476cbe81e561fc2cb322a3c54653a5d8cc9891a67d3c94fa954eb97f7cd40d7",
+      "station_ids": [
+        "go-station-000210"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "36a10707e4d052bcedae4d7b301f24ecb7b6b5ea4c5d077e138f65ea0709c7de",
+      "station_ids": [
+        "go-station-000055"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "37c420de869654b9d48cb58d761f625a2550a1007ce114e0a555e196c8c95d4d",
+      "station_ids": [
+        "go-station-000135"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "39297ce5f502437cd116d8e34a0700543cfaab026fa36b9f17caa8f53f7f78ae",
+      "station_ids": [
+        "go-station-000033"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "39aa292f988f21e840dbfcea7a6cfbd3e8daa6f6ddafc6665e518f5be5a1c141",
+      "station_ids": [
+        "go-station-000262"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "3a3e59a8c52cdc3516f7ba9265b9ba1c1334f6dcd864d68e1367c8072f735c9d",
+      "station_ids": [
+        "go-station-000192"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "3b18597aa2d83f07cf261bec35a4836a69ee14b9e896ebff9dd9338bd70f7f88",
+      "station_ids": [
+        "go-station-000260"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "3c4b273713fa390437daad634c9a4bbdfec11b3efa58a94b12f0f30fbd1f10ed",
+      "station_ids": [
+        "go-station-000187"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "3fd9fb9446c04653d01199044a6442a4941a65004e67d9ac47e3ae360cfdb645",
+      "station_ids": [
+        "go-station-000116"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "41d70bf91da8cd79a4a4facfe04839986f9971f4e81bb9604ff94781bdbea3d2",
+      "station_ids": [
+        "go-station-000018"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "428a6ff2d9fa2136ab23974d53b381462d4dc3eada40a348ca9c12b869441be3",
+      "station_ids": [
+        "go-station-000074"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "4406301d81c15db8ad20dde980bc833ddb1a56aeb634320a54a583c1882a6e95",
+      "station_ids": [
+        "go-station-000217"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "443c538aeb0f5e08ca70200ac4fab63b5deaa0ce39e3d7d3f455ed1637063632",
+      "station_ids": [
+        "go-station-000161"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "4566e9b793c3f602954309fb3cadd48991e614707ffc5ab03ae85fc4a8d92bfb",
+      "station_ids": [
+        "go-station-000080"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "46337bc5a89ee3845b2ebaa5eb904f76272380dbb1e76e8458dfe024822888a2",
+      "station_ids": [
+        "go-station-000029"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "491ba834a69c4fb76e7c943c7e3f3dfc53612f97c0ed26e320cbb783da87cbc3",
+      "station_ids": [
+        "go-station-000108"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "49679a4954e4c0a6332774217b68ad201f0b44c3e9fbb741e601e5569cfb8ec8",
+      "station_ids": [
+        "go-station-000048"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "49b94d80f00b8fe0efc77a9962c0140704f7e56156f468bf73988018292c4c62",
+      "station_ids": [
+        "go-station-000131"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "4f30b5c55db22b0999f30091c3da060e4854af3be0ab79209f2b9e4d63607105",
+      "station_ids": [
+        "go-station-000167"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "54e665e2b5e85b14c27f94fff4d04fb914b8297e3e0a6a218824882b34e9ddcc",
+      "station_ids": [
+        "go-station-000295"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "551747ae21ac5c946af90677ec61104e0f67d7fd7e8c0ea98f5ad6dd6bc01a53",
+      "station_ids": [
+        "go-station-000234"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "57b146f41b388e863f33fa38510b22a3de3e74f849243bc4729f0b8e14a5b4ab",
+      "station_ids": [
+        "go-station-000124"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "588dbcbe37b02595c837128a8a9223c39f78c30b744a50e0b964026410863acb",
+      "station_ids": [
+        "go-station-000127"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "5f49e4ae99e21a23ffbfaa23b495137c108023265795b4be71ad377ed7fffe34",
+      "station_ids": [
+        "go-station-000038"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "6053589f3889f33ab799c196162c49436f11d24a63bbefebcc9d18bda1983b6d",
+      "station_ids": [
+        "go-station-000101"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "61a04ec119f4895c367e2c6063d1c29f7e9bd2e639a1f9b3b5bfd681f6d99f71",
+      "station_ids": [
+        "go-station-000211"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "61ba5aad14a8a68c81c109f5b0c37c184c76095073f3854d6aba231716d7d73e",
+      "station_ids": [
+        "go-station-000178"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "61e27949a4424336d052e394fb93a2d5f82132217235d7be48294e0dbd1c8f1f",
+      "station_ids": [
+        "go-station-000153"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "62839d87cbe8f10eb830c4052c3454e6231afa307e5225739cad75ccf2d7f95f",
+      "station_ids": [
+        "go-station-000036"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "64748c47ab7f74ba88dc5abacd7e5cee34c1ded28859e494cf73b67e046f3faf",
+      "station_ids": [
+        "go-station-000201"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "64b499012b0e6f64ff0eca85ef69772e6e9c800c3661d4d73dad7e0b99e41503",
+      "station_ids": [
+        "go-station-000218"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "6705f200202891bfa22a159b42adbb5c95d2f48d54fa5b36fbe1430b37e48eca",
+      "station_ids": [
+        "go-station-000277"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "67a1d1063da977cecc5758e4800afc8a3cad3ea90c0d2adb86682fbc41584eae",
+      "station_ids": [
+        "go-station-000053"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "67f5cde10a95f092c86730c90797e871b99b410a30855b2f51c8ac66ec139fca",
+      "station_ids": [
+        "go-station-000052"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "686219a9ece8643c6d6ebe835fa4e288a87c30fd56a807443f6c71e711517fa4",
+      "station_ids": [
+        "go-station-000197"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "68c5c581122af57279fdab698da4aaee46793ca26a970449ff105611feb1c6e0",
+      "station_ids": [
+        "go-station-000019"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "68d64bb68eec7f037ae515c1585e8db4cfed95d13337618d51863adc03a8956e",
+      "station_ids": [
+        "go-station-000082"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "69a705dfc52c9f09e26f527e6df6b124f697d42c9dcc579ea95b9e135dc4d80e",
+      "station_ids": [
+        "go-station-000203"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "69dff8e0cbec6e21d17948bbfaeb564adc404a7c669d5503bc94805413e20276",
+      "station_ids": [
+        "go-station-000136"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "6b1ba56064beeeafba44fd7fff7170cea9739b995eed94edabd7b89823006206",
+      "station_ids": [
+        "go-station-000181"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "6da2e4faf01c2e78330d29a0e35c941d03ca0e60acad0543bb24200850f6aa61",
+      "station_ids": [
+        "go-station-000266"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "6f2e8488d89af214991cd831d24e64cbce8e2c072df9fc330e7867ec5b475f82",
+      "station_ids": [
+        "go-station-000075"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "6f70223ab916504a6740438329bf5d292215826f46c3a2faa3f92820ec54a76c",
+      "station_ids": [
+        "go-station-000267"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "709706ccb1008c6802e481cf69c4258a7f6a2433c81015079e1cd268ddd9c7f1",
+      "station_ids": [
+        "go-station-000068"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "715d7a4cee2db4c3852ccd3336fcabbffd9ad727981538fe2ce43ec567375331",
+      "station_ids": [
+        "go-station-900011"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "71a497bab9c7e3c57ed612fb76a10dcf16f6abb3a89f9abaca25b437075dcd46",
+      "station_ids": [
+        "go-station-000289"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "726763c7e1365f48d25a8d3650b4f25b7cf9a86be62df81e2a24ec9b98a384f5",
+      "station_ids": [
+        "go-station-000239"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "739ed870472535871409f4aa263c6e12c3c981da3668236e9745e3a271bc6b2f",
+      "station_ids": [
+        "go-station-000223"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "75e3054599f53f2918026857c6e791e5bb0513443cda77b1798a8b39a2f60860",
+      "station_ids": [
+        "go-station-000310"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "77006275fb574e74e5e25fb14eecc65a3d674967df5ee2119c4048fc45d146b8",
+      "station_ids": [
+        "go-station-000225"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "77090ec6fb241a81dae61b66eeecddf8c2bb1dc68c21a31c75f3b5a5a322c949",
+      "station_ids": [
+        "go-station-000009"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "775dcc0bc753233ae93be80fbb3134978ee2606fd79aaa56dc62aada99a8d878",
+      "station_ids": [
+        "go-station-000054",
+        "go-station-000118",
+        "go-station-000177"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "77d577cd9e6920170c319b825bf361eacf38f836b2715e2eab688cee21c5d440",
+      "station_ids": [
+        "go-station-000233"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "784339023982bfff498756e8d388f6b965ad2c6b633d34cead194d310092e633",
+      "station_ids": [
+        "go-station-000242"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "78a3071190ffe4fd9eed71b6beeb80e69f70fdc3d2ca9f39cd784d4d300e6a08",
+      "station_ids": [
+        "go-station-000245"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "7b05b1f75f9fd4359ba13401db15018b153247257452cb319a98d1b8b8fd9fc7",
+      "station_ids": [
+        "go-station-000103"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "7c4220430e48d57ee2a972036b21b98ae09ef84223d1dfaaa6280a686d8501bd",
+      "station_ids": [
+        "go-station-000290"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "7d0afd2a1547b5dd94f94b76d314f1764af9c92b9880587a21fe278d446c10e0",
+      "station_ids": [
+        "go-station-000066"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "7f3d308903eb8a54413ecb8681146f28bde02eacbd6e622da7cb0a9f91953da4",
+      "station_ids": [
+        "go-station-000150"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "7f3f962fa21ac8653d14b67a61d4001eba25dab3040a18b279b6902489e18ee2",
+      "station_ids": [
+        "go-station-000294"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "82aaf239b99e031c391d14fece8fdfb24916aa275817b77414bbe08249f37976",
+      "station_ids": [
+        "go-station-000189"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "855a82b5230c91577fb346eed9fe3394ff2a23d6efcc3052693e0c9b4bc50543",
+      "station_ids": [
+        "go-station-000264"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "8747e056b2bf612b4eb781c8905c5474194dc4cad3270223d5512c49524adf6a",
+      "station_ids": [
+        "go-station-000196"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "896949cdf9a9c74e6c84c508f8ff2835fce419427539f4b29c8018268282cda0",
+      "station_ids": [
+        "go-station-000125"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "899ec2235f73eff7578cfefaa55e311c5f324437a7794365a17298f9f764fd8c",
+      "station_ids": [
+        "go-station-000004",
+        "go-station-000005",
+        "go-station-000008",
+        "go-station-000011",
+        "go-station-000012",
+        "go-station-000021",
+        "go-station-000023",
+        "go-station-000027",
+        "go-station-000031",
+        "go-station-000043",
+        "go-station-000044",
+        "go-station-000045",
+        "go-station-000047",
+        "go-station-000049",
+        "go-station-000058",
+        "go-station-000059",
+        "go-station-000065",
+        "go-station-000084",
+        "go-station-000093",
+        "go-station-000096",
+        "go-station-000099",
+        "go-station-000104",
+        "go-station-000110",
+        "go-station-000117",
+        "go-station-000119",
+        "go-station-000120",
+        "go-station-000126",
+        "go-station-000132",
+        "go-station-000133",
+        "go-station-000134",
+        "go-station-000137",
+        "go-station-000140",
+        "go-station-000141",
+        "go-station-000144",
+        "go-station-000164",
+        "go-station-000170",
+        "go-station-000171",
+        "go-station-000175",
+        "go-station-000176",
+        "go-station-000179",
+        "go-station-000188",
+        "go-station-000190",
+        "go-station-000191",
+        "go-station-000193",
+        "go-station-000198",
+        "go-station-000199",
+        "go-station-000200",
+        "go-station-000206",
+        "go-station-000220",
+        "go-station-000221",
+        "go-station-000227",
+        "go-station-000229",
+        "go-station-000232",
+        "go-station-000244",
+        "go-station-000247",
+        "go-station-000249",
+        "go-station-000256",
+        "go-station-000258",
+        "go-station-000282",
+        "go-station-000288",
+        "go-station-000291",
+        "go-station-000292",
+        "go-station-000296",
+        "go-station-000300",
+        "go-station-000307",
+        "go-station-000309",
+        "go-station-000312",
+        "go-station-000316",
+        "go-station-000317"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "8c81d8a7b1dbfdbb9d9d4a3448f7815f5c9cd87eaf7f65759e451e4eddf0758b",
+      "station_ids": [
+        "go-station-000007"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "8ccb9932504f520161830a31beb443f979eeb92532339d30ac016a3178e34716",
+      "station_ids": [
+        "go-station-000130"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "8e6c9176086ebc2e286105080e6897582658fa4a44e58ea7de8a30d5e68337e6",
+      "station_ids": [
+        "go-station-000257"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "8ee32c801fc05bdbc1bc927622c641219b3c822c62a9ae670153488dc864ab11",
+      "station_ids": [
+        "go-station-000138"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "8f4d71045896b2f8381d15c19824e5d1a6bb38828d51f0bb07f59deaef6f3816",
+      "station_ids": [
+        "go-station-000315"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "9062dfa02af87db83e91a0ca966782870eaf72969e6025b2f100d1d2847894e2",
+      "station_ids": [
+        "go-station-000064"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "91f0f4ffd7f3495080a611127fcb5ea73df414a324f1c09ce88d12fa9fd9e9d0",
+      "station_ids": [
+        "go-station-000146"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "920958a5223b271a948e656e19c77b542d4cae7ff89197617e9f12f4c2823634",
+      "station_ids": [
+        "go-station-000270"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "9282a8ce8077a791dfd2e7d438da71b3f2505d83957ef0412ae3f99cfb578afd",
+      "station_ids": [
+        "go-station-000265"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "9364ae5d7f485ead48e5eb79cb991bccdbf39e0a55660f53b559eac89f96c0a7",
+      "station_ids": [
+        "go-station-000070"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "956b925e91a4efbd780d34953c62f1176bb5d8f215e0e3c69a88aec7b961d825",
+      "station_ids": [
+        "go-station-000077"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "9706694c6411750660cc7f585b70d52d12b11e458562cacc505fe40b7530afa6",
+      "station_ids": [
+        "go-station-000073",
+        "go-station-000113",
+        "go-station-000215"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "988031f0bddb7a17226ab9da5899f6e98577f2f8c241a74e91a67c5cc4bd66b2",
+      "station_ids": [
+        "go-station-000160"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "98a1421dd13ae898cf22d623dcd33eceec02a9cbde776ac89440218d75d51619",
+      "station_ids": [
+        "go-station-000299"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "99ec67fbb4fe007b2f0c114f30e9eb7b1a9d29d2a82bfc6765510c8e09bde17a",
+      "station_ids": [
+        "go-station-000183"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "9a1ea3b5f1df853f0273a817cdd85eba81409488c76315a66cfb456fd6e8e719",
+      "station_ids": [
+        "go-station-000114"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "9a59af97a58f4df8e322f1e005627d315597d4cc54898420a06d3b9ffb93e30f",
+      "station_ids": [
+        "go-station-000304"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "9b423ad10591d09a1f1b74011e2f8f943f475da3ac683c7322baae7b40c3f27f",
+      "station_ids": [
+        "go-station-000228"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "9fdbd3033f9fb22bbe181589a711c9539e92e781f5e5fb3533b8d1ac7bacda3b",
+      "station_ids": [
+        "go-station-000236"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "a22ca77a163182f6879533e6d56e9968830f73b6c7dda204205e277f5fdb3796",
+      "station_ids": [
+        "go-station-000002"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "a478db2e793ba2499d8dc93cf70480735c7d48051aabceade914b4fa4b5e09dd",
+      "station_ids": [
+        "go-station-000095"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "a54cd85a72a4d9d707eb95e9df120aa71f6aaa370073286f3e0f39e8183722a2",
+      "station_ids": [
+        "go-station-000142"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "a6a3d6317c06c1f583c08925acd69b5ee555726a9fc8c953691b75560e3c03e6",
+      "station_ids": [
+        "go-station-000237"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "a7785b76c24a41e3b646703bd577bda086a07f1791ccb452ab8a6f567592dddb",
+      "station_ids": [
+        "go-station-000083"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "a8a21c5185a0d24e4b44b21e7795acdddd0787dce2aad2a61ed3751022dcee61",
+      "station_ids": [
+        "go-station-000303"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "a93ab221a9fdef25eec0199c62bcdbce5b67b8f9889f2f1596b1d63b32830dc0",
+      "station_ids": [
+        "go-station-000195"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "aa245771da9c330ffc78cb2818f74db6715c2963d4b8257b5ae8f82636c53f42",
+      "station_ids": [
+        "go-station-000172"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "ac3667d29d947e40e8fbd17b648d82952889007cbdb719ac754f55889e474663",
+      "station_ids": [
+        "go-station-000271"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "ac59d254ab9635f84f369da08fe2ebdf3915117fd4efe45edcf587449d76f984",
+      "station_ids": [
+        "go-station-000306"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "ad7ec4e28689b7e71ffa712cb142fe9779f6ff9f4ad5a73974021deb287ff3fd",
+      "station_ids": [
+        "go-station-000015"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "ae1c36428e4e25701163d639d5133c826462a013cdcceb8b3bf075d51f1908a9",
+      "station_ids": [
+        "go-station-000041"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "ae244e934186b8d3a9f406d8ce8af36c257952c7134d46c717c88f9801293d74",
+      "station_ids": [
+        "go-station-000042"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "aea85aff04f82577e5ac12d8f2f2fa9dad33690e93511cc341fa6b09954100c2",
+      "station_ids": [
+        "go-station-000214"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "afd8ee19c9cd4e954d50de288b847dd2535de4c89d16e134577568ed11fdcd2d",
+      "station_ids": [
+        "go-station-000261"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "b063da4bbb1c2b2ae74110cce4ddd769b77d99c2429afebb15b144a217b2ab2d",
+      "station_ids": [
+        "go-station-000014"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "b0b6d0745ca09cd897f94fffd44a805d8273eb103344163d7712911d0861aaae",
+      "station_ids": [
+        "go-station-000255"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "b0ea124e96783090b082f41413b9b6b5dcea8ffbdaffa0006cccddf95d93d9cf",
+      "station_ids": [
+        "go-station-000016"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "b319da383de6df4481124b4101931744198d4b1068d35772992b196633ddd7cd",
+      "station_ids": [
+        "go-station-000057"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "b42f59eb85b8451b2d621a16bc8acceeb3e9c421c0a3df982d84ed8b0b626156",
+      "station_ids": [
+        "go-station-000204",
+        "go-station-000274"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "b52d73abab1ef44c8179aef905042b3a142ac2ac7794e2d601b1b2793fb97089",
+      "station_ids": [
+        "go-station-000278"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "b5514a25a89f60de5cb330dfba2e1bccc1998c02a46bb5b88ad1a00c8eab4930",
+      "station_ids": [
+        "go-station-000243"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "b5d1661cc531ea52dadf76d59012b16a68a2653dfdf08506de69128a0f621470",
+      "station_ids": [
+        "go-station-000032"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "b6d6ec7ac185b917318d74979e1c2fbb82155a83705487a256ca9148255cea16",
+      "station_ids": [
+        "go-station-000145"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "bb40711b9851cf369c1ea3998f846d57e21842a54af07319035756019735eda9",
+      "station_ids": [
+        "go-station-000050"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "bc33c5de9a403eededb9b0d72d97439370a001284db5d6d27f4840c4f5bd3838",
+      "station_ids": [
+        "go-station-000111"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "be2d0986f07736a60058fe6df3fe8f3602f7a5b152279b1b9a4414f5891a8f24",
+      "station_ids": [
+        "go-station-000252"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "bfd5e76cd729df741d821f7c1d727bd3b00dc868c1d16c2e21be8c8f89f00611",
+      "station_ids": [
+        "go-station-000185"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "c17784a27ff5972c60ea10c716f2921f8a60b4af9e9d2015d13da5952389a31f",
+      "station_ids": [
+        "go-station-000046"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "c5e996f5c3a5122dcfbf88a5408cc2fc65f00255ee0ae36bd9491f87a5fc7385",
+      "station_ids": [
+        "go-station-000272"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "c9f28689815b32b6ff9e9f7b867a49309d6e3a566d81aa09e001e94abd9857fe",
+      "station_ids": [
+        "go-station-000092"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "ca6c81dc2248f5d04c93d0e7270ec7470503295604ccccd48c8d45545c7c8ad5",
+      "station_ids": [
+        "go-station-000024"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "cb95823509e3f2fbe893b6449e1031d714bdaf2c4594d11e69e5b0d0b2ac5b63",
+      "station_ids": [
+        "go-station-000313"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "d347c375aedf48096f1d7c019153b226b14d21f285c1caa50797cb2424be0fe4",
+      "station_ids": [
+        "go-station-000115"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "d3e58ad1b5f89b9357aebac434e041f79da5efbf237f4ea9458d967889e35e78",
+      "station_ids": [
+        "go-station-000182"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "d7bc9b06a46c6035d975779dbbc5b24b1cd24026eb5247765907fcc3effcf1c2",
+      "station_ids": [
+        "go-station-000186"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "d9c787f1580281fab6c1660afdb6d557071dd6072d89e3efbf746d8ddb6d0e93",
+      "station_ids": [
+        "go-station-000102"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "d9cd78641414826da5700ae39218837b892c1e72fe0f272f56a6b7802631b447",
+      "station_ids": [
+        "go-station-000240"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "da56ca0cac0fdc1870d9a378c0615ca2e14082119fba873014a3326758d565f8",
+      "station_ids": [
+        "go-station-000205"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "daf7f3b891ee8ff27394b65258f8a4581245ceb6e456b0ff9d7c63a24dfab4bc",
+      "station_ids": [
+        "go-station-000162"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "de080d8622e7705db768199c54c4ee7be6c562aa2735c3035eed2bff602bb3ec",
+      "station_ids": [
+        "go-station-000081"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "df77e80ff944caba145c1bbceea781105107a55d6665addef2255c4dfeac4494",
+      "station_ids": [
+        "go-station-000184"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "e118ede01f8670758c317c75598ca43541881eddff4315698ed311f04a08d4fe",
+      "station_ids": [
+        "go-station-000156"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "e600a7ed9a75cedb4083023947c5d04bf4f1901668362a6c90c17912dfd2e2ca",
+      "station_ids": [
+        "go-station-000224"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "e68490347c0d672514f7854b813c54580822e3a7e3bbcc7295427c4ad583d656",
+      "station_ids": [
+        "go-station-000213"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "e7679369963751db1da2d6a666fc4d1875f0e32e47597eac121168f0eaa0ce8f",
+      "station_ids": [
+        "go-station-000301"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "e99e1638ab9d2532325cb3cd5978f2213bf8dc8e9f1ce8f9e2b707677f7d18ad",
+      "station_ids": [
+        "go-station-000063"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "ec0ac5f072896f4567a5a134741dfe498f5800516af8f6e3e7631137562c6092",
+      "station_ids": [
+        "go-station-000235"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "ec9257b8179a4ebe0f135a4b4bd991c6215dbdde5eff19a7d3098829f4adc85e",
+      "station_ids": [
+        "go-station-000028"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "eeffa8c023a4e31455ce256f0636a984688ee0154b4d786cbb2f7627cc6c8f02",
+      "station_ids": [
+        "go-station-000071"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "ef45e36b978a3c7411758d579523e28302c353fb1f5ed3b7ed43414b7bc9c48c",
+      "station_ids": [
+        "go-station-000305"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "ef746603932c9b428fe0044f5a92e22a42d50138dea0d8e79852eaf9d43de4e3",
+      "station_ids": [
+        "go-station-000174"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "f28d6aeca32a9fcae809d68a014d8971dd85c8c345dfba15adaf4457f8cdc8aa",
+      "station_ids": [
+        "go-station-000298"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "f71c050a889417c336e139089fb4dcd5c62487d9605b16f602cd8d4061a17ac3",
+      "station_ids": [
+        "go-station-000287"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "f7ae5970d74cc70b96f09c797369ce2e25f9b819fa5da7eb2f76245227b972bf",
+      "station_ids": [
+        "go-station-000308"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "f81d40082d032ac3511f979906ac6d71e025dd83b1729ab958d05668b6e7b175",
+      "station_ids": [
+        "go-station-000091"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "f8c2f7102a4e3620a53c3c81dd2c2fd658728857aaf017b2fef3aa3b7b56927b",
+      "station_ids": [
+        "go-station-000219"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "f8ce358941e3f33791d3d5449c7f5b262728073f9ff43f9cc10785678e34a32f",
+      "station_ids": [
+        "go-station-000285"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "f9e9407bf35183e7ded4f0aee140f3a19d98d2526c021e68c2be22b84eeba3ad",
+      "station_ids": [
+        "go-station-000030"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "fb82f4bd597ee5e89b44238968802e31759d63027a6be55683fbccd6a6c47fa9",
+      "station_ids": [
+        "go-station-000128"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "fdad9aa2bea9952ce028bfe6d7fde3a3ef1e929cabeb31c23411751d6722d3a2",
+      "station_ids": [
+        "go-station-000037"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "fdf5abb4bfb0837aa5ace1b1ebcd486d25eeee9ca976fbecdd7c0389117dcd99",
+      "station_ids": [
+        "go-station-000006"
+      ]
+    },
+    {
+      "rights_state": "not_documented",
+      "sha256": "fff2c7ac4a2ebaecdc164b4b0c425472b2766c47967ffe8f18359e0b0b6dc742",
+      "station_ids": [
+        "go-station-000078"
+      ]
+    }
+  ],
+  "reviewer": "Sarogal - requested retention of existing artwork; no legal clearance",
+  "rights_verified": false,
+  "schema_version": 2
+}
