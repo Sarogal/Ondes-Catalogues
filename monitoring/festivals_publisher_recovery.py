@@ -24,6 +24,8 @@ HEARTBEAT_NAME = "Ondes — rattrapage autonome Festivals et Sorties enfants"
 HEARTBEAT_PATH = ".github/workflows/ondes-national-schedule-catchup.yml"
 GRACE = dt.timedelta(minutes=20)
 RETRY = dt.timedelta(minutes=90)
+PUBLISHER_SLOTS_UTC = ((10, 47), (17, 45))
+SLOT_GRACE = dt.timedelta(minutes=45)
 ACTIVE = {"requested", "queued", "in_progress", "pending", "waiting"}
 
 
@@ -45,6 +47,38 @@ def rows_for(rows, name, events, now):
             raise ValueError("Invalid workflow run id")
         result.append((stamp, row))
     return sorted(result, key=lambda pair: pair[0], reverse=True)
+
+
+def scheduled_rotation(targets, now, job_ok):
+    """Check the latest elapsed independent Publisher slot.
+
+    Called only after a trusted intake has already been processed. A
+    successful publish-mode run after the slot satisfies it, regardless
+    of trigger. Do not count previews, skipped prepare jobs or failures.
+    """
+    utc = now.astimezone(dt.timezone.utc)
+    slots = [
+        dt.datetime.combine((utc - dt.timedelta(days=offset)).date(),
+                            dt.time(hour, minute, tzinfo=dt.timezone.utc))
+        for offset in (0, 1) for hour, minute in PUBLISHER_SLOTS_UTC
+    ]
+    latest = max(slot for slot in slots if slot + SLOT_GRACE <= utc)
+    # Check active/unknown states globally, including earlier starts.
+    for _, pub in targets:
+        if pub.get("status") in ACTIVE:
+            return False, "publisher-already-active"
+        if pub.get("status") != "completed":
+            return False, "unknown-publisher-status"
+    for stamp, pub in targets:
+        if stamp < latest:
+            continue
+        if pub["event"] == "workflow_dispatch" and pub.get("display_title") != PUBLISH_TITLE:
+            continue
+        if pub.get("conclusion") == "success" and job_ok(pub["id"], "prepare"):
+            return False, "publisher-rotation-already-processed"
+        if now - stamp < RETRY:
+            return False, "publisher-rotation-retry-grace"
+    return True, "publisher-scheduled-rotation-missing"
 
 
 def decide(intakes, publishers, now, job_ok):
@@ -78,7 +112,7 @@ def decide(intakes, publishers, now, job_ok):
                 and pub.get("display_title") != PUBLISH_TITLE):
             continue  # An explicit preview never satisfies publication recovery.
         if pub.get("conclusion") == "success" and job_ok(pub["id"], "prepare"):
-            return False, "publisher-already-processed"
+            return scheduled_rotation(targets, now, job_ok)
         if now - stamp < RETRY:
             return False, "publisher-retry-grace"
     return True, "successful-intake-without-publisher"

@@ -41,6 +41,38 @@ class RecoveryTests(unittest.TestCase):
     def test_success_after_intake(self):
         self.assertFalse(self.decide([row(r.PUBLISHER_NAME, 3, 25, "workflow_run")]))
 
+    def test_independent_rotation_after_already_processed_intake(self):
+        # Reproduce 29 November: an early successful publication followed
+        # by a missed 10:47 UTC cron. The intake itself is already satisfied.
+        intake = row(r.INTAKE_NAME, 1, 60, "schedule")
+        intake.update(created_at="2026-11-29T00:00:00+00:00",
+                      updated_at="2026-11-29T00:10:00+00:00")
+        pub = row(r.PUBLISHER_NAME, 2, 120, "push")
+        pub.update(created_at="2026-11-29T06:33:00+00:00",
+                   updated_at="2026-11-29T06:40:00+00:00")
+        before = dt.datetime(2026, 11, 29, 11, 31, tzinfo=dt.timezone.utc)
+        after = before + dt.timedelta(minutes=1)
+        self.assertFalse(r.decide([intake], [pub], before, self.ok)[0])
+        self.assertEqual(r.decide([intake], [pub], after, self.ok),
+                         (True, "publisher-scheduled-rotation-missing"))
+        latest = row(r.PUBLISHER_NAME, 3, 20, "workflow_dispatch",
+                     title=r.PUBLISH_TITLE)
+        latest.update(created_at="2026-11-29T11:00:00+00:00",
+                      updated_at="2026-11-29T11:05:00+00:00")
+        self.assertFalse(r.decide([intake], [latest, pub], after, self.ok)[0])
+        preview = dict(latest, display_title="Festivals Publisher — preview")
+        self.assertTrue(r.decide([intake], [preview, pub], after, self.ok)[0])
+        active = dict(latest, status="in_progress", conclusion=None)
+        self.assertFalse(r.decide([intake], [active, pub], after, self.ok)[0])
+        failed = dict(latest, conclusion="failure")
+        self.assertFalse(r.decide([intake], [failed, pub], after, self.ok)[0])
+        self.assertTrue(r.decide([intake], [failed, pub],
+                                 after + dt.timedelta(hours=2), self.ok)[0])
+        self.assertTrue(r.decide([intake], [latest, pub],
+                                 after + dt.timedelta(hours=2),
+                                 lambda i, n: i != 3)[0])
+        self.assertFalse(r.decide([], [pub], after, self.ok)[0])
+
     def test_pending_publisher_never_duplicates(self):
         for status in r.ACTIVE:
             self.assertFalse(self.decide([row(r.PUBLISHER_NAME, 3, 10,
