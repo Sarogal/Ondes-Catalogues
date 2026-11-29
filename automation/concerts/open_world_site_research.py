@@ -236,6 +236,43 @@ def balanced_sites(seeds, day, slot, limit):
     return chosen
 
 
+# These common shared identity, social and streaming platforms cannot be
+# a dedicated artist website merely because schema.org sameAs names them.
+# This is a navigation-only exclusion, not an artist/source allowlist.
+SHARED_IDENTITY_PLATFORMS = frozenset({
+    "facebook.com", "instagram.com", "twitter.com", "x.com", "tiktok.com",
+    "youtube.com", "youtu.be", "spotify.com", "apple.com", "deezer.com",
+    "soundcloud.com", "wikipedia.org", "wikidata.org", "musicbrainz.org",
+    "discogs.com", "last.fm", "songkick.com", "bandsintown.com",
+})
+
+
+def _performer_page(value, event_url):
+    target = safe_page(value)
+    if target and urlsplit(target).hostname != urlsplit(event_url).hostname:
+        return target
+    return None
+
+
+def _performer_same_as(performer, event_url):
+    raw = performer.get("sameAs")
+    if isinstance(raw, str):
+        raw = [raw]
+    if not isinstance(raw, list) or not 1 <= len(raw) <= 20:
+        return set()
+    targets = set()
+    for value in raw:
+        target = _performer_page(value, event_url)
+        if not target:
+            continue
+        host = urlsplit(target).hostname.casefold().rstrip(".")
+        if any(host == domain or host.endswith("." + domain)
+               for domain in SHARED_IDENTITY_PLATFORMS):
+            continue
+        targets.add(target)
+    return targets
+
+
 def performer_links(body, url, lead):
     """Only links attached to named individual performers of the same event."""
     names = {frontier.normalized(n) for n in frontier.observed_artists(lead)}
@@ -258,9 +295,13 @@ def performer_links(body, url, lead):
         for p in bill:
             if not isinstance(p, dict) or not bridge._event_types(p.get("@type")) & {"MusicGroup", "Person"}:
                 continue
-            target = safe_page(p.get("url"))
-            if target and urlsplit(target).hostname != urlsplit(url).hostname:
-                links.setdefault(p["name"], set()).add(target)
+            # Prefer the explicit individual URL. Only fall back to sameAs
+            # when no external performer URL is available. Competing website
+            # hints remain ambiguous, including across matching event nodes.
+            target = _performer_page(p.get("url"), url)
+            targets = {target} if target else _performer_same_as(p, url)
+            if targets:
+                links.setdefault(p["name"], set()).update(targets)
     return [{"name": name, "url": next(iter(targets))}
             for name, targets in sorted(links.items()) if len(targets) == 1]
 
