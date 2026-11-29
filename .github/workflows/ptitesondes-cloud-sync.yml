@@ -106,6 +106,7 @@ jobs:
         # Only exact reviewed Momo or ledger-bound GPS corrections qualify.
         run: python scripts/ptitesondes_pages_release_gate.py
       - name: Prévalidation publique indépendante des lieux permanents
+        if: ${{ steps.history_pages.outputs.replay != 'true' }}
         id: place_release
         env:
           PRIVATE_INTAKE_READ_TOKEN: ${{ secrets.PRIVATE_INTAKE_READ_TOKEN }}
@@ -121,6 +122,7 @@ jobs:
           fi
           python scripts/ptitesondes_places.py docs/ptitesondes/lieux.json --previous /tmp/ptitesondes-lieux-before-release.json
       - name: Lire, contrôler et fusionner sans écriture distante
+        if: ${{ steps.history_pages.outputs.replay != 'true' }}
         id: sync
         env:
           PRIVATE_INTAKE_READ_TOKEN: ${{ secrets.PRIVATE_INTAKE_READ_TOKEN }}
@@ -149,7 +151,11 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python scripts/ptitesondes_pages_release_gate.py --record-publisher-append
           git add -- docs/ptitesondes/sorties.json docs/ptitesondes/lieux.json reviews/ptitesondes-historical-gps-ledger.json
+          if [ -f reviews/ptitesondes-pages-publisher-receipt.json ]; then
+            git add -- reviews/ptitesondes-pages-publisher-receipt.json
+          fi
           git diff --cached --quiet && exit 1
           git commit -m "data(ptitesondes): publier les seuls événements indépendamment vérifiés"
           git push origin HEAD:main

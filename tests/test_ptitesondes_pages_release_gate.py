@@ -116,5 +116,72 @@ class GPSPagesReleaseGateTests(unittest.TestCase):
                          {"schema": self.ledger["schema"], "repairs": {}}))
 
 
+class PublisherAppendReceiptTests(unittest.TestCase):
+    def setUp(self):
+        import json
+        root = Path(__file__).resolve().parents[1] / "docs" / "ptitesondes"
+        self.before = {name: json.loads((root / name).read_text(encoding="utf-8"))
+                       for name in ("sorties.json", "lieux.json")}
+        self.after = copy.deepcopy(self.before)
+        self.after["sorties.json"]["events"].append(
+            dict(self.after["sorties.json"]["events"][-1], id="receipt-fixture-only-new-event"))
+        from datetime import datetime, timedelta
+        self.after["sorties.json"]["updated_at"] = (datetime.fromisoformat(self.before["sorties.json"]["updated_at"]) + timedelta(seconds=1)).isoformat()
+
+    def test_exact_pair_receipt_only(self):
+        from ptitesondes_pages_release_gate import make_receipt, pages_pending_publisher_append
+        receipt = make_receipt(self.before, self.after)
+        self.assertIsNotNone(receipt)
+        self.assertTrue(pages_pending_publisher_append(self.after, self.before, receipt))
+        self.assertFalse(pages_pending_publisher_append(self.after, self.after, receipt))
+        self.assertFalse(pages_pending_publisher_append(self.before, self.after, receipt))
+        self.assertFalse(pages_pending_publisher_append(self.after, self.before, None))
+        self.assertFalse(pages_pending_publisher_append(self.after, self.before, dict(receipt, after_sha256="0" * 64)))
+        self.assertFalse(pages_pending_publisher_append(self.after, self.before, dict(receipt, extra=True)))
+        changed = copy.deepcopy(self.after)
+        changed["sorties.json"]["events"][-1]["title"] = "Unapproved replacement"
+        self.assertFalse(pages_pending_publisher_append(changed, self.before, receipt))
+
+    def test_receipt_cannot_authorize_old_record_mutation_or_deletion(self):
+        from ptitesondes_pages_release_gate import make_receipt
+        for kind in ("delete", "mutate", "duplicate", "rewind"):
+            after = copy.deepcopy(self.after)
+            if kind == "delete":
+                del after["sorties.json"]["events"][0]
+            elif kind == "mutate":
+                after["sorties.json"]["events"][0]["title"] = "Unexpected change"
+            elif kind == "duplicate":
+                after["sorties.json"]["events"].append(after["sorties.json"]["events"][0])
+            else:
+                after["sorties.json"]["updated_at"] = "2020-01-01T00:00:00+01:00"
+            self.assertIsNone(make_receipt(self.before, after), kind)
+
+    def test_release_status_and_no_receipt_fallback(self):
+        import json
+        import tempfile
+        from ptitesondes_pages_release_gate import make_receipt, status
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name, doc in self.after.items():
+                (root / name).write_text(json.dumps(doc), encoding="utf-8")
+            receipt = root / "receipt.json"
+            read = lambda url, _: self.before[url.rsplit("/", 1)[-1]]
+            self.assertEqual(status(read, root, root / "no-ledger.json", receipt), "unexpected_difference")
+            receipt.write_text(json.dumps(make_receipt(self.before, self.after)), encoding="utf-8")
+            self.assertEqual(status(read, root, root / "no-ledger.json", receipt), "approved_publisher_append")
+            receipt.write_text("invalid json", encoding="utf-8")
+            self.assertEqual(status(read, root, root / "no-ledger.json", receipt), "unexpected_difference")
+
+    def test_replay_does_not_reopen_private_intake(self):
+        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/ptitesondes-cloud-sync.yml").read_text()
+        for name in ("Prévalidation publique indépendante des lieux permanents",
+                     "Lire, contrôler et fusionner sans écriture distante"):
+            step = workflow.split("- name: " + name, 1)[1].split("- name:", 1)[0]
+            self.assertIn("steps.history_pages.outputs.replay != 'true'", step)
+        archive = workflow.split("- name: Archiver le nouveau catalogue dans Git", 1)[1].split("- name:", 1)[0]
+        self.assertLess(archive.index("--record-publisher-append"), archive.index("git commit"))
+        self.assertIn("steps.decision.outputs.deploy == 'true'", archive)
+
+
 if __name__ == "__main__":
     unittest.main()
