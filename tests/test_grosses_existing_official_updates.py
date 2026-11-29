@@ -2162,6 +2162,55 @@ class LinkedArtistGridTests(unittest.TestCase):
             if expected == "HTTP_429":
                 self.assertNotIn(site + "fr/lineup", calls)
 
+    def test_signed_direct_ticket_review_only_shares_existing_vendor_budget(self):
+        from grossesondes_existing_official_updates import (
+            signed_direct_ticket_targets, review_signed_direct_ticket)
+        from dns_pinned_https import OfficialHTTPStatusError
+        site = "https://www.helloasso.com/associations/association-exemple/evenements/festival-exemple"
+        row = festival("festival-exemple-2026", site, dates=("2026-12-18", "2026-12-19"))
+        row.update(name="Festival Exemple", source=site,
+                   organizer="Association Exemple", city="Clermont-Ferrand / Royat")
+        html = ('<main><h1>Festival Exemple</h1><h2>Association Exemple</h2>'
+                '<p>Du 18 au 19 décembre 2026 à Clermont-Ferrand et Royat. 2 groupes.</p>'
+                '<h2>Line-up</h2><h5>Alpha (Death metal)</h5><h5>Beta (Punk)</h5>'
+                '<h5 hidden>Fake (Rock)</h5><h2>Partenaires</h2><h5>Sponsor (Rock)</h5></main>')
+        original = doc(row)
+        self.assertEqual(signed_direct_ticket_targets(original, DAY), [(site, row)])
+        self.assertEqual(signed_direct_ticket_targets(doc(dict(row, source=None)), DAY), [])
+        self.assertEqual(signed_direct_ticket_targets(doc(dict(row, auditSources=[])), DAY), [])
+        self.assertEqual(signed_direct_ticket_targets(doc(dict(row, lineup=["Alpha"])), DAY), [])
+        self.assertEqual(signed_direct_ticket_targets(doc(dict(row, startDate="2027-12-18",
+                                                              endDate="2027-12-19")), DAY), [])
+        self.assertEqual(review_signed_direct_ticket(html, row, DAY),
+                         ("DIRECT_TICKET_EXACT_COUNT_REVIEW_ONLY", 2, 2))
+        for invalid in (html.replace("2026", "2025"), html.replace("Royat", "Paris"),
+                        html.replace("Association Exemple", "Autre association"),
+                        html.replace("Festival Exemple", "Autre festival")):
+            self.assertEqual(review_signed_direct_ticket(invalid, row, DAY)[0],
+                             "DIRECT_TICKET_UNPROVEN")
+        self.assertEqual(review_signed_direct_ticket(html.replace("2 groupes", "3 groupes"), row, DAY),
+                         ("DIRECT_TICKET_CARD_COUNT_MISMATCH", 3, 2))
+        for tick, limited in ((2, False), (3, False), (4, True)):
+            calls = []
+            def fetch(url):
+                calls.append(url)
+                if limited:
+                    raise OfficialHTTPStatusError(429)
+                return html
+            out, report = apply_independently_verified_updates(
+                original, original, DAY, tick=tick, limit=8, fetch=fetch,
+                commune_resolver=lambda *_: None)
+            self.assertEqual(out, original)
+            self.assertEqual(calls, [site] if tick % 2 == 0 else [])
+            findings = report["signed_direct_ticket_review"]
+            if tick % 2 == 0:
+                self.assertEqual(findings[0]["outcome"], "DIRECT_TICKET_RATE_LIMITED" if limited
+                                 else "DIRECT_TICKET_EXACT_COUNT_REVIEW_ONLY")
+                self.assertFalse(findings[0]["publication_authorized"])
+                self.assertEqual(report["rechecked_pages"], 1)
+            else:
+                self.assertEqual(findings, [])
+
     def test_ticket_roster_review_only_exact_identity_count_and_links(self):
         from grossesondes_existing_official_updates import (
             ticket_roster_review_target, review_ticket_roster)
