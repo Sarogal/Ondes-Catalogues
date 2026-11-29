@@ -32,13 +32,13 @@ jobs:
             --expected-sha 08f25acfab1d8dd8617206939f50bb7d2c86d0e7f06d7ccaf064110db732ce67 \
             --expected-sequence 9 --lab-public-key "$LAB_PUBLIC_KEY" \
             --timestamp 2026-11-28T00:00:00Z --out "$RUNNER_TEMP/radio-seed"
-      - name: Load exact fourth collection observations
+      - name: Load exact fifth collection observations
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api repos/Sarogal/Ondes-Catalogues/actions/artifacts/15284377540/zip > "$RUNNER_TEMP/state.zip"
-          echo "6e9061734a59ebc153df241a69fc2e0fdf1bf843f76c907391f1e21ec346b1e1  $RUNNER_TEMP/state.zip" | sha256sum -c -
+          gh api repos/Sarogal/Ondes-Catalogues/actions/artifacts/15299475946/zip > "$RUNNER_TEMP/state.zip"
+          echo "67ed4823cf4254db5ce887018c586a149b7e0278a20a1baf81ee8f55659546aa  $RUNNER_TEMP/state.zip" | sha256sum -c -
       - name: Recompute strict release gates on authentic evidence
         run: |
           PYTHONPATH=radio-catalog-lab/tools python - <<'PY'
@@ -59,8 +59,8 @@ jobs:
           sha="170386cc58f81e711e41f2526759a06693294e2226dfe115ce930a39ce5f1a5c"
           restored=root/"restored"
           restore(source,restored,sha=sha,day=datetime.datetime.now(datetime.timezone.utc).date().isoformat(),
-              expected_manifest_sha="4ea4904e0f6da0ba4292273782a9c239508130f2cd60c9cf93b1215ef83ea95c",
-              expected_run_id=46197689880,expected_code_sha="534a1ec9a6c1caaa5789825dbd4858985dfd99c4")
+              expected_manifest_sha="30d4ce9b9ccb6bdee008fcd0641d9944fb30a1ddc9dfda89ab4db48b26b70507",
+              expected_run_id=46233950095,expected_code_sha="534a1ec9a6c1caaa5789825dbd4858985dfd99c4")
           candidate,report=rehearse((root/"radio-seed"/"unsigned-catalogue.json").read_bytes(),
               {n:(restored/n).read_bytes() for n in NAMES},expected_sha=sha)
           out=root/"strict-candidate"
@@ -75,8 +75,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api repos/Sarogal/Ondes-Catalogues/actions/artifacts/15297651467/zip > "$RUNNER_TEMP/prior-artwork.zip"
-          echo "edfab5aa1ce944cdc09ce09454ead29ae03b08acadff71c83c80518d64323641  $RUNNER_TEMP/prior-artwork.zip" | sha256sum -c -
+          gh api repos/Sarogal/Ondes-Catalogues/actions/artifacts/15299041792/zip > "$RUNNER_TEMP/prior-artwork.zip"
+          echo "7c3edb7183e33462df3b8adaac2a761854e0c71e18d77e49725e1dddbc9ce016  $RUNNER_TEMP/prior-artwork.zip" | sha256sum -c -
       - name: Recover source provenance for existing artwork (no rights grant)
         run: |
           PYTHONPATH=radio-catalog-lab/tools python - <<'PY'
