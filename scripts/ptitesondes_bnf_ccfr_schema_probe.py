@@ -272,7 +272,7 @@ def compare_acceslibre(index, rows, *, inspect=None, metadata=None, review_offse
             "counts": dict(counts), "publication_ready": False, "public_writes": 0}
 
 
-def inspect_concordant_library(hit, loc, street, *, metadata=None, admin_fetch=None, municipal_inspect=None):
+def inspect_concordant_library(hit, loc, street, *, metadata=None, admin_fetch=None, municipal_inspect=None, directory_inspect=None):
     """Fresh administrative check plus DILA-authenticated first-party page.
     A concordant directory pair is still not a building-point proof.
     """
@@ -302,6 +302,24 @@ def inspect_concordant_library(hit, loc, street, *, metadata=None, admin_fetch=N
             # every candidate against the current DILA domain.
             lead["site_internet_et_autres_liens"] = links
     counts.update(municipal_inspect(lead, hit=hit))
+    if (metadata is not None and not metadata.get("restricted_hint")
+            and not counts.get("municipal_page_content_concordant_unverified")
+            and not counts.get("municipal_listed_page_content_concordant_unverified")):
+        from ptitesondes_unlisted_source_safe_recheck import same_cultural_authority
+        from ptitesondes_cultural_acceslibre_probe import inspect_official
+        hint = hit.get("website_hint")
+        links = sorted({url for url in metadata.get("websites", [])
+                        if hint and same_cultural_authority(url, hint)})
+        if 1 <= len(links) <= 4:
+            counts["bnf_dual_directory_authority_attempted"] += 1
+            try:
+                detail = (directory_inspect or inspect_official)(
+                    dict(lead, site_internet_et_autres_liens=links), hit)
+                counts.update({"bnf_dual_" + k: v for k, v in detail.items()})
+            except (OSError, ValueError, TypeError, KeyError, UnicodeError, OverflowError):
+                counts["bnf_dual_directory_unavailable"] += 1
+        else:
+            counts["bnf_dual_directory_authority_unconfirmed"] += 1
     return counts
 
 
