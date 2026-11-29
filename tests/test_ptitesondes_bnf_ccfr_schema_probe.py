@@ -215,3 +215,26 @@ class CCFrSchemaProbeTests(unittest.TestCase):
                                ban_fetch=lambda *_: self.fail("admin conflict"))
         self.assertEqual(bad, {"bnf_admin_insee_mismatch": 1, "acceslibre_admin_no_commune": 1,
                               "review_admin_unconfirmed": 1})
+
+    def test_triple_editorial_requires_fresh_geo_and_unrestricted_bnf_record(self):
+        from ptitesondes_bnf_ccfr_schema_probe import review_triple_editorial
+        hit = {"name": "Bibliotheque", "city": "Les Bois", "postcode": "01230", "code_insee": "01234"}
+        meta = {"websites": ["https://bibliotheque.fr/jeunesse"]}
+        calls = []
+        def inspect(lead, hit):
+            calls.append(lead)
+            return {"page_content_concordant_unverified": 1}
+        geo = lambda *a, **k: {"ban_third_point_concordant": 1}
+        kw = dict(metadata=meta, geo_review=geo, official_inspect=inspect)
+        self.assertEqual(review_triple_editorial(hit, (45., 3.), "12 rue des jeux", **kw)
+                         ["triple_editorial_complete_research_hint"], 1)
+        self.assertEqual(len(calls), 1)
+        review_triple_editorial(hit, (45., 3.), "12 rue des jeux",
+            **dict(kw, geo_review=lambda *a, **k: {"ban_point_conflict": 1}))
+        review_triple_editorial(hit, (45., 3.), "12 rue des jeux",
+            **dict(kw, metadata=dict(meta, restricted_hint=True)))
+        self.assertEqual(len(calls), 1)
+        self.assertNotIn("triple_editorial_complete_research_hint",
+            review_triple_editorial(hit, (45., 3.), "12 rue des jeux",
+                **dict(kw, official_inspect=lambda *a: {"page_content_concordant_unverified": 1,
+                                                        "page_access_restricted": 1})))
