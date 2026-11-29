@@ -35,3 +35,34 @@ jobs:
           assert p["public_key_sha256"]=="34731a702ab84930cea41e40cd07d8ac5dd563e1ff9a81345b3b77df1e7b9edd"
           print("RADIO_CONTROLLER_PUBLIC_PIN_VERIFIED",p["key_id"],"activation=false secrets=false writes=false")
           PY
+
+  real-candidate-gate:
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/feature/radio-production-controller-20261129'
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check cryptography==45.0.7 jsonschema==4.23.0 Pillow==11.3.0
+      - uses: actions/checkout@v4
+        with:
+          ref: 85704d48a7f669de79265ff45b39027b55fe27af
+          path: radio-audit-source
+          persist-credentials: false
+      - name: Retrieve exact qualified V11 public candidate artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git -C radio-audit-source rev-parse HEAD)" = 85704d48a7f669de79265ff45b39027b55fe27af
+          gh api repos/Sarogal/Ondes-Catalogues/actions/artifacts/15299437866/zip > "$RUNNER_TEMP/radio-controller-v11.zip"
+          echo "d997e14dd0ceba7155df3a82476209e4d88a47c5730592675aa0226eacf6e32d  $RUNNER_TEMP/radio-controller-v11.zip" | sha256sum -c -
+      - name: Exercise real candidate fail-closed controller (no production credentials)
+        run: PYTHONPATH=radio-catalog-lab/tools python radio-catalog-lab/tools/radio_production_controller_qualification.py
