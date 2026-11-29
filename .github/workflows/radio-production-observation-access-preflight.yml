@@ -48,6 +48,7 @@ jobs:
         env:
           RADIO_OBSERVATIONS_CHECK_ROLE: write
           RADIO_OBSERVATIONS_READ_TOKEN: ${{ secrets.RADIO_OBSERVATIONS_READ_TOKEN }}
+          RADIO_OBSERVATIONS_WRITE_TOKEN: ${{ secrets.RADIO_OBSERVATIONS_WRITE_TOKEN }}
         run: PYTHONPATH=radio-catalog-lab/tools python radio-catalog-lab/tools/radio_production_observation_access_preflight.py
   signing-reader:
     if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/feature/radio-production-controller-20261129' && github.event_name == 'push'

@@ -3,7 +3,7 @@
 Does not load the production key, fetch observation contents, or dispatch
 production workflows. It checks only the fixed private repo and ref.
 """
-import datetime,os
+import datetime,os,re
 from radio_production_controller import REPO,REPO_ID,CODE_REF
 from radio_production_observation_remote import PrivateCheckpoint,REPO_ID as OBS_ID
 
@@ -14,9 +14,19 @@ def main():
     role=os.environ["RADIO_OBSERVATIONS_CHECK_ROLE"]
     if role not in ("read","write","signing-read"):
         raise ValueError("unexpected preflight role")
-    token=os.environ.pop("RADIO_OBSERVATIONS_READ_TOKEN")
+    token=os.environ.pop("RADIO_OBSERVATIONS_READ_TOKEN","")
     write=os.environ.pop("RADIO_OBSERVATIONS_WRITE_TOKEN",None)
-    if (role=="write")!=(write is not None):
+    def validate(value,label):
+        if not value:
+            raise ValueError(label+" secret missing or empty")
+        if not re.fullmatch(r"github_pat_[A-Za-z0-9_]+",value):
+            raise ValueError(label+" secret is not a fine-grained PAT; check pasted value")
+    validate(token,"observation read")
+    if role=="write":
+        validate(write,"observation write")
+        if token==write:
+            raise ValueError("observation read and write secrets must differ")
+    elif write is not None:
         raise ValueError("unexpected private writer credential")
     day=datetime.datetime.now(datetime.timezone.utc).date().isoformat()
     # This preflight is for a newly provisioned empty repository only.
