@@ -40,6 +40,14 @@ jobs:
               try:
                   html = dynamic.safe_fetch(url, cache)
                   nodes = dynamic.individual_event_nodes(html, accept_generic=True)
+                  import official_html_evidence as visible
+                  parser = visible.VisibleBlocks()
+                  parser.feed(html)
+                  parser.close()
+                  headings = [(i, v) for i, (k, v) in enumerate(parser.blocks) if k == "h1"]
+                  emit({"case": url, "headings": headings[:4]})
+                  for i, title in headings[:2]:
+                      emit({"case": url, "visibleBlocks": [(k, v[:300]) for k, v in parser.blocks[max(0,i-5):i+24]]})
                   emit({"case": url, "length": len(html), "nodes": len(nodes)})
                   for node in nodes[:12]:
                       loc = node.get("location")
@@ -48,6 +56,7 @@ jobs:
                       emit({"case": url, "node": {k: node.get(k) for k in ("@type", "name", "url", "startDate", "eventStatus", "genre")},
                             "location": {k: loc.get(k) for k in ("@type", "name", "address")} if isinstance(loc, dict) else loc,
                             "performers": [{k: person.get(k) for k in ("@type", "name", "genre")} if isinstance(person, dict) else type(person).__name__ for person in performers[:20]],
+                            "stringPerformer": node.get("performer")[:150] if isinstance(node.get("performer"), str) else None,
                             "visibleBill": dynamic.visible_named_bill(html, node.get("name"))})
                   try:
                       result = proposals._individual_event(html, url, when, venue, accept_generic=True, fetch=dynamic.safe_fetch, cache=cache)
