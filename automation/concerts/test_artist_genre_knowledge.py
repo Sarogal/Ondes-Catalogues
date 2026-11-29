@@ -72,6 +72,31 @@ class ArtistGenreKnowledgeTests(unittest.TestCase):
             OFFICIAL, CAT, html, OFFICIAL["url"], DAY)
         self.assertEqual(result["genres"], ["Metalcore"])
 
+    def test_profilepage_embedded_single_artist_is_individual_evidence(self):
+        artist = {"@type": "MusicGroup", "name": "THE FIRST", "genre": "Death Metal"}
+        def html(node):
+            return '<script type="application/ld+json">' + json.dumps(node) + '</script>'
+        profile = {"@type": "https://schema.org/ProfilePage", "mainEntity": artist}
+        for node in (profile, {"@graph": [profile]}):
+            fact = knowledge.independently_verify_artist_profile(
+                OFFICIAL, CAT, html(node), OFFICIAL["url"], DAY)
+            self.assertEqual(fact["genres"], ["Death Metal"])
+            self.assertFalse(fact["publicationAllowed"])
+            self.assertFalse(fact["eventDateLocationAndLineupProved"])
+        for node in (
+                {"@type": "MusicEvent", "mainEntity": artist},
+                {"@type": "MusicEvent", "performer": artist},
+                {"@type": ["ProfilePage", "MusicEvent"], "mainEntity": artist},
+                {**profile, "mainEntity": [artist, artist]},
+                {**profile, "mainEntity": {**artist, "name": "OTHER GROUP"}},
+                {**profile, "mainEntity": {"@id": "#artist"}},
+                {**profile, "mainEntity": {**artist, "genre": "Hardcore Techno"}},
+                {**profile, "mainEntity": {**artist, "@type": "Person"}},
+                {"@graph": [profile, artist]}):
+            with self.subTest(node=node), self.assertRaises(ValueError):
+                knowledge.independently_verify_artist_profile(
+                    OFFICIAL, CAT, html(node), OFFICIAL["url"], DAY)
+
     def test_explicit_solo_musician_roles_share_individual_genre_contract(self):
         for fields in (
                 {"jobTitle": "Guitariste"},

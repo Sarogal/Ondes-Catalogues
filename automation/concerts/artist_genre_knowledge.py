@@ -210,6 +210,13 @@ def _nodes(data):
             yield from _nodes(data["@graph"])
         else:
             yield data
+            # A dedicated ProfilePage may embed its single subject. Do not
+            # walk arbitrary nested objects (event performers, members, lists,
+            # recommendations) or resolve external @id references.
+            if _node_types(data) == {"ProfilePage"}:
+                subject = data.get("mainEntity")
+                if isinstance(subject, dict) and _is_musical_profile(subject):
+                    yield subject
 
 
 def _node_types(node):
