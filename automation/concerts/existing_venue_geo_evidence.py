@@ -176,6 +176,9 @@ def _postal_line(line, city):
         street, flags=re.I)
     if access and not NONVENUE.search(triage.words(access[1])):
         street = access[2]
+    # A second numbered street is not a permissible access prefix.
+    if re.search(r"\s+[-–—]\s+[0-9]{1,4}\s+", street):
+        return None
     actual_city = match["city"].strip(" ,;")
     # France is redundant with the independently established French venue,
     # but another explicit country must not be discarded.
