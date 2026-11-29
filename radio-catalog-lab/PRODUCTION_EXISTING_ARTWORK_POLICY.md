@@ -1,0 +1,4 @@
+# Existing V11 artwork retention — optional explicit owner policy
+
+No legal clearance is asserted. The previous documented-rights route remains unchanged.
+The alternative schema 2 records an operational decision to retain only the exact pre-existing V11 artwork scope (187 hashes, 263 references), pending review. It is restricted to the immutable V10 and V11 SHA-256 values, requires an exact separately pinned receipt and explicit owner marker (both authorize_initial_production and retain_existing_artwork_pending_review), and reports rights_verified=false. It cannot be used for another initial catalogue or new artwork. Technical validation, key identity, signature, exact CAS and independent readback remain mandatory. The application owner remains responsible for the legal basis of redistribution; this is not one. No receipt or marker authorizing real production has been created by this change. Existing successor logic still disallows new artwork.

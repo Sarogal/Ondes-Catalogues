@@ -10,6 +10,8 @@ from radio_production_trust import validate_public_pin
 
 SHA=re.compile(r"[a-f0-9]{64}")
 OID=re.compile(r"[a-f0-9]{40}")
+RETAIN_SOURCE="170386cc58f81e711e41f2526759a06693294e2226dfe115ce930a39ce5f1a5c"
+RETAIN_CANDIDATE="d28105c34c3fb5ab8937025d24ba2ab511a5f8f9ad001e9c795e0134bb5db7fa"
 BASES={"documented_permission","documented_license","reviewed_applicable_legal_basis"}
 
 
@@ -38,6 +40,13 @@ def check_authorization(body, rights_bytes, marker, *, reviewed_commit, source_s
     doc=strict_json(body)
     validate_shape(doc)
     rights=strict_json(rights_bytes)
+    # A different owner decision may preserve only the exact reviewed legacy
+    # image inventory, without representing that rights have been established.
+    # It is not a permission, a license, or automatic authorization.
+    if isinstance(rights,dict) and rights.get("schema_version")==2:
+        return check_retention(doc,rights,marker,reviewed_commit=reviewed_commit,
+            source_sha=source_sha,approved_sha=approved_sha,
+            approved_rights_sha=approved_rights_sha,fingerprint=fingerprint)
     if (not isinstance(marker,dict) or marker!={"schema_version":1,"reviewed_commit":reviewed_commit,
             "source_sha256":source_sha,"candidate_sha256":approved_sha,
             "rights_sha256":approved_rights_sha,"key_fingerprint":fingerprint,
@@ -74,4 +83,38 @@ def check_authorization(body, rights_bytes, marker, *, reviewed_commit, source_s
     return {"candidate_sha256":approved_sha,"rights_sha256":approved_rights_sha,
             "sequence":doc["release_sequence"],"key_fingerprint":fingerprint,
             "owner_attested_artwork_count":len(seen),"preflight_passed":True,
+            "independent_legal_review_performed":False,"publication_performed":False}
+
+def retention_scope(doc):
+    expected={}
+    for station in doc["stations"]:
+        if station["logo"] is not None:
+            expected.setdefault(station["logo"]["sha256"],[]).append(station["go_station_id"])
+    return [{"sha256":sha,"station_ids":sorted(ids),"rights_state":"not_documented"}
+            for sha,ids in sorted(expected.items())]
+
+def check_retention(doc,receipt,marker,*,reviewed_commit,source_sha,approved_sha,
+                    approved_rights_sha,fingerprint):
+    if (source_sha!=RETAIN_SOURCE or approved_sha!=RETAIN_CANDIDATE
+        or doc["release_sequence"]!=11):
+        raise ValueError("retention policy restricted to exact existing V11 catalogue")
+    expected=retention_scope(doc)
+    if len(expected)!=187 or sum(len(row["station_ids"]) for row in expected)!=263:
+        raise ValueError("unexpected existing artwork scope")
+    if (set(receipt)!={"schema_version","candidate_sha256","reviewer","policy","rights_verified","records"}
+        or receipt["schema_version"]!=2 or receipt["candidate_sha256"]!=approved_sha
+        or not isinstance(receipt["reviewer"],str) or not receipt["reviewer"].strip()
+        or receipt["policy"]!="retain_existing_artwork_pending_review"
+        or receipt["rights_verified"] is not False or receipt["records"]!=expected):
+        raise ValueError("exact existing artwork retention decision required")
+    if marker!={"schema_version":2,"reviewed_commit":reviewed_commit,
+            "source_sha256":source_sha,"candidate_sha256":approved_sha,
+            "rights_sha256":approved_rights_sha,"key_fingerprint":fingerprint,
+            "authorize_initial_production":True,
+            "retain_existing_artwork_pending_review":True}:
+        raise ValueError("explicit exact owner retention and cutover authorization required")
+    return {"candidate_sha256":approved_sha,"rights_sha256":approved_rights_sha,
+            "sequence":11,"key_fingerprint":fingerprint,
+            "owner_attested_artwork_count":0,"owner_retained_artwork_count":len(expected),
+            "rights_verified":False,"preflight_passed":True,
             "independent_legal_review_performed":False,"publication_performed":False}

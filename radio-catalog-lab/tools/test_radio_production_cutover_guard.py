@@ -60,3 +60,48 @@ class ProductionCutoverGuardTests(unittest.TestCase):
         self.rights["records"]*=2
         with self.assertRaisesRegex(ValueError,"duplicate"):
             self.run_check()
+
+class RetentionPolicyTests(unittest.TestCase):
+    def setUp(self):
+        from radio_production_cutover_guard import retention_scope
+        self.doc={"release_sequence":11,"stations":[{"go_station_id":str(i),"logo":{"sha256":format(i%187,"064x")}} for i in range(263)]}
+        self.body=encode(self.doc)
+        self.sha=digest(self.body)
+        self.receipt=dict(schema_version=2,candidate_sha256=self.sha,reviewer="test only",
+             policy="retain_existing_artwork_pending_review",rights_verified=False,records=retention_scope(self.doc))
+    def check(self,alter=None,*,source="5"*64):
+        rb=encode(self.receipt)
+        args=dict(reviewed_commit="4"*40,source_sha=source,approved_sha=self.sha,
+                  approved_rights_sha=digest(rb),public_key="fixture",key_id="fixture")
+        marker=dict(schema_version=2,reviewed_commit=args["reviewed_commit"],source_sha256=source,
+            candidate_sha256=self.sha,rights_sha256=digest(rb),key_fingerprint="3"*64,
+            authorize_initial_production=True,retain_existing_artwork_pending_review=True)
+        if alter: alter(marker,args)
+        with patch("radio_production_cutover_guard.validate_public_pin",return_value="3"*64), \
+             patch("radio_production_cutover_guard.validate_shape"), \
+             patch("radio_production_cutover_guard.RETAIN_SOURCE","5"*64), \
+             patch("radio_production_cutover_guard.RETAIN_CANDIDATE",self.sha):
+            return check_authorization(self.body,rb,marker,**args)
+    def test_retention_is_not_rights_clearance(self):
+        result=self.check()
+        self.assertEqual(result["owner_retained_artwork_count"],187)
+        self.assertEqual(result["owner_attested_artwork_count"],0)
+        self.assertFalse(result["rights_verified"])
+        self.assertFalse(result["publication_performed"])
+    def test_explicit_owner_decision_required(self):
+        with self.assertRaisesRegex(ValueError,"authorization"):
+            self.check(lambda m,a:m.pop("retain_existing_artwork_pending_review"))
+    def test_no_implicit_cutover(self):
+        with self.assertRaisesRegex(ValueError,"authorization"):
+            self.check(lambda m,a:m.update(authorize_initial_production=False))
+    def test_wrong_source_rejected(self):
+        with self.assertRaisesRegex(ValueError,"restricted"):
+            self.check(source="6"*64)
+    def test_no_false_rights_claim(self):
+        self.receipt["rights_verified"]=True
+        with self.assertRaisesRegex(ValueError,"retention decision"):
+            self.check()
+    def test_scope_cannot_change(self):
+        self.receipt["records"][0]["station_ids"].pop()
+        with self.assertRaisesRegex(ValueError,"retention decision"):
+            self.check()
