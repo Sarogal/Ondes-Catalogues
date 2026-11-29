@@ -238,3 +238,22 @@ class CCFrSchemaProbeTests(unittest.TestCase):
             review_triple_editorial(hit, (45., 3.), "12 rue des jeux",
                 **dict(kw, official_inspect=lambda *a: {"page_content_concordant_unverified": 1,
                                                         "page_access_restricted": 1})))
+
+    def test_cli_triple_editorial_runs_actual_comparison_entrypoint(self):
+        import io
+        import json
+        from contextlib import redirect_stdout
+        from unittest.mock import patch
+        import ptitesondes_bnf_ccfr_schema_probe as probe
+        raw = b"<INSTITUTIONS/>"
+        output = io.StringIO()
+        with patch.object(probe, "fetch_export", return_value=raw), \
+             patch.object(probe, "live_acceslibre", return_value={"checked": 1}) as live, \
+             redirect_stdout(output):
+            probe.main(["--review-offset", "0", "--triple-editorial"])
+        live.assert_called_once_with({}, {}, review_offset=0, geo_only=False, triple_editorial=True)
+        result = json.loads(output.getvalue().splitlines()[-1])
+        self.assertEqual(result["samples"], [])
+        self.assertEqual(result["acceslibre"], {"checked": 1})
+        self.assertFalse(result["publication_ready"])
+        self.assertEqual(result["public_writes"], 0)
