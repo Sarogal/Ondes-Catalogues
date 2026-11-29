@@ -20,6 +20,11 @@ FAILURE_GAP = dt.timedelta(minutes=90)
 # UTC slots of the existing trusted Festivals intake (not new pipelines).
 FESTIVAL_SLOTS_UTC = ((6, 24), (18, 42))
 FESTIVAL_SLOT_GRACE = dt.timedelta(minutes=45)
+OUTINGS_SLOTS_UTC = ((7, 17), (10, 17), (14, 17), (18, 17))
+OUTINGS_SLOT_GRACE = dt.timedelta(minutes=45)
+OUTINGS_STEP = "Collecter les sorties et effectuer une vérification indépendante"
+OUTINGS_WRITE_STEP = "Demander la synchronisation publique après écriture privée validée"
+ACTIVE = {"requested", "queued", "in_progress", "pending", "waiting"}
 
 # Verified workflow_dispatch inputs, committed in the trusted main branch.
 # A call to either target only restarts its normal evidence/approval pipeline.
@@ -132,7 +137,95 @@ def festival_slot_decide(rows, now):
     return True, "expected-festivals-slot-failed"
 
 
-def plan(run_history, now):
+def outings_job_result(doc):
+    """Distinguish persisted outings from places-only and preview runs."""
+    if (not isinstance(doc, dict) or not isinstance(doc.get("jobs"), list)
+            or type(doc.get("total_count")) is not int
+            or doc["total_count"] != len(doc["jobs"])
+            or any(not isinstance(job, dict) for job in doc["jobs"])):
+        raise ValueError("Incomplete outings job metadata")
+    jobs = [job for job in doc["jobs"] if job.get("name") == "run-private"]
+    if len(jobs) != 1:
+        raise ValueError("Missing or ambiguous private job")
+    job = jobs[0]
+    if job.get("conclusion") == "skipped":
+        return "not_outings"
+    steps = job.get("steps")
+    if not isinstance(steps, list) or any(not isinstance(step, dict) for step in steps):
+        raise ValueError("Missing outings job steps")
+    collection = [step for step in steps if step.get("name") == OUTINGS_STEP]
+    write = [step for step in steps if step.get("name") == OUTINGS_WRITE_STEP]
+    if len(collection) > 1 or len(write) > 1:
+        raise ValueError("Duplicate outings job steps")
+    if collection and collection[0].get("conclusion") == "skipped":
+        return "not_outings"
+    if (job.get("conclusion") == "success" and collection and write
+            and collection[0].get("conclusion") == write[0].get("conclusion") == "success"):
+        return "outings_write_success"
+    if (job.get("conclusion") == "success" and collection and write
+            and collection[0].get("conclusion") == "success" and write[0].get("conclusion") == "skipped"):
+        return "preview"
+    return "unknown_or_failed"
+
+
+def outings_slot_decide(rows, now, read_jobs):
+    """Catch up the latest due UTC outings slot, never a places/preview run.
+
+    The existing intake catches up all unprocessed qualification batches for
+    today's date. Do not claim separate collections or reassign yesterday's
+    slots after Paris midnight. Any active intake retains the existing queue.
+    """
+    if (not isinstance(rows, list) or len(rows) > 60
+            or not isinstance(now, dt.datetime) or now.tzinfo is None):
+        raise ValueError("Invalid outings run history")
+    utc = now.astimezone(dt.timezone.utc)
+    from zoneinfo import ZoneInfo
+    if utc.astimezone(ZoneInfo("Europe/Paris")).date() != utc.date():
+        return False, "outings-paris-day-ended"
+    slots = [dt.datetime.combine(utc.date(), dt.time(h, m, tzinfo=dt.timezone.utc))
+             for h, m in OUTINGS_SLOTS_UTC]
+    due = [slot for slot in slots if slot + OUTINGS_SLOT_GRACE <= utc]
+    if not due:
+        return False, "outings-slot-not-due"
+    latest = max(due)
+    eligible = []
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ValueError("Malformed outings run")
+        if (row.get("head_branch") != "main"
+                or row.get("event") not in ("schedule", "workflow_dispatch", "push")):
+            continue
+        head = row.get("head_repository")
+        if head is not None and (not isinstance(head, dict) or head.get("full_name") != REPO):
+            continue
+        stamp = iso(row.get("created_at"))
+        if stamp > utc + dt.timedelta(minutes=3):
+            return False, "clock-skew"
+        if row.get("status") in ACTIVE:
+            return False, "trusted-intake-active"
+        if stamp < latest:
+            continue
+        if row.get("status") != "completed":
+            return False, "unknown-run-status"
+        eligible.append((stamp, row))
+    recent_failure = False
+    for stamp, row in sorted(eligible, key=lambda item: item[0], reverse=True):
+        rid = row.get("id")
+        if type(rid) is not int or rid <= 0 or read_jobs is None:
+            raise ValueError("Missing outings job evidence")
+        result = outings_job_result(read_jobs(rid))
+        if row.get("conclusion") == "success" and result == "outings_write_success":
+            return False, "outings-slot-succeeded"
+        if result == "unknown_or_failed" or row.get("conclusion") != "success":
+            recent_failure |= utc - stamp < FAILURE_GAP
+    if recent_failure:
+        return False, "outings-failure-retry-grace"
+    if len(rows) == 60 and eligible and min(stamp for stamp, _ in eligible) >= latest:
+        return False, "outings-history-window-incomplete"
+    return True, "expected-outings-slot-missing"
+
+
+def plan(run_history, now, *, read_outings_jobs=None, outings_paused=False):
     """Diagnostic-only, with fixed predefined workflow names."""
     if not isinstance(run_history, dict) or set(run_history) != set(TARGETS):
         raise ValueError("Unexpected target history")
@@ -147,7 +240,11 @@ def plan(run_history, now):
                 "reason": slot_reason if slot_due else age_reason,
             }
         else:
-            decision[key] = {"dispatch": age_due, "reason": age_reason}
+            if outings_paused:
+                decision[key] = {"dispatch": False, "reason": "outings-paused"}
+            else:
+                slot_due, slot_reason = outings_slot_decide(run_history[key], now, read_outings_jobs)
+                decision[key] = {"dispatch": slot_due, "reason": slot_reason}
     return decision
 
 
@@ -167,7 +264,9 @@ def main():
         url = API + "/actions/workflows/" + spec["workflow"] + "/runs?branch=main&per_page=60"
         rows = request(token, url)["workflow_runs"]
         history[name] = rows
-    decisions = plan(history, dt.datetime.now(dt.timezone.utc))
+    decisions = plan(history, dt.datetime.now(dt.timezone.utc),
+                     read_outings_jobs=lambda rid: request(token, API + "/actions/runs/" + str(rid) + "/jobs?per_page=30"),
+                     outings_paused=os.getenv("PTITESONDES_PUBLIC_INTAKE") == "paused")
     for key, spec in TARGETS.items():
         result = decisions[key]
         print(key + ": " + result["reason"] + "; catchup=" + str(result["dispatch"]))

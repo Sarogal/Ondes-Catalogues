@@ -922,7 +922,13 @@ class AddressReplayHeld(ValueError):
                        "visible_heading_mismatch", "visible_date_conflict",
                        "visible_address_conflict", "visible_named_address_not_found",
                        "ambiguous_event_nodes", "structured_address_type_unsupported",
-                       "structured_text_address_unconfirmed"})
+                       "structured_text_address_unconfirmed",
+                       "text_place_or_canonical_unconfirmed", "text_catalogue_address_unusable",
+                       "text_address_shape_unusable", "text_parallel_address_conflict",
+                       "text_parallel_country_conflict", "text_parallel_description_conflict",
+                       "text_postcode_not_unique_exact", "text_country_or_official_binding_missing",
+                       "text_access_prefix_without_official_binding",
+                       "text_normalized_postal_core_mismatch"})
 
     def __init__(self, message, diagnostics):
         super().__init__(message)
@@ -1183,24 +1189,31 @@ def official_place_city_suffix(raw, venue, url):
     return True
 
 
-def _exact_text_postal_address(raw, event, venue):
+def _exact_text_postal_address(raw, event, venue, *, diagnostics=None):
     """Schema.org permits address as Text; require the full known French site."""
+    def reject(code):
+        if diagnostics is not None:
+            diagnostics.add(code)
+        return False
+
     import existing_venue_geo_evidence as geo
     from venue_address_osm_source import eligible_address
     place = raw.get("location")
     if (not isinstance(place, dict)
             or not bridge._event_types(place.get("@type")) & {"Place", "MusicVenue"}
             or raw.get("url") != event.get("officialUrl")
-            or not eligible_address(venue) or geo.eligible(venue)):
-        return False
+            ):
+        return reject("text_place_or_canonical_unconfirmed")
+    if not eligible_address(venue) or geo.eligible(venue):
+        return reject("text_catalogue_address_unusable")
     addr = place.get("address")
     if not isinstance(addr, str) or not 0 < len(addr) <= 500:
-        return False
+        return reject("text_address_shape_unusable")
     for field, expected in (("streetAddress", venue["address"]),
                             ("postalCode", venue["postalCode"]),
                             ("addressLocality", venue["city"])):
         if place.get(field) not in (None, "") and normal(place[field]) != normal(expected):
-            return False
+            return reject("text_parallel_address_conflict")
     country_confirmed = False
     for field in ("country", "addressCountry"):
         country = place.get(field)
@@ -1208,11 +1221,11 @@ def _exact_text_postal_address(raw, event, venue):
             if isinstance(country, dict):
                 country = country.get("name") or country.get("@id")
             if normal(country) not in {"fr", "france", "republique francaise"}:
-                return False
+                return reject("text_parallel_country_conflict")
             country_confirmed = True
     if place.get("description") not in (None, "") and not _exact_location_description(
             dict(place, address={}), venue):
-        return False
+        return reject("text_parallel_description_conflict")
     addr = re.sub(r"\b(\d{2})\s+(\d{3})\b(?=\s)", r"\1\2", addr)
     expected = normal(" ".join(venue[k] for k in ("address", "postalCode", "city")))
     actual = normal(addr)
@@ -1228,9 +1241,17 @@ def _exact_text_postal_address(raw, event, venue):
             addr.strip(), flags=re.I)
         if access and not geo.NONVENUE.search(normal(access[1])):
             actual = normal(access[2])
-    return (re.findall(r"\b\d{5}\b", addr) == [venue["postalCode"]]
-            and (actual in {expected + " france", expected + " fr"}
-                 or ((country_confirmed or bound) and actual == expected)))
+    if re.findall(r"\b\d{5}\b", addr) != [venue["postalCode"]]:
+        return reject("text_postcode_not_unique_exact")
+    if actual in {expected + " france", expected + " fr"}:
+        return True
+    if actual == expected:
+        if country_confirmed or bound:
+            return True
+        return reject("text_country_or_official_binding_missing")
+    if not bound and re.match(r"parvis\s+", addr.strip(), flags=re.I):
+        return reject("text_access_prefix_without_official_binding")
+    return reject("text_normalized_postal_core_mismatch")
 
 
 def _event(raw, event, venue, artists, *, accept_generic=False,
@@ -1271,7 +1292,7 @@ def _event(raw, event, venue, artists, *, accept_generic=False,
             and _official_incomplete_venue_address(raw, event, venue)):
         pass  # No venue mutation; the separate geographic preflight owns it.
     elif isinstance(addr, str) and addr and accept_generic:
-        if not _exact_text_postal_address(raw, event, venue):
+        if not _exact_text_postal_address(raw, event, venue, diagnostics=address_diagnostics):
             if address_diagnostics is not None:
                 address_diagnostics.add("structured_text_address_unconfirmed")
             require(False, "physical venue address absent")
