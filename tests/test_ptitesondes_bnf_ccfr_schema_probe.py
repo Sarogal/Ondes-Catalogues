@@ -281,3 +281,35 @@ class CCFrSchemaProbeTests(unittest.TestCase):
         self.assertEqual(result["public_writes"], 0)
         index[("les bois", "01230", "alias")] = [index[("les bois", "01230", "bibliotheque jeunesse")][0], None]
         self.assertEqual(youth_directory_review(index, metadata)["eligible"], 0)
+
+    def test_youth_review_falls_back_to_municipal_authority_after_ban(self):
+        from ptitesondes_bnf_ccfr_schema_probe import inspect_youth_directory
+        lead = {"nom_du_lieu": "bibliotheque jeunesse", "commune": "les bois",
+                "code_postal": "01230", "numero_et_libelle_voie": "12 rue des jeux",
+                "adresse_complete": "12 rue des jeux",
+                "site_internet_et_autres_liens": ["https://bibliotheque.fr/"]}
+        doc = [{"nom": "Les Bois", "code": "01234", "codesPostaux": ["01230"],
+                "codeDepartement": "01", "codeRegion": "84",
+                "departement": {"nom": "Ain", "code": "01"},
+                "region": {"nom": "Auvergne-Rhone-Alpes", "code": "84"}}]
+        response = {"type": "FeatureCollection", "features": [{"type": "Feature",
+            "geometry": {"type": "Point", "coordinates": [3., 45.]},
+            "properties": {"type": "housenumber", "citycode": "01234", "postcode": "01230",
+                           "city": "Les Bois", "housenumber": "12", "street": "Rue des jeux",
+                           "label": "12 Rue des jeux 01230 Les Bois", "score": 0.99}}]}
+        called = []
+        def municipal(lead, *, hit):
+            called.append(lead["code_commune"])
+            return {"municipal_page_content_concordant_unverified": 1}
+        kwargs = dict(admin_fetch=lambda *_: doc, ban_fetch=lambda *_: response,
+                      municipal_inspect=municipal)
+        result = inspect_youth_directory(lead, (45., 3.),
+                     official_inspect=lambda *_: {"page_unavailable": 1}, **kwargs)
+        self.assertEqual(called, ["01234"])
+        self.assertEqual(result["youth_municipal_municipal_page_content_concordant_unverified"], 1)
+        inspect_youth_directory(lead, (45., 3.),
+                     official_inspect=lambda *_: {"page_access_restricted": 1}, **kwargs)
+        self.assertEqual(len(called), 1)
+        inspect_youth_directory(lead, (46., 3.),
+                     official_inspect=lambda *_: self.fail("conflicting coordinates"), **kwargs)
+        self.assertEqual(len(called), 1)
