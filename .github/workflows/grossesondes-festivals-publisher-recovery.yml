@@ -12,6 +12,10 @@ on:
       - monitoring/festivals_publisher_recovery.py
       - monitoring/test_festivals_publisher_recovery.py
       - .github/workflows/grossesondes-festivals-publisher-recovery.yml
+  workflow_run:
+    workflows: ['Ondes — rattrapage autonome Festivals et Sorties enfants']
+    types: [completed]
+    branches: [main]
   schedule:
     - cron: '13 0,4,8,12,16,20 * * *'
     - cron: '17 8,20 * * *'
@@ -34,7 +38,7 @@ jobs:
       - run: python -m unittest discover -s monitoring -p 'test_festivals_publisher_recovery.py' -v
   recovery:
     needs: offline
-    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'push') && vars.GROSSES_ONDES_CLOUD_SYNC == 'enabled'
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'schedule' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)) && vars.GROSSES_ONDES_CLOUD_SYNC == 'enabled'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
