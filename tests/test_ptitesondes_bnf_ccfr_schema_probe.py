@@ -153,3 +153,29 @@ class CCFrSchemaProbeTests(unittest.TestCase):
         self.assertEqual(compare_acceslibre(index, rows, inspect=inspect, review_offset=8)["official_inspected"], 1)
         with self.assertRaises(ValueError):
             compare_acceslibre(index, rows, review_offset=-1)
+
+    def test_directory_site_fallback_requires_two_matching_hosts(self):
+        from ptitesondes_bnf_ccfr_schema_probe import inspect_concordant_library
+        hit = {"name": "Bibliotheque", "city": "Les Bois", "postcode": "01230",
+               "code_insee": "01234", "lat_hint": 45., "lng_hint": 3.,
+               "website_hint": "https://bibliotheque.fr/"}
+        doc = [{"nom": "Les Bois", "code": "01234", "codesPostaux": ["01230"],
+                "codeDepartement": "01", "codeRegion": "84",
+                "departement": {"nom": "Ain", "code": "01"},
+                "region": {"nom": "Auvergne-Rhone-Alpes", "code": "84"}}]
+        calls = []
+        def check(lead, hit):
+            calls.append(lead["site_internet_et_autres_liens"])
+            return {"page_content_concordant_unverified": 1}
+        kwargs = dict(admin_fetch=lambda *_: doc, municipal_inspect=lambda *a, **k: {},
+                      directory_inspect=check)
+        good = {"websites": ["https://bibliotheque.fr/jeunesse", "https://autre.fr/"]}
+        result = inspect_concordant_library(hit, (45., 3.), "rue des jeux", metadata=good, **kwargs)
+        self.assertEqual(result["bnf_dual_page_content_concordant_unverified"], 1)
+        self.assertEqual(calls, [["https://bibliotheque.fr/jeunesse"]])
+        result = inspect_concordant_library(hit, (45., 3.), "rue des jeux",
+                     metadata={"websites": ["https://autre.fr/"]}, **kwargs)
+        self.assertEqual(result["bnf_dual_directory_authority_unconfirmed"], 1)
+        inspect_concordant_library(hit, (45., 3.), "rue des jeux",
+                                   metadata=dict(good, restricted_hint=True), **kwargs)
+        self.assertEqual(len(calls), 1)
