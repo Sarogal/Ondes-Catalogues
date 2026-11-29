@@ -136,6 +136,60 @@ def pages_pending_publisher_append(committed, served, receipt):
         return False
 
 
+MIXED_RECEIPT_SCHEMA = "ptitesondes.publisher_pages_mixed_receipt.v1"
+
+
+def make_mixed_receipt(before, after, ledger):
+    """Authorize only appends combined with already approved historical repairs.
+
+    Each mutated old row must be exactly reconstructed by the trusted ledger
+    (or the existing narrowly approved Momo time correction). The ordinary
+    strict append guard then applies to that reconstructed baseline.
+    """
+    try:
+        if set(before) != set(LIMITS) or set(after) != set(LIMITS):
+            return None
+        old, new = before["sorties.json"], after["sorties.json"]
+        a, b = byid(old), byid(new)
+        if not a.keys() <= b.keys():
+            return None
+        changed = {uid for uid, row in a.items() if b[uid] != row}
+        if not changed:
+            return None
+        gps_ids = {uid for uid in changed
+                   if not historical_event_unchanged(a[uid], b[uid])}
+        effective = old
+        if gps_ids:
+            if (not isinstance(ledger, dict) or set(ledger) != {"schema", "repairs"}
+                    or ledger["schema"] != SCHEMA or not isinstance(ledger["repairs"], dict)
+                    or not gps_ids <= ledger["repairs"].keys()):
+                return None
+            subset = {"schema": SCHEMA, "repairs": {
+                uid: ledger["repairs"][uid] for uid in gps_ids}}
+            effective = reconcile(old, new, subset)
+        effective = dict(effective, events=[
+            b[row["id"]] if row["id"] in changed - gps_ids else row
+            for row in effective["events"]])
+        baseline = dict(before, **{"sorties.json": effective})
+        if not append_transition(baseline, after):
+            return None
+        # Bind the exact catalogue pair and the proof used for historical GPS
+        # rows. Unrelated later repairs cannot impersonate this archived proof.
+        return {"schema": MIXED_RECEIPT_SCHEMA, "before_sha256": catalogue_digest(before),
+                "after_sha256": catalogue_digest(after),
+                "ledger_sha256": catalogue_digest(ledger)}
+    except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+        return None
+
+
+def pages_pending_publisher_mixed(committed, served, receipt, ledger):
+    try:
+        expected = make_mixed_receipt(served, committed, ledger)
+        return expected is not None and type(receipt) is dict and receipt == expected
+    except (ValueError, TypeError, OverflowError):
+        return False
+
+
 HISTORY_LIMIT = 12
 HISTORY_DEPTH = 100
 
@@ -195,6 +249,7 @@ def pages_pending_verified_history(committed, served, transitions):
             validate_places(before["lieux.json"])
             validate_places(after["lieux.json"])
             if not (pages_pending_publisher_append(after, before, receipt)
+                    or pages_pending_publisher_mixed(after, before, receipt, ledger)
                     or pages_pending_momo_only(after, before)
                     or pages_pending_gps_only(after, before, ledger)):
                 return False
@@ -214,6 +269,9 @@ def record_publisher_append():
         for name in LIMITS}
     after = {name: json.loads((ROOT / name).read_text(encoding="utf-8")) for name in LIMITS}
     receipt = make_receipt(before, after)
+    if receipt is None and LEDGER_PATH.is_file() and not LEDGER_PATH.is_symlink():
+        ledger = json.loads(LEDGER_PATH.read_text(encoding="utf-8"))
+        receipt = make_mixed_receipt(before, after, ledger)
     if receipt is None:
         print("Transition hors ajout strict : aucun nouveau reçu de rattrapage.")
         return
@@ -237,6 +295,7 @@ def status(read=get_json, root=ROOT, ledger_path=LEDGER_PATH, receipt_path=RECEI
     validate_places(served["lieux.json"])
     if committed == served:
         return "identical"
+    receipt = None
     receipt_file = Path(receipt_path)
     if receipt_file.is_file() and not receipt_file.is_symlink():
         try:
@@ -252,6 +311,8 @@ def status(read=get_json, root=ROOT, ledger_path=LEDGER_PATH, receipt_path=RECEI
     ledger_file = Path(ledger_path)
     if ledger_file.is_file() and not ledger_file.is_symlink():
         ledger = json.loads(ledger_file.read_text(encoding="utf-8"))
+        if pages_pending_publisher_mixed(committed, served, receipt, ledger):
+            return "approved_publisher_append"
         if pages_pending_gps_only(committed, served, ledger):
             return "approved_gps_only"
     if history is not None and pages_pending_verified_history(committed, served, history()):
