@@ -1,5 +1,5 @@
 """Read-only live collection context and authenticated predecessor archive."""
-import datetime,json,os,subprocess,zipfile
+import datetime,json,os,subprocess,zipfile,sys
 from pathlib import Path
 from radio_daily_baseline_verify import strict_json
 from radio_daily_v9_generator import digest,encode
@@ -101,6 +101,14 @@ def main():
         return reader().read_head(DESTINATION,REF)
     with GitHubJournal(read_token=token,public_key=pin["public_key_base64"],key_id=pin["key_id"],
                        bootstrap_sequence=c["bootstrap_sequence"],bootstrap_sha=c["bootstrap_sha"]) as remote:
+        if sys.argv[1:]==["--check-end"]:
+            context=strict_json((root/"dynamic-context.json").read_bytes())
+            if remote.loaded!=context["journal_commit"] or head()!=context["publication_commit"]:
+                raise ValueError("accepted context changed during collection")
+            print("RADIO_DYNAMIC_COLLECTION_CONTEXT_STABLE",remote.loaded)
+            return
+        if sys.argv[1:]:
+            raise ValueError("unknown collection mode")
         selected=select_accepted(remote.journal,remote.loaded,read_head=head,
                   read_tree=lambda commit:reader().read_tree(DESTINATION,commit),read_journal_head=remote.head)
         files,m,seed=get_archive(root,c,selected,token)

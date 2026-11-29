@@ -1,0 +1,52 @@
+name: Grosses Ondes — dynamic collection local qualification
+on:
+  push:
+    branches: [feature/radio-production-controller-20261129]
+    paths:
+      - 'radio-catalog-lab/tools/radio_production_dynamic_collection*.py'
+      - '.github/workflows/radio-production-dynamic-collection*.yml'
+permissions:
+  contents: read
+jobs:
+  dynamic-context:
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/feature/radio-production-controller-20261129'
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check cryptography==45.0.7 jsonschema==4.23.0 Pillow==11.3.0
+      - uses: actions/checkout@v4
+        with:
+          ref: 85704d48a7f669de79265ff45b39027b55fe27af
+          path: radio-audit-source
+          persist-credentials: false
+      - name: Retrieve exact qualified V11 public candidate artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git -C radio-audit-source rev-parse HEAD)" = 85704d48a7f669de79265ff45b39027b55fe27af
+          gh api repos/Sarogal/Ondes-Catalogues/actions/artifacts/15298939110/zip > "$RUNNER_TEMP/radio-controller-v11.zip"
+          echo "58d36b744ae6512c932cec5178ee8991024ef12e193a623d2199393b4a8ffcdf  $RUNNER_TEMP/radio-controller-v11.zip" | sha256sum -c -
+      - name: Authenticate exact real V10 seed for successor qualification
+        env:
+          LAB_PUBLIC_KEY: ${{ vars.RADIO_LAB_PUBLIC_KEY }}
+        run: |
+          python radio-catalog-lab/tools/radio_production_seed.py --rehearsal radio-audit-source --expected-sha 08f25acfab1d8dd8617206939f50bb7d2c86d0e7f06d7ccaf064110db732ce67 --expected-sequence 9 --lab-public-key "$LAB_PUBLIC_KEY" --timestamp 2026-11-28T00:00:00Z --out "$RUNNER_TEMP/radio-seed"
+      - name: Retrieve exact collection archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/Sarogal/Ondes-Catalogues/actions/artifacts/15299475946/zip > "$RUNNER_TEMP/successor-state.zip"
+          echo "67ed4823cf4254db5ce887018c586a149b7e0278a20a1baf81ee8f55659546aa  $RUNNER_TEMP/successor-state.zip" | sha256sum -c -
+      - name: Qualify accepted baseline and real observation migration
+        run: PYTHONPATH=radio-catalog-lab/tools python radio-catalog-lab/tools/radio_production_dynamic_collection_qualification.py

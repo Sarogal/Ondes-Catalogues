@@ -321,7 +321,12 @@ jobs:
           python radio-catalog-lab/tools/radio_daily_missing_logo.py \
             --baseline "$RUNNER_TEMP/go-radio-production-baseline.json" --baseline-sha256 "$BASELINE_SHA256" --output "$root/missing-logo-preview.json" \
             --limit 8 --allow-network "${previous[@]}"
-      - name: Check evidence binding and record rehearsal outcome
+      - name: Recheck accepted context before archiving
+        env:
+          RADIO_PROD_COLLECTION_CONFIG: ${{ vars.RADIO_PROD_COLLECTION_CONFIG }}
+          RADIO_PROD_READ_TOKEN: ${{ github.token }}
+        run: PYTHONPATH=radio-catalog-lab/tools python radio-catalog-lab/tools/radio_production_dynamic_collection_cli.py --check-end
+      - name: Check evidence binding and archive unsigned observations
         run: |
           PYTHONPATH=radio-catalog-lab/tools python - <<'PY'
           import os
