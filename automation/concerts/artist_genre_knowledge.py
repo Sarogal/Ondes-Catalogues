@@ -105,6 +105,7 @@ def private_genre_review(registry, catalogue, as_of, artist_preflight=None):
                     or fact.get("evidenceKind") not in {
                         "first-party-artist-structured-profile",
                         "first-party-artist-visible-linked-bio",
+                        "first-party-artist-visible-direct-description",
                     }
                     or fact.get("publicationAllowed") is not False
                     or fact.get("eventDateLocationAndLineupProved") is not False

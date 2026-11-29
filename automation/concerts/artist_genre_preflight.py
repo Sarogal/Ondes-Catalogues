@@ -74,11 +74,13 @@ def retained_facts(prior, candidates, selected, catalogue, today):
                     or row.get("approvalsProposed") != 0
                     or row.get("eventDateLocationAndLineupProved") is not False
                     or kind not in {"first-party-artist-structured-profile",
-                                    "first-party-artist-visible-linked-bio"}
+                                    "first-party-artist-visible-linked-bio",
+                                    "first-party-artist-visible-direct-description"}
                     or a.scheme != "https" or b.scheme != "https"
                     or not a.hostname or a.netloc.casefold() != b.netloc.casefold()
                     or a.username or a.password or b.username or b.password or b.fragment
-                    or (kind == "first-party-artist-structured-profile"
+                    or (kind in {"first-party-artist-structured-profile",
+                                 "first-party-artist-visible-direct-description"}
                         and (a.path.rstrip("/") != b.path.rstrip("/") or a.query != b.query))
                     or not isinstance(row.get("genres"), list)
                     or not row["genres"]
@@ -90,6 +92,54 @@ def retained_facts(prior, candidates, selected, catalogue, today):
         except (ValueError, TypeError, KeyError, AttributeError):
             continue
     return [kept[k] for k in sorted(kept) if k not in duplicate]
+
+
+def _direct_official_description(source, catalogue, page, actual_url, today):
+    """Private artist evidence on an exact documented official page."""
+    url = source["url"]
+    expected, actual = urlsplit(url), urlsplit(actual_url)
+    if (expected.scheme != "https" or actual.scheme != "https"
+            or not expected.hostname or expected.netloc.casefold() != actual.netloc.casefold()
+            or expected.username or expected.password or actual.username or actual.password
+            or expected.path.rstrip("/") != actual.path.rstrip("/")
+            or expected.query != actual.query or expected.fragment or actual.fragment):
+        raise ValueError("Official artist page changed URL")
+    artists = [a for a in catalogue["artists"] if isinstance(a, dict)
+               and a.get("id") == source["artistId"]]
+    if len(artists) != 1:
+        raise ValueError("Ambiguous artist ID")
+    artist = artists[0]
+    aliases, collisions = knowledge._aliases(catalogue)
+    names = [knowledge.words(n) for n in [artist.get("name"), *(artist.get("aliases") or [])]
+             if isinstance(n, str) and knowledge.words(n)]
+    if not names or any(n in collisions or aliases.get(n) != artist["id"] for n in names):
+        raise ValueError("Ambiguous artist alias")
+    # Do not override a structured musician profile that was refused.
+    reader = knowledge._StructuredScripts()
+    reader.feed(page)
+    reader.close()
+    if len(reader.scripts) > 30:
+        raise ValueError("Too many structured profiles")
+    for script in reader.scripts:
+        try:
+            parsed = json.loads(script)
+        except (ValueError, TypeError):
+            continue
+        if any(knowledge._is_musical_profile(node) for node in knowledge._nodes(parsed)):
+            raise ValueError("Structured artist profile not independently proven")
+    genres = official_bio.direct_artist_description(page, artist["name"])
+    if not genres or not all(knowledge._relevant_genre(g) for g in genres):
+        raise ValueError("Unconfirmed individual genre")
+    return {
+        "schema": knowledge.SCHEMA,
+        "artistId": artist["id"], "artistName": artist["name"],
+        "genres": genres, "sourceUrl": actual_url,
+        "verifiedAt": today.isoformat(),
+        "evidenceKind": "first-party-artist-visible-direct-description",
+        "scope": "individual_artist_not_event",
+        "publicationAllowed": False, "approvalsProposed": 0,
+        "eventDateLocationAndLineupProved": False,
+    }
 
 
 def build(sources, catalogue, today, *, fetch=discover.download,
@@ -147,15 +197,18 @@ def build(sources, catalogue, today, *, fetch=discover.download,
                 biography = official_bio.linked_official_biography(
                     page, url, actual_url)
                 if biography is None:
-                    raise
-                if not robots(biography, robots_cache):
-                    counters["biography_robots_disallowed"] += 1
-                    continue
-                bio_page, actual_bio = fetch(
-                    biography, timeout=12, cap=600_000)
-                fact = official_bio.verify_official_biography(
-                    source, catalogue, bio_page, actual_bio, biography, today)
-                counters["linked_biography_verified"] += 1
+                    fact = _direct_official_description(
+                        source, catalogue, page, actual_url, today)
+                    counters["direct_description_verified"] += 1
+                else:
+                    if not robots(biography, robots_cache):
+                        counters["biography_robots_disallowed"] += 1
+                        continue
+                    bio_page, actual_bio = fetch(
+                        biography, timeout=12, cap=600_000)
+                    fact = official_bio.verify_official_biography(
+                        source, catalogue, bio_page, actual_bio, biography, today)
+                    counters["linked_biography_verified"] += 1
         except (ValueError, TypeError, KeyError):
             counters["profile_not_independently_proven"] += 1
             continue
