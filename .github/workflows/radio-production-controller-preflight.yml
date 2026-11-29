@@ -65,6 +65,8 @@ jobs:
           test "$(git -C radio-audit-source rev-parse HEAD)" = 85704d48a7f669de79265ff45b39027b55fe27af
           gh api repos/Sarogal/Ondes-Catalogues/actions/artifacts/15298939110/zip > "$RUNNER_TEMP/radio-controller-v11.zip"
           echo "58d36b744ae6512c932cec5178ee8991024ef12e193a623d2199393b4a8ffcdf  $RUNNER_TEMP/radio-controller-v11.zip" | sha256sum -c -
+      - name: Test both exact cutover policies without credentials
+        run: PYTHONPATH=radio-catalog-lab/tools python -m unittest discover -s radio-catalog-lab/tools -p test_radio_production_cutover_guard.py -v
       - name: Exercise real candidate fail-closed controller (no production credentials)
         run: PYTHONPATH=radio-catalog-lab/tools python radio-catalog-lab/tools/radio_production_controller_qualification.py
       - name: Qualify protected workflow role boundaries without credentials

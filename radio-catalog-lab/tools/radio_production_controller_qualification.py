@@ -58,6 +58,24 @@ def main():
                "incomplete artwork rights review")
         reject(lambda:preflight(body,rights,marker,config=config,context=dict(context,environment="wrong"),role=role),
                "unexpected production execution context")
+    # Exact existing artwork retention may only pass with a separate owner
+    # marker. These temporary values test preflight only, never persist approval.
+    from radio_production_cutover_guard import retention_scope,check_authorization
+    retained=encode(dict(schema_version=2,candidate_sha256=sha,reviewer="CI simulation only",
+          policy="retain_existing_artwork_pending_review",rights_verified=False,records=retention_scope(doc)))
+    c=dict(config,approved_rights_sha=digest(retained))
+    m=dict(marker,schema_version=2,rights_sha256=digest(retained),
+           retain_existing_artwork_pending_review=True)
+    auth={k:c[k] for k in ("reviewed_commit","source_sha","approved_sha","approved_rights_sha","public_key","key_id")}
+    result=check_authorization(body,retained,m,**auth)
+    assert result["owner_retained_artwork_count"]==187 and result["rights_verified"] is False
+    assert result["owner_attested_artwork_count"]==0
+    for role,env in ENVIRONMENTS.items():
+        preflight(body,retained,m,config=c,context=dict(context,environment=env),role=role)
+        reject(lambda:preflight(body,retained,dict(m,retain_existing_artwork_pending_review=False),
+               config=c,context=dict(context,environment=env),role=role),"retention and cutover authorization")
+    loader.assert_not_called()
+    print("RADIO_REAL_V11_RETENTION_POLICY_SIMULATED",187,263,"rights_verified=false owner_approval=false")
     print("RADIO_CONTROLLER_REAL_V11_BLOCKED",sha,"187 images verified; no rights approval, key access, or publication")
 
 if __name__=="__main__":
