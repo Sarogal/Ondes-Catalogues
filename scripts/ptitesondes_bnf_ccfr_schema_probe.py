@@ -196,7 +196,7 @@ def compare_cultural(leads, index):
             "publication_ready": False, "public_writes": 0}
 
 
-def compare_acceslibre(index, rows, *, inspect=None, metadata=None):
+def compare_acceslibre(index, rows, *, inspect=None, metadata=None, review_offset=0):
     """National exact join, counting distinct RCRs, never publishing GPS."""
     from ptitesondes_family_national_source_preflight import norm_text
     from ptitesondes_cultural_directory_geo_probe import distance
@@ -242,17 +242,21 @@ def compare_acceslibre(index, rows, *, inspect=None, metadata=None):
                      for reasons in outcomes.values())
     official = Counter()
     inspected = 0
-    if inspect is not None:
-        for rcr in sorted(review_candidates):
-            if inspected >= 4:
-                break
-            records = review_candidates[rcr]
-            if outcomes[rcr] != {"point_and_street_concordant_hint"}:
-                continue
-            hit, loc, street = records[0]
-            if any(other != (hit, loc, street) for other in records):
+    if type(review_offset) is not int or not 0 <= review_offset <= 5182:
+        raise ValueError("invalid_review_offset")
+    eligible = []
+    for rcr in sorted(review_candidates):
+        records = review_candidates[rcr]
+        if outcomes[rcr] != {"point_and_street_concordant_hint"}:
+            continue
+        hit, loc, street = records[0]
+        if any(other != (hit, loc, street) for other in records):
+            if inspect is not None:
                 official["review_alias_identity_ambiguous"] += 1
-                continue
+            continue
+        eligible.append((rcr, hit, loc, street))
+    if inspect is not None:
+        for rcr, hit, loc, street in eligible[review_offset:review_offset + 4]:
             inspected += 1
             try:
                 if metadata is None:
@@ -262,6 +266,7 @@ def compare_acceslibre(index, rows, *, inspect=None, metadata=None):
             except (OSError, ValueError, TypeError, KeyError, UnicodeError, OverflowError):
                 official["review_unavailable"] += 1
     return {"official_inspected": inspected, "official_counts": dict(official),
+            "review_offset": review_offset, "review_eligible": len(eligible),
             "rows_scanned": scanned, "matched_exact_keys": len(buckets),
             "ambiguous_bnf_keys": ambiguous_keys, "matched_rcrs": len(outcomes),
             "counts": dict(counts), "publication_ready": False, "public_writes": 0}
@@ -300,7 +305,7 @@ def inspect_concordant_library(hit, loc, street, *, metadata=None, admin_fetch=N
     return counts
 
 
-def live_acceslibre(index, metadata):
+def live_acceslibre(index, metadata, *, review_offset=0):
     import csv
     from pathlib import Path
     from tempfile import TemporaryDirectory
@@ -318,10 +323,10 @@ def live_acceslibre(index, metadata):
             fields = reader.fieldnames or []
             if not COLUMNS.issubset(fields) or len(fields) != len(set(fields)):
                 raise ValueError("invalid_export_schema")
-            return compare_acceslibre(index, reader, inspect=inspect_concordant_library, metadata=metadata)
+            return compare_acceslibre(index, reader, inspect=inspect_concordant_library, metadata=metadata, review_offset=review_offset)
 
 
-def live_comparison(raw):
+def live_comparison(raw, *, review_offset=0):
     from ptitesondes_cultural_acceslibre_probe import candidates, collect_research_sample
     index = library_index(raw)
     samples = []
@@ -329,15 +334,19 @@ def live_comparison(raw):
         leads, sample = collect_research_sample(
             collect=lambda **kwargs: candidates(start_page=start, **kwargs))
         samples.append({"sample_start_page": start, **sample, **compare_cultural(leads, index)})
-    return {"samples": samples, "acceslibre": live_acceslibre(index, library_metadata(raw)),
+    return {"samples": samples, "acceslibre": live_acceslibre(index, library_metadata(raw), review_offset=review_offset),
             "publication_ready": False, "public_writes": 0}
 
 
 if __name__ == "__main__":
     try:
+        import argparse
+        parser = argparse.ArgumentParser()
+        parser.add_argument('--review-offset', type=int, default=0)
+        args = parser.parse_args()
         raw = fetch_export()
         print(json.dumps(inspect_schema(raw), sort_keys=True))
-        print(json.dumps(live_comparison(raw), sort_keys=True))
+        print(json.dumps(live_comparison(raw, review_offset=args.review_offset), sort_keys=True))
     except (OSError, ValueError, SyntaxError, OverflowError, UnicodeError):
         print("::error::CCFr official export or XML schema unavailable")
         raise SystemExit(1) from None
