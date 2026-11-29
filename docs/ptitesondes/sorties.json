@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-11-29T15:51:50+01:00",
+  "updated_at": "2026-11-29T17:19:03+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -23777,6 +23777,48 @@
       "geo_precision": "venue",
       "lat": 48.866706,
       "lng": 2.351974
+    },
+    {
+      "id": "openagenda-47557909-2027-01-23",
+      "title": "Lecture musicale « Vous avez dit Shakespeare ? »",
+      "category": "conte-musical",
+      "category_label": "Conte musical",
+      "date_start": "2027-01-23",
+      "date_end": "2027-01-23",
+      "time": "20:00",
+      "city": "Tourcoing",
+      "department": "Nord",
+      "region": "Hauts-de-France",
+      "venue": "Médiathèque Andrée Chedid",
+      "source_url": "https://openagenda.com/reseau-des-idees-mediatheques-de-tourcoing/events/47557909_lecture-musicale-vous-avez-dit-shakespeare",
+      "source_label": "Programmation culturelle du réseau des médiathèques de Tourcoing — Licence Ouverte 2.0 — données mises à jour le 17/11/2026",
+      "verified_at": "2026-11-29",
+      "geo_verified_at": "2026-11-29",
+      "geo_precision": "venue",
+      "lat": 50.729135,
+      "lng": 3.14511,
+      "age_min": 8,
+      "age_label": "Dès 8 ans"
+    },
+    {
+      "id": "openagenda-64020531-2027-03-10",
+      "title": "Bulles sonores",
+      "category": "eveil-musical",
+      "category_label": "Éveil musical",
+      "date_start": "2027-03-10",
+      "date_end": "2027-03-10",
+      "time": "10:30",
+      "city": "Tourcoing",
+      "department": "Nord",
+      "region": "Hauts-de-France",
+      "venue": "Médiathèque Andrée Chedid",
+      "source_url": "https://openagenda.com/reseau-des-idees-mediatheques-de-tourcoing/events/64020531_bulles-sonores-5582725",
+      "source_label": "Programmation culturelle du réseau des médiathèques de Tourcoing — Licence Ouverte 2.0 — données mises à jour le 21/10/2026",
+      "verified_at": "2026-11-29",
+      "geo_verified_at": "2026-11-29",
+      "geo_precision": "venue",
+      "lat": 50.729135,
+      "lng": 3.14511
     }
   ]
 }
