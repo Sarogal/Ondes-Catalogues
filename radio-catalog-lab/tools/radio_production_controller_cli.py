@@ -14,6 +14,10 @@ from radio_daily_git_lab_transport import LocalGitLabTransport
 from radio_production_cutover_guard import require_sha,OID
 from radio_production_controller import ENVIRONMENTS,preflight,artwork_preflight,sign,transport,readback
 from radio_production_initial_signer import encrypted_key_loader
+from radio_production_journal_github import GitHubJournal
+from radio_production_initial_transaction import binding,register,verify_pending,finalize
+from radio_production_github_readback import ProductionReadback,ProductionJSONReader,REF
+from radio_daily_github_transfer_contract import DESTINATION
 
 CONFIG_FIELDS={"activation_enabled","reviewed_commit","source_sha","approved_sha","approved_rights_sha",
                "public_key","key_id","expected_sequence","published_at","candidate_artifact_id",
@@ -91,6 +95,7 @@ def main():
     p.add_argument("--archive",type=Path)
     p.add_argument("--signed",type=Path)
     p.add_argument("--receipt",type=Path)
+    p.add_argument("--acceptance",type=Path)
     a=p.parse_args()
     role="sign" if a.role=="check-sign" else a.role
     config,context=inputs(role)
@@ -103,7 +108,7 @@ def main():
     if marker!=strict_json(os.environ["RADIO_PROD_INITIAL_MARKER"].encode()):
         raise ValueError("owner authorization changed between jobs")
     objects=a.artwork_source/"objects/sha256"
-    preflight(body,rights,marker,config=config,context=context,role=role)
+    _,anchor=preflight(body,rights,marker,config=config,context=context,role=role)
     artwork_preflight(body,objects)
     if a.role=="check-sign":
         print("RADIO_PROD_SIGN_INPUTS_APPROVED_NO_SECRET")
@@ -125,19 +130,48 @@ def main():
         subprocess.run(["git","init","--bare","--template=","--object-format=sha1",str(bare)],
                        check=True,capture_output=True,timeout=30)
         source=LocalGitLabTransport(bare)
-        if role=="transport":
-            receipt=transport(source,pointer,body,rights,marker,objects,
-                              config=config,context=context,write_token=token)
-        else:
-            for attempt in range(3):
-                try:
-                    receipt=readback(source,pointer,body,rights,marker,objects,
-                                     config=config,context=context,read_token=token)
-                    break
-                except (ValueError,OSError):
-                    if attempt==2:
-                        raise
-                    time.sleep(15*(attempt+1))
+        transaction=binding(config,marker)
+        run_id=int(os.environ["GITHUB_RUN_ID"])
+        def head():
+            return ProductionReadback(ProductionJSONReader(token=token)).read_head(DESTINATION,REF)
+        writer=role in ("transport","finalize")
+        with GitHubJournal(read_token=token,public_key=anchor["public_key"],key_id=anchor["key_id"],
+                bootstrap_sequence=anchor["expected_sequence"],bootstrap_sha=anchor["expected_sha"],
+                write_token=token if writer else None,authorized=writer) as remote:
+            if role=="transport":
+                state,pending=register(remote,source,pointer,body,objects,anchor=anchor,
+                                      manifest_sha256=transaction,read_head=head)
+                receipt=transport(source,pointer,body,rights,marker,objects,
+                                  config=config,context=context,write_token=token)
+                if receipt["commit"]!=pending["release"]["commit"] or remote.head()!=state:
+                    raise ValueError("transport transaction mismatch")
+                receipt["pending_journal_commit"]=state
+            elif role=="readback":
+                state,pending=verify_pending(remote,source,pointer,body,objects,anchor=anchor,
+                            manifest_sha256=transaction,read_head=head)
+                for attempt in range(3):
+                    try:
+                        receipt=readback(source,pointer,body,rights,marker,objects,
+                                         config=config,context=context,read_token=token)
+                        break
+                    except (ValueError,OSError):
+                        if attempt==2:
+                            raise
+                        time.sleep(15*(attempt+1))
+                if receipt["commit"]!=pending["release"]["commit"] or remote.head()!=state:
+                    raise ValueError("readback transaction mismatch")
+                receipt.update(pending_journal_commit=state,transaction_binding=transaction,
+                               reviewed_commit=config["reviewed_commit"],controller_run_id=run_id)
+            elif role=="finalize":
+                acceptance=strict_json(bounded(a.acceptance,65536))
+                state=finalize(remote,source,pointer,body,objects,acceptance,anchor=anchor,
+                    manifest_sha256=transaction,run_id=run_id,reviewed_commit=config["reviewed_commit"],
+                    read_head=head)
+                receipt=dict(commit=acceptance["commit"],journal_commit=state,
+                             sequence=anchor["expected_sequence"],sha256=anchor["expected_sha"],
+                             accepted_state_persisted=True)
+            else:
+                raise ValueError("unsupported transaction role")
         a.receipt.write_bytes(encode(receipt))
         print("RADIO_PROD_ROLE_COMPLETED",role,receipt["commit"])
 

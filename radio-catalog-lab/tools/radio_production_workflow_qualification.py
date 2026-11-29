@@ -12,14 +12,15 @@ def main():
     assert doc["permissions"]=={}
     assert doc["concurrency"]["cancel-in-progress"]=="false"
     jobs=doc["jobs"]
-    assert list(jobs)==["prepare","sign","transport","readback"]
+    assert list(jobs)==["prepare","sign","transport","readback","finalize"]
     assert REPO in jobs["prepare"]["if"] and CODE_REF in jobs["prepare"]["if"]
     assert "vars.RADIO_PROD_INITIAL_ENABLED == 'true'" in jobs["prepare"]["if"]
     assert "github.sha == vars.RADIO_PROD_REVIEWED_SHA" in jobs["prepare"]["if"]
     expected={"prepare":(None,None,{"contents":"read","actions":"read"}),
               "sign":("prepare","radio-prod-signing",{"contents":"read"}),
               "transport":("sign","radio-prod-transport",{"contents":"write"}),
-              "readback":("transport","radio-prod-readback",{"contents":"read"})}
+              "readback":("transport","radio-prod-readback",{"contents":"read"}),
+              "finalize":("readback","radio-prod-transport",{"contents":"write"})}
     for name,job in jobs.items():
         needs,environment,permissions=expected[name]
         assert job.get("needs")==needs and job.get("environment")==environment
@@ -34,7 +35,7 @@ def main():
                     assert name=="sign" and key in {"RADIO_PROD_ENCRYPTED_KEY","RADIO_PROD_PASSPHRASE"}
                     assert "controller_cli.py sign " in step["run"]
                 if key=="RADIO_PROD_JOB_TOKEN":
-                    assert name in {"transport","readback"}
+                    assert name in {"transport","readback","finalize"}
         if name=="sign":
             checks=[i for i,s in enumerate(job["steps"]) if "controller_cli.py check-sign " in s.get("run","")]
             secrets=[i for i,s in enumerate(job["steps"]) if "RADIO_PROD_ENCRYPTED_KEY" in s.get("env",{})]
