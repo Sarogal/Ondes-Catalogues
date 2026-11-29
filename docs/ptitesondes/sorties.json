@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-11-29T00:47:48+01:00",
+  "updated_at": "2026-11-29T08:51:31+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -23397,6 +23397,46 @@
       "geo_precision": "venue",
       "lat": 50.676234,
       "lng": 3.150607
+    },
+    {
+      "id": "openagenda-62645780-2026-12-29",
+      "title": "Le Noël de Clara, libre adaptation de Casse Noisette",
+      "category": "spectacle-jeunesse",
+      "category_label": "Spectacle jeune public",
+      "date_start": "2026-12-29",
+      "date_end": "2026-12-29",
+      "time": "10:30 ; 14:00",
+      "city": "ARRAS",
+      "department": "Pas-de-Calais",
+      "region": "Hauts-de-France",
+      "venue": "Le Pont de Singe Arras",
+      "source_url": "https://openagenda.com/mariska/events/62645780_le-noel-de-clara-libre-adaptation-de-casse-noisette-4428211",
+      "source_label": "Théâtre Mariska - spectacles de marionnettes à fils pour enfants et familles — Licence Ouverte 2.0 — données mises à jour le 11/11/2026",
+      "verified_at": "2026-11-29",
+      "geo_verified_at": "2026-11-29",
+      "geo_precision": "venue",
+      "lat": 50.289826,
+      "lng": 2.777352
+    },
+    {
+      "id": "openagenda-63865846-2027-02-21",
+      "title": "Un Si Joli Conte",
+      "category": "spectacle-jeunesse",
+      "category_label": "Spectacle jeune public",
+      "date_start": "2027-02-21",
+      "date_end": "2027-02-21",
+      "time": "10:30",
+      "city": "VALENCIENNES",
+      "department": "Nord",
+      "region": "Hauts-de-France",
+      "venue": "Le Kastelet Valenciennes",
+      "source_url": "https://openagenda.com/mariska/events/63865846_un-si-joli-conte-834558",
+      "source_label": "Théâtre Mariska - spectacles de marionnettes à fils pour enfants et familles — Licence Ouverte 2.0 — données mises à jour le 21/11/2026",
+      "verified_at": "2026-11-29",
+      "geo_verified_at": "2026-11-29",
+      "geo_precision": "venue",
+      "lat": 50.355223,
+      "lng": 3.5024
     }
   ]
 }
