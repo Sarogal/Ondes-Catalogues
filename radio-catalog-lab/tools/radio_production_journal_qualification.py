@@ -43,7 +43,7 @@ def main():
             subprocess.run(["git","init","--bare",str(path)],check=True,capture_output=True)
         source=LocalGitLabTransport(paths[1])
         def reopen():
-            return Journal(LocalGitLabTransport(paths[0]),**pin,bootstrap_sequence=10,bootstrap_sha=digest(old))
+            return Journal(LocalGitLabTransport(paths[0]),**pin,bootstrap_sequence=10,bootstrap_sha=digest(old),simulation=True)
         journal=reopen()
         m="1"*64
         state=journal.begin(ZERO,source,{},p10,old,objects,manifest_sha256=m)
@@ -101,6 +101,8 @@ def main():
         assert journal.accepted_snapshot(state,snapshot,source)==(a11,final)
         assert journal.resume(state,final)["action"]=="collect"
         assert journal.read(state)[0]["accepted_receipt"]["public_bytes_verified"] is True
+        real=Journal(LocalGitLabTransport(paths[0]),**pin,bootstrap_sequence=10,bootstrap_sha=digest(old))
+        reject(lambda:real.read(state),"journal trust anchor mismatch")
         assert journal.source._git("rev-list","--count",state).strip()==b"4"
     print("RADIO_DURABLE_JOURNAL_LOCAL_OK",dict(restart=True,exact_pending_bytes=True,
           cas_conflict_blocked=True,unknown_head_blocked=True,incomplete_acceptance_blocked=True,

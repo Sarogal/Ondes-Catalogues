@@ -21,9 +21,12 @@ BODY="pending/body.json"
 PATHS={META:65536,POINTER:16384,BODY:10485760}
 
 class Journal:
-    def __init__(self,source,*,public_key,key_id,bootstrap_sequence,bootstrap_sha):
+    def __init__(self,source,*,public_key,key_id,bootstrap_sequence,bootstrap_sha,simulation=False):
         if not isinstance(source,LocalGitLabTransport):
             raise ValueError("local bare journal repository required")
+        if type(simulation) is not bool:
+            raise ValueError("explicit journal mode required")
+        self.simulation=simulation
         self.source=source
         self.public_key=public_key
         self.key_id=key_id
@@ -42,7 +45,7 @@ class Journal:
                     expected_sha=record["sha256"],expected_sequence=record["sequence"])
 
     def empty(self):
-        return dict(schema_version=1,key_fingerprint=self.fingerprint,
+        return dict(schema_version=1,simulation=self.simulation,key_fingerprint=self.fingerprint,
                     bootstrap_sequence=self.bootstrap_sequence,bootstrap_sha256=self.bootstrap_sha,
                     accepted=None,accepted_receipt=None,pending=None)
 
@@ -174,7 +177,8 @@ class Journal:
                     pointer=files[POINTER],body=files[BODY])
 
     def validate_receipt(self,receipt,record,*,length=None):
-        if (not isinstance(receipt,dict) or receipt.get("remote_readback_verified") is not True
+        if (not isinstance(receipt,dict) or receipt.get("simulated",False) is not self.simulation
+            or receipt.get("remote_readback_verified") is not True
             or receipt.get("public_bytes_verified") is not True or receipt.get("signature_verified") is not True
             or receipt.get("commit")!=record["commit"] or receipt.get("sha256")!=record["sha256"]
             or receipt.get("sequence")!=record["sequence"]
