@@ -738,7 +738,11 @@ class _PracticalTitle(HTMLParser):
 
     def close(self):
         super().close()
-        if self.in_title or self._invalid_title:
+        # Some HTMLParser versions deliver title RCDATA as literal text.
+        # Reject markup-like angle brackets in either parser mode, even
+        # if entity-escaped; such titles cannot establish exact identity.
+        if (self.in_title or self._invalid_title
+                or any("<" in value or ">" in value for value in self.titles)):
             self.titles.clear()
 
 
