@@ -34,11 +34,11 @@ def inventory(api,branch,day):
                     raise ValueError("incomplete production job inventory")
                 results={j["name"]:j["conclusion"] for j in jobs}
                 if workflow==COLLECT:
-                    v["qualified_success"]=results=={"collect":"success","checkpoint":"success"}
+                    v["qualified_success"]=results=={"collect":"success","checkpoint":"success","checkpoint-readback":"success"}
                 else:
-                    v["qualified_success"]=(results==dict(prepare="success",sign="skipped",transport="skipped",readback="skipped",finalize="skipped")
-                        or results==dict(prepare="success",sign="success",transport="success",readback="success",finalize="success")
-                        or results==dict(prepare="success",sign="skipped",transport="success",readback="success",finalize="success"))
+                    v["qualified_success"]=(results==dict(prepare="success",requalify="skipped",sign="skipped",transport="skipped",readback="skipped",finalize="skipped")
+                        or results==dict(prepare="success",requalify="success",sign="success",transport="success",readback="success",finalize="success")
+                        or results==dict(prepare="success",requalify="skipped",sign="skipped",transport="success",readback="success",finalize="success"))
             relevant.append(v)
         result[workflow]=relevant
     return result

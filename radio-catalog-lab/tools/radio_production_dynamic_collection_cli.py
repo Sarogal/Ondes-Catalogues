@@ -60,7 +60,7 @@ def get_archive(root,c,selected,token,*,allow_seed=True):
             continue
         if not valid_run(v):
             raise ValueError("unreviewed production collection history")
-        if v.get("conclusion")=="success" and job_results(v)=={"collect":"success","checkpoint":"success"}:
+        if v.get("conclusion")=="success" and job_results(v)=={"collect":"success","checkpoint":"success","checkpoint-readback":"success"}:
             candidates.append(v)
     day=datetime.datetime.now(datetime.timezone.utc).date().isoformat()
     private_token=os.environ.pop("RADIO_OBSERVATIONS_READ_TOKEN")
@@ -76,7 +76,7 @@ def get_archive(root,c,selected,token,*,allow_seed=True):
             jobs=job_results(run)
             if jobs.get("collect")!="success" or (latest and latest["id"]>run["id"]):
                 raise ValueError("private checkpoint is older than successful collection")
-            if not allow_seed and (latest is None or latest["id"]!=run["id"] or jobs.get("checkpoint")!="success"):
+            if not allow_seed and (latest is None or latest["id"]!=run["id"] or jobs.get("checkpoint")!="success" or jobs.get("checkpoint-readback")!="success"):
                 raise ValueError("publisher requires fully successful durable collection")
             return files,strict_json(raw),False
         if latest is not None or candidates:

@@ -1,7 +1,7 @@
 """Dormant successor workflow CLI: exact plan, fresh checks, journal-first transport.
 
 The sign-check step performs live qualification without the signing secrets.
-The subsequent same-runner sign step uses only its verified local seal and
+The subsequent protected sign job uses only the same-run qualification seal and
 does not perform network I/O. Recovery reads pending bytes from the journal.
 """
 import datetime,os,sys
@@ -85,7 +85,7 @@ def offline_sign(root,c):
     check_plan(plan,c)
     seal=strict_json(bounded(root/"sign-seal.json",65536))
     if seal!=plan or plan["mode"]!="new":
-        raise ValueError("fresh same-runner signing qualification required")
+        raise ValueError("fresh same-run qualification seal required")
     candidate=bounded(root/"plan/body.json")
     if digest(candidate)!=plan["candidate_sha256"]:
         raise ValueError("candidate bytes changed after qualification")
@@ -105,7 +105,7 @@ def main():
     if len(sys.argv)!=2 or sys.argv[1] not in ("prepare","check-sign","sign","transport","readback","finalize"):
         raise ValueError("explicit successor role required")
     step=sys.argv[1]
-    role="sign" if step=="check-sign" else step
+    role="requalify" if step=="check-sign" else step
     c,execution=settings(role)
     root=Path(os.environ["RUNNER_TEMP"])
     if step=="sign":

@@ -17,7 +17,6 @@ def main():
     if os.environ.get("RADIO_PROD_ROLE_ENV")!="radio-prod-observations-write":
         raise ValueError("private checkpoint writer environment required")
     token=os.environ.pop("RADIO_PROD_READ_TOKEN")
-    read_token=os.environ.pop("RADIO_OBSERVATIONS_READ_TOKEN")
     write_token=os.environ.pop("RADIO_OBSERVATIONS_WRITE_TOKEN")
     root=Path(os.environ["RUNNER_TEMP"])/"collection-checkpoint"
     if root.is_symlink() or {p.name for p in root.iterdir()}!=set(NAMES)|{MANIFEST}:
@@ -48,7 +47,7 @@ def main():
         if (accepted is None or doc["pending"] is not None or head()!=accepted["commit"]
             or m["baseline_sha256"]!=accepted["sha256"] or m["scan_date"]!=day):
             raise ValueError("checkpoint accepted baseline mismatch")
-        with PrivateCheckpoint(repo_id=OBS_REPO_ID,read_token=read_token,write_token=write_token,authorized=True,
+        with PrivateCheckpoint(repo_id=OBS_REPO_ID,read_token=write_token,write_token=write_token,authorized=True,
              allowed_shas={c["reviewed_commit"],*c["reviewed_previous_shas"]},day=day) as storage:
             if journal.head()!=journal.loaded or head()!=accepted["commit"]:
                 raise ValueError("production changed before checkpoint")
