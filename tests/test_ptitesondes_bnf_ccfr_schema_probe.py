@@ -113,3 +113,20 @@ class CCFrSchemaProbeTests(unittest.TestCase):
         self.assertEqual(inspect_concordant_library(hit, (45., 3.), "rue des jeux",
             admin_fetch=lambda *_: [], municipal_inspect=lambda *_: self.fail("unexpected page")),
             {"review_admin_unconfirmed": 1})
+
+    def test_bnf_metadata_is_hint_only_and_duplicate_rcr_rejected(self):
+        from ptitesondes_bnf_ccfr_schema_probe import library_metadata
+        record = b"""<INSTITUTION><XML_FIELD><DID_SEL><CODERCR>012345678</CODERCR></DID_SEL>
+        <CONTACT_SEL><ACCESWEB>https://ville.example.org/bibliotheque</ACCESWEB></CONTACT_SEL>
+        <SERVICES_SEL><SERVICE_SET><SERVICE_SPECIF>Espace jeunesse</SERVICE_SPECIF></SERVICE_SET></SERVICES_SEL>
+        <ACCES_SEL><CONDITIONACCES>Acces libre et gratuit</CONDITIONACCES></ACCES_SEL>
+        </XML_FIELD></INSTITUTION>"""
+        def document(value):
+            return b"<INSTITUTIONS>" + value + b"</INSTITUTIONS>"
+        result = library_metadata(document(record))["012345678"]
+        self.assertEqual(result, {"websites": ["https://ville.example.org/bibliotheque"],
+                                  "youth_hint": True, "public_hint": True, "restricted_hint": False})
+        self.assertIsNone(library_metadata(document(record + record))["012345678"])
+        restricted = library_metadata(document(record.replace(b"Acces libre et gratuit", b"Acces reserve")))["012345678"]
+        self.assertFalse(restricted["youth_hint"])
+        self.assertTrue(restricted["restricted_hint"])
