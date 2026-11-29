@@ -341,3 +341,48 @@ class CCFrSchemaProbeTests(unittest.TestCase):
         self.assertEqual(calls[0]["site_internet_et_autres_liens"], [])
         self.assertFalse(result["publication_ready"])
         self.assertEqual(result["public_writes"], 0)
+
+    def test_numberless_youth_lots_are_separate_and_read_only(self):
+        from ptitesondes_bnf_ccfr_schema_probe import youth_directory_review
+        index = {
+            ("les bois", "01230", "bibliotheque jeunesse"): [("000000001", "rue des jeux", (45., 3.))],
+            ("les bois", "01230", "mediatheque jeunesse"): [("000000002", "14 rue des jeux", (45., 3.))],
+            ("les bois", "01230", "ludotheque"): [("000000003", "place des jeux", (45., 3.))],
+        }
+        meta = {rcr: {"websites": [], "youth_hint": True, "restricted_hint": False}
+                for rcr in ("000000001", "000000002", "000000003")}
+        calls = []
+        result = youth_directory_review(index, meta, numberless=True,
+                     inspect=lambda lead, loc: calls.append(lead["numero_et_libelle_voie"]) or {})
+        self.assertEqual(calls, ["rue des jeux", "place des jeux"])
+        self.assertEqual(result["eligible"], 2)
+        self.assertEqual(result["inspected"], 2)
+        self.assertFalse(result["publication_ready"])
+        self.assertEqual(result["public_writes"], 0)
+        self.assertEqual(youth_directory_review(index, meta)["eligible"], 1)
+
+    def test_numberless_editorial_never_approves_coordinates(self):
+        from ptitesondes_bnf_ccfr_schema_probe import inspect_numberless_youth
+        lead = {"nom_du_lieu": "bibliotheque jeunesse", "commune": "les bois",
+                "code_postal": "01230", "numero_et_libelle_voie": "rue des jeux",
+                "adresse_complete": "rue des jeux", "site_internet_et_autres_liens": []}
+        doc = [{"nom": "Les Bois", "code": "01234", "codesPostaux": ["01230"],
+                "codeDepartement": "01", "codeRegion": "84",
+                "departement": {"nom": "Ain", "code": "01"},
+                "region": {"nom": "Auvergne-Rhone-Alpes", "code": "84"}}]
+        calls = []
+        def municipal(bound, *, hit):
+            calls.append(hit["number"])
+            return {"municipal_page_content_concordant_unverified": 1}
+        kw = dict(admin_fetch=lambda *_: doc, municipal_inspect=municipal,
+                  official_inspect=lambda *_: self.fail("no listed site"))
+        result = inspect_numberless_youth(lead, (45., 3.), **kw)
+        self.assertEqual(result, {"numberless_admin_concordant": 1,
+                                  "numberless_editorial_website_missing": 1,
+                                  "numberless_municipal_municipal_page_content_concordant_unverified": 1})
+        self.assertEqual(calls, [""])
+        self.assertEqual(inspect_numberless_youth(dict(lead, numero_et_libelle_voie="12 rue des jeux"),
+                         (45., 3.), **kw), {"numberless_address_invalid": 1})
+        self.assertEqual(inspect_numberless_youth(lead, (45., 3.),
+                         **dict(kw, admin_fetch=lambda *_: [])), {"numberless_admin_unconfirmed": 1})
+        self.assertEqual(calls, [""])
