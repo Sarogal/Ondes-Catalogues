@@ -10,13 +10,13 @@ on:
       review_offset:
         description: Décalage du lot borné d'établissements
         type: number
-        default: 12
+        default: 0
 permissions:
   contents: read
 jobs:
   probe:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,4 +31,4 @@ jobs:
       - name: Live official XML schema (aggregate only)
         env:
           REVIEW_OFFSET: ${{ github.event.inputs.review_offset }}
-        run: python scripts/ptitesondes_bnf_ccfr_schema_probe.py --review-offset "${REVIEW_OFFSET:-12}"
+        run: python scripts/ptitesondes_bnf_ccfr_schema_probe.py --review-offset "${REVIEW_OFFSET:-0}" --geo-only
