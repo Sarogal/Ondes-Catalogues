@@ -1,6 +1,7 @@
 """Real V10/V11 durable journal restart rehearsal, local only."""
 import base64,os,subprocess,tempfile,zipfile
 from pathlib import Path
+from types import SimpleNamespace
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from radio_daily_git_lab_transport import LocalGitLabTransport,ZERO
 from radio_daily_v9_generator import digest
@@ -8,6 +9,9 @@ from radio_production_successor_controller import _sign_bytes
 from radio_production_local_publication import public_files
 from radio_production_successor_stage import successor_files
 from radio_production_journal import Journal
+from radio_production_public_acceptance import verify_public_distribution
+from radio_production_trust import BASE
+from radio_production_github_readback import REF
 
 def reject(callback,message):
     try:
@@ -47,14 +51,27 @@ def main():
         pending=journal.resume(state,ZERO)
         assert pending["action"]=="transfer" and pending["pointer"]==p10
         first=pending["pending"]["release"]["commit"]
-        # Local-only acceptance adapter exercises the journal contract. Never
-        # used as remote evidence or attached to a production run.
+        def current():
+            return source._git("rev-parse",REF).decode().strip()
+        source._git("update-ref",REF,pending["pending"]["resource_commit"],ZERO)
+        source._git("update-ref",REF,first,pending["pending"]["resource_commit"])
+        # Exercise actual Git byte readback and simulated public HTTPS using
+        # the local ref. The result is never sent to production.
+        expected=accepted
         def simulated(p,ptr,body,anchor):
-            return dict(remote_readback_verified=True,public_bytes_verified=True,signature_verified=True,
-                        commit=p["release"]["commit"],sha256=digest(body),sequence=anchor["expected_sequence"],
-                        length=len(body),public_key_sha256=digest(pub))
-        reject(lambda:journal.accept(state,read_head=lambda:first,verify_independent=lambda *a:{}),"acceptance incomplete")
-        state=journal.accept(state,read_head=lambda:first,verify_independent=simulated)
+            commit=p["release"]["commit"]
+            assert current()==commit
+            source._verify_tree(commit,expected)
+            def fetch(url,size):
+                assert url.startswith(BASE)
+                data=source._git("show",current()+":"+url.removeprefix(BASE))
+                assert len(data)<=size
+                return SimpleNamespace(status=200,effective_url=url,body=data)
+            receipt=verify_public_distribution(ptr,body,expected,anchor=anchor,fetch=fetch)
+            assert current()==commit
+            return dict(receipt,remote_readback_verified=True,commit=commit,simulated=True)
+        reject(lambda:journal.accept(state,read_head=current,verify_independent=lambda *a:{}),"acceptance incomplete")
+        state=journal.accept(state,read_head=current,verify_independent=simulated)
         journal=reopen()
         assert journal.accepted_snapshot(state,accepted,source)==(anchor,first)
         assert journal.resume(state,first)["action"]=="collect"
@@ -71,13 +88,19 @@ def main():
         reject(lambda:journal.resume(previous,first),"concurrency conflict")
         reject(lambda:journal.resume(state,"f"*40),"unknown production head")
         reject(lambda:journal.accept(state,read_head=lambda:p["resource_commit"],verify_independent=simulated),"final ref not visible")
-        reject(lambda:journal.accept(state,read_head=lambda:final,verify_independent=lambda *a:dict(simulated(*a),public_bytes_verified=False)),"acceptance incomplete")
-        state=journal.accept(state,read_head=lambda:final,verify_independent=simulated)
+        source._git("update-ref",REF,p["resource_commit"],first)
+        assert current()==p["resource_commit"] and source._git("show",current()+":pointer.json")==p10
+        source._git("update-ref",REF,final,p["resource_commit"])
+        _,expected=successor_files(accepted,p11,new,objects,old_anchor=anchor,new_anchor=a11,
+                                   bootstrap_sequence=10,bootstrap_sha=digest(old))
+        reject(lambda:journal.accept(state,read_head=current,verify_independent=lambda *a:dict(simulated(*a),public_bytes_verified=False)),"acceptance incomplete")
+        state=journal.accept(state,read_head=current,verify_independent=simulated)
         journal=reopen()
         _,snapshot=successor_files(accepted,p11,new,objects,old_anchor=anchor,new_anchor=a11,
                                   bootstrap_sequence=10,bootstrap_sha=digest(old))
         assert journal.accepted_snapshot(state,snapshot,source)==(a11,final)
         assert journal.resume(state,final)["action"]=="collect"
+        assert journal.read(state)[0]["accepted_receipt"]["public_bytes_verified"] is True
         assert journal.source._git("rev-list","--count",state).strip()==b"4"
     print("RADIO_DURABLE_JOURNAL_LOCAL_OK",dict(restart=True,exact_pending_bytes=True,
           cas_conflict_blocked=True,unknown_head_blocked=True,incomplete_acceptance_blocked=True,

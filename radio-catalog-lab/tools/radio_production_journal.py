@@ -44,7 +44,7 @@ class Journal:
     def empty(self):
         return dict(schema_version=1,key_fingerprint=self.fingerprint,
                     bootstrap_sequence=self.bootstrap_sequence,bootstrap_sha256=self.bootstrap_sha,
-                    accepted=None,pending=None)
+                    accepted=None,accepted_receipt=None,pending=None)
 
     @staticmethod
     def commit(value):
@@ -86,11 +86,14 @@ class Journal:
             files[path]=self.source._git("cat-file","blob",oid)
         doc=strict_json(files[META])
         empty=self.empty()
-        if set(doc)!=set(empty) or any(doc[k]!=empty[k] for k in empty if k not in ("accepted","pending")):
+        if set(doc)!=set(empty) or any(doc[k]!=empty[k] for k in empty if k not in ("accepted","accepted_receipt","pending")):
             raise ValueError("journal trust anchor mismatch")
         accepted,pending=doc["accepted"],doc["pending"]
         if accepted is not None:
             self.validate_record(accepted)
+            self.validate_receipt(doc["accepted_receipt"],accepted)
+        elif doc["accepted_receipt"] is not None:
+            raise ValueError("orphan acceptance receipt")
         if pending is None:
             if set(files)!={META} or accepted is None:
                 raise ValueError("invalid accepted journal inventory")
@@ -170,6 +173,16 @@ class Journal:
         return dict(action=phases[publication_head],pending=p,
                     pointer=files[POINTER],body=files[BODY])
 
+    def validate_receipt(self,receipt,record,*,length=None):
+        if (not isinstance(receipt,dict) or receipt.get("remote_readback_verified") is not True
+            or receipt.get("public_bytes_verified") is not True or receipt.get("signature_verified") is not True
+            or receipt.get("commit")!=record["commit"] or receipt.get("sha256")!=record["sha256"]
+            or receipt.get("sequence")!=record["sequence"]
+            or type(receipt.get("length")) is not int or not 0<receipt["length"]<=10485760
+            or (length is not None and receipt["length"]!=length)
+            or receipt.get("public_key_sha256")!=self.fingerprint):
+            raise ValueError("independent acceptance incomplete")
+
     def accept(self,expected,*,read_head,verify_independent):
         """Only the trusted independent reader supplies the acceptance callback.
         This local method does not confer remote permission or attest network I/O.
@@ -182,13 +195,11 @@ class Journal:
         if read_head()!=record["commit"]:
             raise ValueError("pending final ref not visible")
         receipt=verify_independent(p,files[POINTER],files[BODY],self.anchor(record))
-        if (not isinstance(receipt,dict) or receipt.get("remote_readback_verified") is not True
-            or receipt.get("public_bytes_verified") is not True or receipt.get("signature_verified") is not True
-            or receipt.get("commit")!=record["commit"] or receipt.get("sha256")!=record["sha256"]
-            or receipt.get("sequence")!=record["sequence"] or receipt.get("length")!=len(files[BODY])
-            or receipt.get("public_key_sha256")!=self.fingerprint or read_head()!=record["commit"]):
-            raise ValueError("independent acceptance incomplete")
+        self.validate_receipt(receipt,record,length=len(files[BODY]))
+        if read_head()!=record["commit"]:
+            raise ValueError("publication head changed during acceptance")
         doc["accepted"]=record
+        doc["accepted_receipt"]=receipt
         doc["pending"]=None
         return self._swap(expected,doc,{})
 
@@ -200,6 +211,7 @@ class Journal:
         publication_source._verify_tree(record["commit"],files)
         if digest(files.get("pointer.json",b""))!=record["pointer_sha256"]:
             raise ValueError("accepted pointer mismatch")
+        self.validate_receipt(doc["accepted_receipt"],record,length=len(files["releases/"+record["sha256"]+".json"]))
         history(files,anchor=self.anchor(record),bootstrap_sequence=self.bootstrap_sequence,
                 bootstrap_sha=self.bootstrap_sha)
         return self.anchor(record),record["commit"]
