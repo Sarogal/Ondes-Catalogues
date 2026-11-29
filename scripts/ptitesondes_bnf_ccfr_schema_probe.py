@@ -145,8 +145,19 @@ def library_metadata(raw):
         restricted = any(RESTRICTED.search(s) for s in services + access)
         youth = any(re.search(pattern, s) for pattern, _ in ACTIVITIES for s in services)
         public = any(re.search(pattern, s) for pattern, _ in ACCESS for s in access)
+        # Only URLs attached to the very service carrying an explicit youth
+        # signal are useful here; catalogue links and unrelated services are not.
+        service_links = []
+        for service in field.findall("SERVICES_SEL/SERVICE_SET"):
+            texts = [norm_text(n.text) for key in ("TYPESERVICE", "SERVICE_SPECIF", "SERVICE_RENS", "SERVICE_CONDUTIL")
+                     for n in service.findall(key) if isinstance(n.text, str) and len(n.text) <= 4000]
+            if (any(re.search(pattern, text) for pattern, _ in ACTIVITIES for text in texts)
+                    and not any(RESTRICTED.search(text) for text in texts)):
+                service_links.extend(n.text for n in service.findall("SERVICE_URL") if isinstance(n.text, str))
+        youth_sites = directory_website_hints({"site_internet_et_autres_liens": service_links}, try_https_upgrade=True)
         result[rcr] = None if rcr in result else {
             "websites": websites, "youth_hint": youth and not restricted,
+            **({"youth_service_websites": youth_sites} if youth_sites and not restricted else {}),
             "public_hint": public and not restricted, "restricted_hint": restricted}
         elem.clear()
     return result
@@ -476,7 +487,17 @@ def youth_directory_review(index, metadata, *, inspect=None, offset=0, numberles
         counts["explicit_youth_hint"] += 1
         if meta.get("public_hint"):
             counts["public_access_hint"] += 1
-        websites = meta.get("websites", [])
+        websites = list(meta.get("websites", []))
+        service_sites = meta.get("youth_service_websites", [])
+        if service_sites:
+            counts["youth_service_website_hint"] += 1
+            # Prioritize exact service pages; preserve all existing distinct links.
+            combined = list(dict.fromkeys(service_sites + websites))
+            if len(combined) <= 4:
+                websites = combined
+                counts["youth_service_website_route"] += 1
+            else:
+                counts["youth_service_website_budget_exceeded"] += 1
         if len(websites) > 4:
             counts["website_missing_or_ambiguous"] += 1
             continue
