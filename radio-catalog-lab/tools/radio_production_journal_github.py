@@ -8,6 +8,8 @@ import os
 import shutil
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
+from radio_production_github_readback import REF,ProductionReadback,ProductionJSONReader
 from radio_daily_github_executor import _credential,_run
 from radio_daily_github_json_reader import GitHubJSONReader,BASE
 from radio_daily_github_readback import GitHubReadback
@@ -133,6 +135,22 @@ class GitHubJournal:
         if self.head()!=expected:
             raise ValueError("journal remote changed during fetch")
         return expected
+
+    def publication_source(self):
+        """Fetch the fixed publication ref, never a caller-selected URL/ref."""
+        reader=lambda:ProductionReadback(ProductionJSONReader(token=self.read_token,max_seconds=600))
+        expected=reader().read_head(DESTINATION,REF)
+        if expected==ZERO:
+            raise ValueError("production publication absent")
+        path=self.root/"publication.git"
+        _run(self.git,["init","--bare","--template=","--object-format=sha1",str(path)],
+             cwd=str(self.root),env=self.env,timeout=30)
+        source=LocalGitLabTransport(path)
+        self._network(SimpleNamespace(source=source),("-c","protocol.allow=never","-c","protocol.https.allow=always",
+            "fetch","--no-tags","--no-recurse-submodules",DESTINATION,REF+":"+REF),self.read_header)
+        if source._git("rev-parse",REF).decode().strip()!=expected or reader().read_head(DESTINATION,REF)!=expected:
+            raise ValueError("publication ref changed during fetch")
+        return source
 
     def persist(self,old,new):
         if self.write_header is None:

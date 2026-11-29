@@ -34,7 +34,7 @@ def config():
         require_sha(sha,OID)
     return c
 
-def get_archive(root,c,selected,token):
+def get_archive(root,c,selected,token,*,allow_seed=True):
     repo="repos/Sarogal/Ondes-Catalogues/"
     env=dict(os.environ,GH_TOKEN=token)
     def api(path):
@@ -47,6 +47,8 @@ def get_archive(root,c,selected,token):
                 and v.get("event")=="workflow_dispatch" and v.get("conclusion")=="success"]
     seed=not candidates
     if seed:
+        if not allow_seed:
+            raise ValueError("no successful dynamic production collection")
         if runs.get("total_count")!=0 or selected["anchor"]["expected_sequence"]!=11:
             raise ValueError("no reviewed predecessor collection; refuse cold start")
         run=dict(id=SEED_RUN,head_sha=SEED_CODE)
