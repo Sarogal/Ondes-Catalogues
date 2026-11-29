@@ -638,7 +638,7 @@ def canonical_dated_artist_badge(raw, nodes, html, url, when):
             or discover.iso_day(raw.get("startDate")) != when
             or not isinstance(title, str) or not 2 <= len(title.strip()) <= 120
             or discover.reject_listing(title)
-            or re.search(r"[+/&,;]|\\b(?:feat|featuring|festival)\\b", title, re.I)
+            or re.search(r"[+/&,;]|\b(?:feat|featuring|festival)\b", title, re.I)
             or raw.get("genre") not in (None, "", [])
             or not isinstance(html, str) or not 0 < len(html) <= probe.MAX_BYTES):
         return raw
@@ -656,7 +656,7 @@ def canonical_dated_artist_badge(raw, nodes, html, url, when):
             if not self.ignored and tag not in visible.VOID and (
                     tag == "template" or "hidden" in values
                     or normal(values.get("aria-hidden")) == "true"
-                    or re.search(r"display\\s*:\\s*none|visibility\\s*:\\s*hidden",
+                    or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden",
                                  values.get("style") or "", re.I)):
                 self.ignored = 1
                 return
@@ -668,8 +668,8 @@ def canonical_dated_artist_badge(raw, nodes, html, url, when):
         if result:
             return result
         found = re.fullmatch(
-            r"(?:(?:lun|mar|mer|jeu|ven|sam|dim) )?([0-3]?\\d) "
-            r"(janv|fevr|mars|avr|mai|juin|juil|aout|sept|oct|nov|dec) (20\\d{2})",
+            r"(?:(?:lun|mar|mer|jeu|ven|sam|dim) )?([0-3]?\d) "
+            r"(janv|fevr|mars|avr|mai|juin|juil|aout|sept|oct|nov|dec) (20\d{2})",
             normal(value))
         if not found:
             return None

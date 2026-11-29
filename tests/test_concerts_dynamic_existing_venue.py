@@ -939,6 +939,22 @@ class UnlistedExistingVenueTests(unittest.TestCase):
                     {"schema": publisher.SCHEMA, "approvals": [signed]}, TODAY)
                 self.assertEqual(counts["newEvents"], 1)
         raw = {**node, "performer": ""}
+        # Actual page shape uses a French abbreviated month with punctuation.
+        for month in ("Mars", "mars"):
+            short_card = card.replace("Mars", month)
+            self.assertTrue(dynamic.validate(signed, venues, artists, TODAY,
+                             fetch=fake_fetch({"primary": body(raw, short_card)})))
+        december_raw = {**raw, "startDate": "2026-12-04T20:30:00+01:00"}
+        december_card = card.replace("05 Mars 2027", "04 Déc 2026")
+        recovered = dynamic.canonical_dated_artist_badge(
+            december_raw, [december_raw], body(december_raw, december_card),
+            EVENT, "2026-12-04")
+        self.assertEqual(recovered["genre"], ["Rock"])
+        for wrong_card in (december_card.replace("04 Déc", "05 Déc"),
+                           december_card.replace("<div>Rock</div>", "<div style='display: none'>Rock</div>")):
+            self.assertEqual(dynamic.canonical_dated_artist_badge(
+                december_raw, [december_raw], body(december_raw, wrong_card),
+                EVENT, "2026-12-04"), december_raw)
         for changed in (
             card.replace("05 Mars", "06 Mars"),
             card.replace("<h3>" + name, "<h3>Other artist"),
