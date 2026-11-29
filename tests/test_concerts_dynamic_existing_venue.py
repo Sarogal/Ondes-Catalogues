@@ -385,6 +385,43 @@ class UnlistedExistingVenueTests(unittest.TestCase):
             self.assertFalse(accepts("Parvis Louise Michel – " + exact + " France"))
             self.assertTrue(accepts(exact + " France"))
 
+    def test_text_postal_address_diagnostics_distinguish_without_relaxing(self):
+        from unittest.mock import patch
+        node = next(dynamic.discover.read_ld(page(EVENT)))
+        node["url"] = EVENT
+        venue = next(v for v in BASE["venues"] if v["id"] == VENUE_ID)
+        exact = " ".join(venue[k] for k in ("address", "postalCode", "city"))
+        cases = (
+            (exact, {}, None, "text_country_or_official_binding_missing"),
+            ("Parvis Louise Michel – " + exact, {}, None,
+             "text_access_prefix_without_official_binding"),
+            (exact + " 75001", {}, EVENT, "text_postcode_not_unique_exact"),
+            ("12 rue Autre " + venue["postalCode"] + " " + venue["city"],
+             {}, EVENT, "text_normalized_postal_core_mismatch"),
+            (exact, {"country": "BE"}, EVENT, "text_parallel_country_conflict"),
+            (exact, {"postalCode": "75001"}, EVENT, "text_parallel_address_conflict"),
+            (exact, {"description": "Autre salle"}, EVENT,
+             "text_parallel_description_conflict"),
+        )
+        for address, fields, origin, expected in cases:
+            with self.subTest(code=expected):
+                n = copy.deepcopy(node)
+                n["location"].update(name=venue["name"], address=address, **fields)
+                codes = set()
+                with patch.object(dynamic.official_source, "official_origin", return_value=origin):
+                    self.assertFalse(dynamic._exact_text_postal_address(
+                        n, {"officialUrl": EVENT}, venue, diagnostics=codes))
+                self.assertEqual(codes, {expected})
+                self.assertIn(expected, dynamic.AddressReplayHeld.CODES)
+                self.assertNotIn(address, codes)
+        n = copy.deepcopy(node)
+        n["location"].update(name=venue["name"], address=exact + " France")
+        codes = set()
+        with patch.object(dynamic.official_source, "official_origin", return_value=None):
+            self.assertTrue(dynamic._exact_text_postal_address(
+                n, {"officialUrl": EVENT}, venue, diagnostics=codes))
+        self.assertEqual(codes, set())
+
     def test_address_replay_diagnostics_are_fixed_and_do_not_change_refusal(self):
         signed = signed_approval()
         proof = signed["officialEvidence"][0]
