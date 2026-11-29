@@ -20,6 +20,8 @@ PUBLISHER = "grossesondes-cloud-sync.yml"
 INTAKE_NAME = "Grosses Ondes — moteur Festivals public, état privé protégé"
 PUBLISHER_NAME = "Grosses Ondes — synchronisation cloud securisee"
 PUBLISH_TITLE = "Festivals Publisher — publish"
+PREVIEW_TITLE = "Festivals Publisher — preview"
+PUBLISHER_PATH = ".github/workflows/" + PUBLISHER
 HEARTBEAT_NAME = "Ondes — rattrapage autonome Festivals et Sorties enfants"
 HEARTBEAT_PATH = ".github/workflows/ondes-national-schedule-catchup.yml"
 CONCERT_HEARTBEAT_NAME = "Grosses Ondes — concerts, synchronisation cloud sécurisée"
@@ -38,7 +40,14 @@ def rows_for(rows, name, events, now):
     for row in rows:
         if not isinstance(row, dict):
             raise ValueError("Invalid workflow run")
-        if (row.get("name") != name or row.get("head_branch") != "main"
+        matches_name = row.get("name") == name
+        if name == PUBLISHER_NAME:
+            # GitHub exposes run-name in the name field for workflow_dispatch.
+            # Bind aliases to the exact workflow path and trusted dispatch event.
+            matches_name = row.get("path") == PUBLISHER_PATH and (
+                matches_name or (row.get("event") == "workflow_dispatch"
+                                 and row.get("name") in (PUBLISH_TITLE, PREVIEW_TITLE)))
+        if (not matches_name or row.get("head_branch") != "main"
                 or (row.get("head_repository") or {}).get("full_name") != REPO
                 or row.get("event") not in events):
             continue
