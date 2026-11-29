@@ -158,7 +158,7 @@ def compare_cultural(leads, index):
             "publication_ready": False, "public_writes": 0}
 
 
-def compare_acceslibre(index, rows):
+def compare_acceslibre(index, rows, *, inspect=None):
     """National exact join, counting distinct RCRs, never publishing GPS."""
     from ptitesondes_family_national_source_preflight import norm_text
     from ptitesondes_cultural_directory_geo_probe import distance
@@ -179,6 +179,7 @@ def compare_acceslibre(index, rows):
         elif len(bucket) < 2:
             bucket[rid] = parsed
     outcomes = {}
+    review_candidates = {}
     ambiguous_keys = 0
     for key, bucket in buckets.items():
         libraries = index[key]
@@ -197,12 +198,55 @@ def compare_acceslibre(index, rows):
                 reason = "point_concordant_address_unconfirmed"
             else:
                 reason = "point_and_street_concordant_hint"
+                review_candidates.setdefault(rcr, []).append((hit, loc, street))
         outcomes.setdefault(rcr, set()).add(reason)
     counts = Counter(next(iter(reasons)) if len(reasons) == 1 else "alias_outcome_conflict"
                      for reasons in outcomes.values())
-    return {"rows_scanned": scanned, "matched_exact_keys": len(buckets),
+    official = Counter()
+    inspected = 0
+    if inspect is not None:
+        for rcr in sorted(review_candidates):
+            if inspected >= 4:
+                break
+            records = review_candidates[rcr]
+            if outcomes[rcr] != {"point_and_street_concordant_hint"}:
+                continue
+            hit, loc, street = records[0]
+            if any(other != (hit, loc, street) for other in records):
+                official["review_alias_identity_ambiguous"] += 1
+                continue
+            inspected += 1
+            try:
+                official.update(inspect(hit, loc, street))
+            except (OSError, ValueError, TypeError, KeyError, UnicodeError, OverflowError):
+                official["review_unavailable"] += 1
+    return {"official_inspected": inspected, "official_counts": dict(official),
+            "rows_scanned": scanned, "matched_exact_keys": len(buckets),
             "ambiguous_bnf_keys": ambiguous_keys, "matched_rcrs": len(outcomes),
             "counts": dict(counts), "publication_ready": False, "public_writes": 0}
+
+
+def inspect_concordant_library(hit, loc, street, *, admin_fetch=None, municipal_inspect=None):
+    """Fresh administrative check plus DILA-authenticated first-party page.
+    A concordant directory pair is still not a building-point proof.
+    """
+    from ptitesondes_open_world_permanent_place_draft import fetch_admin, administrative_identity
+    from ptitesondes_cultural_acceslibre_probe import inspect_municipal
+    admin_fetch = admin_fetch or fetch_admin
+    municipal_inspect = municipal_inspect or inspect_municipal
+    counts = Counter()
+    for candidate in (loc, (hit["lat_hint"], hit["lng_hint"])):
+        doc = admin_fetch(*candidate)
+        if (not administrative_identity(doc, hit["city"], hit["postcode"])
+                or doc[0]["code"] != hit["code_insee"]):
+            counts["review_admin_unconfirmed"] += 1
+            return counts
+    counts["review_admin_concordant"] += 1
+    lead = {"nom_du_lieu": hit["name"], "commune": hit["city"],
+            "code_commune": hit["code_insee"], "code_postal": hit["postcode"],
+            "numero_et_libelle_voie": street, "adresse_complete": street}
+    counts.update(municipal_inspect(lead, hit=hit))
+    return counts
 
 
 def live_acceslibre(index):
@@ -223,7 +267,7 @@ def live_acceslibre(index):
             fields = reader.fieldnames or []
             if not COLUMNS.issubset(fields) or len(fields) != len(set(fields)):
                 raise ValueError("invalid_export_schema")
-            return compare_acceslibre(index, reader)
+            return compare_acceslibre(index, reader, inspect=inspect_concordant_library)
 
 
 def live_comparison(raw):
