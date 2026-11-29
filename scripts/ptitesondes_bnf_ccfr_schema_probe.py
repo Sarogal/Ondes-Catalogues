@@ -256,7 +256,7 @@ def compare_acceslibre(index, rows, *, inspect=None, metadata=None, review_offse
             continue
         eligible.append((rcr, hit, loc, street))
     if inspect is not None:
-        for rcr, hit, loc, street in eligible[review_offset:review_offset + 4]:
+        for rcr, hit, loc, street in eligible[review_offset:review_offset + (5 if review_offset == 12 else 4)]:
             inspected += 1
             try:
                 if metadata is None:
@@ -272,7 +272,33 @@ def compare_acceslibre(index, rows, *, inspect=None, metadata=None, review_offse
             "counts": dict(counts), "publication_ready": False, "public_writes": 0}
 
 
-def inspect_concordant_library(hit, loc, street, *, metadata=None, admin_fetch=None, municipal_inspect=None, directory_inspect=None):
+def corroborate_numbered_address(hit, loc, street, *, ban_fetch=None):
+    """Third geographic source for exact numbered addresses; never a street centroid."""
+    from ptitesondes_generic_venue_ign_corroboration import HOUSE, fetch_ign
+    from ptitesondes_open_world_permanent_place_ban import exact_ban_point
+    from ptitesondes_cultural_directory_geo_probe import distance
+    from ptitesondes_family_national_source_preflight import norm_text
+    match = re.fullmatch(r"([0-9]{1,4}(?: (?:bis|ter|quater|[a-z]))?) (.{3,120})", street)
+    if not match or not HOUSE.fullmatch(match[1]):
+        return "ban_numberless_not_applicable"
+    number, road = match.groups()
+    if norm_text(hit.get("number")) != number or norm_text(hit.get("street")) != road:
+        return "ban_address_components_unconfirmed"
+    facts = {"insee": hit["code_insee"], "city": hit["city"], "postcode": hit["postcode"],
+             "housenumber": number, "street": road,
+             "address_query": f"{number} {road} {hit['postcode']} {hit['city']}"}
+    try:
+        result = exact_ban_point(facts, (ban_fetch or fetch_ign)(facts))
+        if result is None:
+            return "ban_exact_address_unconfirmed"
+        if max(distance(result, loc), distance(result, (hit["lat_hint"], hit["lng_hint"]))) > 65:
+            return "ban_point_conflict"
+        return "ban_third_point_concordant"
+    except (OSError, ValueError, TypeError, KeyError, OverflowError, UnicodeError):
+        return "ban_unavailable"
+
+
+def inspect_concordant_library(hit, loc, street, *, metadata=None, admin_fetch=None, municipal_inspect=None, directory_inspect=None, address_inspect=None):
     """Fresh administrative check plus DILA-authenticated first-party page.
     A concordant directory pair is still not a building-point proof.
     """
@@ -288,6 +314,8 @@ def inspect_concordant_library(hit, loc, street, *, metadata=None, admin_fetch=N
             counts["review_admin_unconfirmed"] += 1
             return counts
     counts["review_admin_concordant"] += 1
+    if address_inspect is not None:
+        counts[address_inspect(hit, loc, street)] += 1
     lead = {"nom_du_lieu": hit["name"], "commune": hit["city"],
             "code_commune": hit["code_insee"], "code_postal": hit["postcode"],
             "numero_et_libelle_voie": street, "adresse_complete": street}
@@ -341,7 +369,9 @@ def live_acceslibre(index, metadata, *, review_offset=0):
             fields = reader.fieldnames or []
             if not COLUMNS.issubset(fields) or len(fields) != len(set(fields)):
                 raise ValueError("invalid_export_schema")
-            return compare_acceslibre(index, reader, inspect=inspect_concordant_library, metadata=metadata, review_offset=review_offset)
+            return compare_acceslibre(index, reader, inspect=lambda hit, loc, street, **kw: inspect_concordant_library(
+                hit, loc, street, address_inspect=corroborate_numbered_address, **kw),
+                metadata=metadata, review_offset=review_offset)
 
 
 def live_comparison(raw, *, review_offset=0):
