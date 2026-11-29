@@ -913,6 +913,115 @@ def signed_audit_navigation(site, rows, tick):
     return ordered[tick % len(ordered)] if ordered else None
 
 
+def ticket_roster_review_context(html, row, today):
+    """Exact visible edition identity and explicitly announced roster size."""
+    from grossesondes_official_html_edition import (
+        festival_visible_content, explicit_ranges, dominant_visible_range)
+    try:
+        start, end = date.fromisoformat(row["startDate"]), date.fromisoformat(row["endDate"])
+        if not date.fromisoformat(today) <= start <= end or (end-start).days > 7:
+            return None
+        brand = key(re.sub(r"\b20[2-4]\d\b", "", row["name"]))
+        city = fold(row.get("city") or "")
+        if len(brand) < 8 or not city:
+            return None
+        class MainContent(Page):
+            def handle_starttag(self, tag, attrs):
+                if tag in ("nav", "aside", "footer"):
+                    attrs = list(attrs) + [("hidden", None)]
+                super().handle_starttag(tag, attrs)
+        if not isinstance(html, str) or not 0 < len(html.encode("utf-8")) <= 650_000:
+            return None
+        parsed = MainContent()
+        parsed.feed(html)
+        parsed.close()
+        headings = {key(re.sub(r"\b20[2-4]\d\b", "", b["text"]))
+                    for b in parsed.blocks if b["tag"] == "h1"}
+        if headings != {brand}:
+            return None
+        visible, _ = festival_visible_content(html)
+        ranges = [(first, last) for _, _, first, last in explicit_ranges(visible, start.year)]
+        if (dominant_visible_range(ranges) != (start, end)
+                or not re.search(r"\b" + re.escape(city) + r"\b", fold(visible))
+                or SENSITIVE.search(fold(visible))):
+            return None
+        counts = {int(n) for n in re.findall(
+            r"\b(\d{1,3})\s+(?:groupes|artistes|bands|artists)\b", fold(visible))}
+        if len(counts) != 1 or not 2 <= next(iter(counts)) <= 350:
+            return None
+        return parsed, brand, next(iter(counts))
+    except (KeyError, ValueError, TypeError, UnicodeError, RecursionError):
+        return None
+
+
+def ticket_roster_review_target(html, row, today):
+    """A unique visible ticket link, matching the exact edition's brand."""
+    from official_ticket_links import provider_for_host
+    context = ticket_roster_review_context(html, row, today)
+    if context is None:
+        return None
+    parsed, brand, count = context
+    site = row.get("officialSite")
+    if not isinstance(site, str) or safe_public_url(site) != site:
+        return None
+    if provider_for_host(urlsplit(site).hostname):
+        return None
+    candidates = set()
+    for href, label in parsed.links[:300]:
+        if not re.fullmatch(r"(?:billetterie|tickets|billets|ticket office|reserver|reservation)", fold(label)):
+            continue
+        if not isinstance(href, str) or not 0 < len(href) <= 500:
+            continue
+        try:
+            url = urljoin(site, href)
+            path = urlsplit(url)
+            if (safe_public_url(url) != url or not provider_for_host(path.hostname)
+                    or "%" in path.path or ".." in path.path.split("/")):
+                continue
+            slug = path.path.rstrip("/").rsplit("/", 1)[-1]
+            if key(slug) not in (brand, brand + row["startDate"][:4]):
+                continue
+            candidates.add(url)
+        except (ValueError, TypeError):
+            continue
+    return (next(iter(candidates)), count) if len(candidates) == 1 else None
+
+
+def review_ticket_roster(html, url, row, today, expected):
+    """Review-only visible artist-profile cards; no field is authorized."""
+    context = ticket_roster_review_context(html, row, today)
+    if context is None:
+        return "VENDOR_EDITION_UNPROVEN", 0
+    parsed, _, count = context
+    if count != expected:
+        return "VENDOR_COUNT_CONFLICT", 0
+    if not any(fold(b["text"]) in ("lineup", "line up", "programme", "programmation")
+               for b in parsed.blocks if b["tag"] in ("h2", "h3")):
+        return "VENDOR_ROSTER_SECTION_UNPROVEN", 0
+    names = {}
+    for href, label in parsed.links[:300]:
+        if not isinstance(href, str) or not 0 < len(href) <= 500:
+            continue
+        try:
+            address = urljoin(url, href)
+            path = urlsplit(address)
+            if safe_public_url(address) != address or path.hostname != urlsplit(url).hostname:
+                continue
+            match = re.search(r"/(?:artists?|artistes?|bands?|groupes?)/([A-Za-z0-9-]+)/?$", path.path)
+            if not match:
+                continue
+            name = " ".join(label.split())
+            identity = key(name)
+            if (not 2 <= len(identity) <= 90 or len(name) > 110
+                    or identity != key(match[1]) or identity in ("tba", "avenir", "tobeannounced")):
+                continue
+            names[identity] = name
+        except (ValueError, TypeError):
+            continue
+    return ("EXACT_CARD_COUNT_REVIEW_ONLY" if len(names) == expected
+            else "VENDOR_CARD_COUNT_MISMATCH", len(names))
+
+
 def good_artist(value):
     name = " ".join(str(value).strip().strip(" :;").split())
     # Preserve official acronyms ending in dot-separated initials
@@ -2059,6 +2168,8 @@ def apply_independently_verified_updates(
     report["fresh_external_poster_proofs"] = []
     ticket_location_budget = 2
     report["ticket_location_checks"] = 0
+    ticket_roster_review_budget = 1
+    report["ticket_roster_review"] = []
     report["sitemap_checks"] = []
     poster_rate_limited_hosts = set()
     rotation = signed_rotation(
@@ -2484,6 +2595,30 @@ def apply_independently_verified_updates(
                 if poster_names and not claims:
                     claims.extend(poster_names)
                     sources.extend(poster_sources)
+            # Review-only: prove the new cross-origin roster contract on
+            # live public bytes before enabling any publication. At most one
+            # additional vendor fetch per pass, never a guessed URL.
+            if (not claims and raw_root_available and ticket_roster_review_budget
+                    and old.get("bands") in (None, 0) and not old.get("lineup")
+                    and site not in poster_rate_limited_hosts):
+                review = ticket_roster_review_target(root_html, old, today)
+                if review:
+                    vendor_url, expected = review
+                    ticket_roster_review_budget -= 1
+                    report["rechecked_pages"] += 1
+                    verdict, cards = "VENDOR_FETCH_FAILED", 0
+                    try:
+                        verdict, cards = review_ticket_roster(
+                            fetch(vendor_url), vendor_url, old, today, expected)
+                    except OfficialHTTPStatusError as exc:
+                        if exc.status_code == 429:
+                            poster_rate_limited_hosts.add(site)
+                            verdict = "VENDOR_RATE_LIMITED"
+                    except (OSError, TimeoutError, ValueError, TypeError, UnicodeError, RecursionError):
+                        pass
+                    report["ticket_roster_review"].append({
+                        "slug": slug, "expected": expected, "cards": cards,
+                        "outcome": verdict, "publication_authorized": False})
             current_lineup = old.get("lineup")
             current_lineup = current_lineup if isinstance(current_lineup, list) else []
             cleaned_lineup = verified_artist_alias_cleanup(current_lineup, claims)
