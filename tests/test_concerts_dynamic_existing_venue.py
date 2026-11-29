@@ -1572,6 +1572,58 @@ class UnlistedExistingVenueTests(unittest.TestCase):
         self.assertIsNone(dynamic.visible_named_bill(
             html + "<p>" + description.replace("post-punk", "death metal") + "</p>", title))
 
+    def test_promotional_release_roster_with_reversed_local_origin_cards_replays(self):
+        from automation.concerts import dynamic_first_party_venue_proposals as proposals
+        names = NAMES[:2]
+        title = "[RELEASE PARTIES] " + " + ".join(names)
+        venue = next(v for v in BASE["venues"] if v["id"] == VENUE_ID)
+        city = venue["city"]
+        cards = ("<h2>" + names[1] + "</h2><p>Noise · " + city + "</p>"
+                 "<p>Unrelated biography.</p><h2>" + names[0] + "</h2>"
+                 "<div>Metal · " + city + "</div><p>Other biography.</p>")
+        visible = "<h1>" + title + "</h1>" + cards + "<h2>Vous devriez aimer…</h2>"
+        people = dynamic.visible_named_bill(visible, title, city=city)
+        self.assertEqual([p["name"] for p in people], names)
+        self.assertEqual(people[0]["genre"], ["Metal"])
+        self.assertNotIn("genre", people[1])
+        signed = signed_approval()
+        signed["event"].update(title=" + ".join(names), artistIds=IDS[:2], genres=["Metal"])
+        signed["newArtists"] = signed["newArtists"][:2]
+        proof = signed["officialEvidence"][0]
+        proof.update(proofType=dynamic.OSM_SINGLE_PROFILE,
+                     officialArtistNames=names, officialGenreLabels=["Metal"])
+        proof.pop("corroboratingEventUrl")
+        raw = next(dynamic.discover.read_ld(page(EVENT, names=names, music=False,
+                                                 genres=False, event_name=title)))
+        raw["performer"] = []
+        body = visible + "<script type='application/ld+json'>" + json.dumps(raw) + "</script>"
+        fetch = fake_fetch({"primary": body})
+        self.assertEqual(proposals._individual_event(
+            body, EVENT, signed["event"]["date"], venue,
+            accept_generic=True, fetch=fetch, cache={}), (names, ["Metal"]))
+        self.assertTrue(dynamic.validate(signed, {v["id"]: v for v in BASE["venues"]},
+                                         {a["id"]: a for a in BASE["artists"]}, TODAY, fetch=fetch))
+        for bad in (
+                visible.replace("Metal ·", "Hardcore techno ·"),
+                visible.replace("Metal ·", "Influenced by metal ·"),
+                visible.replace("Metal · " + city, "Metal · Other City"),
+                visible.replace("<h2>" + names[0] + "</h2>", "<h2>Other Artist</h2>"),
+                visible.replace("<div>Metal", "<div hidden>Metal"),
+                visible.replace("<div>Metal", "<div><span hidden>Not</span>Metal"),
+                visible.replace("<h2>Vous devriez aimer…</h2>",
+                                "<h3>Extra Artist</h3><p>Metal · " + city + "</p>"),
+                visible.replace("<h2>" + names[0], "<h2>Vous devriez aimer…</h2><h2>" + names[0]),
+                visible.replace("[RELEASE PARTIES]", "[FESTIVAL]")):
+            with self.subTest(bad=bad):
+                self.assertIsNone(dynamic.visible_named_bill(bad, title, city=city))
+        self.assertIsNone(dynamic.visible_named_bill(visible, title))
+        wrong = {**raw, "performer": [{"@type": "MusicGroup", "name": "Other Artist"}]}
+        wrong_page = visible + "<script type='application/ld+json'>" + json.dumps(wrong) + "</script>"
+        with self.assertRaises(ValueError):
+            dynamic.validate(signed, {v["id"]: v for v in BASE["venues"]},
+                             {a["id"]: a for a in BASE["artists"]}, TODAY,
+                             fetch=fake_fetch({"primary": wrong_page}))
+
     def test_visible_prose_trailing_guest_and_individual_punk_credits(self):
         title = "Example A + Example B + Guest"
         prose = ("Une session avec le punk rock féministe très riot grrrls de Example A "
