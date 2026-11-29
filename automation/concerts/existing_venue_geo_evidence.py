@@ -738,6 +738,44 @@ def _access_section_address(page, blocks, venue):
     return addresses
 
 
+def _registered_document_footer_address(html, venue):
+    """An exact named official document can supply its sole postal footer.
+
+    Only used for an already registered venue origin, never a discovered
+    host. The address remains a hypothesis until independent BAN and named
+    OSM replay. Reject every competing or malformed visible postal block.
+    """
+    title = _PracticalTitle()
+    title.feed(html)
+    title.close()
+    name = triage.words(venue.get("name"))
+    parts = ([triage.words(part) for part in re.split(
+        r"\s+[–—|\-]\s+|\s*[:|]\s*", title.titles[0])]
+        if len(title.titles) == 1 else [])
+    if not name or name not in parts:
+        raise MissingVenueAddress("no exact named official document")
+    parser = NamedFooterBlocks()
+    parser.feed(html)
+    parser.close()
+    addresses = set()
+    for _, text in parser.blocks:
+        if not re.search(r"\b\d{5}\b", text):
+            continue
+        if NONVENUE.search(triage.words(text)):
+            raise ValueError("non-venue postal footer")
+        address = _postal_line(text, venue["city"])
+        if address is None:
+            raise ValueError("ambiguous official postal footer")
+        addresses.add(address)
+    if not addresses:
+        raise MissingVenueAddress("no standalone official postal footer")
+    require(len(addresses) == 1, "one official postal footer required")
+    street, postcode = next(iter(addresses))
+    site = dict(venue, address=street, postalCode=postcode)
+    require(address_source.eligible_address(site), "non-geocodable official footer")
+    return site
+
+
 def _standalone_practical_address(html, source, venue, fetch, cache):
     """Follow one actual visible same-origin practical link, never guess URLs."""
     links = PracticalLinks()
@@ -884,7 +922,12 @@ def verify_venue_source(source, venue, *, fetch=probe.safe_fetch, cache=None):
         site = _named_footer_address(html, venue)
     except MissingVenueAddress:
         try:
-            site = _standalone_practical_address(html, source, venue, fetch, cache)
+            try:
+                if not registered:
+                    raise MissingVenueAddress("unregistered official document")
+                site = _registered_document_footer_address(html, venue)
+            except MissingVenueAddress:
+                site = _standalone_practical_address(html, source, venue, fetch, cache)
         except StandaloneAddressHeld:
             raise
         except (ValueError, TypeError, KeyError, OSError, TimeoutError) as exc:
