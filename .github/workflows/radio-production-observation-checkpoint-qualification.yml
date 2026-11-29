@@ -3,7 +3,7 @@ on:
   push:
     branches: [feature/radio-production-controller-20261129]
     paths:
-      - 'radio-catalog-lab/tools/radio_production_observation_checkpoint*.py'
+      - 'radio-catalog-lab/tools/radio_production_observation_*.py'
       - '.github/workflows/radio-production-observation-checkpoint-qualification.yml'
 permissions:
   contents: read
@@ -29,3 +29,5 @@ jobs:
           echo "67ed4823cf4254db5ce887018c586a149b7e0278a20a1baf81ee8f55659546aa  $RUNNER_TEMP/successor-state.zip" | sha256sum -c -
       - name: Qualify durable checkpoint and recovery after artifact retention
         run: PYTHONPATH=radio-catalog-lab/tools python radio-catalog-lab/tools/radio_production_observation_checkpoint_qualification.py
+      - name: Qualify private destination and exact checkpoint transport
+        run: PYTHONPATH=radio-catalog-lab/tools python radio-catalog-lab/tools/radio_production_observation_remote_qualification.py
