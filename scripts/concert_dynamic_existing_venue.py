@@ -1216,9 +1216,21 @@ def _exact_text_postal_address(raw, event, venue):
     addr = re.sub(r"\b(\d{2})\s+(\d{3})\b(?=\s)", r"\1\2", addr)
     expected = normal(" ".join(venue[k] for k in ("address", "postalCode", "city")))
     actual = normal(addr)
+    # An identity-bound official room can describe access via a named
+    # forecourt before its unchanged complete street/postcode/city.
+    # Never strip a numbered street, administrative address or arbitrary
+    # prefix. Unknown origins retain the original explicit-country contract.
+    bound = (normal(place.get("name")) == normal(venue.get("name"))
+             and bool(official_source.official_origin(venue, event["officialUrl"])))
+    if bound:
+        access = re.fullmatch(
+            r"(parvis\s+[A-Za-zÀ-ÿ'’ .\-]{2,100}?)\s+[-–—]\s+(.+)",
+            addr.strip(), flags=re.I)
+        if access and not geo.NONVENUE.search(normal(access[1])):
+            actual = normal(access[2])
     return (re.findall(r"\b\d{5}\b", addr) == [venue["postalCode"]]
             and (actual in {expected + " france", expected + " fr"}
-                 or (country_confirmed and actual == expected)))
+                 or ((country_confirmed or bound) and actual == expected)))
 
 
 def _event(raw, event, venue, artists, *, accept_generic=False,

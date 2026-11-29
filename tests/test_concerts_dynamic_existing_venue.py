@@ -350,6 +350,41 @@ class UnlistedExistingVenueTests(unittest.TestCase):
             dynamic.validate(signed, venues, artists, TODAY,
                 fetch=fake_fetch({"primary": html("").replace("<br/>" + exact, "")}))
 
+    def test_identity_bound_official_forecourt_preserves_exact_postal_address(self):
+        from unittest.mock import patch
+        node = next(dynamic.discover.read_ld(page(EVENT)))
+        venue = next(v for v in BASE["venues"] if v["id"] == VENUE_ID)
+        event = {"officialUrl": EVENT}
+        exact = " ".join(venue[k] for k in ("address", "postalCode", "city"))
+        def accepts(address, **fields):
+            n = copy.deepcopy(node)
+            n["url"] = EVENT
+            n["location"].update(name=venue["name"], address=address)
+            n["location"].update(fields)
+            return dynamic._exact_text_postal_address(n, event, venue)
+        with patch.object(dynamic.official_source, "official_origin", return_value=EVENT):
+            for address in (exact, "Parvis Louise Michel – " + exact,
+                            "Parvis Louise Michel - " + exact.replace("31520", "31 520"),
+                            "Parvis Louise Michel — " + exact + " France"):
+                with self.subTest(address=address):
+                    self.assertTrue(accepts(address))
+            for address in ("Parking – " + exact,
+                            "Parvis Billetterie – " + exact,
+                            "12 rue Autre – " + exact,
+                            "Parvis Louise Michel – 12 rue Autre 31520 " + venue["city"],
+                            "Parvis Louise Michel – " + exact + " Belgique",
+                            "Parvis Louise Michel – " + exact + " ou 75001 Paris",
+                            "Parvis 12 rue Autre – " + exact):
+                with self.subTest(address=address):
+                    self.assertFalse(accepts(address))
+            self.assertFalse(accepts("Parvis Louise Michel – " + exact, country="BE"))
+            self.assertFalse(accepts("Parvis Louise Michel – " + exact, postalCode="75001"))
+            self.assertFalse(accepts("Parvis Louise Michel – " + exact, name="Other Room"))
+        with patch.object(dynamic.official_source, "official_origin", return_value=None):
+            self.assertFalse(accepts(exact))
+            self.assertFalse(accepts("Parvis Louise Michel – " + exact + " France"))
+            self.assertTrue(accepts(exact + " France"))
+
     def test_address_replay_diagnostics_are_fixed_and_do_not_change_refusal(self):
         signed = signed_approval()
         proof = signed["officialEvidence"][0]
