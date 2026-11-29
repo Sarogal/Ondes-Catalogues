@@ -73,9 +73,7 @@ def retained_facts(prior, candidates, selected, catalogue, today):
                     or row.get("publicationAllowed") is not False
                     or row.get("approvalsProposed") != 0
                     or row.get("eventDateLocationAndLineupProved") is not False
-                    or kind not in {"first-party-artist-structured-profile",
-                                    "first-party-artist-visible-linked-bio",
-                                    "first-party-artist-visible-direct-description"}
+                    or kind not in knowledge.OFFICIAL_ARTIST_EVIDENCE_KINDS
                     or a.scheme != "https" or b.scheme != "https"
                     or not a.hostname or a.netloc.casefold() != b.netloc.casefold()
                     or a.username or a.password or b.username or b.password or b.fragment

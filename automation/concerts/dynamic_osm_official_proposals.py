@@ -651,9 +651,7 @@ def _individual_genre_leads(rows, catalogue, today, report):
                 or aliases.get(name) != artist_id or not 0 <= age <= 60
                 or fact.get("schema") != artist_knowledge.SCHEMA
                 or fact.get("scope") != "individual_artist_not_event"
-                or fact.get("evidenceKind") not in {
-                    "first-party-artist-structured-profile",
-                    "first-party-artist-visible-linked-bio"}
+                or fact.get("evidenceKind") not in artist_knowledge.OFFICIAL_ARTIST_EVIDENCE_KINDS
                 or fact.get("publicationAllowed") is not False
                 or fact.get("approvalsProposed") != 0
                 or fact.get("eventDateLocationAndLineupProved") is not False
