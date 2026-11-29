@@ -385,6 +385,42 @@ class UnlistedExistingVenueTests(unittest.TestCase):
             self.assertFalse(accepts("Parvis Louise Michel – " + exact + " France"))
             self.assertTrue(accepts(exact + " France"))
 
+    def test_unique_registered_official_event_may_omit_redundant_canonical_url(self):
+        from unittest.mock import patch
+        signed = signed_approval()
+        proof = signed["officialEvidence"][0]
+        proof["proofType"] = dynamic.OSM_SINGLE_PROFILE
+        proof.pop("corroboratingEventUrl")
+        node = next(dynamic.discover.read_ld(page(EVENT)))
+        node.pop("url", None)
+        venue = next(v for v in BASE["venues"] if v["id"] == VENUE_ID)
+        venues = {v["id"]: v for v in BASE["venues"]}
+        artists = {a["id"]: a for a in BASE["artists"]}
+        exact = " ".join(venue[k] for k in ("address", "postalCode", "city"))
+        node["location"].update(name=venue["name"], address="Parvis Louise Michel – " + exact)
+        def body(*nodes):
+            return "".join("<script type='application/ld+json'>" + json.dumps(n)
+                           + "</script>" for n in nodes)
+        with patch.object(dynamic.official_source, "official_origin", return_value=EVENT):
+            self.assertTrue(dynamic.validate(signed, venues, artists, TODAY,
+                fetch=fake_fetch({"primary": body(node)})))
+            for other in (
+                    {**node, "url": "https://other.example/concert"},
+                    {**node, "url": ""},
+                    {**node, "location": {**node["location"], "@type": "Organization"}},
+                    {**node, "location": {**node["location"], "postalCode": "75001"}},
+                    {**node, "startDate": "2027-03-06"}):
+                with self.subTest(other=other), self.assertRaises(ValueError):
+                    dynamic.validate(signed, venues, artists, TODAY,
+                        fetch=fake_fetch({"primary": body(other)}))
+            with self.assertRaises(ValueError):
+                dynamic.validate(signed, venues, artists, TODAY,
+                    fetch=fake_fetch({"primary": body(node, node)}))
+        with patch.object(dynamic.official_source, "official_origin", return_value=None):
+            with self.assertRaises(ValueError):
+                dynamic.validate(signed, venues, artists, TODAY,
+                    fetch=fake_fetch({"primary": body(node)}))
+
     def test_text_postal_address_diagnostics_distinguish_without_relaxing(self):
         from unittest.mock import patch
         node = next(dynamic.discover.read_ld(page(EVENT)))
