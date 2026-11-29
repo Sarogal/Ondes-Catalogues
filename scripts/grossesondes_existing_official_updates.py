@@ -2053,6 +2053,48 @@ def apply_independently_verified_updates(
                       if site not in browser_sites and needs_sitemap(rows)}
     split_sitemap_budget = bool(browser_candidates and raw_candidates)
     sitemap_budget = {"raw": 1, "browser": 1} if split_sitemap_budget else {"shared": 2}
+    # A completely linkless rendered root has no navigable path at all.
+    # On alternate half-day passes give these already signed origins a
+    # priority turn within the existing browser lane. The other passes
+    # preserve ordinary rotation. Do not change the raw slots, fetch more
+    # network pages, or expand the two-site sitemap budget.
+    report["sitemap_linkless_priority"] = []
+    if (split_sitemap_budget and sitemap_reader is not None and browser_fetch is not None
+            and type(tick) is int and tick % 2 == 1):
+        cached_browser = {}
+        original_browser_fetch = browser_fetch
+        priority = set()
+        for site, _ in rotation:
+            if site not in browser_candidates:
+                continue
+            try:
+                html = original_browser_fetch(site)
+                if (not isinstance(html, str)
+                        or not 0 < len(html.encode("utf-8")) <= 1_400_000):
+                    continue
+                cached_browser[site] = html
+                if not page(html, rendered=True).links:
+                    priority.add(site)
+            except (OSError, TimeoutError, ValueError, TypeError, KeyError, UnicodeError):
+                continue
+
+        def cached_browser_fetch(url):
+            if url in cached_browser:
+                return cached_browser[url]
+            return original_browser_fetch(url)
+
+        browser_fetch = cached_browser_fetch
+        if priority:
+            # Stable partition only the missing-roster browser candidates.
+            # Preserve all other positions and relative order within groups.
+            slots = [i for i, (site, _) in enumerate(rotation)
+                     if site in browser_candidates]
+            reordered = sorted((rotation[i] for i in slots),
+                               key=lambda pair: pair[0] not in priority)
+            for i, pair in zip(slots, reordered):
+                rotation[i] = pair
+            report["sitemap_linkless_priority"] = [site for site, _ in reordered
+                                                   if site in priority]
     for site, rows in rotation:
         if site in browser_sites:
             report["browser_roots_checked"] += 1
