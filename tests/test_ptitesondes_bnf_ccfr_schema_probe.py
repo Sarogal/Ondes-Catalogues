@@ -426,3 +426,20 @@ class CCFrSchemaProbeTests(unittest.TestCase):
         result = research_postcode_conflict(lead, (45., 3.), doc, ban_fetch=unavailable)
         self.assertNotIn("postcode_research_unique_address_hint", result)
         self.assertEqual(result["postcode_research_ban_unavailable"], 1)
+        checked = []
+        def municipal(bound, *, hit):
+            checked.append((bound["code_postal"], hit["postcode"], bound["code_commune"]))
+            return {"municipal_page_content_concordant_unverified": 1}
+        result = inspect_youth_directory(lead, (45., 3.), admin_fetch=lambda *_: doc,
+                    ban_fetch=response, postcode_editorial=True,
+                    official_inspect=lambda *_: self.fail("no listed website"),
+                    municipal_inspect=municipal)
+        self.assertEqual(checked, [("01230", "01230", "01234")])
+        self.assertEqual(result["postcode_research_editorial_attempted"], 1)
+        self.assertEqual(result["postcode_research_editorial_municipal_municipal_page_content_concordant_unverified"], 1)
+        self.assertNotIn("youth_bnf_ban_concordant", result)
+        self.assertEqual(lead["code_postal"], "01239")
+        result = inspect_youth_directory(lead, (45., 3.), admin_fetch=lambda *_: doc,
+                    ban_fetch=unavailable, postcode_editorial=True,
+                    municipal_inspect=lambda *_: self.fail("incomplete postcode research"))
+        self.assertNotIn("postcode_research_editorial_attempted", result)
