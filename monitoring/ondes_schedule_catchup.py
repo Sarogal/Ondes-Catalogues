@@ -265,7 +265,7 @@ def main():
         rows = request(token, url)["workflow_runs"]
         history[name] = rows
     decisions = plan(history, dt.datetime.now(dt.timezone.utc),
-                     read_outings_jobs=lambda rid: request(token, API + "/actions/runs/" + str(rid) + "/jobs?per_page=30"),
+                     read_outings_jobs=lambda rid: request(token, API + "/actions/runs/" + str(rid) + "/jobs?per_page=30", response_key="jobs"),
                      outings_paused=os.getenv("PTITESONDES_PUBLIC_INTAKE") == "paused")
     for key, spec in TARGETS.items():
         result = decisions[key]

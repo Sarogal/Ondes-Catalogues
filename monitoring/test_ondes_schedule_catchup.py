@@ -233,6 +233,65 @@ class RecoveryTests(unittest.TestCase):
             self.assertTrue(all(c.args[2:] == () for c in api.call_args_list))
 
 
+    def test_real_http_response_shape_for_jobs_and_runs(self):
+        import json
+        from unittest.mock import MagicMock
+        import concerts_schedule_catchup as client
+        jobs = {"total_count": 1, "jobs": [{"name": "run-private",
+                "conclusion": "success", "steps": [
+                    {"name": recovery.OUTINGS_STEP, "conclusion": "success"},
+                    {"name": recovery.OUTINGS_WRITE_STEP, "conclusion": "success"}]}]}
+        response = MagicMock()
+        response.status = 200
+        response.read.return_value = json.dumps(jobs).encode()
+        url = recovery.API + "/actions/runs/1/jobs?per_page=30"
+        with patch.object(client, "urlopen") as http:
+            http.return_value.__enter__.return_value = response
+            evidence = client.request("dummy", url, response_key="jobs")
+            self.assertEqual(recovery.outings_job_result(evidence), "outings_write_success")
+            with self.assertRaises(ValueError):
+                client.request("dummy", url)
+            response.read.return_value = b'{"workflow_runs":[]}'
+            with self.assertRaises(ValueError):
+                client.request("dummy", url, response_key="jobs")
+            self.assertEqual(client.request("dummy", recovery.API + "/actions/runs"),
+                             {"workflow_runs": []})
+            response.status = 204
+            response.read.return_value = b""
+            self.assertIsNone(client.request("dummy", recovery.API + "/dispatches",
+                                             {"ref": "main"}))
+            response.status = 200
+            with self.assertRaises(ValueError):
+                client.request("dummy", recovery.API + "/dispatches", {"ref": "main"})
+
+    def test_jobs_http_response_reaches_outings_slot_decision(self):
+        from unittest.mock import MagicMock
+        import concerts_schedule_catchup as client
+        import json
+        # Exercise HTTP decoding -> job evidence, not a mocked request.
+        stamp = dt.datetime(2026, 11, 29, 15, 50, tzinfo=UTC)
+        row = {"head_branch": "main", "event": "workflow_dispatch", "id": 1,
+               "created_at": stamp.replace(hour=14, minute=30).isoformat(),
+               "status": "completed", "conclusion": "success"}
+        jobs = {"total_count": 1, "jobs": [{"name": "run-private",
+                 "conclusion": "success", "steps": [
+                     {"name": recovery.OUTINGS_STEP, "conclusion": "success"},
+                     {"name": recovery.OUTINGS_WRITE_STEP, "conclusion": "success"}]}]}
+        responses = []
+        for doc in ({"workflow_runs": []}, {"workflow_runs": [row]}, jobs):
+            response = MagicMock()
+            response.status = 200
+            response.read.return_value = json.dumps(doc).encode()
+            manager = MagicMock()
+            manager.__enter__.return_value = response
+            responses.append(manager)
+        with patch.object(client, "urlopen", side_effect=responses[2:]) as http:
+            result = recovery.outings_slot_decide([row], stamp,
+                lambda rid: recovery.request("dummy", recovery.API + "/actions/runs/" +
+                    str(rid) + "/jobs?per_page=30", response_key="jobs"))
+            self.assertEqual(result, (False, "outings-slot-succeeded"))
+            self.assertEqual(http.call_count, 1)
+
     def test_outings_slot_requires_collection_and_write_steps(self):
         now = dt.datetime(2026, 11, 29, 12, tzinfo=UTC)
         def row(hour, minute, rid, *, status="completed", conclusion="success", event="workflow_dispatch"):

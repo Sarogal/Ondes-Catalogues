@@ -203,7 +203,7 @@ def main():
                          "/runs?branch=main&per_page=" + str(HISTORY_LIMIT))["workflow_runs"]
                  for w in (INTAKE, PUBLISHER)]
     wake, reason = decide(*histories, dt.datetime.now(dt.timezone.utc),
-                          lambda rid: request(token, API + f"/actions/runs/{rid}/jobs?per_page=30"))
+                          lambda rid: request(token, API + f"/actions/runs/{rid}/jobs?per_page=30", response_key="jobs"))
     print("P'tites Ondes Publisher recovery: " + reason + "; dispatch=" + str(wake))
     if wake and args.execute:
         request(token, API + "/actions/workflows/" + PUBLISHER + "/dispatches",
