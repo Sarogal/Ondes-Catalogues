@@ -81,7 +81,9 @@ def should_wake(rows, now):
     return age >= FAILURE_GAP, "last-failure"
 
 
-def request(token, url, body=None):
+def request(token, url, body=None, *, response_key="workflow_runs"):
+    if response_key not in ("workflow_runs", "jobs"):
+        raise ValueError("Unsupported GitHub response structure")
     headers = {"Authorization": "Bearer " + token,
                "Accept": "application/vnd.github+json",
                "X-GitHub-Api-Version": "2022-11-28",
@@ -102,8 +104,8 @@ def request(token, url, body=None):
         if response.status != 200:
             raise ValueError("Unexpected GitHub runs response")
         obj = json.loads(raw)
-        if not isinstance(obj, dict) or not isinstance(obj.get("workflow_runs"), list):
-            raise ValueError("Invalid GitHub runs structure")
+        if not isinstance(obj, dict) or not isinstance(obj.get(response_key), list):
+            raise ValueError("Invalid GitHub " + response_key + " structure")
         return obj
 
 

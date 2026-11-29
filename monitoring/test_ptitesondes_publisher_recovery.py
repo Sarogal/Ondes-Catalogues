@@ -136,6 +136,21 @@ class Recovery(unittest.TestCase):
         run["event"] = "push"
         self.assertFalse(r.trusted_heartbeat(payload))
 
+    def test_jobs_http_response_reaches_publisher_decision(self):
+        import json
+        from unittest.mock import MagicMock
+        import concerts_schedule_catchup as client
+        response = MagicMock()
+        response.status = 200
+        response.read.return_value = json.dumps(doc(j("prepare"))).encode()
+        with patch.object(client, "urlopen") as http:
+            http.return_value.__enter__.return_value = response
+            result = r.decide([], [row(1, (13, 0))], NOW,
+                              lambda rid: r.request("dummy", r.API +
+                                  f"/actions/runs/{rid}/jobs?per_page=30", response_key="jobs"))
+            self.assertEqual(result, (False, "publisher-already-processed"))
+            self.assertEqual(http.call_count, 1)
+
     def test_untrusted_event_cannot_touch_network(self):
         with patch.dict(os.environ, {"GITHUB_REPOSITORY": r.REPO,
              "GITHUB_REF": "refs/heads/main", "GITHUB_EVENT_NAME": "pull_request"}, clear=True),              patch.object(r, "request") as request, patch("sys.argv", ["recovery", "--execute"]):
