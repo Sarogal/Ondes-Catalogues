@@ -137,6 +137,67 @@ class OpenWorldSiteResearchTests(unittest.TestCase):
         unsafe = '<script type="application/ld+json">' + json.dumps(node) + '</script>'
         self.assertEqual(research.performer_links(unsafe, room_url, row), [])
 
+    def test_same_as_reaches_private_genre_research_without_directory(self):
+        import open_world_artist_genre as genres
+        room_url = "https://newroom.example.org/agenda"
+        artist_url = "https://newact.example.org/"
+        node = json.loads(music_event(room_url))
+        node["performer"][0]["sameAs"] = [
+            "https://www.wikidata.org/wiki/Q123",
+            "https://open.spotify.com/artist/example",
+            artist_url,
+        ]
+        body = '<script type="application/ld+json">' + json.dumps(node) + '</script>'
+        result = research.scan(catalogue(), registry([lead()]), queue(), DAY,
+                               max_details=1, fetch=lambda u, c: body)
+        row = result["candidates"][0]
+        self.assertEqual(row["artistWebsiteHints"], [{"name": "New Act", "url": artist_url}])
+        self.assertFalse(row["sourceAuthorityVerified"])
+        self.assertFalse(row["publicationAllowed"])
+        sources, ambiguous = genres.candidate_sources(registry([row]), DAY)
+        self.assertEqual(ambiguous, 0)
+        self.assertEqual([s["url"] for s in sources], [artist_url])
+        profile = '<script type="application/ld+json">' + json.dumps({
+            "@type": "MusicGroup", "name": "New Act", "genre": "Death Metal",
+        }) + '</script>'
+        report = genres.build(registry([row]), DAY, fetch=lambda u, c: profile)
+        self.assertEqual(report["profilesRefreshed"], 1)
+        self.assertFalse(report["publicationAllowed"])
+        self.assertEqual(report["officialDomainsAuthenticated"], 0)
+        self.assertEqual(report["approvalsProposed"], 0)
+
+    def test_same_as_is_bounded_and_cannot_resolve_ambiguous_or_unrelated_acts(self):
+        room_url = "https://newroom.example.org/agenda"
+        artist_url = "https://newact.example.org/"
+        other_url = "https://other.example.org/"
+        def check(value, expected, *, url=None, mutate=None):
+            node = json.loads(music_event(room_url))
+            node["performer"][0]["sameAs"] = value
+            if url:
+                node["performer"][0]["url"] = url
+            if mutate:
+                mutate(node)
+            body = '<script type="application/ld+json">' + json.dumps(node) + '</script>'
+            self.assertEqual(research.performer_links(body, room_url, lead()), expected)
+        hint = [{"name": "New Act", "url": artist_url}]
+        check(artist_url, hint)
+        check([artist_url, artist_url], hint)
+        check([artist_url, other_url], [])
+        check([artist_url, other_url], hint, url=artist_url)
+        check(["https://127.0.0.1/admin", "https://www.facebook.com/newact"], [])
+        check(room_url, [])
+        check([artist_url] * 21, [])
+        check(artist_url, [], mutate=lambda n: n.update(startDate="2027-03-13"))
+        check(artist_url, [], mutate=lambda n: n["location"].update(name="Other Room"))
+        check(artist_url, [], mutate=lambda n: n["performer"][0].update(name="Other Act"))
+        check(artist_url, [], mutate=lambda n: n["performer"][0].update({"@type": "Organization"}))
+        node = json.loads(music_event(room_url))
+        node["performer"][0]["sameAs"] = artist_url
+        another = json.loads(music_event(room_url))
+        another["performer"][0]["sameAs"] = other_url
+        body = '<script type="application/ld+json">' + json.dumps([node, another]) + '</script>'
+        self.assertEqual(research.performer_links(body, room_url, lead()), [])
+
     def test_unknown_artist_tour_reveals_another_city_and_venue(self):
         url = "https://newact.example.org/tour"
         page = '<script type="application/ld+json">' + music_event(
