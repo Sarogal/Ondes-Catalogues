@@ -772,6 +772,54 @@ class StandaloneVenueSourceTests(unittest.TestCase):
             self.assertEqual(fourth["changedAddressRetryPendingBefore"], 0)
         self.assertFalse(fourth["publicationAllowed"])
 
+    def test_changed_geographic_verifier_retries_held_rooms_with_shared_budget(self):
+        day = dt.date(2026, 11, 25)
+        venues = [dict(VENUE, id=f"room-{i}") for i in range(6)]
+        catalogue = {"venues": venues, "events": []}
+        source = "https://unknown-room.fr/"
+        calls = []
+
+        def held(url, venue, **kw):
+            calls.append(venue["id"])
+            raise evidence.StandaloneGeoHeld(
+                "registered_geo", evidence.geo.NamedFeatureHeld("osm_street_conflict"))
+
+        with patch.object(evidence, "registered_venue_source", return_value=source), \
+             patch.object(evidence, "_geo_revision", return_value="a"*64):
+            first = evidence.scan(catalogue, day, limit=2, verify_standalone=held)
+        checked = set(calls)
+        self.assertEqual(set(first["standaloneGeoRetryMemory"]), checked)
+        self.assertEqual(first["changedGeoRetryPendingAfter"], 0)
+        # Migrate one old diagnostic window from before this field existed.
+        legacy = dict(first)
+        legacy.pop("standaloneGeoRetryMemory")
+        calls.clear()
+        with patch.object(evidence, "registered_venue_source", return_value=source), \
+             patch.object(evidence, "_geo_revision", return_value="b"*64):
+            second = evidence.scan(catalogue, day, limit=2, prior=legacy,
+                                   verify_standalone=held)
+            self.assertEqual(second["changedGeoPriorityChecks"], 1)
+            self.assertEqual(second["changedAddressPriorityChecks"], 0)
+            self.assertEqual(len(set(calls) & checked), 1)
+            self.assertEqual(second["changedGeoRetryPendingAfter"], 1)
+            self.assertEqual(second["examinedVenues"], 2)
+            third = evidence.scan(catalogue, day, limit=2, prior=second,
+                                  verify_standalone=held)
+            self.assertEqual(third["changedGeoRetryPendingAfter"], 0)
+            fourth = evidence.scan(catalogue, day, limit=2, prior=third,
+                                   verify_standalone=held)
+            self.assertEqual(fourth["changedGeoPriorityChecks"], 0)
+            # Both stale queues can request a retry, but share one slot.
+            prior = dict(first, standaloneAddressRetryMemory={
+                vid: "legacy" for vid in checked})
+            shared = evidence.scan(catalogue, day, limit=2, prior=prior,
+                                   verify_standalone=held)
+            self.assertEqual(shared["changedGeoPriorityChecks"] +
+                             shared["changedAddressPriorityChecks"], 1)
+            self.assertEqual(shared["examinedVenues"], 2)
+            self.assertFalse(shared["publicationAllowed"])
+            self.assertEqual(shared["proposals"], [])
+
     def test_named_arrival_section_with_label_and_administrative_complement(self):
         source = "https://unknown-room.fr/"
         link = '<nav><a href="/infos/">Infos pratiques</a></nav>'
