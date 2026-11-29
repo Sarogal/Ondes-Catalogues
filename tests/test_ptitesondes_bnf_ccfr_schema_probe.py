@@ -257,3 +257,27 @@ class CCFrSchemaProbeTests(unittest.TestCase):
         self.assertEqual(result["acceslibre"], {"checked": 1})
         self.assertFalse(result["publication_ready"])
         self.assertEqual(result["public_writes"], 0)
+
+    def test_youth_directory_review_does_not_require_acceslibre_and_preserves_ambiguity(self):
+        from ptitesondes_bnf_ccfr_schema_probe import youth_directory_review
+        index = {
+            ("les bois", "01230", "bibliotheque jeunesse"): [("000000001", "12 rue des jeux", (45., 3.))],
+            ("les bois", "01230", "bibliotheque municipale"): [("000000002", "rue des jeux", (45., 3.))],
+            ("les bois", "01230", "mediatheque jeunesse"): [("000000003", "14 rue des jeux", (45., 3.))],
+            ("les bois", "01230", "bibliotheque"): [("000000004", "16 rue des jeux", (45., 3.))],
+        }
+        metadata = {rcr: {"websites": ["https://bibliotheque.fr/"], "youth_hint": rcr == "000000002",
+                          "restricted_hint": rcr == "000000003"} for rcr in
+                    ("000000001", "000000002", "000000003", "000000004")}
+        calls = []
+        def inspect(lead, loc):
+            calls.append(lead["nom_du_lieu"])
+            return {"checked": 1}
+        result = youth_directory_review(index, metadata, inspect=inspect)
+        self.assertEqual(calls, ["bibliotheque jeunesse"])
+        self.assertEqual(result["eligible"], 1)
+        self.assertEqual(result["counts"]["numberless_separate_route_required"], 1)
+        self.assertFalse(result["publication_ready"])
+        self.assertEqual(result["public_writes"], 0)
+        index[("les bois", "01230", "alias")] = [index[("les bois", "01230", "bibliotheque jeunesse")][0], None]
+        self.assertEqual(youth_directory_review(index, metadata)["eligible"], 0)
