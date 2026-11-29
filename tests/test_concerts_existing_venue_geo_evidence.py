@@ -492,6 +492,40 @@ class StandaloneVenueSourceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 evidence.verify_venue_source(source, VENUE, fetch=lambda *a: html)
 
+    def test_large_registered_venue_pages_keep_independent_geographic_replay(self):
+        source = "https://unknown-room.fr/"
+        padding = "<script>" + "x" * 450_000 + "</script>"
+        landing = padding + '<nav><a href="/infos/">Infos pratiques</a></nav>'
+        practical = padding + "<h1>Infos pratiques</h1><h2>New Room</h2><p>19 rue des Jardins</p><p>68000 Colmar</p>"
+        requests = []
+        def pinned(url, host, ip, cap=evidence.probe.MAX_BYTES):
+            requests.append((url, cap))
+            if url.endswith("/robots.txt"):
+                return 200, "User-agent: *\nDisallow:\n"
+            page = landing if url == source else practical
+            if len(page.encode("utf-8")) > cap:
+                raise ValueError("Source response over cap")
+            return 200, page
+        with patch.object(evidence, "registered_venue_source", return_value=source), \
+             patch.object(evidence.probe, "public_ip_addresses", return_value=["8.8.8.8"]), \
+             patch.object(evidence.probe, "request_pinned", side_effect=pinned), \
+             patch.object(evidence.geo, "verify", return_value=(OSM, 48.08, 7.36, "named-site-point")) as geo:
+            result = evidence.verify_venue_source(source, VENUE)
+            self.assertEqual(result["venuePatch"]["address"], "19 rue des Jardins")
+            self.assertFalse(result["publicationAllowed"])
+            self.assertEqual(requests, [(source + "robots.txt", 120_000),
+                (source, 1_200_000), (source + "infos/", 1_200_000)])
+            self.assertEqual(geo.call_args.kwargs["official_website"], source)
+        with patch.object(evidence, "registered_venue_source", return_value=None), \
+             patch.object(evidence.geo, "verify", side_effect=AssertionError("unregistered large source")):
+            with self.assertRaises(evidence.StandaloneAddressHeld):
+                evidence.verify_venue_source(source, VENUE, fetch=lambda *a: landing)
+        with patch.object(evidence, "registered_venue_source", return_value=source), \
+             patch.object(evidence.geo, "verify", side_effect=AssertionError("oversize source")):
+            with self.assertRaises(evidence.StandaloneAddressHeld):
+                evidence.verify_venue_source(source, VENUE,
+                    fetch=lambda *a: "é" * 600_001)
+
     def test_registered_named_document_unique_postal_footer(self):
         source = "https://unknown-room.fr/agenda/"
         page = ("<head><title>Programmation — New Room</title></head>"
