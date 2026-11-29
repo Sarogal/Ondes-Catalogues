@@ -443,3 +443,32 @@ class CCFrSchemaProbeTests(unittest.TestCase):
                     ban_fetch=unavailable, postcode_editorial=True,
                     municipal_inspect=lambda *_: self.fail("incomplete postcode research"))
         self.assertNotIn("postcode_research_editorial_attempted", result)
+
+    def test_service_urls_only_from_explicit_unrestricted_youth_service(self):
+        from ptitesondes_bnf_ccfr_schema_probe import library_metadata, youth_directory_review
+        raw = b"""<INSTITUTIONS><INSTITUTION><XML_FIELD><DID_SEL><CODERCR>012345678</CODERCR></DID_SEL>
+        <CONTACT_SEL><ACCESWEB>https://ville.example.org/bibliotheque</ACCESWEB></CONTACT_SEL>
+        <SERVICES_SEL>
+        <SERVICE_SET><SERVICE_SPECIF>Espace jeunesse</SERVICE_SPECIF>
+        <SERVICE_URL>https://ville.example.org/jeunesse</SERVICE_URL></SERVICE_SET>
+        <SERVICE_SET><SERVICE_SPECIF>Catalogue</SERVICE_SPECIF>
+        <SERVICE_URL>https://ville.example.org/catalogue</SERVICE_URL></SERVICE_SET>
+        </SERVICES_SEL></XML_FIELD></INSTITUTION></INSTITUTIONS>"""
+        meta = library_metadata(raw)
+        self.assertEqual(meta["012345678"]["youth_service_websites"], ["https://ville.example.org/jeunesse"])
+        index = {("les bois", "01230", "bibliotheque jeunesse"): [("012345678", "12 rue des jeux", (45., 3.))]}
+        calls = []
+        result = youth_directory_review(index, meta, inspect=lambda lead, loc: calls.append(lead) or {})
+        self.assertEqual(calls[0]["site_internet_et_autres_liens"],
+                         ["https://ville.example.org/jeunesse", "https://ville.example.org/bibliotheque"])
+        self.assertEqual(result["counts"]["youth_service_website_route"], 1)
+        self.assertFalse(result["publication_ready"])
+        self.assertEqual(result["public_writes"], 0)
+        restricted = library_metadata(raw.replace(b"Espace jeunesse", b"Espace jeunesse acces reserve"))
+        self.assertNotIn("youth_service_websites", restricted["012345678"])
+        self.assertEqual(youth_directory_review(index, restricted)["eligible"], 0)
+        meta["012345678"]["youth_service_websites"] = ["https://ville.example.org/" + str(i) for i in range(5)]
+        calls.clear()
+        result = youth_directory_review(index, meta, inspect=lambda lead, loc: calls.append(lead) or {})
+        self.assertEqual(result["counts"]["youth_service_website_budget_exceeded"], 1)
+        self.assertEqual(calls[0]["site_internet_et_autres_liens"], ["https://ville.example.org/bibliotheque"])
