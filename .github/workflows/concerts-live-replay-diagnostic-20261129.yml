@@ -41,6 +41,25 @@ jobs:
                   html = dynamic.safe_fetch(url, cache)
                   nodes = dynamic.individual_event_nodes(html, accept_generic=True)
                   import official_html_evidence as visible
+                  # Capture the exact internal visible parser output without changing policy.
+                  import sys
+                  def trace(frame, event, arg):
+                      if frame.f_code.co_name == "canonical_dated_artist_badge":
+                          if event == "return":
+                              local = frame.f_locals
+                              emit({"case": url, "replayTrace": {"line": frame.f_lineno,
+                                    "headings": local.get("headings"), "matches": local.get("matches"),
+                                    "before": local.get("before"), "after": local.get("after"),
+                                    "badge": local.get("badge"),
+                                    "blocks": [(k, v[:120]) for k, v in local.get("blocks", [])[:30]]}})
+                          return trace
+                      return None
+                  sys.settrace(trace)
+                  try:
+                      for node in nodes:
+                          dynamic.canonical_dated_artist_badge(node, nodes, html, url, when)
+                  finally:
+                      sys.settrace(None)
                   parser = visible.VisibleBlocks()
                   parser.feed(html)
                   parser.close()
