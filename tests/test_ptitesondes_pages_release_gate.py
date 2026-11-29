@@ -183,5 +183,88 @@ class PublisherAppendReceiptTests(unittest.TestCase):
         self.assertIn("steps.decision.outputs.deploy == 'true'", archive)
 
 
+class BoundedHistoryTests(PublisherAppendReceiptTests):
+    def chain(self):
+        from datetime import datetime, timedelta
+        from ptitesondes_pages_release_gate import make_receipt
+        latest = copy.deepcopy(self.after)
+        latest["sorties.json"]["events"].append(
+            dict(latest["sorties.json"]["events"][-1], id="history-second-event"))
+        latest["sorties.json"]["updated_at"] = (
+            datetime.fromisoformat(latest["sorties.json"]["updated_at"])
+            + timedelta(seconds=1)).isoformat()
+        return latest, [(self.after, latest, make_receipt(self.after, latest), None),
+                        (self.before, self.after, make_receipt(self.before, self.after), None)]
+
+    def test_two_exact_receipts_recover_multiple_versions(self):
+        from ptitesondes_pages_release_gate import pages_pending_verified_history as check
+        latest, chain = self.chain()
+        self.assertTrue(check(latest, self.before, chain))
+        self.assertFalse(check(latest, self.before, chain[:1]))
+        self.assertFalse(check(latest, self.before, list(reversed(chain))))
+        self.assertFalse(check(latest, latest, chain))
+
+    def test_missing_wrong_receipt_and_gap_rejected(self):
+        from ptitesondes_pages_release_gate import pages_pending_verified_history as check
+        latest, chain = self.chain()
+        before, after, receipt, ledger = chain[1]
+        for bad in (None, dict(receipt, before_sha256="0" * 64), chain[0][2]):
+            self.assertFalse(check(latest, self.before, [chain[0], (before, after, bad, ledger)]))
+        mutated = copy.deepcopy(after)
+        mutated["sorties.json"]["events"][0]["title"] = "unapproved"
+        self.assertFalse(check(latest, self.before, [chain[0], (before, mutated, receipt, ledger)]))
+
+    def test_unapproved_intermediate_changes_not_bypassed(self):
+        from ptitesondes_pages_release_gate import pages_pending_verified_history as check
+        latest, chain = self.chain()
+        changed = copy.deepcopy(self.before)
+        changed["sorties.json"]["events"][0]["title"] = "unapproved"
+        self.assertFalse(check(latest, changed, [chain[0], (changed, self.after, None, None)]))
+
+    def test_history_exceptions_fail_closed(self):
+        from ptitesondes_pages_release_gate import pages_pending_verified_history as check
+        import subprocess
+        def broken():
+            raise subprocess.CalledProcessError(128, "git")
+            yield
+        latest, _ = self.chain()
+        self.assertFalse(check(latest, self.before, broken()))
+
+    def test_mixed_sequence_gps_then_append(self):
+        from datetime import datetime, timedelta
+        from ptitesondes_pages_release_gate import pages_pending_verified_history as check, make_receipt
+        gps = GPSPagesReleaseGateTests()
+        gps.setUp()
+        # Use the real validated permanent-place document for every snapshot.
+        gps.pages["lieux.json"] = copy.deepcopy(self.before["lieux.json"])
+        gps.git["lieux.json"] = copy.deepcopy(self.before["lieux.json"])
+        latest = copy.deepcopy(gps.git)
+        latest["sorties.json"]["events"].append({"id": "later-append"})
+        latest["sorties.json"]["updated_at"] = (
+            datetime.fromisoformat(latest["sorties.json"]["updated_at"])
+            + timedelta(seconds=1)).isoformat()
+        receipt = make_receipt(gps.git, latest)
+        self.assertIsNotNone(receipt)
+        chain = [(gps.git, latest, receipt, gps.ledger),
+                 (gps.pages, gps.git, None, gps.ledger)]
+        self.assertTrue(check(latest, gps.pages, chain))
+        self.assertFalse(check(latest, gps.pages, [chain[0], (gps.pages, gps.git, None, None)]))
+
+    def test_status_uses_history_only_when_exact_chain_is_available(self):
+        import json
+        import tempfile
+        from ptitesondes_pages_release_gate import status
+        latest, chain = self.chain()
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name, doc in latest.items():
+                (root / name).write_text(json.dumps(doc), encoding="utf-8")
+            read = lambda url, _: self.before[url.rsplit("/", 1)[-1]]
+            self.assertEqual(status(read, root, root / "no-ledger", root / "no-receipt",
+                                    history=lambda: iter(chain)), "approved_publisher_history")
+            self.assertEqual(status(read, root, root / "no-ledger", root / "no-receipt",
+                                    history=lambda: iter(chain[:1])), "unexpected_difference")
+
+
 if __name__ == "__main__":
     unittest.main()
