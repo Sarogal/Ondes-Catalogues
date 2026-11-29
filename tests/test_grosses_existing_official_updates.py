@@ -2205,9 +2205,13 @@ class LinkedArtistGridTests(unittest.TestCase):
                 if url == site + "robots.txt":
                     return b"User-agent: *\nDisallow:"
                 return b'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>'
+            def browser(url):
+                if url == site:
+                    return "<main>Loading</main>"
+                raise OSError("No isolated programme proof")
             out, report = apply_independently_verified_updates(
                 original, original, DAY, tick=tick, limit=8, fetch=fetch,
-                browser_sites=(site,), browser_fetch=lambda _: "<main>Loading</main>",
+                browser_sites=(site,), browser_fetch=browser,
                 sitemap_reader=reader, commune_resolver=lambda *_: None)
             self.assertEqual(out, original)
             self.assertEqual([url for url in calls if url in audits], [audit])
