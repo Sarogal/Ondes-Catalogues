@@ -386,3 +386,43 @@ class CCFrSchemaProbeTests(unittest.TestCase):
         self.assertEqual(inspect_numberless_youth(lead, (45., 3.),
                          **dict(kw, admin_fetch=lambda *_: [])), {"numberless_admin_unconfirmed": 1})
         self.assertEqual(calls, [""])
+
+    def test_postcode_research_requires_same_commune_and_unique_exact_ban(self):
+        from ptitesondes_bnf_ccfr_schema_probe import research_postcode_conflict, inspect_youth_directory
+        lead = {"nom_du_lieu": "bibliotheque jeunesse", "commune": "les bois",
+                "code_postal": "01239", "numero_et_libelle_voie": "12 rue des jeux",
+                "adresse_complete": "12 rue des jeux", "site_internet_et_autres_liens": []}
+        doc = [{"nom": "Les Bois", "code": "01234", "codesPostaux": ["01230", "01231"],
+                "codeDepartement": "01", "codeRegion": "84",
+                "departement": {"nom": "Ain", "code": "01"},
+                "region": {"nom": "Auvergne-Rhone-Alpes", "code": "84"}}]
+        calls = []
+        def response(facts):
+            postcode = facts["postcode"]
+            calls.append(postcode)
+            features = []
+            if postcode == "01230":
+                features = [{"type": "Feature", "geometry": {"type": "Point", "coordinates": [3., 45.]},
+                             "properties": {"type": "housenumber", "citycode": "01234",
+                                            "postcode": postcode, "city": "Les Bois",
+                                            "housenumber": "12", "street": "Rue des jeux",
+                                            "label": "12 Rue des jeux 01230 Les Bois", "score": 0.99}}]
+            return {"type": "FeatureCollection", "features": features}
+        result = inspect_youth_directory(lead, (45., 3.), admin_fetch=lambda *_: doc,
+                    ban_fetch=response, official_inspect=lambda *_: self.fail("unresolved postcode"),
+                    municipal_inspect=lambda *_: self.fail("unresolved postcode"))
+        self.assertEqual(calls, ["01230", "01231"])
+        self.assertEqual(result["postcode_research_unique_address_hint"], 1)
+        self.assertEqual(result["youth_admin_postcode_mismatch"], 1)
+        self.assertNotIn("youth_bnf_ban_concordant", result)
+        self.assertEqual(lead["code_postal"], "01239")
+        self.assertEqual(research_postcode_conflict(lead, (45., 3.), [dict(doc[0], nom="Autre commune")],
+                         ban_fetch=lambda *_: self.fail("different commune")),
+                         {"postcode_research_commune_unconfirmed": 1})
+        def unavailable(facts):
+            if facts["postcode"] == "01231":
+                raise OSError("test")
+            return response(facts)
+        result = research_postcode_conflict(lead, (45., 3.), doc, ban_fetch=unavailable)
+        self.assertNotIn("postcode_research_unique_address_hint", result)
+        self.assertEqual(result["postcode_research_ban_unavailable"], 1)
