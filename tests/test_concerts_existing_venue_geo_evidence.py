@@ -870,6 +870,44 @@ class StandaloneVenueSourceTests(unittest.TestCase):
                     self.assertFalse(report["publisherAuthorityGranted"])
                     self.assertNotIn("private raw", str(report))
 
+    def test_standalone_geo_diagnostics_preserve_rejection_and_privacy(self):
+        source = "https://unknown-room.fr/"
+        home = '<a href="/infos/">Infos pratiques</a>'
+        practical = ("<head><title>Infos pratiques – New Room</title></head>"
+                     "<h1>Infos pratiques</h1><h2>Venir à New Room</h2>"
+                     "<p><strong>Adresse</strong><br/>19 rue des Jardins, 68000 Colmar</p>")
+        def fetch(url, cache):
+            return home if url == source else practical
+        failures = (
+            (evidence.geo.GovernmentAddressHeld("ban_street_name_mismatch"),
+             "ban_street_name_mismatch"),
+            (evidence.geo.NamedFeatureHeld("osm_multiple_named_features"),
+             "osm_multiple_named_features"),
+            (evidence.geo.NamedFeatureHeld("osm_street_conflict"),
+             "osm_street_conflict"),
+            (OSError("private raw geographic failure"), "unavailable_or_invalid"),
+        )
+        for exc, code in failures:
+            with self.subTest(code=code), patch.object(
+                    evidence, "registered_venue_source", return_value=source), patch.object(
+                    evidence.geo, "verify", side_effect=exc):
+                with self.assertRaises(evidence.StandaloneGeoHeld) as held:
+                    evidence.verify_venue_source(source, VENUE, fetch=fetch)
+                self.assertEqual(held.exception.code, "standalone_independent_geo_unconfirmed")
+                self.assertEqual(held.exception.stage, "registered_geo")
+                self.assertEqual(held.exception.detail, code)
+                report = evidence.scan({"venues": [VENUE], "events": []},
+                    dt.date(2026, 11, 29),
+                    verify_standalone=lambda *a, **kw: (_ for _ in ()).throw(held.exception))
+                self.assertEqual(report["standaloneGeoStageCounts"], {"registered_geo": 1})
+                self.assertEqual(report["standaloneGeoDetailCounts"], {code: 1})
+                self.assertEqual(report["held"][0]["geoDetail"], code)
+                self.assertEqual(report["reasonCounts"], {"standalone_independent_geo_unconfirmed": 1})
+                self.assertEqual(report["proposals"], [])
+                self.assertFalse(report["publicationAllowed"])
+                self.assertFalse(report["publisherAuthorityGranted"])
+                self.assertNotIn("private raw", str(report))
+
     def test_standalone_address_stage_diagnostics_keep_stable_retry_reason(self):
         source = "https://unknown-room.fr/"
         cases = (
