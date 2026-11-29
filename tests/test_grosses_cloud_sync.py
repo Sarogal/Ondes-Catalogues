@@ -129,6 +129,60 @@ class CloudSyncTests(unittest.TestCase):
         lookup[urls["festivals.json"]]+=b" "
         with self.assertRaises(ValueError):
             load_production(manifest,lambda url:lookup[url])
+    def test_production_read_retries_transient_503_and_preserves_reference(self):
+        from unittest.mock import Mock, patch
+        from urllib.error import HTTPError
+        from grossesondes_cloud_sync import SOURCES
+        c, h, _ = fixtures()
+        raw = [json.dumps(doc).encode("utf-8") for doc in (c, h)]
+        manifest = {"sources": {
+            filename: {"url": url, "sha256": hashlib.sha256(body).hexdigest(),
+                       "count": len(doc[key])}
+            for (filename, url, key, _), body, doc in zip(SOURCES, raw, (c, h))}}
+        def response(url, body):
+            res = Mock(status=200)
+            res.geturl.return_value = url
+            res.read.return_value = body
+            from unittest.mock import MagicMock
+            cm = MagicMock()
+            cm.__enter__.return_value = res
+            return cm
+        first, second = [row[1] for row in SOURCES]
+        unavailable = HTTPError(first, 503, "Unavailable", None, None)
+        with patch("grossesondes_cloud_sync.urlopen",
+                   side_effect=[unavailable, response(first, raw[0]), response(second, raw[1])]) as network, patch(
+                       "grossesondes_cloud_sync.sleep") as pause:
+            self.assertEqual(load_production(manifest), dict(zip(
+                [row[0] for row in SOURCES], (c, h))))
+            self.assertEqual(network.call_count, 3)
+            pause.assert_called_once_with(2)
+        with patch("grossesondes_cloud_sync.urlopen",
+                   side_effect=[unavailable, response(first, raw[0] + b" ")]) as network, patch(
+                       "grossesondes_cloud_sync.sleep"):
+            with self.assertRaises(ValueError):
+                load_production(manifest)
+            self.assertEqual(network.call_count, 2)
+
+    def test_production_read_retry_is_bounded_and_refuses_other_status(self):
+        from unittest.mock import Mock, MagicMock
+        from urllib.error import HTTPError
+        from grossesondes_cloud_sync import read_production_bytes, CAL_URL
+        for code, attempts in ((503, 3), (429, 1), (403, 1), (404, 1)):
+            opener = Mock(side_effect=HTTPError(CAL_URL, code, "Unavailable", None, None))
+            sleeper = Mock()
+            with self.assertRaises(HTTPError):
+                read_production_bytes(CAL_URL, opener=opener, sleeper=sleeper)
+            self.assertEqual(opener.call_count, attempts)
+            self.assertEqual(sleeper.call_count, attempts - 1)
+        opener = MagicMock()
+        opener.return_value.__enter__.return_value.status = 200
+        opener.return_value.__enter__.return_value.geturl.return_value = "https://other.fr/data.json"
+        sleeper = Mock()
+        with self.assertRaises(ValueError):
+            read_production_bytes(CAL_URL, opener=opener, sleeper=sleeper)
+        opener.assert_called_once()
+        sleeper.assert_not_called()
+
     def test_candidate_conserves_170_archives(self):
         c,h,p=fixtures()
         sources={"muscadeath":"muscadeath rendez vous en 2027",

@@ -202,15 +202,27 @@ SOURCES=[
     ("festival-history.json", HIS_URL, "knownFestivals", 2),
 ]
 
-def load_production(reference_manifest, reader=None):
-    if reader is None:
-        def reader(url):
-            req=Request(url,headers={"User-Agent":"GrossesOndesCloudSync/1.0",
-                                     "Accept":"application/json"})
-            with urlopen(req,timeout=30) as res:
-                require(res.status==200 and res.geturl()==url,
+def read_production_bytes(url, *, opener=None, sleeper=None):
+    """Retry only transient 5xx responses; never bypass the pinned reference."""
+    opener = opener or urlopen
+    sleeper = sleeper or sleep
+    req = Request(url, headers={"User-Agent": "GrossesOndesCloudSync/1.0",
+                                "Accept": "application/json"})
+    for attempt in range(3):
+        try:
+            with opener(req, timeout=30) as res:
+                require(res.status == 200 and res.geturl() == url,
                         "source de production redirigée ou inaccessible")
                 return res.read(2_000_001)
+        except HTTPError as exc:
+            if exc.code not in {500, 502, 503, 504} or attempt == 2:
+                raise
+            sleeper((2, 5)[attempt])
+
+
+def load_production(reference_manifest, reader=None):
+    if reader is None:
+        reader = read_production_bytes
     data={}
     for filename,url,key,version in SOURCES:
         expected=reference_manifest["sources"][filename]

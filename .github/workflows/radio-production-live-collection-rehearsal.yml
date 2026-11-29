@@ -1,0 +1,59 @@
+name: Grosses Ondes — production V10 read-only rehearsal scheduler
+# This registers the isolated collector's workflow path on the default branch.
+# No production or LAB publication is authorized here.
+on:
+  schedule:
+    - cron: '17 1,5,12 * * *'
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact reviewed rehearsal revision
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: radio-production-rehearsal-dispatch
+  cancel-in-progress: false
+jobs:
+  dispatch:
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      EXPECTED_SHA: 534a1ec9a6c1caaa5789825dbd4858985dfd99c4
+      REQUESTED_SHA: ${{ inputs.expected_sha }}
+    steps:
+      - name: Dispatch reviewed read-only collector if daily cycle is missing
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo=Sarogal/Ondes-Catalogues
+          branch=feature/radio-production-preparation-20261128
+          workflow=radio-production-live-collection-rehearsal.yml
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            [[ "$REQUESTED_SHA" == "$EXPECTED_SHA" ]]
+          fi
+          current="$(gh api "repos/$repo/git/ref/heads/$branch" --jq '.object.sha')"
+          [[ "$current" == "$EXPECTED_SHA" ]] || { echo "Rehearsal code changed; review required"; exit 1; }
+          runs="$(gh api "repos/$repo/actions/workflows/$workflow/runs?branch=$branch&per_page=30")"
+          jq -e '.workflow_runs | type == "array"' <<<"$runs" >/dev/null
+          if jq -e '.workflow_runs | any(.status != "completed")' <<<"$runs" >/dev/null; then
+            echo "RADIO_PRODUCTION_REHEARSAL_ALREADY_ACTIVE"
+            exit 0
+          fi
+          day="$(date -u +%F)"
+          if jq -e --arg day "$day" --arg sha "$EXPECTED_SHA" '.workflow_runs | any(.head_sha == $sha and .conclusion == "success" and (.created_at | startswith($day)))' <<<"$runs" >/dev/null; then
+            echo "RADIO_PRODUCTION_REHEARSAL_ALREADY_SUCCESSFUL $day"
+            exit 0
+          fi
+          count="$(jq --arg day "$day" --arg sha "$EXPECTED_SHA" '[.workflow_runs[] | select(.head_sha == $sha and (.created_at | startswith($day)))] | length' <<<"$runs")"
+          if (( count >= 3 )); then
+            echo "RADIO_PRODUCTION_REHEARSAL_DAILY_ATTEMPT_LIMIT $day"
+            exit 1
+          fi
+          gh workflow run "$workflow" --repo "$repo" --ref "$branch" -f expected_sha="$EXPECTED_SHA"
+          echo "RADIO_PRODUCTION_REHEARSAL_DISPATCHED $EXPECTED_SHA $day"
