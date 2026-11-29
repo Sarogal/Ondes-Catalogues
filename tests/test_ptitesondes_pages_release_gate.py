@@ -250,6 +250,52 @@ class BoundedHistoryTests(PublisherAppendReceiptTests):
         self.assertTrue(check(latest, gps.pages, chain))
         self.assertFalse(check(latest, gps.pages, [chain[0], (gps.pages, gps.git, None, None)]))
 
+    def test_real_git_history_reads_receipts_at_each_commit(self):
+        import json
+        import os
+        import subprocess
+        import tempfile
+        from ptitesondes_pages_release_gate import git_transitions, pages_pending_verified_history as check
+        latest, chain = self.chain()
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            def git(*args):
+                subprocess.run(["git", "-C", folder, *args], check=True,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                               timeout=15)
+            git("init")
+            git("config", "user.email", "fixture@example.invalid")
+            git("config", "user.name", "Offline fixture")
+            docs = root / "docs" / "ptitesondes"
+            docs.mkdir(parents=True)
+            reviews = root / "reviews"
+            reviews.mkdir()
+            receipt = reviews / "ptitesondes-pages-publisher-receipt.json"
+
+            def commit(pair, proof, message):
+                for name, doc in pair.items():
+                    (docs / name).write_text(json.dumps(doc), encoding="utf-8")
+                if proof is not None:
+                    receipt.write_text(json.dumps(proof), encoding="utf-8")
+                git("add", ".")
+                git("commit", "-m", message)
+
+            commit(self.before, None, "baseline")
+            commit(self.after, chain[1][2], "first verified append")
+            commit(latest, chain[0][2], "second verified append")
+            (root / "unrelated").write_text("unrelated", encoding="utf-8")
+            git("add", ".")
+            git("commit", "-m", "unrelated change")
+            previous = Path.cwd()
+            try:
+                os.chdir(root)
+                self.assertTrue(check(latest, self.before, git_transitions()))
+                self.assertTrue(check(latest, self.after, git_transitions()))
+                self.assertFalse(check(latest, dict(self.before, **{"lieux.json": {}}),
+                                       git_transitions()))
+            finally:
+                os.chdir(previous)
+
     def test_status_uses_history_only_when_exact_chain_is_available(self):
         import json
         import tempfile
