@@ -198,3 +198,20 @@ class CCFrSchemaProbeTests(unittest.TestCase):
             ban_fetch=lambda *_: self.fail("street centroid forbidden")), "ban_numberless_not_applicable")
         self.assertEqual(corroborate_numbered_address(hit, (45., 3.), "13 rue des jeux",
             ban_fetch=lambda *_: self.fail("address conflict")), "ban_address_components_unconfirmed")
+
+    def test_geo_audit_distinguishes_insee_conflict_and_missing_commune(self):
+        from ptitesondes_bnf_ccfr_schema_probe import review_geography
+        hit = {"city": "Les Bois", "postcode": "01230", "code_insee": "01234",
+               "number": "", "street": "Rue des jeux", "lat_hint": 45., "lng_hint": 3.}
+        doc = [{"nom": "Les Bois", "code": "01234", "codesPostaux": ["01230"],
+                "codeDepartement": "01", "codeRegion": "84",
+                "departement": {"nom": "Ain", "code": "01"},
+                "region": {"nom": "Auvergne-Rhone-Alpes", "code": "84"}}]
+        good = review_geography(hit, (45., 3.), "rue des jeux", admin_fetch=lambda *_: doc)
+        self.assertEqual(good, {"bnf_admin_confirmed": 1, "acceslibre_admin_confirmed": 1,
+                               "review_admin_concordant": 1, "ban_numberless_not_applicable": 1})
+        answers = iter([[dict(doc[0], code="99999")], []])
+        bad = review_geography(hit, (45., 3.), "rue des jeux", admin_fetch=lambda *_: next(answers),
+                               ban_fetch=lambda *_: self.fail("admin conflict"))
+        self.assertEqual(bad, {"bnf_admin_insee_mismatch": 1, "acceslibre_admin_no_commune": 1,
+                              "review_admin_unconfirmed": 1})
