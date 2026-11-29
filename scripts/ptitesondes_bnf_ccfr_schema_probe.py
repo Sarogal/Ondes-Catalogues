@@ -114,6 +114,44 @@ def library_index(raw):
     return index
 
 
+def library_metadata(raw):
+    """Bounded public directory service and website hints, keyed by unique RCR."""
+    from ptitesondes_national_cultural_directory_probe import directory_website_hints
+    from ptitesondes_open_world_permanent_place_draft import ACTIVITIES, ACCESS, RESTRICTED
+    from ptitesondes_family_national_source_preflight import norm_text
+    inspect_schema(raw)
+    result = {}
+    for _, elem in iterparse(BytesIO(raw), events=("end",)):
+        if elem.tag != "INSTITUTION":
+            continue
+        fields = elem.findall("XML_FIELD")
+        if len(fields) != 1:
+            elem.clear()
+            continue
+        field = fields[0]
+        ids = field.findall("DID_SEL/CODERCR")
+        rcr = ids[0].text.strip() if len(ids) == 1 and isinstance(ids[0].text, str) else ""
+        if not re.fullmatch(r"\d{9}", rcr):
+            elem.clear()
+            continue
+        links = [n.text for n in field.findall("CONTACT_SEL/ACCESWEB") if isinstance(n.text, str)]
+        websites = directory_website_hints({"site_internet_et_autres_liens": links}, try_https_upgrade=True)
+        services = [norm_text(n.text) for key in ("TYPESERVICE", "SERVICE_SPECIF", "SERVICE_RENS", "SERVICE_CONDUTIL")
+                    for n in field.findall("SERVICES_SEL/SERVICE_SET/" + key)
+                    if isinstance(n.text, str) and len(n.text) <= 4000]
+        access = [norm_text(n.text) for key in ("CONDITIONACCES", "NOTECONDACCESS")
+                  for n in field.findall("ACCES_SEL/" + key)
+                  if isinstance(n.text, str) and len(n.text) <= 4000]
+        restricted = any(RESTRICTED.search(s) for s in services + access)
+        youth = any(re.search(pattern, s) for pattern, _ in ACTIVITIES for s in services)
+        public = any(re.search(pattern, s) for pattern, _ in ACCESS for s in access)
+        result[rcr] = None if rcr in result else {
+            "websites": websites, "youth_hint": youth and not restricted,
+            "public_hint": public and not restricted, "restricted_hint": restricted}
+        elem.clear()
+    return result
+
+
 def compare_cultural(leads, index):
     """Exact name, commune, postcode, single RCR and point; counts only."""
     from ptitesondes_family_national_source_preflight import norm_text
@@ -158,7 +196,7 @@ def compare_cultural(leads, index):
             "publication_ready": False, "public_writes": 0}
 
 
-def compare_acceslibre(index, rows, *, inspect=None):
+def compare_acceslibre(index, rows, *, inspect=None, metadata=None):
     """National exact join, counting distinct RCRs, never publishing GPS."""
     from ptitesondes_family_national_source_preflight import norm_text
     from ptitesondes_cultural_directory_geo_probe import distance
@@ -217,7 +255,10 @@ def compare_acceslibre(index, rows, *, inspect=None):
                 continue
             inspected += 1
             try:
-                official.update(inspect(hit, loc, street))
+                if metadata is None:
+                    official.update(inspect(hit, loc, street))
+                else:
+                    official.update(inspect(hit, loc, street, metadata=metadata.get(rcr)))
             except (OSError, ValueError, TypeError, KeyError, UnicodeError, OverflowError):
                 official["review_unavailable"] += 1
     return {"official_inspected": inspected, "official_counts": dict(official),
@@ -226,7 +267,7 @@ def compare_acceslibre(index, rows, *, inspect=None):
             "counts": dict(counts), "publication_ready": False, "public_writes": 0}
 
 
-def inspect_concordant_library(hit, loc, street, *, admin_fetch=None, municipal_inspect=None):
+def inspect_concordant_library(hit, loc, street, *, metadata=None, admin_fetch=None, municipal_inspect=None):
     """Fresh administrative check plus DILA-authenticated first-party page.
     A concordant directory pair is still not a building-point proof.
     """
@@ -245,11 +286,21 @@ def inspect_concordant_library(hit, loc, street, *, admin_fetch=None, municipal_
     lead = {"nom_du_lieu": hit["name"], "commune": hit["city"],
             "code_commune": hit["code_insee"], "code_postal": hit["postcode"],
             "numero_et_libelle_voie": street, "adresse_complete": street}
+    if metadata is not None:
+        for key in ("youth_hint", "public_hint", "restricted_hint"):
+            if metadata.get(key) is True:
+                counts["bnf_" + key] += 1
+        links = metadata.get("websites", [])
+        if links:
+            counts["bnf_website_hint_present"] += 1
+            # These are hints only. inspect_municipal still authenticates
+            # every candidate against the current DILA domain.
+            lead["site_internet_et_autres_liens"] = links
     counts.update(municipal_inspect(lead, hit=hit))
     return counts
 
 
-def live_acceslibre(index):
+def live_acceslibre(index, metadata):
     import csv
     from pathlib import Path
     from tempfile import TemporaryDirectory
@@ -267,7 +318,7 @@ def live_acceslibre(index):
             fields = reader.fieldnames or []
             if not COLUMNS.issubset(fields) or len(fields) != len(set(fields)):
                 raise ValueError("invalid_export_schema")
-            return compare_acceslibre(index, reader, inspect=inspect_concordant_library)
+            return compare_acceslibre(index, reader, inspect=inspect_concordant_library, metadata=metadata)
 
 
 def live_comparison(raw):
@@ -278,7 +329,7 @@ def live_comparison(raw):
         leads, sample = collect_research_sample(
             collect=lambda **kwargs: candidates(start_page=start, **kwargs))
         samples.append({"sample_start_page": start, **sample, **compare_cultural(leads, index)})
-    return {"samples": samples, "acceslibre": live_acceslibre(index),
+    return {"samples": samples, "acceslibre": live_acceslibre(index, library_metadata(raw)),
             "publication_ready": False, "public_writes": 0}
 
 
