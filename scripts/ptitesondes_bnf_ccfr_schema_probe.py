@@ -508,7 +508,7 @@ def youth_directory_review(index, metadata, *, inspect=None, offset=0):
             "publication_ready": False, "public_writes": 0}
 
 
-def inspect_youth_directory(lead, loc, *, admin_fetch=None, ban_fetch=None, official_inspect=None):
+def inspect_youth_directory(lead, loc, *, admin_fetch=None, ban_fetch=None, official_inspect=None, municipal_inspect=None):
     from ptitesondes_open_world_permanent_place_draft import fetch_admin, administrative_identity
     from ptitesondes_cultural_acceslibre_probe import inspect_official
     counts = Counter()
@@ -531,8 +531,14 @@ def inspect_youth_directory(lead, loc, *, admin_fetch=None, ban_fetch=None, offi
     counts["youth_bnf_ban_concordant" if reason == "ban_third_point_concordant" else "youth_" + reason] += 1
     if reason != "ban_third_point_concordant":
         return counts
-    detail = (official_inspect or inspect_official)(dict(lead, code_commune=code), hit)
+    bound_lead = dict(lead, code_commune=code)
+    detail = (official_inspect or inspect_official)(bound_lead, hit)
     counts.update({"youth_editorial_" + k: v for k, v in detail.items()})
+    if (not detail.get("page_content_concordant_unverified")
+            and not detail.get("page_access_restricted")):
+        from ptitesondes_cultural_acceslibre_probe import inspect_municipal
+        result = (municipal_inspect or inspect_municipal)(bound_lead, hit=hit)
+        counts.update({"youth_municipal_" + k: v for k, v in result.items()})
     return counts
 
 
