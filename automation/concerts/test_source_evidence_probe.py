@@ -383,6 +383,40 @@ class SourceProbeTests(unittest.TestCase):
                 probe.safe_fetch("https://newbar.fr/hidden/secret/", cache)
             self.assertEqual(len(calls), 2)
 
+    def test_registered_html_cap_keeps_default_robots_and_pinned_limits(self):
+        calls = []
+        def request(url, host, ip, cap=probe.MAX_BYTES):
+            calls.append((url, ip, cap))
+            if url.endswith("/robots.txt"):
+                return 200, "User-agent: *\nDisallow: /hidden/\n"
+            return 200, "public HTML"
+        with patch.object(probe, "public_ip_addresses", return_value=["8.8.8.8"]), \
+             patch.object(probe, "request_pinned", side_effect=request):
+            cache = {}
+            probe.safe_fetch(DETAIL, cache, page_cap=probe.REGISTERED_VENUE_HTML_BYTES)
+            probe.safe_fetch(LISTING, cache)
+            self.assertEqual([x[2] for x in calls], [120_000, 1_200_000, 400_000])
+            self.assertTrue(all(x[1] == "8.8.8.8" for x in calls))
+            with self.assertRaisesRegex(ValueError, "robots.txt"):
+                probe.safe_fetch("https://unknown-venue.fr/hidden/", cache,
+                                 page_cap=probe.REGISTERED_VENUE_HTML_BYTES)
+            for cap in (0, 1_200_001, None, True):
+                with self.assertRaisesRegex(ValueError, "page cap"):
+                    probe.safe_fetch(DETAIL, cache, page_cap=cap)
+            self.assertEqual(len(calls), 3)
+
+    def test_registered_html_response_cap_is_hard_and_not_truncated(self):
+        class Response:
+            status = 200
+            def read(self, n):
+                return b"x" * n
+        with patch.object(probe, "PinnedHTTPS") as connection:
+            connection.return_value.getresponse.return_value = Response()
+            with self.assertRaisesRegex(ValueError, "response over cap"):
+                probe.request_pinned(DETAIL, "unknown-venue.fr", "8.8.8.8",
+                                     cap=probe.REGISTERED_VENUE_HTML_BYTES)
+            connection.return_value.close.assert_called_once()
+
     def test_redirects_are_not_followed_even_on_same_host(self):
         class FakeResponse:
             status = 302

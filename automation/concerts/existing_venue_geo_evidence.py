@@ -824,7 +824,7 @@ def _registered_document_footer_address(html, venue):
     return site
 
 
-def _standalone_practical_address(html, source, venue, fetch, cache):
+def _standalone_practical_address(html, source, venue, fetch, cache, *, page_cap=probe.MAX_BYTES):
     """Follow one actual visible same-origin practical link, never guess URLs."""
     links = PracticalLinks()
     links.feed(html)
@@ -845,7 +845,7 @@ def _standalone_practical_address(html, source, venue, fetch, cache):
                                     else "practical_link_ambiguous")
     try:
         page = fetch(next(iter(candidates)), cache)
-        require(isinstance(page, str) and 0 < len(page) <= probe.MAX_BYTES,
+        require(isinstance(page, str) and 0 < len(page.encode("utf-8")) <= page_cap,
                 "invalid practical page")
     except (ValueError, TypeError, KeyError, OSError, TimeoutError) as exc:
         raise StandaloneAddressHeld("practical_fetch", fetch_failure=_fetch_failure(exc)) from exc
@@ -960,9 +960,21 @@ def verify_venue_source(source, venue, *, fetch=probe.safe_fetch, cache=None):
             "unsafe venue source")
     registered = registered_venue_source(venue) == source
     cache = {} if cache is None else cache
+    # The wider bounded HTML reader is exclusively for an existing registered
+    # venue origin and its single visible same-origin practical link.
+    # BAN/OSM, unregistered hints and ordinary event readers stay unchanged.
+    page_cap = probe.REGISTERED_VENUE_HTML_BYTES if registered else probe.MAX_BYTES
+
+    def fetch_page(url, shared):
+        require(intake.valid_https(url) == intake.valid_https(source),
+                "practical source origin differs")
+        if registered and fetch is probe.safe_fetch:
+            return fetch(url, shared, page_cap=page_cap)
+        return fetch(url, shared)
+
     try:
-        html = fetch(source, cache)
-        require(isinstance(html, str) and 0 < len(html) <= probe.MAX_BYTES,
+        html = fetch_page(source, cache)
+        require(isinstance(html, str) and 0 < len(html.encode("utf-8")) <= page_cap,
                 "invalid venue page")
     except (ValueError, TypeError, KeyError, OSError, TimeoutError) as exc:
         raise StandaloneAddressHeld("source_fetch", fetch_failure=_fetch_failure(exc)) from exc
@@ -975,7 +987,7 @@ def verify_venue_source(source, venue, *, fetch=probe.safe_fetch, cache=None):
                     raise MissingVenueAddress("unregistered official document")
                 site = _registered_document_footer_address(html, venue)
             except MissingVenueAddress:
-                site = _standalone_practical_address(html, source, venue, fetch, cache)
+                site = _standalone_practical_address(html, source, venue, fetch_page, cache, page_cap=page_cap)
         except StandaloneAddressHeld:
             raise
         except (ValueError, TypeError, KeyError, OSError, TimeoutError) as exc:

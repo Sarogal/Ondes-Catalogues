@@ -32,6 +32,7 @@ import tour_itinerary_evidence
 
 SCHEMA = "grossesondes.concert.source-evidence-probe.v1"
 MAX_BYTES = 400_000
+REGISTERED_VENUE_HTML_BYTES = 1_200_000
 AGENT = discover.AGENT
 # Same restricted IPv6 transition policy as Festivals' dns_pinned_https:
 # IPv6 addresses embedding an arbitrary IPv4 target must never enable SSRF.
@@ -112,8 +113,14 @@ def request_pinned(url, host, ip, cap=MAX_BYTES):
         connection.close()
 
 
-def safe_fetch(url, cache):
-    """For each host, pin a verified IP and obey robots on that very IP."""
+def safe_fetch(url, cache, *, page_cap=MAX_BYTES):
+    """For each host, pin a verified IP and obey robots on that very IP.
+
+    The sole opt-in larger bound is for independently registered venue HTML;
+    callers must authenticate that origin before selecting it.
+    """
+    if type(page_cap) is not int or page_cap not in (MAX_BYTES, REGISTERED_VENUE_HTML_BYTES):
+        raise ValueError("Unsupported bounded source page cap")
     host = intake.valid_https(url)
     if host is None:
         raise ValueError("Untrusted HTTPS origin")
@@ -149,7 +156,8 @@ def safe_fetch(url, cache):
     ip, robots = cache[host]
     if robots is not None and not robots.can_fetch(AGENT, url):
         raise ValueError("robots.txt forbids the candidate page")
-    status, content = request_pinned(url, host, ip)
+    status, content = (request_pinned(url, host, ip) if page_cap == MAX_BYTES
+                       else request_pinned(url, host, ip, cap=page_cap))
     if status != 200:
         raise ValueError("First-party page missing")
     return content
