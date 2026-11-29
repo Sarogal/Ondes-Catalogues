@@ -137,6 +137,30 @@ class ExistingVenueGeoEvidenceTests(unittest.TestCase):
             with self.subTest(key=key, value=value), self.assertRaises(ValueError):
                 evidence.extract_address(document(location=wrong), EVENT, VENUE)
 
+    def test_visible_postal_spacing_and_named_forecourt_keep_exact_street(self):
+        event = dict(EVENT, title="Metal night")
+        prefix = "<h1>Metal night</h1><p>12 02 2027 20:00</p><h2>New Room</h2>"
+        for postal in ("68000", "68 000", "68&nbsp;000", "68&#8239;000"):
+            for street in ("19 rue des Jardins", "Parvis des Arts - 19 rue des Jardins"):
+                html = prefix + f"<p>{street} - {postal} Colmar</p>"
+                with self.subTest(postal=postal, street=street):
+                    site = evidence.visible_address(html, event, VENUE)
+                    self.assertEqual(site["address"], "19 rue des Jardins")
+                    self.assertEqual(site["postalCode"], "68000")
+        for address in (
+                "19 rue des Jardins 68 000 Paris",
+                "19 rue des Jardins 68 000 75 001 Colmar",
+                "19 rue des Jardins 68 00 Colmar",
+                "Parvis billetterie - 19 rue des Jardins 68 000 Colmar",
+                "21 rue des Fleurs - 19 rue des Jardins 68 000 Colmar"):
+            with self.subTest(address=address), self.assertRaises(ValueError):
+                evidence.visible_address(prefix + f"<p>{address}</p>", event, VENUE)
+        # A conflicting spaced postal address must not be treated as absent
+        # and silently replaced with a practical page or footer.
+        with self.assertRaisesRegex(ValueError, "explicit event postal address not verified"):
+            evidence.visible_address(prefix + "<p>19 rue des Jardins 75 001 Paris</p>",
+                                     event, VENUE)
+
     def test_rejects_other_room_or_address(self):
         for location in (
             {"@type": "Place", "name": "Other Room"},

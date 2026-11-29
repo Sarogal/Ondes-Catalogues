@@ -114,7 +114,12 @@ STREET = re.compile(
     r"(?:rue|avenue|av\.|boulevard|bd\.|place|route|chemin|impasse|allée|allee|"
     r"quai|cours|passage|square|parvis|promenade|voie|esplanade|sentier|"
     r"montée|montee|lieu-dit)\s+[\wÀ-ÿ'’ .\-]{2,120}", re.I)
-ADDRESS = re.compile(r"(?P<street>.+?)\s*[,;–—]?\s+(?P<postcode>\d{5})\s+(?P<city>.+)", re.I)
+# Explicit French postal codes can contain a typographical space after
+# the department. Use the same token for parsing and conflict detection.
+POSTAL_TOKEN = r"(?:[0-9]{5}|[0-9]{2}\s+[0-9]{3})"
+POSTAL_LOOKING = re.compile(r"\b" + POSTAL_TOKEN + r"\b")
+ADDRESS = re.compile(r"(?P<street>.+?)\s*[,;–—]?\s+(?P<postcode>"
+                     + POSTAL_TOKEN + r")\s+(?P<city>.+)", re.I)
 NONVENUE = re.compile(r"\b(?:billetterie|ticket(?:s|ing)?|administration|siege social|"
                        r"bureau(?:x)?|correspondance|facturation|reservation|"
                        r"parking|restaurant|hebergement)\b")
@@ -161,9 +166,19 @@ def _postal_line(line, city):
     # number or the first municipality mentioned in a free-form paragraph.
     line = " ".join(line.replace("\u241e", " ").split()).strip(" ,;")
     match = ADDRESS.fullmatch(line)
-    if not match:
+    if not match or len(POSTAL_LOOKING.findall(line)) != 1:
         return None
-    street = match["street"].strip(" ,;–—")
+    street = match["street"].strip(" ,;–—-")
+    # A named forecourt can be an access prefix before a complete numbered
+    # postal street. Never discard another numbered address or arbitrary text.
+    access = re.fullmatch(
+        r"(parvis\s+[A-Za-zÀ-ÿ'’ .\-]{2,100}?)\s+[-–—]\s+([0-9]{1,4}\s+.+)",
+        street, flags=re.I)
+    if access and not NONVENUE.search(triage.words(access[1])):
+        street = access[2]
+    # A second numbered street is not a permissible access prefix.
+    if re.search(r"\s+[-–—]\s+[0-9]{1,4}\s+", street):
+        return None
     actual_city = match["city"].strip(" ,;")
     # France is redundant with the independently established French venue,
     # but another explicit country must not be discarded.
@@ -172,7 +187,7 @@ def _postal_line(line, city):
             or not STREET.fullmatch(street)
             or NONVENUE.search(triage.words(street))):
         return None
-    return street, match["postcode"]
+    return street, "".join(match["postcode"].split())
 
 
 def _named_location(text, venue):
@@ -259,7 +274,7 @@ def visible_address(html, event, venue):
             lines = value.split("\u241e")
             if _named_location(lines[0], venue):
                 nearby = " ".join(lines[1:] + [v for _, v in detail[i+1:i+3]])
-                require(not re.search(r"\b\d{5}\b", nearby),
+                require(not POSTAL_LOOKING.search(nearby),
                         "explicit event postal address not verified")
         raise MissingVenueAddress("no explicit visible named-venue address")
     require(len(addresses) == 1, "one explicit visible named-venue address required")
@@ -446,7 +461,7 @@ def _named_footer_address(html, venue):
         rest = re.sub(r"\s*/\s*t[ée]l\.?\s*:\s*[+0-9 .()\-]+$", "",
                       match[2], flags=re.I)
         # Postal separators are not part of the street name.
-        rest = re.sub(r"\s+[–—-]\s+(?=\d{5}\s)", " ", rest)
+        rest = re.sub(r"\s+[–—-]\s+(?=" + POSTAL_TOKEN + r"\s)", " ", rest)
         address = _postal_line(rest, venue["city"])
         require(address is not None, "named footer postal address unconfirmed")
         addresses.add(address)
@@ -705,7 +720,7 @@ def _labelled_street_without_postcode(value, city):
     if (not sep or triage.words(locality) != triage.words(city)
             or not STREET.fullmatch(street)
             or NONVENUE.search(triage.words(street))
-            or re.search(r"\b\d{5}\b", street)):
+            or POSTAL_LOOKING.search(street)):
         return None
     return street, None
 
@@ -749,7 +764,7 @@ def _access_section_address(page, blocks, venue):
     addresses = set()
     incomplete = set()
     for i, value in enumerate(nearby):
-        if not re.search(r"\b\d{5}\b", value):
+        if not POSTAL_LOOKING.search(value):
             address = _labelled_street_without_postcode(value, venue["city"])
             if address is not None:
                 incomplete.add(address)
@@ -792,7 +807,7 @@ def _registered_document_footer_address(html, venue):
     parser.close()
     addresses = set()
     for _, text in parser.blocks:
-        if not re.search(r"\b\d{5}\b", text):
+        if not POSTAL_LOOKING.search(text):
             continue
         if NONVENUE.search(triage.words(text)):
             raise ValueError("non-venue postal footer")
@@ -858,7 +873,7 @@ def _standalone_practical_address(html, source, venue, fetch, cache):
                 variants.append(value + " " + nearby[j+1])
             matches = {_postal_line(v, venue["city"]) for v in variants}
             matches.discard(None)
-            if re.search(r"\b\d{5}\b", value) and not matches:
+            if POSTAL_LOOKING.search(value) and not matches:
                 # A preceding street line may be part of the exact address.
                 prior = _postal_line(nearby[j-1] + " " + value, venue["city"]) if j else None
                 require(prior is not None, "conflicting named practical postal address")
