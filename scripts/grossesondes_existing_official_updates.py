@@ -2371,8 +2371,11 @@ def apply_independently_verified_updates(
             robots_first = (oversized_root_recovered
                             and site in report["sitemap_linkless_priority"]
                             and type(tick) is int and (tick // 2) % 2 == 1)
+            # This lane runs only on ticks congruent to 3 modulo 4.
+            # Advance by one per eligible pass to cover even-sized lists too.
+            discovery_tick = tick // 4 if robots_first else date.fromisoformat(today).toordinal()
             urls = discover_programme_urls(site, fetch=sitemap_reader,
-                                           tick=date.fromisoformat(today).toordinal(),
+                                           tick=discovery_tick,
                                            diagnostic=discovery_diagnostic,
                                            robots_first=robots_first)
             # A successful robots read without a nominated sitemap leaves
@@ -2380,7 +2383,7 @@ def apply_independently_verified_updates(
             # not an inferred route or an unsigned private suggestion.
             if (robots_first and not urls and
                     discovery_diagnostic.get("outcome") == "ROBOTS_NO_ELIGIBLE_SITEMAP"):
-                audit_url = signed_audit_navigation(site, rows, tick // 2)
+                audit_url = signed_audit_navigation(site, rows, discovery_tick)
                 if audit_url:
                     discovery_diagnostic.update(audit_reads=1,
                                                 audit_outcome="AUDIT_UNAVAILABLE")
@@ -2404,6 +2407,7 @@ def apply_independently_verified_updates(
             diagnostic = {"official_site": site, "programme_urls": len(urls),
                           "pages_fetched": 0, "rosters_qualified": 0,
                           "budget_lane": sitemap_lane,
+                          "programme_fetch_errors": [],
                           "discovery": discovery_diagnostic}
             report["sitemap_checks"].append(diagnostic)
             for url in urls:
@@ -2414,11 +2418,14 @@ def apply_independently_verified_updates(
                     diagnostic["pages_fetched"] += 1
                     report["rechecked_pages"] += 1
                 except OfficialHTTPStatusError as exc:
+                    diagnostic["programme_fetch_errors"].append("HTTP_" + str(exc.status_code))
                     if exc.status_code == 429:
                         poster_rate_limited_hosts.add(site)
                         sitemap_pages.clear()
                         break
-                except (OSError, TimeoutError, ValueError, UnicodeError, TypeError):
+                except (OSError, TimeoutError, ValueError, UnicodeError, TypeError) as exc:
+                    # No discovered address or exception text enters the log.
+                    diagnostic["programme_fetch_errors"].append(type(exc).__name__)
                     continue
         for old in rows:
             slug = old["slug"]
