@@ -2118,6 +2118,64 @@ class LinkedArtistGridTests(unittest.TestCase):
                              diagnostic["discovery"]["audit_reads"], 2)
             self.assertEqual(diagnostic["rosters_qualified"], int(expected is not None))
 
+    def test_oversized_historical_programme_uses_only_live_reproved_browser_link(self):
+        from dns_pinned_https import OfficialHTMLSizeError, OfficialHTTPStatusError
+        site = "https://festival-exemple.fr/"
+        other = "https://festival-autre.fr/"
+        audit = site + "infos-pratiques"
+        route = site + "en/lineup"
+        row = festival("festival-exemple-2027", site, dates=("2027-06-17", "2027-06-20"))
+        row.update(name="Festival Exemple", bands=None, auditSources=[site, audit])
+        row.pop("lineup")
+        original = doc(row, festival("festival-autre", other))
+        grid = ('<script>' + 'x' * 700_000 + '</script>'
+                '<main><h1>Festival Exemple 2027</h1><h2>Line-Up</h2>'
+                '<div>Thursday 17 June Friday 18 June Saturday 19 June Sunday 20 June</div>'
+                '<a href="/artist/alpha">Alpha</a><a href="/artist/beta">Beta</a>'
+                '<p>Pass 4 jours 100 €</p></main>')
+        for mode, expected in (("size", 2), ("wrong_year", None),
+                               ("unlinked", None), ("rate_limit", None),
+                               ("network", None), ("missing_artifact", None)):
+            reads = []
+            def fetch(url):
+                if url == site:
+                    raise OfficialHTMLSizeError("bounded root")
+                if url == audit:
+                    return ('<main>Navigation absente</main>' if mode == "unlinked"
+                            else '<main><a href="/en/lineup">Programme</a></main>')
+                if url == route:
+                    if mode == "rate_limit":
+                        raise OfficialHTTPStatusError(429)
+                    if mode == "network":
+                        raise OSError("network")
+                    raise OfficialHTMLSizeError("bounded programme")
+                return "<main>Site officiel</main>"
+            def browser(url):
+                reads.append(url)
+                if url == site:
+                    return "<main>Loading</main>"
+                self.assertEqual(url, route)
+                if mode == "missing_artifact":
+                    raise OSError("No isolated proof")
+                return grid.replace("2027", "2026") if mode == "wrong_year" else grid
+            def reader(url):
+                if url == site + "robots.txt":
+                    return b"User-agent: *\nDisallow:"
+                return b'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>'
+            out, report = apply_independently_verified_updates(
+                original, original, DAY, tick=3, limit=8, fetch=fetch,
+                browser_sites=(site,), browser_fetch=browser, sitemap_reader=reader,
+                commune_resolver=lambda *_: None)
+            self.assertEqual(out["festivals"][0]["bands"], expected, mode)
+            self.assertIsNone(out["festivals"][0]["price"])
+            self.assertEqual(route in reads,
+                             mode in ("size", "wrong_year", "missing_artifact"), mode)
+            if expected:
+                self.assertEqual(out["festivals"][0]["lineup"], ["Alpha", "Beta"])
+                diagnostic = next(x for x in report["sitemap_checks"] if x["official_site"] == site)
+                self.assertEqual(diagnostic["programme_browser_recoveries"], 1)
+                self.assertEqual(diagnostic["rosters_qualified"], 1)
+
     def test_eligible_audit_passes_rotate_even_number_and_report_fetch_failure(self):
         from dns_pinned_https import OfficialHTMLSizeError, OfficialHTTPStatusError
         site = "https://festival-exemple.fr/"
