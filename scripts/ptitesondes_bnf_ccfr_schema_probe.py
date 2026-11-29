@@ -449,6 +449,93 @@ def live_acceslibre(index, metadata, *, review_offset=0, geo_only=False, triple_
                 metadata=metadata, review_offset=review_offset)
 
 
+def youth_directory_review(index, metadata, *, inspect=None, offset=0):
+    """Start with explicit youth hints, not overlap with another directory."""
+    if type(offset) is not int or not 0 <= offset <= 100000:
+        raise ValueError("invalid_review_offset")
+    groups, ambiguous = {}, set()
+    for (city, postcode, name), bucket in index.items():
+        if len(bucket) != 1 or bucket[0] is None:
+            ambiguous.update(record[0] for record in bucket if record is not None)
+            continue
+        rcr, street, loc = bucket[0]
+        group = groups.setdefault(rcr, {})
+        group.setdefault((city, postcode, street, loc), set()).add(name)
+    counts = Counter()
+    eligible = []
+    for rcr, group in sorted(groups.items()):
+        meta = metadata.get(rcr)
+        if not meta or meta.get("restricted_hint") or rcr in ambiguous or len(group) != 1:
+            continue
+        (city, postcode, street, loc), names = next(iter(group.items()))
+        youth_names = {name for name in names if re.search(
+            r"\b(?:bibliotheque|mediatheque|ludotheque)\b", name)
+            and re.search(r"\b(?:jeunesse|enfants|jeune public)\b", name)}
+        if not meta.get("youth_hint") and not youth_names:
+            continue
+        counts["explicit_youth_hint"] += 1
+        if meta.get("public_hint"):
+            counts["public_access_hint"] += 1
+        if not 1 <= len(meta.get("websites", [])) <= 4:
+            counts["website_missing_or_ambiguous"] += 1
+            continue
+        library_names = {name for name in names if re.search(
+            r"\b(?:bibliotheque|mediatheque|ludotheque)\b", name)}
+        if not library_names:
+            counts["library_identity_unconfirmed"] += 1
+            continue
+        if not re.fullmatch(r"([0-9]{1,4}(?: (?:bis|ter|quater|[a-z]))?) (.{3,120})", street):
+            counts["numberless_separate_route_required"] += 1
+            continue
+        # Deterministic choice of two exact recorded aliases, never invented names.
+        names_sorted = sorted(library_names, key=lambda n: (n not in youth_names, -len(n), n))
+        lead = {"nom_du_lieu": names_sorted[0], "commune": city, "code_postal": postcode,
+                "numero_et_libelle_voie": street, "adresse_complete": street,
+                "site_internet_et_autres_liens": meta["websites"]}
+        if len(names_sorted) > 1:
+            lead["nom_usuel_du_lieu"] = names_sorted[1]
+        eligible.append((lead, loc))
+    checked = 0
+    if inspect is not None:
+        for lead, loc in eligible[offset:offset + 4]:
+            checked += 1
+            try:
+                counts.update(inspect(lead, loc))
+            except (OSError, ValueError, TypeError, KeyError, UnicodeError, OverflowError):
+                counts["review_unavailable"] += 1
+    return {"unique_library_groups": len(groups), "eligible": len(eligible),
+            "inspected": checked, "review_offset": offset, "counts": dict(counts),
+            "publication_ready": False, "public_writes": 0}
+
+
+def inspect_youth_directory(lead, loc, *, admin_fetch=None, ban_fetch=None, official_inspect=None):
+    from ptitesondes_open_world_permanent_place_draft import fetch_admin, administrative_identity
+    from ptitesondes_cultural_acceslibre_probe import inspect_official
+    counts = Counter()
+    admin_fetch = admin_fetch or fetch_admin
+    doc = admin_fetch(*loc)
+    if not administrative_identity(doc, lead["commune"], lead["code_postal"]):
+        counts["youth_admin_unconfirmed"] += 1
+        return counts
+    code = doc[0]["code"]
+    street = lead["numero_et_libelle_voie"]
+    match = re.fullmatch(r"([0-9]{1,4}(?: (?:bis|ter|quater|[a-z]))?) (.{3,120})", street)
+    if match is None:
+        counts["numberless_separate_route_required"] += 1
+        return counts
+    hit = {"name": lead["nom_du_lieu"], "city": lead["commune"], "postcode": lead["code_postal"],
+           "code_insee": code, "lat_hint": loc[0], "lng_hint": loc[1],
+           "number": match[1], "street": match[2]}
+    reason = corroborate_numbered_address(hit, loc, street, ban_fetch=ban_fetch)
+    # Two sources here, not three: the duplicated argument is only a comparator.
+    counts["youth_bnf_ban_concordant" if reason == "ban_third_point_concordant" else "youth_" + reason] += 1
+    if reason != "ban_third_point_concordant":
+        return counts
+    detail = (official_inspect or inspect_official)(dict(lead, code_commune=code), hit)
+    counts.update({"youth_editorial_" + k: v for k, v in detail.items()})
+    return counts
+
+
 def live_comparison(raw, *, review_offset=0, geo_only=False, triple_editorial=False):
     from ptitesondes_cultural_acceslibre_probe import candidates, collect_research_sample
     index = library_index(raw)
@@ -468,9 +555,14 @@ def main(argv=None):
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--geo-only', action='store_true')
     modes.add_argument('--triple-editorial', action='store_true')
+    modes.add_argument('--youth-directory', action='store_true')
     args = parser.parse_args(argv)
     raw = fetch_export()
     print(json.dumps(inspect_schema(raw), sort_keys=True))
+    if args.youth_directory:
+        print(json.dumps(youth_directory_review(library_index(raw), library_metadata(raw),
+              inspect=inspect_youth_directory, offset=args.review_offset), sort_keys=True))
+        return
     print(json.dumps(live_comparison(raw, review_offset=args.review_offset,
                                      geo_only=args.geo_only,
                                      triple_editorial=args.triple_editorial), sort_keys=True))
