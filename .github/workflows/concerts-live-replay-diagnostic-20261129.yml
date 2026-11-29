@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '51bcdbaf71f4b8e34cdb907e976a6b879c4716ab'
+          ref: 'd6f7f6b1e734f77d4a9ff3d051f4c24b5ea32b15'
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -21,67 +21,16 @@ jobs:
         run: |
           python - <<'PY'
           import json
-          from scripts import concert_dynamic_existing_venue as dynamic
-          from automation.concerts import dynamic_first_party_venue_proposals as proposals
+          from automation.concerts import existing_venue_geo_evidence as evidence
 
-          cases = [
-              ("2026-12-04", "la-maison-bleue-strasbourg", "https://www.lamaisonbleue-stbg.com/evenements/arabrot-4-decembre-2026-strasbourg-la-maison-bleue/"),
-              ("2027-02-14", "la-cigale-paris", "https://lacigale.fr/evenements/the-molotovs/"),
-              ("2027-03-10", "le-forum-vaureal", "https://leforum.cergypontoise.fr/agenda/stevenseagulls"),
-              ("2027-10-09", "la-cigale-paris", "https://lacigale.fr/evenements/no-one-is-innocent-8/"),
-          ]
           venues = {v["id"]: v for v in json.load(open("docs/grossesondes/concerts.json"))["venues"]}
-          def emit(record):
-              print("DIAGNOSTIC " + json.dumps(record, ensure_ascii=True, default=str)[:5000])
-          cache = {}
-          for when, venue_id, url in cases:
-              venue = venues[venue_id]
-              emit({"case": url, "expected": {k: venue.get(k) for k in ("name", "city", "address", "postalCode", "geoPrecision")}})
+          venue = venues["la-cigale-paris"]
+          source = evidence.registered_venue_source(venue)
+          print("DIAGNOSTIC " + json.dumps({"registered": source, "venue": venue["name"]}))
+          if source:
               try:
-                  html = dynamic.safe_fetch(url, cache)
-                  nodes = dynamic.individual_event_nodes(html, accept_generic=True)
-                  import official_html_evidence as visible
-                  # Capture the exact internal visible parser output without changing policy.
-                  import sys
-                  def trace(frame, event, arg):
-                      if frame.f_code.co_name == "canonical_dated_artist_badge":
-                          if event == "return":
-                              local = frame.f_locals
-                              emit({"case": url, "replayTrace": {"line": frame.f_lineno,
-                                    "headings": local.get("headings"), "matches": local.get("matches"),
-                                    "before": local.get("before"), "after": local.get("after"),
-                                    "badge": local.get("badge"),
-                                    "blocks": [(k, v[:120]) for k, v in local.get("blocks", [])[:30]]}})
-                          return trace
-                      return None
-                  sys.settrace(trace)
-                  try:
-                      for node in nodes:
-                          dynamic.canonical_dated_artist_badge(node, nodes, html, url, when)
-                  finally:
-                      sys.settrace(None)
-                  parser = visible.VisibleBlocks()
-                  parser.feed(html)
-                  parser.close()
-                  headings = [(i, v) for i, (k, v) in enumerate(parser.blocks) if k == "h1"]
-                  emit({"case": url, "headings": headings[:4]})
-                  for i, title in headings[:2]:
-                      emit({"case": url, "visibleBlocks": [(k, v[:300]) for k, v in parser.blocks[max(0,i-5):i+24]]})
-                  emit({"case": url, "length": len(html), "nodes": len(nodes)})
-                  for node in nodes[:12]:
-                      loc = node.get("location")
-                      performers = node.get("performer")
-                      performers = performers if isinstance(performers, list) else [performers]
-                      emit({"case": url, "node": {k: node.get(k) for k in ("@type", "name", "url", "startDate", "eventStatus", "genre")},
-                            "location": {k: loc.get(k) for k in ("@type", "name", "address")} if isinstance(loc, dict) else loc,
-                            "performers": [{k: person.get(k) for k in ("@type", "name", "genre")} if isinstance(person, dict) else type(person).__name__ for person in performers[:20]],
-                            "stringPerformer": node.get("performer")[:150] if isinstance(node.get("performer"), str) else None,
-                            "visibleBill": dynamic.visible_named_bill(html, node.get("name"))})
-                  try:
-                      result = proposals._individual_event(html, url, when, venue, accept_generic=True, fetch=dynamic.safe_fetch, cache=cache)
-                      emit({"case": url, "proposal": result})
-                  except Exception as exc:
-                      emit({"case": url, "proposalHeld": str(exc)[:400]})
-              except Exception as exc:
-                  emit({"case": url, "fetchHeld": type(exc).__name__, "reason": str(exc)[:400]})
+                  result = evidence.verify_venue_source(source, venue)
+                  print("DIAGNOSTIC " + json.dumps({"patch": result["venuePatch"], "publicationAllowed": result["publicationAllowed"]}))
+              except (ValueError, OSError, TimeoutError) as exc:
+                  print("DIAGNOSTIC " + json.dumps({"held": type(exc).__name__, "reason": str(exc)[:300], "stage": getattr(exc, "stage", None), "fetchFailure": getattr(exc, "fetch_failure", None)}))
           PY
