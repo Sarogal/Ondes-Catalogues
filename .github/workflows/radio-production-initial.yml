@@ -8,6 +8,7 @@ concurrency:
   cancel-in-progress: false
 env:
   RADIO_PROD_INITIAL_CONFIG: ${{ vars.RADIO_PROD_INITIAL_CONFIG }}
+  RADIO_PROD_INITIAL_MARKER: ${{ vars.RADIO_PROD_INITIAL_MARKER }}
 jobs:
   prepare:
     if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/feature/radio-production-controller-20261129' && github.event_name == 'workflow_dispatch' && vars.RADIO_PROD_INITIAL_ENABLED == 'true' && github.sha == vars.RADIO_PROD_REVIEWED_SHA

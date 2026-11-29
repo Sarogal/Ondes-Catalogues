@@ -6,6 +6,7 @@ on:
       - 'radio-catalog-lab/production-public-pin.json'
       - 'radio-catalog-lab/tools/**'
       - '.github/workflows/radio-production-controller-preflight.yml'
+      - '.github/workflows/radio-production-initial.yml'
 permissions:
   contents: read
 jobs:
@@ -66,3 +67,7 @@ jobs:
           echo "58d36b744ae6512c932cec5178ee8991024ef12e193a623d2199393b4a8ffcdf  $RUNNER_TEMP/radio-controller-v11.zip" | sha256sum -c -
       - name: Exercise real candidate fail-closed controller (no production credentials)
         run: PYTHONPATH=radio-catalog-lab/tools python radio-catalog-lab/tools/radio_production_controller_qualification.py
+      - name: Qualify protected workflow role boundaries without credentials
+        run: |
+          python -m pip install --disable-pip-version-check PyYAML==6.0.2
+          PYTHONPATH=radio-catalog-lab/tools python radio-catalog-lab/tools/radio_production_workflow_qualification.py

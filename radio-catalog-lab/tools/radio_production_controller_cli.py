@@ -78,7 +78,7 @@ def prepare(args,config,context):
     preflight(body,rights,marker,config=config,context=context,role="prepare")
     artwork_preflight(body,args.artwork_source/"objects/sha256")
     args.unsigned.mkdir()
-    for name,data in (("body.json",body),("rights.json",rights),("marker.json",encode(marker))):
+    for name,data in (("body.json",body),("rights.json",rights),("marker.json",encode(marker)),("config.json",encode(config))):
         (args.unsigned/name).write_bytes(data)
     print("RADIO_PROD_UNSIGNED_INPUTS_APPROVED",config["approved_sha"])
 
@@ -98,6 +98,10 @@ def main():
         return prepare(a,config,context)
     require_checkout(a.artwork_source,config["artwork_commit"])
     body,rights,marker=unsigned(a.unsigned)
+    if bounded(a.unsigned/"config.json",16384)!=encode(config):
+        raise ValueError("protected configuration changed between jobs")
+    if marker!=strict_json(os.environ["RADIO_PROD_INITIAL_MARKER"].encode()):
+        raise ValueError("owner authorization changed between jobs")
     objects=a.artwork_source/"objects/sha256"
     preflight(body,rights,marker,config=config,context=context,role=role)
     artwork_preflight(body,objects)
