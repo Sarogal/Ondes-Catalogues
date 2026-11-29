@@ -913,6 +913,27 @@ def signed_audit_navigation(site, rows, tick):
     return ordered[tick % len(ordered)] if ordered else None
 
 
+def signed_historical_programme_audit(site, rows, today, tick):
+    """Select the same historical navigation target as the robots-first lane."""
+    if type(tick) is not int or tick % 4 != 3:
+        return None
+    eligible = []
+    for row in rows:
+        try:
+            if date.fromisoformat(row["startDate"]) >= date.fromisoformat(today):
+                eligible.append(row)
+        except (KeyError, TypeError, ValueError):
+            continue
+    return signed_audit_navigation(site, eligible, tick // 4)
+
+
+def historical_programme_links(audit_url, html):
+    """Only bounded, visible same-origin programme links from the audit page."""
+    from official_programme_sitemap import PROGRAMME
+    return [url for url in linked_pages(audit_url, page(html), prefer_programme=True)
+            if PROGRAMME.search(urlsplit(url).path)][:2]
+
+
 def ticket_roster_review_context(html, row, today):
     """Exact visible edition identity and explicitly announced roster size."""
     from grossesondes_official_html_edition import (
@@ -2492,19 +2513,15 @@ def apply_independently_verified_updates(
             # not an inferred route or an unsigned private suggestion.
             if (robots_first and not urls and
                     discovery_diagnostic.get("outcome") == "ROBOTS_NO_ELIGIBLE_SITEMAP"):
-                audit_url = signed_audit_navigation(site, rows, discovery_tick)
+                audit_url = signed_historical_programme_audit(site, rows, today, tick)
                 if audit_url:
                     discovery_diagnostic.update(audit_reads=1,
                                                 audit_outcome="AUDIT_UNAVAILABLE")
                     try:
                         audit_html = fetch(audit_url)
-                        audit_doc = page(audit_html)
+                        urls = historical_programme_links(audit_url, audit_html)
                         report["rechecked_pages"] += 1
                         # This page supplies navigation only, never field claims.
-                        from official_programme_sitemap import PROGRAMME
-                        urls = [url for url in linked_pages(
-                            audit_url, audit_doc, prefer_programme=True)
-                            if PROGRAMME.search(urlsplit(url).path)][:2]
                         discovery_diagnostic["audit_outcome"] = (
                             "AUDIT_ROUTES_FOUND" if urls else "AUDIT_NO_ROUTES")
                     except OfficialHTTPStatusError as exc:
@@ -2526,6 +2543,23 @@ def apply_independently_verified_updates(
                     sitemap_pages.append((url, html, parsed))
                     diagnostic["pages_fetched"] += 1
                     report["rechecked_pages"] += 1
+                except OfficialHTMLSizeError:
+                    diagnostic["programme_fetch_errors"].append("OfficialHTMLSizeError")
+                    # Only after independent live navigation reproof, and
+                    # only for the oversized historical programme path.
+                    if (browser_fetch is not None and oversized_root_recovered
+                            and discovery_diagnostic.get("audit_outcome") == "AUDIT_ROUTES_FOUND"):
+                        try:
+                            html = browser_fetch(url)
+                            parsed = page(html, rendered=True)
+                            sitemap_pages.append((url, html, parsed))
+                            diagnostic["pages_fetched"] += 1
+                            diagnostic["programme_browser_recoveries"] = (
+                                diagnostic.get("programme_browser_recoveries", 0) + 1)
+                            report["rechecked_pages"] += 1
+                            report["browser_recoveries"] += 1
+                        except (OSError, TimeoutError, ValueError, TypeError, KeyError, UnicodeError):
+                            pass
                 except OfficialHTTPStatusError as exc:
                     diagnostic["programme_fetch_errors"].append("HTTP_" + str(exc.status_code))
                     if exc.status_code == 429:
