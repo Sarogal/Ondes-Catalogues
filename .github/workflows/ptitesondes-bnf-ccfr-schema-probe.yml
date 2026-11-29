@@ -37,3 +37,23 @@ jobs:
         env:
           REVIEW_OFFSET: ${{ matrix.offset }}
         run: python scripts/ptitesondes_bnf_ccfr_schema_probe.py --review-offset "$REVIEW_OFFSET" --youth-directory
+  numberless:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        offset: [0, 4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Read-only numberless editorial research
+        env:
+          REVIEW_OFFSET: ${{ matrix.offset }}
+        run: python scripts/ptitesondes_bnf_ccfr_schema_probe.py --review-offset "$REVIEW_OFFSET" --numberless-youth
