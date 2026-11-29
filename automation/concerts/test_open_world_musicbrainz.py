@@ -244,6 +244,46 @@ class MusicBrainzResearchTests(unittest.TestCase):
                                      ["Tour Act", "One Date", "New Act", "Fallback Act"])
                     self.assertEqual(len(prior["entries"]), 4)
 
+    def test_genre_blocked_dates_prioritized_without_starving_other_names(self):
+        from unittest import mock
+        import open_world_wikidata as wd
+        reg = registry()
+        base = reg["items"]["lead"]["candidate"]
+        reg["items"] = {}
+
+        def add(key, name, day, bucket):
+            reg["items"][key] = {"status": "pending_review", "candidate": {
+                **base, "officialArtistNames": [name], "date": day,
+                "reviewBucket": bucket}}
+
+        for i in range(6):
+            add("known" + str(i), "Known Genre", f"2027-01-{i+1:02d}", "genre_tag_review")
+        for i in range(5):
+            add("duplicate" + str(i), "Single Block", "2026-12-01", "genre_unknown")
+        add("tour1", "Blocked Tour", "2027-02-01", "genre_unknown")
+        add("tour2", "Blocked Tour", "2027-03-01", "genre_unknown")
+        add("past", "Single Block", "2026-11-23", "genre_unknown")
+        blocked = {}
+        mb.candidate_tasks(reg, DAY, genre_blocked_dates=blocked)
+        self.assertEqual(len(blocked["single block"]), 1)
+        self.assertEqual(len(blocked["blocked tour"]), 2)
+        self.assertNotIn("known genre", blocked)
+        for directory in (mb, wd):
+            with self.subTest(directory=directory.__name__):
+                with mock.patch.object(directory, "research", return_value={"status": "not_found"}) as research:
+                    prior = None
+                    for expected_due, expected_checked in ((2, 1), (1, 1), (0, 0)):
+                        prior = directory.build(reg, DAY, prior=prior, limit=1,
+                                                request=lambda *a: self.fail("network"))
+                        self.assertEqual(prior["genreBlockedNames"], 2)
+                        self.assertEqual(prior["genreBlockedNamesDue"], expected_due)
+                        self.assertEqual(prior["genreBlockedNamesChecked"], expected_checked)
+                        self.assertFalse(prior["publicationAllowed"])
+                        self.assertEqual(prior["approvalsProposed"], 0)
+                    self.assertEqual([c.args[0] for c in research.call_args_list],
+                                     ["Blocked Tour", "Single Block", "Known Genre"])
+                    self.assertEqual(len(prior["entries"]), 3)
+
     def test_no_event_data_sent_and_query_escaped(self):
         name = 'Act "OR" \\ Other'
         def request(path, params):

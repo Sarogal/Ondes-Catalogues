@@ -166,8 +166,9 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
             or not isinstance(prior.get("entries"), dict)):
         raise ValueError("Invalid directory memory")
     entries = dict(prior["entries"])
-    future_dates = {}
-    names = mb.candidate_tasks(registry, today, future_dates=future_dates)
+    future_dates, genre_blocked_dates = {}, {}
+    names = mb.candidate_tasks(registry, today, future_dates=future_dates,
+                               genre_blocked_dates=genre_blocked_dates)
     due = []
     for key, (priority, day, name) in names.items():
         entry = entries.get(key, {})
@@ -177,7 +178,8 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
             age = 99999
         if age >= (30 if entry.get("status") == "hypothesis" else 7):
             due.append((-age, priority, day, key, name))
-    ordered = sorted(due, key=lambda row: mb.directory_priority(row, future_dates))
+    ordered = sorted(due, key=lambda row: mb.directory_priority(
+        row, future_dates, genre_blocked_dates))
     cursor = prior.get("serviceRetryAfterKey")
     for i, row in enumerate(ordered):
         if row[3] == cursor:
@@ -186,6 +188,7 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
     request = request if request is not None else Client()
     counters, checked, failure, retry = Counter(), 0, None, None
     oversized = 0
+    blocked_checked = 0
     deferred = 0
     started = time.monotonic()
     for _, _, _, key, name in ordered[:limit]:
@@ -193,6 +196,7 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
             deferred = min(len(ordered), limit) - checked
             break
         checked += 1
+        blocked_checked += key in genre_blocked_dates
         try:
             result = research(name, request)
         except mb.OversizedDirectoryResponse:
@@ -216,6 +220,9 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
             "publicationAllowed": False, "approvalsProposed": 0,
             "eligibleNames": len(names), "dueNames": len(due),
             "namesChecked": checked, "reasonCounts": dict(counters),
+            "genreBlockedNames": len(genre_blocked_dates),
+            "genreBlockedNamesDue": sum(row[3] in genre_blocked_dates for row in due),
+            "genreBlockedNamesChecked": blocked_checked,
             "reviewBudget": limit, "reviewTimeBudgetSeconds": max_seconds,
             "reviewDeferredByTimeBudget": deferred,
             "reviewElapsedSeconds": round(time.monotonic() - started, 2),
