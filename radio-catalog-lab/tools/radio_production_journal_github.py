@@ -66,7 +66,7 @@ class GitHubJournal:
                  write_token=None,authorized=False,timeout=120):
         if type(timeout) is not int or not 1<=timeout<=300:
             raise ValueError("invalid journal network timeout")
-        self.reader=StateHead(StateJSONReader(token=read_token,max_seconds=600))
+        self.read_token=read_token
         self.pin=dict(public_key=public_key,key_id=key_id,bootstrap_sequence=bootstrap_sequence,
                       bootstrap_sha=bootstrap_sha)
         self.timeout=timeout
@@ -110,7 +110,7 @@ class GitHubJournal:
 
     def head(self):
         # Fresh bounded API reader per request avoids stale cumulative budget.
-        return self.reader.read_head(DESTINATION,STATE_REF)
+        return StateHead(StateJSONReader(token=self.read_token,max_seconds=600)).read_head(DESTINATION,STATE_REF)
 
     def _network(self,journal,args,header):
         settings=[("http.sslVerify","true"),("http.followRedirects","false"),("http.proxy",""),
