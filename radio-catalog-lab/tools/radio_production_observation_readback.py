@@ -3,7 +3,7 @@ import datetime,os
 from pathlib import Path
 from radio_daily_v9_generator import digest
 from radio_production_controller_cli import bounded
-from radio_production_dynamic_collection_cli import config
+from radio_production_dynamic_collection_cli import config,SEED_CODE
 from radio_production_collection_archive import NAMES,MANIFEST
 from radio_production_observation_remote import PrivateCheckpoint,REPO_ID
 from radio_daily_baseline_verify import strict_json
@@ -20,7 +20,7 @@ def main():
     day=datetime.datetime.now(datetime.timezone.utc).date().isoformat()
     if m["source_run_id"]!=int(os.environ["GITHUB_RUN_ID"]) or m["code_sha"]!=c["reviewed_commit"]:
         raise ValueError("readback source run mismatch")
-    with PrivateCheckpoint(repo_id=REPO_ID,read_token=token,allowed_shas={c["reviewed_commit"],*c["reviewed_previous_shas"]},day=day) as remote:
+    with PrivateCheckpoint(repo_id=REPO_ID,read_token=token,allowed_shas={c["reviewed_commit"],*c["reviewed_previous_shas"],SEED_CODE},day=day) as remote:
         meta,stored,manifest=remote.store.read(remote.loaded,day=day)
         if meta is None or files!=stored or raw!=manifest or remote.head()!=remote.loaded:
             raise ValueError("independent observation checkpoint readback mismatch")

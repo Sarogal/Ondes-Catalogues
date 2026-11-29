@@ -5,7 +5,7 @@ from radio_daily_baseline_verify import strict_json
 from radio_daily_v9_generator import digest
 from radio_production_controller import REPO,REPO_ID,CODE_REF
 from radio_production_controller_cli import bounded
-from radio_production_dynamic_collection_cli import config,PATH
+from radio_production_dynamic_collection_cli import config,PATH,SEED_CODE
 from radio_production_collection_archive import NAMES,MANIFEST
 from radio_production_observation_remote import PrivateCheckpoint,REPO_ID as OBS_REPO_ID
 from radio_production_journal_github import GitHubJournal
@@ -48,7 +48,7 @@ def main():
             or m["baseline_sha256"]!=accepted["sha256"] or m["scan_date"]!=day):
             raise ValueError("checkpoint accepted baseline mismatch")
         with PrivateCheckpoint(repo_id=OBS_REPO_ID,read_token=write_token,write_token=write_token,authorized=True,
-             allowed_shas={c["reviewed_commit"],*c["reviewed_previous_shas"]},day=day) as storage:
+             allowed_shas={c["reviewed_commit"],*c["reviewed_previous_shas"],SEED_CODE},day=day) as storage:
             if journal.head()!=journal.loaded or head()!=accepted["commit"]:
                 raise ValueError("production changed before checkpoint")
             result=storage.save(files,raw,baseline_sha=accepted["sha256"],run_id=run_id,code_sha=c["reviewed_commit"])

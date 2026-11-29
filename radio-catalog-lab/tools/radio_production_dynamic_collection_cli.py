@@ -64,12 +64,17 @@ def get_archive(root,c,selected,token,*,allow_seed=True):
             candidates.append(v)
     day=datetime.datetime.now(datetime.timezone.utc).date().isoformat()
     private_token=os.environ.pop("RADIO_OBSERVATIONS_READ_TOKEN")
-    with PrivateCheckpoint(repo_id=OBS_REPO_ID,read_token=private_token,allowed_shas=allowed,day=day) as storage:
+    with PrivateCheckpoint(repo_id=OBS_REPO_ID,read_token=private_token,allowed_shas=allowed|{SEED_CODE},day=day) as storage:
         meta,files,raw=storage.store.read(storage.loaded,day=day)
         if storage.head()!=storage.loaded:
             raise ValueError("observation checkpoint changed during selection")
         latest=max(candidates,key=lambda x:x["id"]) if candidates else None
         if meta is not None:
+            if meta["source_run_id"]==SEED_RUN:
+                if (not allow_seed or latest is not None or selected["anchor"]["expected_sequence"]!=11
+                    or meta["code_sha"]!=SEED_CODE or digest(raw)!=SEED_MANIFEST):
+                    raise ValueError("private seed not authorized for this collection")
+                return files,strict_json(raw),True
             run=api("actions/runs/"+str(meta["source_run_id"]))
             if not valid_run(run) or run["status"]!="completed" or run["head_sha"]!=meta["code_sha"]:
                 raise ValueError("private checkpoint source run identity mismatch")
