@@ -166,6 +166,45 @@ class BrowserPreflightTests(unittest.TestCase):
         self.assertEqual(bounded_rendered_html(html),
                          '<script> </script>' + raw + VISIBLE)
 
+    def test_oversized_programme_hydration_state_preserves_visible_grid(self):
+        from grossesondes_existing_official_updates import linked_artist_grid
+        site = "https://festival-exemple.fr/"
+        route = site + "en/lineup"
+        row = {"name": "Festival Exemple 2027", "officialSite": site,
+               "startDate": "2027-06-17", "endDate": "2027-06-20"}
+        prefix = ('<html><head><style>.old{display:none}</style>'
+                  '<script type="application/ld+json">{"@type":"MusicEvent"}</script>'
+                  '<script type="application/json" id="hydration">')
+        suffix = ('</script><script type="application/json">{"keep":true}</script></head>'
+                  '<body><main><h1>Festival Exemple 2027</h1><h2>Line-Up</h2>'
+                  '<p>Thursday 17 June Friday 18 June Saturday 19 June Sunday 20 June</p>'
+                  '<a href="/artist/alpha">Alpha</a><a href="/artist/beta">Beta</a>'
+                  '<div hidden><a href="/artist/hidden">Hidden</a></div>'
+                  '<img src="/poster.png" alt="Affiche 2027"></main></body></html>')
+        html = prefix + '{"payload":"' + 'x' * MAX_DOM_BYTES + '"}' + suffix
+        with self.assertRaises(BrowserEvidenceError):
+            bounded_rendered_html(html)
+        compact = bounded_rendered_html(html, programme=True)
+        self.assertEqual(compact, prefix + " " + suffix)
+        self.assertEqual(linked_artist_grid(route, compact, row, "2026-11-29"),
+                         ["Alpha", "Beta"])
+        self.assertEqual(linked_artist_grid(route, compact.replace("2027", "2026"),
+                                            row, "2026-11-29"), [])
+        small = prefix + '{"small":1}' + suffix
+        self.assertEqual(bounded_rendered_html(small, programme=True), small)
+
+    def test_programme_compaction_keeps_structured_and_visible_overflow_fail_closed(self):
+        for html in (
+                '<script type="application/ld+json">' + 'x' * MAX_DOM_BYTES + '</script>',
+                '<script type="unknown">' + 'x' * MAX_DOM_BYTES + '</script>',
+                '<script type="application/json" language="unknown">' + 'x' * MAX_DOM_BYTES + '</script>',
+                '<main>' + 'x' * MAX_DOM_BYTES + '</main>',
+                '<xmp><script type="application/json">' + 'x' * MAX_DOM_BYTES + '</script></xmp>',
+                '<script type="application/json">' + 'x' * MAX_COMPACTION_INPUT_BYTES + '</script>'):
+            with self.subTest(size=len(html)):
+                with self.assertRaises(BrowserEvidenceError):
+                    bounded_rendered_html(html, programme=True)
+
     def test_structured_data_and_visible_overflow_fail_closed(self):
         for html in (
                 '<script type="application/ld+json">' + 'x' * MAX_DOM_BYTES + '</script>',
