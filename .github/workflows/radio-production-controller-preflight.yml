@@ -62,7 +62,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git -C radio-audit-source rev-parse HEAD)" = 85704d48a7f669de79265ff45b39027b55fe27af
-          gh api repos/Sarogal/Ondes-Catalogues/actions/artifacts/15299437866/zip > "$RUNNER_TEMP/radio-controller-v11.zip"
-          echo "d997e14dd0ceba7155df3a82476209e4d88a47c5730592675aa0226eacf6e32d  $RUNNER_TEMP/radio-controller-v11.zip" | sha256sum -c -
+          gh api repos/Sarogal/Ondes-Catalogues/actions/artifacts/15298939110/zip > "$RUNNER_TEMP/radio-controller-v11.zip"
+          echo "58d36b744ae6512c932cec5178ee8991024ef12e193a623d2199393b4a8ffcdf  $RUNNER_TEMP/radio-controller-v11.zip" | sha256sum -c -
       - name: Exercise real candidate fail-closed controller (no production credentials)
         run: PYTHONPATH=radio-catalog-lab/tools python radio-catalog-lab/tools/radio_production_controller_qualification.py
