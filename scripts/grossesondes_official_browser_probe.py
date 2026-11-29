@@ -9,6 +9,7 @@ import argparse
 from html.parser import HTMLParser
 from datetime import date
 import json
+import re
 from pathlib import Path
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
@@ -117,9 +118,10 @@ class _ExecutableScriptBodies(HTMLParser):
         "noembed", "noframes", "noscript", "plaintext",
     )
 
-    def __init__(self, html):
+    def __init__(self, html, *, programme_state=False):
         super().__init__(convert_charrefs=False)
         self.html = html
+        self.programme_state = programme_state
         self.line = 1
         self.line_offset = 0
         self.script_start = None
@@ -142,8 +144,13 @@ class _ExecutableScriptBodies(HTMLParser):
                            (types[0] or "").strip().lower() in (
                                "text/javascript", "application/javascript",
                                "module", ""))))
+        # The programme grid validator uses visible HTML, not hydration
+        # state. Keep JSON-LD, unknown MIME types, and legacy declarations.
+        state = (self.programme_state and len(types) == 1
+                 and (types[0] or "").strip().lower() == "application/json"
+                 and not any(k == "language" for k, _ in attrs))
         self.script_start = (self.source_index() + len(self.get_starttag_text())
-                             if executable else None)
+                             if executable or state else None)
 
     def handle_startendtag(self, tag, attrs):
         # A self-closing foreign-element script has no payload.
@@ -157,8 +164,8 @@ class _ExecutableScriptBodies(HTMLParser):
             self.script_start = None
 
 
-def bounded_rendered_html(html):
-    """Keep original evidence unless oversized; strip only executable JS bodies."""
+def bounded_rendered_html(html, *, programme=False):
+    """Keep original DOM; compact opaque script state only on programme routes."""
     if not isinstance(html, str):
         raise BrowserEvidenceError("invalid_bounded_dom")
     size = len(html.encode("utf-8"))
@@ -183,9 +190,28 @@ def bounded_rendered_html(html):
         previous = end
     pieces.append(html[previous:])
     compact = "".join(pieces)
-    if not 0 < len(compact.encode("utf-8")) <= MAX_DOM_BYTES:
-        raise BrowserEvidenceError("dom_compaction_insufficient")
-    return compact
+    if 0 < len(compact.encode("utf-8")) <= MAX_DOM_BYTES:
+        return compact
+    if programme:
+        # A second bounded pass may remove large, non-visible application/json
+        # hydration payloads, but only after the normal lossless-to-parsers
+        # pass proved insufficient. Retain all visible text, anchors, styles,
+        # attributes, JSON-LD, and even empty/short JSON state bodies.
+        parser = _ExecutableScriptBodies(compact, programme_state=True)
+        try:
+            parser.feed(compact)
+            parser.close()
+        except (AssertionError, ValueError):
+            raise BrowserEvidenceError("invalid_bounded_dom") from None
+        pieces, previous = [], 0
+        for start, end in parser.spans:
+            pieces.extend((compact[previous:start], " "))
+            previous = end
+        pieces.append(compact[previous:])
+        compact = "".join(pieces)
+        if 0 < len(compact.encode("utf-8")) <= MAX_DOM_BYTES:
+            return compact
+    raise BrowserEvidenceError("dom_compaction_insufficient")
 
 
 def wait_for_linkless_dom(page, timeout_error):
@@ -286,7 +312,13 @@ def rendered_html(official_site):
                 print("BROWSER_LINKLESS_RESOURCE_COUNTS:",
                       json.dumps(resource_diagnostic(official_site, counts),
                                  sort_keys=True))
-            return bounded_rendered_html(page.content())
+            # Both the requested and final URL must identify a programme
+            # route; a redirect to an ordinary page cannot opt in.
+            programme_route = re.compile(
+                r"/(?:lineup|line-up|programmation|programme|program|artists|artistes)/?$", re.I)
+            programme = all(programme_route.search(urlsplit(url).path)
+                            for url in (official_site, page.url))
+            return bounded_rendered_html(page.content(), programme=programme)
         finally:
             browser.close()
 
