@@ -449,7 +449,7 @@ def live_acceslibre(index, metadata, *, review_offset=0, geo_only=False, triple_
                 metadata=metadata, review_offset=review_offset)
 
 
-def live_comparison(raw, *, review_offset=0, geo_only=False):
+def live_comparison(raw, *, review_offset=0, geo_only=False, triple_editorial=False):
     from ptitesondes_cultural_acceslibre_probe import candidates, collect_research_sample
     index = library_index(raw)
     samples = []
@@ -461,17 +461,24 @@ def live_comparison(raw, *, review_offset=0, geo_only=False):
             "publication_ready": False, "public_writes": 0}
 
 
+def main(argv=None):
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--review-offset', type=int, default=0)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--geo-only', action='store_true')
+    modes.add_argument('--triple-editorial', action='store_true')
+    args = parser.parse_args(argv)
+    raw = fetch_export()
+    print(json.dumps(inspect_schema(raw), sort_keys=True))
+    print(json.dumps(live_comparison(raw, review_offset=args.review_offset,
+                                     geo_only=args.geo_only,
+                                     triple_editorial=args.triple_editorial), sort_keys=True))
+
+
 if __name__ == "__main__":
     try:
-        import argparse
-        parser = argparse.ArgumentParser()
-        parser.add_argument('--review-offset', type=int, default=0)
-        parser.add_argument('--geo-only', action='store_true')
-        parser.add_argument('--triple-editorial', action='store_true')
-        args = parser.parse_args()
-        raw = fetch_export()
-        print(json.dumps(inspect_schema(raw), sort_keys=True))
-        print(json.dumps(live_comparison(raw, review_offset=args.review_offset, geo_only=args.geo_only, triple_editorial=args.triple_editorial), sort_keys=True))
+        main()
     except (OSError, ValueError, SyntaxError, OverflowError, UnicodeError):
         print("::error::CCFr official export or XML schema unavailable")
         raise SystemExit(1) from None
