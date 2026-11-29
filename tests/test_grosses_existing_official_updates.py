@@ -2060,6 +2060,64 @@ class LinkedArtistGridTests(unittest.TestCase):
             if expected:
                 self.assertTrue(_verified_official_update_delta(row, out["festivals"][0]))
 
+    def test_signed_audit_navigation_after_robots_without_sitemap(self):
+        from dns_pinned_https import OfficialHTMLSizeError, OfficialHTTPStatusError
+        from grossesondes_existing_official_updates import signed_audit_navigation
+        site = "https://festival-exemple.fr/"
+        other = "https://festival-autre.fr/"
+        audit = site + "infos-pratiques"
+        route = site + "en/lineup"
+        row = festival("festival-exemple-2027", site, dates=("2027-06-17", "2027-06-20"))
+        row.update(name="Festival Exemple", bands=None,
+                   auditSources=[site, audit, "https://external.fr/infos",
+                                 site + "2026/news", site + "a/../news",
+                                 site + "info?token=secret", site + "%69nfo"])
+        row.pop("lineup")
+        original = doc(row, festival("festival-autre", other))
+        self.assertEqual(signed_audit_navigation(site, [row], 1), audit)
+        self.assertIsNone(signed_audit_navigation(site, [dict(row, bands=2)], 1))
+        grid = ('<main><h1>Festival Exemple 2027</h1><h2>Line-Up</h2>'
+                '<div>Thursday 17 June Friday 18 June Saturday 19 June Sunday 20 June</div>'
+                '<a href="/artist/alpha">Alpha</a><a href="/artist/beta">Beta</a>'
+                '<p>Pass 4 jours 100 €</p></main>')
+        for html, expected, outcome in (
+                (grid, 2, "AUDIT_ROUTES_FOUND"),
+                (grid.replace("2027", "2026"), None, "AUDIT_ROUTES_FOUND"),
+                (None, None, "AUDIT_RATE_LIMITED")):
+            calls, xml_calls = [], []
+            def fetch(url):
+                calls.append(url)
+                if url == site:
+                    raise OfficialHTMLSizeError("bounded root")
+                if url == audit:
+                    if html is None:
+                        raise OfficialHTTPStatusError(429)
+                    return '<main><a href="/en/lineup">Programme</a><a href="https://external.fr/lineup">Other</a><p>Pass 4 jours 42 €</p></main>'
+                if url == route:
+                    return html
+                return "<main>Site officiel</main>"
+            def reader(url):
+                xml_calls.append(url)
+                if url == site + "robots.txt":
+                    return b"User-agent: *\nDisallow:"
+                return b'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>'
+            out, report = apply_independently_verified_updates(
+                original, original, DAY, tick=3, limit=8, fetch=fetch,
+                browser_sites=(site,), browser_fetch=lambda _: "<main>Loading</main>",
+                sitemap_reader=reader, commune_resolver=lambda *_: None)
+            self.assertEqual(out["festivals"][0]["bands"], expected)
+            self.assertIsNone(out["festivals"][0]["price"])
+            self.assertEqual(calls.count(audit), 1)
+            self.assertEqual(calls.count(route), int(html is not None))
+            self.assertNotIn("https://external.fr/lineup", calls)
+            self.assertEqual(set(xml_calls), {other + "sitemap.xml", site + "robots.txt"})
+            diagnostic = next(x for x in report["sitemap_checks"] if x["official_site"] == site)
+            self.assertEqual(diagnostic["discovery"]["audit_outcome"], outcome)
+            self.assertEqual(diagnostic["discovery"]["robots_reads"] +
+                             diagnostic["discovery"]["xml_reads"] +
+                             diagnostic["discovery"]["audit_reads"], 2)
+            self.assertEqual(diagnostic["rosters_qualified"], int(expected is not None))
+
     def test_sitemap_fallback_when_only_access_link_is_selected(self):
         site = "https://festival-exemple.fr/"
         url = site + "en/lineup"

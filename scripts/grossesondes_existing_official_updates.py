@@ -887,6 +887,32 @@ def linked_pages(site, parsed, *, prefer_programme=False, prefer_access=False):
     return sorted(ranked, key=lambda u: (ranked[u], u))[:MAX_LINKS]
 
 
+def signed_audit_navigation(site, rows, tick):
+    """One already published same-origin audit URL, for discovery only."""
+    if safe_public_url(site) != site or type(tick) is not int or tick < 0:
+        return None
+    candidates = set()
+    for row in rows:
+        if (row.get("officialSite") != site or row.get("bands") not in (None, 0)
+                or row.get("lineup") or not row.get("startDate") or not row.get("endDate")):
+            continue
+        audit = row.get("auditSources")
+        if not isinstance(audit, list) or len(audit) > 20:
+            continue
+        for url in audit:
+            if not isinstance(url, str) or safe_public_url(url) != url or url == site:
+                continue
+            parts = urlsplit(url)
+            if (parts.hostname != urlsplit(site).hostname or len(parts.path) > 500
+                    or "%" in parts.path or ".." in parts.path.split("/")
+                    or re.search(r"/(?:20[01]\d|202[0-6])(?:/|$)", parts.path)
+                    or classify(url) in ("SOCIAL", "TICKETING", "MEDIA", "THIRD_PARTY")):
+                continue
+            candidates.add(url)
+    ordered = sorted(candidates)
+    return ordered[tick % len(ordered)] if ordered else None
+
+
 def good_artist(value):
     name = " ".join(str(value).strip().strip(" :;").split())
     # Preserve official acronyms ending in dot-separated initials
@@ -2238,6 +2264,32 @@ def apply_independently_verified_updates(
                                            tick=date.fromisoformat(today).toordinal(),
                                            diagnostic=discovery_diagnostic,
                                            robots_first=robots_first)
+            # A successful robots read without a nominated sitemap leaves
+            # one discovery request. Reuse a signed historical audit URL,
+            # not an inferred route or an unsigned private suggestion.
+            if (robots_first and not urls and
+                    discovery_diagnostic.get("outcome") == "ROBOTS_NO_ELIGIBLE_SITEMAP"):
+                audit_url = signed_audit_navigation(site, rows, tick // 2)
+                if audit_url:
+                    discovery_diagnostic.update(audit_reads=1,
+                                                audit_outcome="AUDIT_UNAVAILABLE")
+                    try:
+                        audit_html = fetch(audit_url)
+                        audit_doc = page(audit_html)
+                        report["rechecked_pages"] += 1
+                        # This page supplies navigation only, never field claims.
+                        from official_programme_sitemap import PROGRAMME
+                        urls = [url for url in linked_pages(
+                            audit_url, audit_doc, prefer_programme=True)
+                            if PROGRAMME.search(urlsplit(url).path)][:2]
+                        discovery_diagnostic["audit_outcome"] = (
+                            "AUDIT_ROUTES_FOUND" if urls else "AUDIT_NO_ROUTES")
+                    except OfficialHTTPStatusError as exc:
+                        if exc.status_code == 429:
+                            poster_rate_limited_hosts.add(site)
+                            discovery_diagnostic["audit_outcome"] = "AUDIT_RATE_LIMITED"
+                    except (OSError, TimeoutError, ValueError, UnicodeError, TypeError):
+                        pass
             diagnostic = {"official_site": site, "programme_urls": len(urls),
                           "pages_fetched": 0, "rosters_qualified": 0,
                           "budget_lane": sitemap_lane,
