@@ -1256,6 +1256,39 @@ class ExistingOfficialFestivalTests(unittest.TestCase):
             commune_resolver=lambda *_: None)
         self.assertEqual(unchanged["festivals"][0], row)
 
+    def test_linkless_rendered_root_can_prove_exact_visible_roster_only(self):
+        site = "https://festival-exemple.fr/"
+        row = festival("festival-exemple-2027", site, dates=("2027-06-25", "2027-06-26"))
+        row.update(name="Festival Exemple 2027", bands=None)
+        shell = "<main>Loading</main>"
+        rendered = ('<main><h1>Festival Exemple 2027</h1><p>25 au 26 juin 2027</p>'
+                    '<h2>Groupes annoncés</h2><ul><li>Alpha Band</li><li>Beta Band</li></ul>'
+                    '<h2>Tarifs</h2><p>Pass 2 jours : 99 €</p></main>')
+        original = doc(row)
+        def check(raw, browser, signed=original):
+            return apply_independently_verified_updates(
+                signed, signed, DAY, tick=0, fetch=lambda _: raw,
+                browser_fetch=lambda _: browser, browser_sites=(site,),
+                commune_resolver=lambda *_: None)
+        out, report = check(shell, rendered)
+        self.assertEqual(out["festivals"][0]["lineup"], ["Alpha Band", "Beta Band"])
+        self.assertEqual(out["festivals"][0]["bands"], 2)
+        self.assertIsNone(out["festivals"][0]["price"])
+        self.assertEqual(report["browser_recoveries"], 1)
+        self.assertTrue(_verified_official_update_delta(row, out["festivals"][0]))
+        for invalid in (rendered.replace("25 au 26", "26 au 27"),
+                        rendered.replace("2027", "2026"),
+                        rendered.replace("<ul>", "<ul hidden>"),
+                        rendered.replace("Festival Exemple", "Autre Festival"),
+                        rendered.replace("<h2>Tarifs", "<p>Festival annulé</p><h2>Tarifs")):
+            with self.subTest(invalid=invalid):
+                self.assertEqual(check(shell, invalid)[0]["festivals"][0], row)
+        self.assertEqual(check("<main><h1>Festival Exemple 2026</h1></main>",
+                               rendered)[0]["festivals"][0], row)
+        other = dict(row, slug="festival-exemple-autre", startDate="2027-07-01",
+                     endDate="2027-07-02")
+        self.assertEqual(check(shell, rendered, doc(row, other))[0], doc(row, other))
+
     def test_current_access_plan_proves_postal_town_not_exact_pin(self):
         from grossesondes_existing_official_updates import current_official_access_city
         site = "https://festival-exemple.fr/"

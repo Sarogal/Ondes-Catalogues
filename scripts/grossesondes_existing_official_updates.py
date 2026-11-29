@@ -1854,6 +1854,33 @@ def multivenue_department_from_access(html, row, city, fetch, *, diagnostic=None
         return None
 
 
+def linkless_rendered_roster(raw, rendered, row, today):
+    """A current visible root roster needs no navigation link.
+
+    Only admit an exact single-edition roster, never prices or other fields.
+    Raw contradiction and hidden or old rendered dates remain vetoes.
+    """
+    from grossesondes_official_html_edition import visible_official_edition
+    from grossesondes_external_poster_review import linked_surface_status
+    try:
+        start, end = date.fromisoformat(row["startDate"]), date.fromisoformat(row["endDate"])
+        if start < date.fromisoformat(today) or end < start or start.year != end.year:
+            return []
+        if (not isinstance(rendered, str)
+                or not 0 < len(rendered.encode("utf-8")) <= 650_000
+                or not visible_official_edition(rendered, row["name"], start, end)
+                or linked_surface_status(rendered, row) != "LINK_EXACT_DATES"
+                or linked_surface_status(raw, row) == "LINK_EDITION_CONFLICT"):
+            return []
+        parsed = page(rendered, rendered=True)
+        if explicit_statuses(parsed.blocks, row):
+            return []
+        main = [b for b in parsed.blocks if b["scope"] == "main"]
+        return listed_artists(main) if main else []
+    except (ValueError, TypeError, KeyError, UnicodeError):
+        return []
+
+
 def independently_read_posters(site, row, html, rendered, reader, budget, *, linked_html=(),
                                rate_limited_hosts=None, external_reader=None,
                                external_proofs=None):
@@ -2088,6 +2115,7 @@ def apply_independently_verified_updates(
         if current_home.blocks:
             pages.append((site, current_home))
         selected_links = linked_pages(site, root, prefer_programme=True)
+        linkless_rendered = None
         # An HTTP 200 can be only the JavaScript shell. Reuse the current
         # secretless browser evidence for a signed origin when the raw root
         # exposes no relevant links. Keep raw evidence for contradiction
@@ -2105,6 +2133,10 @@ def apply_independently_verified_updates(
                     full_documents.append(rendered_doc)
                     report["browser_recoveries"] += 1
                     report["rechecked_pages"] += 1
+                elif len(rows) == 1 and rendered_root != root_html:
+                    # Keep linkless DOM separately: only the strict roster
+                    # fallback below can consume it, not general fields.
+                    linkless_rendered = rendered_root
             except (OSError, TimeoutError, ValueError, UnicodeError, TypeError, KeyError):
                 pass
         linked_fetch_errors = []
@@ -2266,6 +2298,15 @@ def apply_independently_verified_updates(
                         claims.extend(grids[0][1])
                         sources.extend(url for url, _ in grids)
                         diagnostic["rosters_qualified"] += 1
+            if (not claims and linkless_rendered is not None
+                    and "bands" in old and old["bands"] in (None, 0)
+                    and not old.get("lineup") and site not in poster_rate_limited_hosts):
+                names = linkless_rendered_roster(root_html, linkless_rendered, old, today)
+                if names:
+                    claims.extend(names)
+                    sources.append(site)
+                    report["browser_recoveries"] += 1
+                    report["rechecked_pages"] += 1
             # Separate complete, explicitly labelled price tiers from the
             # legacy one-price-per-duration parser. Do not reconcile conflicting
             # page snapshots or replace an unrelated existing price summary.
