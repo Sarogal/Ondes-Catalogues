@@ -2118,6 +2118,46 @@ class LinkedArtistGridTests(unittest.TestCase):
                              diagnostic["discovery"]["audit_reads"], 2)
             self.assertEqual(diagnostic["rosters_qualified"], int(expected is not None))
 
+    def test_ticket_roster_review_only_exact_identity_count_and_links(self):
+        from grossesondes_existing_official_updates import (
+            ticket_roster_review_target, review_ticket_roster)
+        site = "https://festival-exemple.fr/"
+        vendor = "https://shotgun.live/fr/festivals/festival-exemple"
+        row = festival("festival-exemple-2027", site, dates=("2027-02-06", "2027-02-07"))
+        row.update(name="Festival Exemple 2027", city="Montreuil")
+        intro = ('<main><h1>Festival Exemple</h1>'
+                 '<p>Les 6 &amp; 7 février 2027 à Montreuil, 2 groupes internationaux.</p>')
+        root = intro + '<a href="' + vendor + '">Billetterie</a></main>'
+        cards = (intro + '<h2>Lineup</h2>'
+                 '<a href="/fr/artists/alpha">Alpha</a>'
+                 '<a href="/fr/artists/shv-arz">SHV/ARZ</a></main>')
+        self.assertEqual(ticket_roster_review_target(root, row, DAY), (vendor, 2))
+        self.assertEqual(review_ticket_roster(cards, vendor, row, DAY, 2),
+                         ("EXACT_CARD_COUNT_REVIEW_ONLY", 2))
+        for bad in (root.replace("2027", "2026"), root.replace("Montreuil", "Paris"),
+                    root.replace("Billetterie", "Sponsor"),
+                    root.replace("festival-exemple\">", "autre-festival\">"),
+                    root.replace("href=", "hidden href=")):
+            self.assertIsNone(ticket_roster_review_target(bad, row, DAY))
+        self.assertEqual(review_ticket_roster(cards.replace("2 groupes", "3 groupes"),
+                         vendor, row, DAY, 2), ("VENDOR_COUNT_CONFLICT", 0))
+        self.assertEqual(review_ticket_roster(cards.replace("SHV/ARZ", "Other"),
+                         vendor, row, DAY, 2), ("VENDOR_CARD_COUNT_MISMATCH", 1))
+        self.assertEqual(review_ticket_roster(cards.replace("2027", "2026"),
+                         vendor, row, DAY, 2), ("VENDOR_EDITION_UNPROVEN", 0))
+        original = doc(row)
+        calls = []
+        def fetch(url):
+            calls.append(url)
+            return {site: root, vendor: cards}[url]
+        result, report = apply_independently_verified_updates(
+            original, original, DAY, tick=0, fetch=fetch, commune_resolver=lambda *_: None)
+        self.assertEqual(result, original)
+        self.assertEqual(calls.count(vendor), 1)
+        self.assertEqual(report["ticket_roster_review"], [
+            {"slug": row["slug"], "expected": 2, "cards": 2,
+             "outcome": "EXACT_CARD_COUNT_REVIEW_ONLY", "publication_authorized": False}])
+
     def test_sitemap_fallback_when_only_access_link_is_selected(self):
         site = "https://festival-exemple.fr/"
         url = site + "en/lineup"
