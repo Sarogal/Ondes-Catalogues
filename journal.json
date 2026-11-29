@@ -1,0 +1,20 @@
+{
+  "accepted": null,
+  "accepted_receipt": null,
+  "bootstrap_sequence": 11,
+  "bootstrap_sha256": "d28105c34c3fb5ab8937025d24ba2ab511a5f8f9ad001e9c795e0134bb5db7fa",
+  "key_fingerprint": "34731a702ab84930cea41e40cd07d8ac5dd563e1ff9a81345b3b77df1e7b9edd",
+  "pending": {
+    "manifest_sha256": "dcb3c8cfc67eee54b4206da573e54976750f5129140b71aad024b91b2e74ce2a",
+    "parent": "0000000000000000000000000000000000000000",
+    "release": {
+      "commit": "f7159f4b4e766a8f0af73647fe3fe8f2263bff7f",
+      "pointer_sha256": "6982d125e2ef5e3b5e1e1a338251fb483ac889e586bdcbb6643b27c17afde878",
+      "sequence": 11,
+      "sha256": "d28105c34c3fb5ab8937025d24ba2ab511a5f8f9ad001e9c795e0134bb5db7fa"
+    },
+    "resource_commit": "5581cc8fa4720b87bcb26554a0ddf9d1dbe31f1d"
+  },
+  "schema_version": 1,
+  "simulation": false
+}
