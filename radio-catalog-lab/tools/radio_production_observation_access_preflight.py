@@ -12,7 +12,7 @@ def main():
         or os.environ["GITHUB_REF"]!=CODE_REF or os.environ["GITHUB_EVENT_NAME"]!="push"):
         raise ValueError("unexpected observation credential preflight context")
     role=os.environ["RADIO_OBSERVATIONS_CHECK_ROLE"]
-    if role not in ("read","write","signing-read"):
+    if role not in ("read","write","signing-read","write-metadata-only"):
         raise ValueError("unexpected preflight role")
     token=os.environ.pop("RADIO_OBSERVATIONS_READ_TOKEN","")
     write=os.environ.pop("RADIO_OBSERVATIONS_WRITE_TOKEN",None)
@@ -32,8 +32,8 @@ def main():
     # This preflight is for a newly provisioned empty repository only.
     # No actual observation archive is fetched or persisted.
     with PrivateCheckpoint(repo_id=OBS_ID,read_token=token,allowed_shas=[os.environ["GITHUB_SHA"]],
-                           day=day,write_token=write,authorized=role=="write") as remote:
-        if role=="write":
+                           day=day,write_token=token if role=="write-metadata-only" else write,authorized=role in ("write","write-metadata-only")) as remote:
+        if role in ("write","write-metadata-only"):
             remote._identity(write=True)
         from radio_daily_git_lab_transport import ZERO
         if remote.loaded!=ZERO or remote.head()!=ZERO:
