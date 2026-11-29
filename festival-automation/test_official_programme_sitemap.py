@@ -68,6 +68,55 @@ class ProgrammeSitemapTests(unittest.TestCase):
         self.assertEqual(discover_programme_urls(SITE, fetch=fetch, tick=0), [])
         self.assertEqual(calls, [root, first])
 
+    def test_declared_sitemap_rotates_and_never_leaves_origin(self):
+        from official_programme_sitemap import robots_sitemap_urls, MAX_ROBOTS
+        first, second = SITE + "pages.xml", SITE + "programme.xml"
+        robots = ("User-agent: *\nDisallow: /private/\n"
+                  "Sitemap: " + second + "\n"
+                  "sitemap: " + first + " # declared map\n"
+                  "Sitemap: https://other.fr/map.xml\n"
+                  "Sitemap: " + SITE + "private.xml?key=x\n"
+                  "Sitemap: " + SITE + "a/../map.xml\n"
+                  "Sitemap: " + SITE + "map.xml#fragment\n"
+                  "Sitemap: " + SITE + "%6dap.xml\n").encode()
+        self.assertEqual(robots_sitemap_urls(SITE, robots), [first, second])
+        self.assertEqual(robots_sitemap_urls(SITE, b"x" * (MAX_ROBOTS + 1)), [])
+        self.assertEqual(robots_sitemap_urls(SITE, b"\xff"), [])
+        pages = {SITE + "robots.txt": robots,
+                 first: sitemap(SITE + "en/lineup"),
+                 second: sitemap(SITE + "fr/programmation")}
+        for tick, expected, route in ((0, first, "en/lineup"),
+                                      (1, second, "fr/programmation")):
+            calls, diagnostic = [], {}
+            def fetch(url):
+                calls.append(url)
+                return pages[url]
+            self.assertEqual(discover_programme_urls(
+                SITE, fetch=fetch, tick=tick, diagnostic=diagnostic,
+                robots_first=True), [SITE + route])
+            self.assertEqual(calls, [SITE + "robots.txt", expected])
+            self.assertEqual(diagnostic["outcome"], "DECLARED_ROUTES_FOUND")
+            self.assertEqual(diagnostic["xml_reads"] + diagnostic["robots_reads"], 2)
+            self.assertNotIn(expected, str(diagnostic))
+
+    def test_declared_sitemap_index_or_missing_robots_never_adds_request(self):
+        root = SITE + "robots.txt"
+        declared = SITE + "index.xml"
+        index = ('<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+                 '<sitemap><loc>' + SITE + 'pages.xml</loc></sitemap></sitemapindex>').encode()
+        for robots, expected, calls_expected in (
+                (None, "ROBOTS_UNAVAILABLE", [root]),
+                (b"Sitemap: https://other.fr/map.xml", "ROBOTS_NO_ELIGIBLE_SITEMAP", [root]),
+                (("Sitemap: " + declared).encode(), "DECLARED_SITEMAP_NOT_DIRECT", [root, declared])):
+            calls, diagnostic = [], {}
+            def fetch(url):
+                calls.append(url)
+                return {root: robots, declared: index}[url]
+            self.assertEqual(discover_programme_urls(
+                SITE, fetch=fetch, diagnostic=diagnostic, robots_first=True), [])
+            self.assertEqual(calls, calls_expected)
+            self.assertEqual(diagnostic["outcome"], expected)
+
     def test_discovery_outcomes_expose_only_counts_and_fixed_codes(self):
         root = SITE + "sitemap.xml"
         child = SITE + "pages.xml"

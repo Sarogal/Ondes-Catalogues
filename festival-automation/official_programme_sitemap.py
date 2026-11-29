@@ -11,6 +11,7 @@ from xml.etree import ElementTree
 from dns_pinned_https import DNSPinnedHTTPSConnection, safe_public_url
 
 MAX_XML = 350_000
+MAX_ROBOTS = 32_768
 MAX_LOCS = 1000
 NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
 PROGRAMME = re.compile(
@@ -33,27 +34,52 @@ def valid_xml_url(url):
             and re.fullmatch(r"/[A-Za-z0-9_./-]+\.xml", path, re.I) is not None)
 
 
+def robots_sitemap_urls(site, data):
+    """Only bounded, explicitly declared same-host HTTPS XML endpoints."""
+    if sitemap_url(site) is None or not isinstance(data, bytes) or not 0 < len(data) <= MAX_ROBOTS:
+        return []
+    try:
+        body = data.decode("utf-8", errors="strict")
+        if "\x00" in body:
+            return []
+        host = urlsplit(site).hostname
+        selected = set()
+        for line in body.splitlines():
+            match = re.fullmatch(r"\s*Sitemap\s*:\s*(\S+)\s*(?:#.*)?", line, re.I)
+            if match:
+                url = match[1]
+                if valid_xml_url(url) and urlsplit(url).hostname == host:
+                    selected.add(url)
+        return sorted(selected)
+    except (ValueError, UnicodeError):
+        return []
+
+
 def read_sitemap(url):
-    # The initial URL is fixed by sitemap_url; children may only originate
-    # in a bounded, same-host index parsed by discover_programme_urls.
-    if not valid_xml_url(url):
+    # Accept only XML endpoints or the fixed standard robots.txt endpoint.
+    # The caller independently constrains the origin and nomination.
+    robots = (safe_public_url(url) == url and isinstance(url, str)
+              and urlsplit(url).path == "/robots.txt")
+    if not robots and not valid_xml_url(url):
         raise ValueError("Invalid sitemap URL")
     host = urlsplit(url).hostname
+    cap = MAX_ROBOTS if robots else MAX_XML
+    mime = ("text/plain",) if robots else ("application/xml", "text/xml")
     conn = DNSPinnedHTTPSConnection(host, port=443, timeout=8,
                                     context=ssl.create_default_context())
     try:
         conn.request("GET", urlsplit(url).path,
                      headers={"User-Agent": "GrossesOndesSitemapResearch/1.0",
-                              "Accept": "application/xml,text/xml",
+                              "Accept": "text/plain" if robots else "application/xml,text/xml",
                               "Accept-Encoding": "identity"})
         response = conn.getresponse()
         if (response.status != 200
                 or response.getheader("Content-Encoding", "identity").lower() != "identity"
                 or response.getheader("Content-Type", "").split(";", 1)[0].lower().strip()
-                   not in ("application/xml", "text/xml")):
+                   not in mime):
             return None
-        body = response.read(MAX_XML + 1)
-        return body if len(body) <= MAX_XML else None
+        body = response.read(cap + 1)
+        return body if len(body) <= cap else None
     finally:
         conn.close()
 
@@ -125,12 +151,14 @@ def index_children(site, data):
     return sorted(selected)
 
 
-def discover_programme_urls(site, *, fetch=read_sitemap, tick=0, diagnostic=None):
+def discover_programme_urls(site, *, fetch=read_sitemap, tick=0, diagnostic=None,
+                            robots_first=False):
     """At most two XML reads: one fixed root, one rotating indexed child.
 
-    No nested indexes, arbitrary candidate URL, cross-host redirects or
-    further request when the root/child cannot be fetched. Diagnostics
-    expose only fixed outcomes and bounded counts, never XML or child URLs.
+    Alternate mode: one fixed robots.txt read and one declared same-host
+    XML read, also capped at two requests. An index in this mode is held
+    rather than following a third URL. No guessed routes or redirects.
+    Diagnostics expose only fixed outcomes and counts, never remote content.
     """
     if diagnostic is None:
         diagnostic = {}
@@ -139,6 +167,31 @@ def discover_programme_urls(site, *, fetch=read_sitemap, tick=0, diagnostic=None
     if url is None or type(tick) is not int or tick < 0:
         return []
     try:
+        if robots_first:
+            diagnostic.update(outcome="ROBOTS_UNAVAILABLE", robots_reads=1,
+                              declared_sitemaps=0)
+            robots = fetch("https://" + urlsplit(site).hostname + "/robots.txt")
+            if robots is None:
+                return []
+            declared = robots_sitemap_urls(site, robots)
+            diagnostic.update(outcome="ROBOTS_NO_ELIGIBLE_SITEMAP",
+                              declared_sitemaps=len(declared))
+            if not declared:
+                return []
+            diagnostic.update(outcome="DECLARED_SITEMAP_UNAVAILABLE", xml_reads=1)
+            raw = fetch(declared[tick % len(declared)])
+            if raw is None:
+                return []
+            root = xml_root(raw)
+            if root is None:
+                diagnostic["outcome"] = "DECLARED_SITEMAP_XML_REJECTED"
+                return []
+            if root.tag != NS + "urlset":
+                diagnostic["outcome"] = "DECLARED_SITEMAP_NOT_DIRECT"
+                return []
+            routes = programme_urls(site, raw)
+            diagnostic["outcome"] = "DECLARED_ROUTES_FOUND" if routes else "DECLARED_NO_ROUTES"
+            return routes
         diagnostic.update(outcome="ROOT_UNAVAILABLE", xml_reads=1)
         raw = fetch(url)
         if raw is None:
