@@ -17,6 +17,7 @@ PUBLISH_TITLE = "P'tites Ondes Publisher — publish"
 PREVIEW_TITLE = "P'tites Ondes Publisher — preview"
 PLACE_STEP = "Attester la persistance de la recherche générique des lieux"
 VERIFY_STEP = "Comparer les JSON réellement servis par GitHub Pages"
+NOOP_VERIFY_STEP = "Attester les JSON Git et Pages sans nouveau déploiement"
 SLOTS = ((9, 20), (12, 20), (16, 20), (20, 20))
 GRACE = dt.timedelta(minutes=45)
 RETRY = dt.timedelta(minutes=90)
@@ -117,15 +118,18 @@ def publish_success(row, read_jobs):
     if manual and title == PREVIEW_TITLE:
         return False
     doc = read_jobs(row["id"])
-    if job(doc, "prepare").get("conclusion") != "success":
+    prepare = job(doc, "prepare")
+    if prepare.get("conclusion") != "success":
         return False
-    if not manual or title == PUBLISH_TITLE:
-        return True  # successful protected apply, including a verified no-op
-    # Historical dispatches had no distinct title. Only a real verified
-    # deployment proves publication; a legacy no-op is intentionally ambiguous.
     deploy = job(doc, "deploy")
-    return (deploy.get("conclusion") == "success"
-            and step(deploy, VERIFY_STEP).get("conclusion") == "success")
+    if (deploy.get("conclusion") == "success"
+            and step(deploy, VERIFY_STEP).get("conclusion") == "success"):
+        return True
+    # A green prepare alone cannot distinguish a real no-op from drift
+    # or disabled publication. Require the explicit non-preview attestation.
+    return ((not manual or title == PUBLISH_TITLE)
+            and deploy.get("conclusion") == "skipped"
+            and step(prepare, NOOP_VERIFY_STEP).get("conclusion") == "success")
 
 
 def decide(intakes, publishers, now, read_jobs):
