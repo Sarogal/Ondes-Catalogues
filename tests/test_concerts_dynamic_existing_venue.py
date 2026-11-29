@@ -385,6 +385,44 @@ class UnlistedExistingVenueTests(unittest.TestCase):
             self.assertFalse(accepts("Parvis Louise Michel – " + exact + " France"))
             self.assertTrue(accepts(exact + " France"))
 
+    def test_text_postal_address_html_entities_and_exact_postcode_diagnostics(self):
+        from unittest.mock import patch
+        node = next(dynamic.discover.read_ld(page(EVENT)))
+        node["url"] = EVENT
+        venue = next(v for v in BASE["venues"] if v["id"] == VENUE_ID)
+        exact = " ".join(venue[k] for k in ("address", "postalCode", "city"))
+        code = venue["postalCode"]
+        def replay(address):
+            n = copy.deepcopy(node)
+            n["location"].update(name=venue["name"], address=address)
+            diagnostics = set()
+            ok = dynamic._exact_text_postal_address(
+                n, {"officialUrl": EVENT}, venue, diagnostics=diagnostics)
+            return ok, diagnostics
+        with patch.object(dynamic.official_source, "official_origin", return_value=EVENT):
+            for separator in ("&nbsp;", "&#160;", "&#x202f;", "\u202f", " "):
+                for city_separator in (" ", ", ", " – ", "-"):
+                    addr = exact.replace(code + " ", code[:2] + separator
+                                         + code[2:] + city_separator)
+                    with self.subTest(addr=addr):
+                        self.assertEqual(replay("Parvis Louise Michel – " + addr),
+                                         (True, set()))
+            for addr, reason in (
+                    (exact.replace(code, ""), "text_postcode_absent"),
+                    (exact.replace(code, "75001"), "text_postcode_conflict"),
+                    (exact + " / " + code, "text_postcode_multiple"),
+                    (exact + " / 75001", "text_postcode_multiple"),
+                    (exact.replace(code, code[:2] + "&amp;nbsp;" + code[2:]),
+                     "text_postcode_absent")):
+                with self.subTest(addr=addr):
+                    self.assertEqual(replay(addr), (False, {
+                        "text_postcode_not_unique_exact", reason}))
+                    self.assertIn(reason, dynamic.AddressReplayHeld.CODES)
+            self.assertFalse(replay(exact.replace(code, "35<b>000</b>"))[0])
+            self.assertFalse(replay(exact.replace(venue["address"], "12 rue Autre"))[0])
+        with patch.object(dynamic.official_source, "official_origin", return_value=None):
+            self.assertFalse(replay(exact.replace(code, code[:2] + "&nbsp;" + code[2:]))[0])
+
     def test_unique_registered_official_event_may_omit_redundant_canonical_url(self):
         from unittest.mock import patch
         signed = signed_approval()
@@ -447,7 +485,9 @@ class UnlistedExistingVenueTests(unittest.TestCase):
                 with patch.object(dynamic.official_source, "official_origin", return_value=origin):
                     self.assertFalse(dynamic._exact_text_postal_address(
                         n, {"officialUrl": EVENT}, venue, diagnostics=codes))
-                self.assertEqual(codes, {expected})
+                self.assertEqual(codes, {expected, "text_postcode_multiple"}
+                                 if expected == "text_postcode_not_unique_exact"
+                                 else {expected})
                 self.assertIn(expected, dynamic.AddressReplayHeld.CODES)
                 self.assertNotIn(address, codes)
         n = copy.deepcopy(node)
