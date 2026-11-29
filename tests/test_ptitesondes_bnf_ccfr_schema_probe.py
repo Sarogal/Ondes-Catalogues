@@ -37,3 +37,32 @@ class CCFrSchemaProbeTests(unittest.TestCase):
         with patch("ptitesondes_bnf_ccfr_schema_probe.MAX_BYTES", 3):
             with self.assertRaises(ValueError):
                 fetch_export(read)
+
+    def test_exact_library_comparison_is_only_a_hint(self):
+        from ptitesondes_bnf_ccfr_schema_probe import library_index, compare_cultural
+        xml = b"""<INSTITUTIONS><INSTITUTION><XML_FIELD><DID_SEL>
+        <CODERCR>012345678</CODERCR><NOMETABLISSEMENT>Bibliotheque des jeux</NOMETABLISSEMENT>
+        <NOMCOURT1>Ludotheque</NOMCOURT1></DID_SEL><ADRESSES_SEL><ADRESSE_SET>
+        <ADRES_COMMUNE>Les Bois</ADRES_COMMUNE><ADRES_CODEPOSTAL>01230</ADRES_CODEPOSTAL>
+        <ADRES_PAYS>France</ADRES_PAYS><ADRES_NOMRUE>Rue des jeux</ADRES_NOMRUE>
+        <ADRES_LATITUDE>45.0</ADRES_LATITUDE><ADRES_LONGITUDE>3.0</ADRES_LONGITUDE>
+        </ADRESSE_SET></ADRESSES_SEL></XML_FIELD></INSTITUTION></INSTITUTIONS>"""
+        row = {"commune": "Les Bois", "nom_du_lieu": "Ludotheque", "code_commune": "01234",
+               "code_postal": "01230", "numero_et_libelle_voie": "Rue des jeux",
+               "adresse_complete": "Rue des jeux", "latitude": 45.0, "longitude": 3.0,
+               "coordonnees_geographiques_lieu": "45.0,3.0",
+               "coordonnees_geographiques_commune_lieu": "45.1,3.1"}
+        index = library_index(xml)
+        good = compare_cultural([row], index)
+        self.assertEqual(good["counts"], {"point_and_street_concordant_hint": 1})
+        self.assertEqual(good["numberless_counts"], good["counts"])
+        self.assertFalse(good["publication_ready"])
+        self.assertNotIn("Les Bois", str(good))
+        self.assertEqual(compare_cultural([dict(row, numero_et_libelle_voie="Autre rue")], index)["counts"],
+                         {"point_concordant_address_unconfirmed": 1})
+        self.assertEqual(compare_cultural([dict(row, code_postal="99999")], index)["counts"],
+                         {"no_exact_library": 1})
+        self.assertEqual(compare_cultural([row], library_index(xml.replace(b"45.0", b"45.1")))["counts"],
+                         {"point_conflict": 1})
+        duplicate = xml.replace(b"</INSTITUTIONS>", xml.split(b"<INSTITUTIONS>")[1].split(b"</INSTITUTIONS>")[0]+b"</INSTITUTIONS>")
+        self.assertEqual(compare_cultural([row], library_index(duplicate))["counts"], {"ambiguous_library": 1})
