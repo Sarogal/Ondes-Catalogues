@@ -1905,6 +1905,44 @@ class LinkedArtistGridTests(unittest.TestCase):
             self.assertIsNone(out["festivals"][0]["bands"])
             self.assertEqual(report["sitemap_checks"][0]["rosters_qualified"], 0)
 
+    def test_sitemap_after_bounded_oversized_root_recovery_only(self):
+        from dns_pinned_https import OfficialHTMLSizeError, OfficialHTTPStatusError
+        site = "https://festival-exemple.fr/"
+        url = site + "en/lineup"
+        row = festival("festival-exemple-2027", site, dates=("2027-06-17", "2027-06-20"))
+        row.update(name="Festival Exemple", bands=None)
+        row.pop("lineup")
+        root = "<main>Loading</main>"
+        grid = ('<main><h1>Festival Exemple 2027</h1><h2>Line-Up</h2>'
+                '<div>Thursday 17 June Friday 18 June Saturday 19 June Sunday 20 June</div>'
+                '<a href="/artist/alpha">Alpha</a><a href="/artist/beta">Beta</a></main>')
+        sitemap = ('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+                   '<url><loc>' + url + '</loc></url></urlset>').encode()
+        original = doc(row)
+        for error, eligible in ((OfficialHTMLSizeError("too large"), True),
+                                (OfficialHTTPStatusError(403), False),
+                                (OfficialHTTPStatusError(429), False),
+                                (ValueError("unsafe DNS"), False)):
+            with self.subTest(error=error):
+                calls = []
+                def fetch(address):
+                    if address == site:
+                        raise error
+                    return grid
+                def reader(address):
+                    calls.append(address)
+                    return sitemap
+                out, report = apply_independently_verified_updates(
+                    original, original, DAY, tick=0, fetch=fetch,
+                    browser_fetch=lambda _: root, browser_sites=(site,),
+                    sitemap_reader=reader, commune_resolver=lambda *_: None)
+                self.assertEqual(calls, [site + "sitemap.xml"] if eligible else [])
+                self.assertEqual(out["festivals"][0]["bands"], 2 if eligible else None)
+                if eligible:
+                    self.assertEqual(report["official_edition_diagnostics"][0]["raw_root_outcome"],
+                                     "OfficialHTMLSizeError")
+                    self.assertEqual(report["sitemap_checks"][0]["rosters_qualified"], 1)
+
     def test_sitemap_budget_reserves_rotating_browser_lane_without_more_requests(self):
         sites = ["https://festival-" + name + ".fr/" for name in ("alpha", "beta", "gamma", "delta")]
         rows = [festival("festival-" + str(i), site) for i, site in enumerate(sites)]

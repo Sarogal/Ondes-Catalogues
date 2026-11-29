@@ -3,7 +3,7 @@ import socket
 from unittest import TestCase, mock
 
 from dns_pinned_https import (
-    DNSPinnedHTTPSConnection, OfficialHTTPStatusError, fetch_public_html,
+    DNSPinnedHTTPSConnection, OfficialHTTPStatusError, OfficialHTMLSizeError, fetch_public_html,
     resolve_global_ips, safe_public_url,
 )
 
@@ -118,6 +118,27 @@ class PinnedOrganizerHTTPSTests(TestCase):
         self.assertIn("Festival 2027", fetch_public_html(
             "https://rockfest.fr/", opener=opener))
         self.assertEqual(seen, ["https://rockfest.fr/", "https://rockfest.fr/festival"])
+
+    def test_oversize_is_distinct_only_for_verified_successful_html(self):
+        from dns_pinned_https import _one_request, MAX_HTML
+        response = mock.Mock()
+        response.read.return_value = b"x" * (MAX_HTML + 1)
+        conn = mock.Mock()
+        conn.getresponse.return_value = response
+        with mock.patch("dns_pinned_https.DNSPinnedHTTPSConnection", return_value=conn):
+            for status, mime, encoding, expected in (
+                (200, "text/html", "identity", OfficialHTMLSizeError),
+                (200, "application/json", "identity", ValueError),
+                (200, "text/html", "gzip", ValueError),
+                (403, "text/html", "identity", ValueError),
+                (429, "text/html", "identity", OfficialHTTPStatusError),
+            ):
+                response.status = status
+                response.getheaders.return_value = [("Content-Type", mime), ("Content-Encoding", encoding)]
+                with self.assertRaises(expected) as failure:
+                    _one_request("https://rockfest.fr/")
+                self.assertIs(type(failure.exception), expected)
+        response.read.assert_called_with(MAX_HTML + 1)
 
     def test_bodies_status_and_content_types_fail_closed(self):
         for status, headers, body in (

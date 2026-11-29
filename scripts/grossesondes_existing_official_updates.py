@@ -15,7 +15,8 @@ import re
 import unicodedata
 from urllib.parse import urljoin, urlsplit
 
-from dns_pinned_https import fetch_public_html, safe_public_url, OfficialHTTPStatusError
+from dns_pinned_https import (fetch_public_html, safe_public_url, OfficialHTTPStatusError,
+                             OfficialHTMLSizeError)
 from source_qualification import classify
 from future_city_preflight import (
     exact_edition_city, _normal as normal_city, _EditionTitle,
@@ -2060,12 +2061,16 @@ def apply_independently_verified_updates(
         # suggestions. A bounded diagnostics list makes real omissions auditable.
         report["checked_official_sources"].append(site)
         raw_root_available = False
+        oversized_root_recovered = False
+        raw_root_outcome = "OK"
         try:
             root_html = fetch(site)
             root = page(root_html)
             raw_root_available = True
             report["rechecked_pages"] += 1
         except (OSError, TimeoutError, ValueError, UnicodeError) as exc:
+            raw_root_outcome = ("HTTP_" + str(exc.status_code)
+                                if isinstance(exc, OfficialHTTPStatusError) else type(exc).__name__)
             # This callback comes ONLY from a separate no-secret job that
             # rendered a signed public officialSite. Never launch Chromium
             # inside the privileged Publisher itself. The HTML remains
@@ -2082,6 +2087,7 @@ def apply_independently_verified_updates(
                 root = page(root_html, rendered=True)
                 report["rechecked_pages"] += 1
                 report["browser_recoveries"] += 1
+                oversized_root_recovered = isinstance(exc, OfficialHTMLSizeError)
             except (OSError, TimeoutError, ValueError, UnicodeError, TypeError,
                     KeyError):
                 report["unavailable"] += 1
@@ -2173,7 +2179,8 @@ def apply_independently_verified_updates(
                                   for link in selected_links)
         sitemap_pages = []
         sitemap_lane = ("browser" if site in browser_sites else "raw") if split_sitemap_budget else "shared"
-        if (sitemap_reader is not None and raw_root_available and not has_programme_route
+        if (sitemap_reader is not None and (raw_root_available or oversized_root_recovered)
+                and not has_programme_route
                 and site not in poster_rate_limited_hosts and sitemap_budget[sitemap_lane] > 0
                 and needs_sitemap(rows)):
             from official_programme_sitemap import discover_programme_urls
@@ -2894,6 +2901,7 @@ def apply_independently_verified_updates(
             if len(report["official_edition_diagnostics"]) < 75:
                 report["official_edition_diagnostics"].append({
                     "slug": slug, "official_site": site,
+                    "raw_root_outcome": raw_root_outcome,
                     "homepage_matches_signed_edition": root_ok,
                     "linked_pages_selected": selected_links,
                     "linked_fetch_errors": linked_fetch_errors,
