@@ -2005,12 +2005,27 @@ def apply_independently_verified_updates(
     report["fresh_external_poster_proofs"] = []
     ticket_location_budget = 2
     report["ticket_location_checks"] = 0
-    sitemap_budget = 2
     report["sitemap_checks"] = []
     poster_rate_limited_hosts = set()
-    for site, rows in signed_rotation(
-            published, today, limit, tick, browser_sites=browser_sites,
-            rotate_within_batch=poster_reader is not None or sitemap_reader is not None):
+    rotation = signed_rotation(
+        published, today, limit, tick, browser_sites=browser_sites,
+        rotate_within_batch=poster_reader is not None or sitemap_reader is not None)
+
+    def needs_sitemap(rows):
+        return any("bands" in row and row["bands"] in (None, 0) and not row.get("lineup")
+                   and row.get("startDate") and row.get("endDate") for row in rows)
+
+    # A large raw scan must not consume both sitemap slots before a linkless
+    # Chromium root can be examined. Reserve one slot for each lane when
+    # both have signed missing-roster candidates. Each lane keeps the
+    # existing rotating order; no additional hosts or network budget.
+    browser_candidates = {site for site, rows in rotation
+                          if site in browser_sites and needs_sitemap(rows)}
+    raw_candidates = {site for site, rows in rotation
+                      if site not in browser_sites and needs_sitemap(rows)}
+    split_sitemap_budget = bool(browser_candidates and raw_candidates)
+    sitemap_budget = {"raw": 1, "browser": 1} if split_sitemap_budget else {"shared": 2}
+    for site, rows in rotation:
         if site in browser_sites:
             report["browser_roots_checked"] += 1
         report["checked_official_hosts"] += 1
@@ -2125,18 +2140,19 @@ def apply_independently_verified_updates(
         has_programme_route = any(PROGRAMME.search(urlsplit(link).path)
                                   for link in selected_links)
         sitemap_pages = []
+        sitemap_lane = ("browser" if site in browser_sites else "raw") if split_sitemap_budget else "shared"
         if (sitemap_reader is not None and raw_root_available and not has_programme_route
-                and site not in poster_rate_limited_hosts and sitemap_budget > 0
-                and any("bands" in row and row["bands"] in (None, 0) and not row.get("lineup")
-                        and row.get("startDate") and row.get("endDate") for row in rows)):
+                and site not in poster_rate_limited_hosts and sitemap_budget[sitemap_lane] > 0
+                and needs_sitemap(rows)):
             from official_programme_sitemap import discover_programme_urls
-            sitemap_budget -= 1
+            sitemap_budget[sitemap_lane] -= 1
             discovery_diagnostic = {}
             urls = discover_programme_urls(site, fetch=sitemap_reader,
                                            tick=date.fromisoformat(today).toordinal(),
                                            diagnostic=discovery_diagnostic)
             diagnostic = {"official_site": site, "programme_urls": len(urls),
                           "pages_fetched": 0, "rosters_qualified": 0,
+                          "budget_lane": sitemap_lane,
                           "discovery": discovery_diagnostic}
             report["sitemap_checks"].append(diagnostic)
             for url in urls:

@@ -1872,6 +1872,39 @@ class LinkedArtistGridTests(unittest.TestCase):
             self.assertIsNone(out["festivals"][0]["bands"])
             self.assertEqual(report["sitemap_checks"][0]["rosters_qualified"], 0)
 
+    def test_sitemap_budget_reserves_rotating_browser_lane_without_more_requests(self):
+        sites = ["https://festival-" + name + ".fr/" for name in ("alpha", "beta", "gamma", "delta")]
+        rows = [festival("festival-" + str(i), site) for i, site in enumerate(sites)]
+        original = doc(*rows)
+        # Two raw candidates precede two browser candidates in the first
+        # signed rotation; the old shared counter starved the browser lane.
+        order = [url for url, _ in signed_rotation(original, DAY, limit=8, tick=0)]
+        browser_sites = tuple(order[2:])
+        seen = {"raw": set(), "browser": set()}
+        for tick in range(8):
+            calls = []
+            def reader(url):
+                calls.append(url)
+                return b'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>'
+            result, report = apply_independently_verified_updates(original, original, DAY,
+                tick=tick, limit=8, fetch=lambda _: "<main>Site officiel</main>",
+                browser_sites=browser_sites, browser_fetch=lambda _: "<main>Site officiel</main>",
+                sitemap_reader=reader, commune_resolver=lambda *_: None)
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(result, original)
+            self.assertEqual({row["budget_lane"] for row in report["sitemap_checks"]}, {"raw", "browser"})
+            for row in report["sitemap_checks"]:
+                seen[row["budget_lane"]].add(row["official_site"])
+        self.assertEqual(seen["browser"], set(browser_sites))
+        self.assertEqual(seen["raw"], set(order[:2]))
+        # Without browser candidates the two slots remain available to raw sites.
+        calls.clear()
+        _, report = apply_independently_verified_updates(original, original, DAY,
+            tick=0, limit=8, fetch=lambda _: "<main>Site officiel</main>",
+            sitemap_reader=reader, commune_resolver=lambda *_: None)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual({row["budget_lane"] for row in report["sitemap_checks"]}, {"shared"})
+
     def test_sitemap_fallback_when_only_access_link_is_selected(self):
         site = "https://festival-exemple.fr/"
         url = site + "en/lineup"
