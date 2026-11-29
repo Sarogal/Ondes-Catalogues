@@ -162,6 +162,101 @@ def _footer_location(html, city, address, postal):
             and visible._contains(content, postal + " " + city))
 
 
+class _PresentedBlocks(visible.VisibleBlocks):
+    """Opt-in strict visible fields; hidden text cannot complete a credit."""
+    def __init__(self):
+        super().__init__(leaf_divs=True, complete_blocks=True)
+        self.tainted = False
+
+    def handle_starttag(self, tag, attrs):
+        flags = dict(attrs)
+        hidden = (tag in {"template", "math", "iframe", "object"}
+                  or "hidden" in flags or "inert" in flags
+                  or str(flags.get("aria-hidden", "")).lower() == "true"
+                  or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden",
+                               flags.get("style") or "", re.I))
+        if not self.ignored and (hidden or tag in visible.IGNORE):
+            if any(f[0] in {"h1", "p", "span", "strong", "time"}
+                   or (f[0] == "div" and not f[2]) for f in self.frames):
+                self.tainted = True
+            if tag not in visible.VOID:
+                self.ignored = 1
+            return
+        super().handle_starttag(tag, attrs)
+
+
+def _presented_detail(html, room, city, when, address, postal):
+    """H1 headliner, compact genre, full date, exact room/address, presenter.
+
+    An organizer's explicit credit may name additional artists. It cannot
+    substitute another room at the same address or infer unnamed supports.
+    """
+    if (not isinstance(address, str) or len(words(address)) < 5
+            or not isinstance(postal, str) or not re.fullmatch(r"\d{5}", postal)):
+        return None
+    parser = _PresentedBlocks()
+    try:
+        parser.feed(html)
+        parser.close()
+    except (ValueError, TypeError, RecursionError):
+        return None
+    if parser.tainted:
+        return None
+    headings = [(i, t) for i, (tag, t) in enumerate(parser.blocks) if tag == "h1"]
+    if len(headings) != 1:
+        return None
+    start, title = headings[0]
+    headliners = _artists(title)
+    if not headliners or _room_key(title) == _room_key(room):
+        return None
+    section = []
+    for tag, t in parser.blocks[start + 1:]:
+        if words(t).rstrip() in visible.END_SECTION | {
+                "vous devriez aimer", "recommandations", "related concerts"}:
+            break
+        section.append((tag, t))
+    if (len(section) > 160 or CANCELLED.search(words(" ".join(t for _, t in section)))
+            or {d for _, t in section for d in [visible._date_in(t)] if d} != {when}):
+        return None
+    fields = [t for tag, t in section if tag in {"p", "div"}]
+    # Some HTML wraps H1 in a paragraph. A literal duplicate is not a field.
+    if fields and words(fields[0]) == words(title):
+        fields.pop(0)
+    if len(fields) < 4:
+        return None
+    label, date, location = fields[:3]
+    styles = {words(g) for g in visible.KNOWN_GENRES} - {"hardcore", "rock"}
+    styles |= {"thrash metal", "punk rock", "sludge metal", "stoner metal"}
+    if (not visible._explicit_label(label)
+            or any(words(g) not in styles for g in re.split(r"\s*/\s*", label))
+            or not re.fullmatch(r"\d{1,2}/\d{1,2}/20\d{2}|20\d{2}-\d{2}-\d{2}|"
+                                r"\d{1,2}\s+\w+\s+20\d{2}", date)
+            or _date(date) != when):
+        return None
+    place = re.fullmatch(r"(.+?),\s*(.+?)\s+[–—-]\s+(.+)", location)
+    if (not place or _room_key(place[1]) != _room_key(room)
+            or words(place[2]) != words(address)
+            or words(place[3]) not in {words(city), words(postal + " " + city)}):
+        return None
+    credit = re.compile(r"^(.{2,100}?)\s+(?:présente(?:nt)?|presente(?:nt)?|presents?)"
+                        r"\s*:?\s+(.+)$", re.I)
+    # The first substantive paragraph following the fields is the credit.
+    tail = fields[3:]
+    if tail and words(tail[0]) in {"billetterie", "tickets"}:
+        tail = tail[1:]
+    if not tail:
+        return None
+    credits = [m for t in tail for m in [credit.fullmatch(t)] if m]
+    first = credit.fullmatch(tail[0])
+    if not first or len(credits) != 1:
+        return None
+    bill = _artists(first[2])
+    if (not bill or [words(n) for n in bill[:len(headliners)]] !=
+            [words(n) for n in headliners]):
+        return None
+    return bill, [label]
+
+
 def verified_detail(html, room, city, when, *, address=None, postal=None,
                     diagnostics=None):
     """Verify a single first-party HTML event after INDEPENDENT source ownership.
@@ -260,6 +355,10 @@ def verified_detail(html, room, city, when, *, address=None, postal=None,
             continue
         key = (tuple(words(n) for n in bill), words(label))
         matches[key] = (bill, [label])
+    if not matches and not brand_heading:
+        detail = _presented_detail(html, room, city, when, address, postal)
+        if detail is not None:
+            return detail
     if len(matches) != 1:
         return held("unique_date_bill_genre_room_card_missing")
     return next(iter(matches.values()))
