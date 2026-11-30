@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import hashlib
+from email.utils import parsedate_to_datetime
 import json
 import os
 import re
@@ -89,10 +90,17 @@ ORDER BY STR(?item)
 
 
 def retry_seconds(value):
-    # Retry-After may be a delta or an HTTP date. Preserve only a bounded,
-    # conservative number; no remote text is included in diagnostic logs.
-    if isinstance(value, str) and value.isascii() and value.isdigit() and len(value) <= 8:
-        return max(60, min(int(value), 86_400))
+    # Respect both delta-seconds and HTTP-date, never retry early.
+    if isinstance(value, str) and value.isascii() and value.isdigit() and len(value) <= 12:
+        return max(60, int(value))
+    if isinstance(value, str) and len(value) <= 128:
+        try:
+            deadline = parsedate_to_datetime(value)
+            if deadline.tzinfo is not None:
+                seconds = (deadline - dt.datetime.now(dt.timezone.utc)).total_seconds()
+                return max(60, int(seconds) + 1)
+        except (ValueError, TypeError, OverflowError):
+            pass
     return 3600
 
 
