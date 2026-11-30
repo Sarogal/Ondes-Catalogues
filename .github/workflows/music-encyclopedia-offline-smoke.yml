@@ -1,0 +1,52 @@
+name: Grosses Ondes — qualification hors réseau du référentiel musical commun
+on:
+  push:
+    branches: [test/music-encyclopedia-offline-seed-20261130]
+    paths:
+      - '.github/workflows/music-encyclopedia-offline-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  seed:
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/test/music-encyclopedia-offline-seed-20261130'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exécuter les quatre modules réels sans réseau
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd automation/concerts && python3 -m unittest -v test_music_encyclopedia_integration)
+          python3 automation/concerts/artist_encyclopedia.py \
+            --catalogue docs/grossesondes/concerts.json \
+            --manifest automation/concerts/artist-tour-sources.json \
+            --out "$RUNNER_TEMP/artist-seed.json"
+          python3 automation/concerts/wikidata_music_cycle.py --offline \
+            --encyclopedia "$RUNNER_TEMP/artist-seed.json" \
+            --festivals docs/grossesondes/festivals.json \
+            --state "$RUNNER_TEMP/music-seed.json"
+      - name: Mesurer la couverture initiale publique sans publier de données
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP" <<'PY'
+          import json, sys
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          a = json.loads((root / 'artist-seed.json').read_text('utf-8'))
+          state = json.loads((root / 'music-seed.json').read_text('utf-8'))
+          assert state['lastOutcome'] == 'offline_seed_refreshed'
+          assert state['successfulPages'] == 0 and state['pages'] == {}
+          assert state['publicationAllowed'] is False and state['approvalsProposed'] == 0
+          research = state['research']
+          names = [x for x in research['festivalNames'].values() if not x['archived']]
+          matches = [x for x in names if x['possibleConcertArtistIds']]
+          unique_matches = sum(len(x['possibleConcertArtistIds']) == 1 for x in matches)
+          ambiguous = len(matches) - unique_matches
+          print('SEED_METRICS', json.dumps({'concertArtistIds':len(a['artists']), 'normalizedFestivalNames':len(names), 'festivalNamesWithAnyMatch':len(matches), 'festivalNamesWithOnePossibleMatch':unique_matches, 'festivalNamesWithMultiplePossibleMatches':ambiguous, 'festivalNamesWithoutMatch':len(names)-len(matches), 'researchLeadsBeforeIdentityChecks':len(a['artists'])+len(names)-len(matches), 'networkPages':state['successfulPages'], 'approvals':state['approvalsProposed']}, sort_keys=True))
+          (root / 'artist-seed.json').unlink()
+          (root / 'music-seed.json').unlink()
+          PY
