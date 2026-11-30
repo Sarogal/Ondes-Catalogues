@@ -182,6 +182,7 @@ def main():
     parser.add_argument("--slot", type=int, required=True)
     parser.add_argument("--registry", type=Path)
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--acceslibre-only", action="store_true")
     args = parser.parse_args()
     def load(path):
         return json.loads(path.read_text(encoding="utf-8"))
@@ -196,15 +197,21 @@ def main():
             prior = saved.get("research")
     except (OSError, ValueError, TypeError):
         pass
-    registry = load(args.registry) if args.registry else None
-    research = evidence.scan(current, today, slot=args.slot, prior=prior,
-                             registry=registry)
     previous = load(args.before)
     reference = load(args.reference)
-    proposed, report = select(previous, research, reference, current, today)
-    # Ordinary geographic corrections keep priority. The fallback runs only
-    # after they have not produced a validated change.
-    if not report["validatedByPublisher"]:
+    if args.acceslibre_only:
+        # The workflow requires a successful ordinary step in this same job.
+        # Independently reject stale, already validated or malformed reports.
+        saved = load(args.report)
+        research = saved.get("research") if isinstance(saved, dict) else None
+        report = saved.get("preflight") if isinstance(saved, dict) else None
+        if (not isinstance(research, dict) or not isinstance(report, dict)
+                or research.get("asOf") != today.isoformat()
+                or report.get("validatedByPublisher") is not False
+                or report.get("applied") is not False
+                or "acceslibreFallback" in research):
+            return
+        proposed = previous
         extra, diagnostic = acceslibre_fallback(previous, research, current, today)
         research["acceslibreFallback"] = diagnostic
         if extra["proposals"]:
@@ -214,6 +221,11 @@ def main():
                 research["proposals"].extend(extra["proposals"])
             else:
                 report["acceslibrePreflight"] = fallback_report
+    else:
+        registry = load(args.registry) if args.registry else None
+        research = evidence.scan(current, today, slot=args.slot, prior=prior,
+                                 registry=registry)
+        proposed, report = select(previous, research, reference, current, today)
     if args.apply and report["validatedByPublisher"]:
         atomic_store(args.before, proposed)
         report["applied"] = True
