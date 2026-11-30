@@ -45,7 +45,7 @@ from scripts import concert_dynamic_existing_venue as verified
 
 SCHEMA = "grossesondes.concert.single-official-osm-proposals.v1"
 MAX_CHECKS = 16  # default for standalone callers
-MAX_REVIEW_CHECKS = 48  # bounded network rechecks, never a cap on sources or bands
+MAX_REVIEW_CHECKS = 64  # bounded network rechecks, never a cap on sources or bands
 MAX_REVIEW_SECONDS = 240  # soft elapsed-time budget between complete candidates
 MAX_REVIEW_MEMORY = 4096
 REVIEW_BUCKETS = frozenset({"genre_tag_review", "genre_unknown"})
