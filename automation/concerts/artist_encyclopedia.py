@@ -14,7 +14,7 @@ import datetime as dt
 import hashlib
 import json
 import os
-from collections import Counter, defaultdict
+from collections import defaultdict
 from pathlib import Path
 import tempfile
 from zoneinfo import ZoneInfo
@@ -42,13 +42,20 @@ def labels(values):
         return []
     if not all(knowledge._relevant_genre(v) for v in values):
         return []
-    return sorted(set(values), key=str.casefold)
+    return sorted(set(values), key=lambda v: (v.casefold(), v))
+
+
+def valid_name(value):
+    # The published catalogue already owns its identities. Preserve short,
+    # non-Latin and punctuation-only band names, not just search tokens.
+    return (isinstance(value, str) and 1 <= len(value) <= 160
+            and value == value.strip() and not any(ord(ch) < 32 or ord(ch) == 127 for ch in value))
 
 
 def names(values):
     if not isinstance(values, list) or len(values) > 100:
         return []
-    return sorted({v for v in values if frontier.readable_name(v) == v}, key=str.casefold)
+    return sorted({v for v in values if valid_name(v)}, key=lambda v: (v.casefold(), v))
 
 
 def profile_key(name, url):
@@ -82,7 +89,7 @@ def build(catalogue, manifest, today, *, official=None, unverified=None, prior=N
             raise ValueError("invalid catalogue artist")
         aid, name = artist.get("id"), artist.get("name")
         if (not isinstance(aid, str) or not 1 <= len(aid) <= 160
-                or frontier.readable_name(name) != name or aid in records
+                or not valid_name(name) or aid in records
                 or aid in retired):
             raise ValueError("invalid or retired catalogue artist")
         previous = old.get(aid, {})
@@ -98,7 +105,7 @@ def build(catalogue, manifest, today, *, official=None, unverified=None, prior=N
         if aid in records or not isinstance(row, dict) or row.get("artistId") != aid:
             continue
         if (not isinstance(aid, str) or not 1 <= len(aid) <= 160
-                or frontier.readable_name(row.get("name")) != row.get("name")):
+                or not valid_name(row.get("name"))):
             continue
         first, last = day(row.get("firstSeen"), today), day(row.get("lastSeen"), today)
         if first is None or last is None or first > last:
@@ -117,7 +124,7 @@ def build(catalogue, manifest, today, *, official=None, unverified=None, prior=N
         if not isinstance(src, dict):
             continue
         aid, url = src.get("artistId"), src.get("url")
-        if (aid not in current or src.get("sourceRole") != "artist_official"
+        if (not isinstance(aid, str) or aid not in current or src.get("sourceRole") != "artist_official"
                 or src.get("enabled") is not True or not url
                 or sites.safe_page(url) != url):
             continue
@@ -141,14 +148,15 @@ def build(catalogue, manifest, today, *, official=None, unverified=None, prior=N
         if not isinstance(event, dict) or event.get("status") != "confirmed":
             continue
         ids = event.get("artistIds")
-        if not isinstance(ids, list) or len(ids) != 1 or ids[0] not in current:
+        if (not isinstance(ids, list) or len(ids) != 1
+                or not isinstance(ids[0], str) or ids[0] not in current):
             continue
         # A previous event genre is NOT the genre of its sole artist.
         hints[ids[0]].update(labels(event.get("genres")))
     for aid in current:
         row = records[aid]
         row["officialSourceUrls"] = sorted(set(row["officialSourceUrls"]))
-        row["singleArtistEventGenreHints"] = sorted(hints[aid], key=str.casefold)
+        row["singleArtistEventGenreHints"] = sorted(hints[aid], key=lambda v: (v.casefold(), v))
     unresolved = {}
     if (isinstance(unverified, dict) and unverified.get("schema") == open_world.SCHEMA
             and unverified.get("publicationAllowed") is False
