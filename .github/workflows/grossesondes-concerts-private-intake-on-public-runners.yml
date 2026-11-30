@@ -38,6 +38,7 @@ on:
       - 'automation/concerts/festival_music_encyclopedia.py'
       - 'automation/concerts/wikidata_music_pages.py'
       - 'automation/concerts/wikidata_music_cycle.py'
+      - 'automation/concerts/music_existing_directory_index.py'
       - 'automation/concerts/artist_genre_preflight.py'
       - 'automation/concerts/open_world_artist_genre.py'
       - 'automation/concerts/open_world_musicbrainz.py'
@@ -663,6 +664,7 @@ jobs:
           fi
 
       - name: Actualiser le référentiel commun Concerts et Festivals (privé)
+        id: music_common_research
         if: steps.access.outputs.ready == 'true' && steps.music_encyclopedia.outputs.ready == 'true'
         shell: bash
         env:
@@ -684,6 +686,22 @@ jobs:
             echo "::warning::Recherche musicale commune différée ; mémoire précédente conservée."
           else
             echo "Référentiel musical commun actualisé en privé ; aucune approbation."
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Indexer les mémoires musicales existantes (privé, sans réseau)
+        if: steps.access.outputs.ready == 'true' && steps.music_common_research.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! timeout 30s python public/automation/concerts/music_existing_directory_index.py \
+              --encyclopedia confidential/automation/concerts/intake/artist-encyclopedia.json \
+              --state confidential/automation/concerts/intake/music-encyclopedia-research.json \
+              --wikidata confidential/automation/concerts/intake/wikidata-research.json \
+              --musicbrainz confidential/automation/concerts/intake/musicbrainz-research.json \
+              --out confidential/automation/concerts/intake/music-existing-directory-index.json \
+              > "$RUNNER_TEMP/concerts-private-logs/music-existing-directory-index.log" 2>&1; then
+            echo "::warning::Index musical différé ; index précédent conservé."
           fi
 
       - name: Croiser les annonces officielles de domaines différents (privé seul)
@@ -1401,6 +1419,9 @@ jobs:
           fi
           if [ -f automation/concerts/intake/music-encyclopedia-research.json ]; then
             git add --sparse -- automation/concerts/intake/music-encyclopedia-research.json
+          fi
+          if [ -f automation/concerts/intake/music-existing-directory-index.json ]; then
+            git add --sparse -- automation/concerts/intake/music-existing-directory-index.json
           fi
           if [ -f automation/concerts/intake/venue-admission-audit.json ]; then
             git add --sparse -- automation/concerts/intake/venue-admission-audit.json
