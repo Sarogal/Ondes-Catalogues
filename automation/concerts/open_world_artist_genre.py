@@ -12,6 +12,7 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import re
 from collections import Counter, defaultdict
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -196,6 +197,47 @@ def profile_genres(html, name):
     return list(next(iter(found)))
 
 
+def _corroborated_homepage_description(html, name):
+    """Private navigation hint only: named title and named visible claim agree.
+
+    Do not reuse this promotional wording as Publisher evidence. Require an
+    explicit individual subgenre in both places, not a metadata keyword,
+    third-party review, influence, or generic page title.
+    """
+    if not isinstance(html, str) or not 0 < len(html) <= 600_000:
+        raise ValueError("Unsafe artist page")
+    target = words(name)
+    parser = bio._OfficialBio()
+    parser.feed(html)
+    parser.close()
+    parts = parser.title.split("|")
+    if len(parts) != 2 or not target or words(parts[0]) != target:
+        raise ValueError("No exact artist homepage title")
+    title = words(parts[1])
+    forbidden = re.compile(r"\b(?:tribute|hommage|influences?|influenced|inspire|inspired|cover|covers|review)\b")
+    if bio.NEGATION.search(title) or forbidden.search(title):
+        raise ValueError("Non-assertive artist title")
+    labels = set()
+    for genre in bio.BIO_GENRES:
+        if not re.match(r"(?:modern )?" + re.escape(genre) + r"(?: |$)", title):
+            continue
+        for paragraph in parser.paragraphs[:60]:
+            # Only a leading, fully named claim; the dash separates the
+            # assertion from elaboration. Never search a quoted review.
+            clause = re.split(r"\s+[–—]\s+|[.!?]", paragraph[:650], maxsplit=1)[0]
+            normalized = words(clause)
+            if (bio.NEGATION.search(normalized) or forbidden.search(normalized)
+                    or not paragraph.lstrip().casefold().startswith(name.casefold())):
+                continue
+            if re.fullmatch(
+                    re.escape(target) + r" (?:is|are) redefining (?:modern )?"
+                    + re.escape(genre), normalized):
+                labels.add(genre.title())
+    if len(labels) != 1:
+        raise ValueError("No unique corroborated homepage description")
+    return sorted(labels)
+
+
 def _memory(prior):
     if prior is None:
         return {}
@@ -367,7 +409,10 @@ def build(registry, today, *, prior=None, slot=0, limit=18,
                     evidence_kind = "unverified-origin-artist-visible-linked-bio"
                 else:
                     stage = "direct_description_rejected"
-                    genres = bio.direct_artist_description(html, source["name"])
+                    try:
+                        genres = bio.direct_artist_description(html, source["name"])
+                    except ValueError:
+                        genres = _corroborated_homepage_description(html, source["name"])
                     genre_url = url
                     evidence_kind = "unverified-origin-artist-visible-direct-description"
             previous = facts.get(fact_key, {})
