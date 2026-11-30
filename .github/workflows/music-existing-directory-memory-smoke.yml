@@ -1,0 +1,20 @@
+name: Grosses Ondes — qualification des mémoires musicales existantes
+on:
+  push:
+    branches: [test/music-existing-directory-memory-20261130]
+    paths:
+      - '.github/workflows/music-existing-directory-memory-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  memory:
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/test/music-existing-directory-memory-20261130'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Tester la réutilisation des mémoires sans accès privé ni réseau
+        working-directory: automation/concerts
+        run: python3 -m unittest -v test_music_existing_directory_index
