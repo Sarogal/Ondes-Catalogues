@@ -1,0 +1,58 @@
+name: Ondes — prévisualisation du cache géographique commun
+on:
+  pull_request:
+    paths:
+      - 'scripts/ondes_acceslibre_advisory_cache.py'
+      - 'scripts/ondes_acceslibre_cache_preview.py'
+      - 'tests/test_ondes_acceslibre_cache_preview.py'
+      - 'tests/test_ondes_acceslibre_advisory_cache.py'
+      - '.github/workflows/ondes-acceslibre-cache-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate cache and producer offline
+        env:
+          PYTHONPATH: scripts:tests
+        run: python -m unittest -v test_ondes_acceslibre_advisory_cache test_ondes_acceslibre_cache_preview test_ptitesondes_acceslibre_geo_hints
+      - name: Generate a temporary shared cache from the national export
+        shell: bash
+        run: |
+          set -euo pipefail
+          time python scripts/ondes_acceslibre_cache_preview.py \
+            --concerts docs/grossesondes/concerts.json \
+            --children docs/ptitesondes/sorties.json \
+            --day "$(TZ=Europe/Paris date +%F)" --live \
+            --local-cache "$RUNNER_TEMP/ondes-preview-cache.json" > "$RUNNER_TEMP/ondes-preview-summary.json"
+          python - "$RUNNER_TEMP/ondes-preview-summary.json" "$RUNNER_TEMP/ondes-preview-cache.json" <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          with open(sys.argv[1]) as f:
+              summary = json.load(f)
+          with open(sys.argv[2]) as f:
+              snapshot = json.load(f)
+          assert summary["export_passes"] == 1
+          assert summary["national_rows_scanned"] == snapshot["national_rows_scanned"] > 0
+          assert snapshot["independent_recheck_required"] is True
+          assert all(x["publication_ready"] is False and x["public_writes"] == 0 for x in (summary, snapshot))
+          assert Path(sys.argv[2]).stat().st_size == summary["cache_bytes"] <= 8_000_000
+          assert summary["concert_cache_hits"] <= summary["concert_targets"]
+          assert summary["children_cache_hits"] <= summary["children_accepted_targets"]
+          text = "\n".join(f"- {k}: {v}" for k, v in summary.items() if type(v) is int)
+          print(text)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write(text + "\n")
+          PY
+          rm -f "$RUNNER_TEMP/ondes-preview-cache.json"
+          git diff --exit-code -- docs/
