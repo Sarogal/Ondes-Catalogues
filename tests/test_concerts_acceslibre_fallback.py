@@ -60,6 +60,35 @@ class AcceslibreFallbackTests(unittest.TestCase):
             self.assertEqual(extra["proposals"], [])
             self.assertEqual(diagnostic["status"], "held")
 
+    def test_isolated_cli_never_runs_after_validated_or_stale_ordinary_report(self):
+        import json
+        import sys
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        catalogue, proposal, row = special_fixture()
+        today = preflight.dt.datetime.now(preflight.ZoneInfo("Europe/Paris")).date()
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            paths = {name: root / (name + ".json") for name in
+                     ("before", "reference", "catalogue", "report")}
+            for name in ("reference", "catalogue"):
+                paths[name].write_text(json.dumps(catalogue), encoding="utf-8")
+            paths["before"].write_text(json.dumps({"schema": preflight.sync.SCHEMA,
+                "approvals": []}), encoding="utf-8")
+            argv = ["preflight", "--slot", "0", "--acceslibre-only", "--apply"]
+            for name, path in paths.items():
+                argv.extend(["--" + name, str(path)])
+            for as_of, validated in ((today.isoformat(), True), ("2000-01-01", False)):
+                saved = {"research": dict(report(row["venueId"]), asOf=as_of),
+                         "preflight": {"validatedByPublisher": validated, "applied": False}}
+                paths["report"].write_text(json.dumps(saved), encoding="utf-8")
+                with mock.patch.object(sys, "argv", argv), \
+                     mock.patch.object(preflight, "acceslibre_fallback", side_effect=AssertionError("unexpected fallback")), \
+                     mock.patch.object(preflight.evidence, "scan", side_effect=AssertionError("unexpected ordinary scan")), \
+                     mock.patch.object(preflight, "atomic_store", side_effect=AssertionError("unexpected write")):
+                    preflight.main()
+                self.assertEqual(json.loads(paths["report"].read_text()), saved)
+
 
 if __name__ == "__main__":
     unittest.main()
