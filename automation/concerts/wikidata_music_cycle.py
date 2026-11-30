@@ -78,7 +78,7 @@ def validate_state(state):
 
 
 def step(encyclopedia, festivals, now, *, prior, build, collect, held_error, page_error,
-         limit=MAX_PAGE_ARTISTS, clock=None):
+         limit=MAX_PAGE_ARTISTS, clock=None, allow_network=True):
     """Refresh local research; collect at most one page if globally eligible.
 
     Exceptions in ingestion propagate, so callers preserve their old state.
@@ -87,6 +87,8 @@ def step(encyclopedia, festivals, now, *, prior, build, collect, held_error, pag
     """
     if not isinstance(now, dt.datetime) or now.tzinfo is None:
         raise ValueError("An offset-aware clock is required")
+    if type(allow_network) is not bool:
+        raise ValueError("Invalid network permission")
     if type(limit) is not int or not 1 <= limit <= MAX_PAGE_ARTISTS:
         raise ValueError("Invalid entity budget")
     now = now.astimezone(dt.timezone.utc)
@@ -102,6 +104,9 @@ def step(encyclopedia, festivals, now, *, prior, build, collect, held_error, pag
                 or not set(old_candidates) <= set(refreshed_candidates)):
             raise ValueError("Local refresh would discard Wikidata candidates")
     output["research"] = research
+    if not allow_network:
+        output["lastOutcome"] = "offline_seed_refreshed"
+        return validate_state(output)
     output["lastOutcome"] = "cooldown"
     if state["notBefore"] is not None and now < timestamp(state["notBefore"]):
         return output
@@ -212,6 +217,7 @@ def main():
     parser.add_argument("--festivals", required=True, type=Path)
     parser.add_argument("--state", required=True, type=Path)
     parser.add_argument("--limit", type=int, default=MAX_PAGE_ARTISTS)
+    parser.add_argument("--offline", action="store_true", help="Refresh local seeds only; no network request")
     args = parser.parse_args()
     # Dependencies are deliberately imported at runtime. The production
     # workflow must only call this after the separately qualified PRs land.
@@ -223,7 +229,8 @@ def main():
                       dt.datetime.now(dt.timezone.utc), prior=previous, build=seed.build,
                       collect=wd.make_page, held_error=wd.ServiceHeld,
                       page_error=wd.PageError, limit=args.limit,
-                      clock=lambda: dt.datetime.now(dt.timezone.utc))
+                      clock=lambda: dt.datetime.now(dt.timezone.utc),
+                      allow_network=not args.offline)
         write_state(args.state, result)
     except (OSError, ValueError, TypeError, KeyError, OverflowError):
         print("Private music cycle held; previous checkpoint preserved.")
