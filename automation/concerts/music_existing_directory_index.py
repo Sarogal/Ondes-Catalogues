@@ -109,3 +109,49 @@ def build(encyclopedia, festival_research, wikidata, musicbrainz, today):
                        "namesOutsideCurrentCatalogues": sum(not x["possibleConcertArtistIds"] and not x["possibleFestivalNameIds"] for x in result.values()),
                        "identifierConflictOrAliasNames": sum(x["identifierConflictOrAlias"] for x in result.values())},
             "publicationAllowed": False, "approvalsProposed": 0}
+
+
+def main():
+    """Rebuild the derived index from the current private source documents."""
+    import argparse
+    from pathlib import Path
+    from zoneinfo import ZoneInfo
+    from wikidata_music_cycle import read_json, validate_state, MAX_STATE_BYTES
+    import json
+    import os
+    import tempfile
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("encyclopedia", "state", "wikidata", "musicbrainz", "out"):
+        parser.add_argument("--" + name, required=True, type=Path)
+    args = parser.parse_args()
+    inputs = (args.encyclopedia, args.state, args.wikidata, args.musicbrainz)
+    if args.out.resolve() in {p.resolve() for p in inputs}:
+        parser.error("Derived output must not overwrite an input")
+    try:
+        today = dt.datetime.now(ZoneInfo("Europe/Paris")).date()
+        state = validate_state(read_json(args.state))
+        report = build(read_json(args.encyclopedia), state["research"],
+                       read_json(args.wikidata), read_json(args.musicbrainz), today)
+        raw = (json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode("utf-8")
+        if len(raw) > MAX_STATE_BYTES:
+            raise ValueError("Derived index exceeds size budget")
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile("wb", dir=args.out.parent, delete=False) as handle:
+            temp = Path(handle.name)
+            try:
+                handle.write(raw)
+                handle.flush()
+                os.fsync(handle.fileno())
+                os.replace(temp, args.out)
+            finally:
+                temp.unlink(missing_ok=True)
+    except (OSError, ValueError, TypeError, KeyError):
+        print("Private directory index held; previous index preserved.")
+        return 1
+    print("Private directory index refreshed; zero approvals.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
