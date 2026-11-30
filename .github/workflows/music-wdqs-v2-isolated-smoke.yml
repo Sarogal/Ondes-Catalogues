@@ -1,0 +1,39 @@
+name: Grosses Ondes — essai isolé Wikidata QLever v2
+on:
+  push:
+    branches: [test/music-wdqs-v2-live-20261130]
+    paths:
+      - '.github/workflows/music-wdqs-v2-isolated-smoke.yml'
+permissions:
+  contents: read
+concurrency:
+  group: grossesondes-wdqs-v2-isolated-smoke
+  cancel-in-progress: false
+jobs:
+  one-request:
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/test/music-wdqs-v2-live-20261130' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Tester le transport hors réseau
+        working-directory: automation/concerts
+        run: python3 -m unittest -v test_wikidata_music_pages
+      - name: Une seule page de cinq artistes maximum
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 automation/concerts/wikidata_music_pages.py --genre Q38848 --limit 5 --out "$RUNNER_TEMP/wdqs-smoke.json"
+          python3 - "$RUNNER_TEMP/wdqs-smoke.json" <<'PY'
+          import json, sys
+          from pathlib import Path
+          data = json.loads(Path(sys.argv[1]).read_text('utf-8'))
+          assert data['source'] == 'https://query-next.wikidata.org/sparql'
+          assert 0 < data['artistCount'] <= 5, 'No usable artist returned'
+          assert data['publicationAllowed'] is False and data['approvalsProposed'] == 0
+          assert data['identityAuthenticated'] is False and data['concertVerified'] is False
+          print('QLever v2: valid live page;', data['artistCount'], 'candidate entities; no approval.')
+          Path(sys.argv[1]).unlink()
+          PY
