@@ -60,6 +60,54 @@ class AcceslibreFallbackTests(unittest.TestCase):
             self.assertEqual(extra["proposals"], [])
             self.assertEqual(diagnostic["status"], "held")
 
+    def test_event_backed_address_hold_can_trigger_fresh_registered_research(self):
+        catalogue, proposal, row = special_fixture()
+        catalogue["events"] = [{"venueId": row["venueId"], "status": "confirmed",
+                                "sourceType": "salle", "date": TODAY.isoformat(),
+                                "officialUrl": row["officialUrl"]}]
+        held = report(row["venueId"])
+        held["held"] = [{"venueId": row["venueId"], "reason": "no_verified_address",
+                         "reasonCounts": {"event_identity_or_address_unconfirmed": 1}}]
+        with mock.patch.object(preflight.evidence, "registered_venue_source",
+                               return_value=row["officialUrl"]):
+            extra, diagnostic = preflight.acceslibre_fallback(
+                {}, held, catalogue, TODAY, verify=mock.Mock(return_value=proposal))
+        self.assertEqual(extra["proposals"], [proposal])
+        self.assertEqual(diagnostic["trigger"], "event_backed_address_hold")
+        self.assertEqual(diagnostic["examined"], 1)
+        self.assertEqual(diagnostic["eventBackedHolds"], 1)
+        for event in (dict(catalogue["events"][0], status="announced"),
+                      dict(catalogue["events"][0], date="2000-01-01"),
+                      dict(catalogue["events"][0], sourceType="media"),
+                      dict(catalogue["events"][0], officialUrl="http://example.org")):
+            with mock.patch.object(preflight.evidence, "registered_venue_source",
+                                   return_value=row["officialUrl"]):
+                extra, diagnostic = preflight.acceslibre_fallback(
+                    {}, held, dict(catalogue, events=[event]), TODAY,
+                    verify=lambda *a: self.fail("unexpected fetch"))
+            self.assertEqual(extra["proposals"], [])
+            self.assertEqual(diagnostic["examined"], 0)
+
+    def test_observed_street_conflict_keeps_priority_over_event_hold(self):
+        catalogue, proposal, row = special_fixture()
+        another = dict(catalogue["venues"][0], id="another")
+        catalogue["venues"].append(another)
+        catalogue["events"] = [{"venueId": "another", "status": "confirmed",
+                                "sourceType": "salle", "date": TODAY.isoformat(),
+                                "officialUrl": row["officialUrl"]}]
+        held = report(row["venueId"])
+        held["held"].append({"venueId": "another", "reason": "no_verified_address",
+                             "reasonCounts": {"event_fetch_unavailable": 1}})
+        verifier = mock.Mock(return_value=proposal)
+        with mock.patch.object(preflight.evidence, "registered_venue_source",
+                               return_value=row["officialUrl"]):
+            extra, diagnostic = preflight.acceslibre_fallback(
+                {}, held, catalogue, TODAY, verify=verifier)
+        verifier.assert_called_once_with(row["officialUrl"], catalogue["venues"][0], TODAY)
+        self.assertEqual(diagnostic["eligible"], 2)
+        self.assertEqual(diagnostic["trigger"], "registered_street_conflict")
+        self.assertEqual(extra["proposals"], [proposal])
+
     def test_isolated_cli_never_runs_after_validated_or_stale_ordinary_report(self):
         import json
         import sys
