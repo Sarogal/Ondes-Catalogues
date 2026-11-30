@@ -34,6 +34,7 @@ on:
       - 'automation/concerts/*_recheck.py'
       - 'automation/concerts/registry_funnel.py'
       - 'automation/concerts/artist_genre_knowledge.py'
+      - 'automation/concerts/artist_encyclopedia.py'
       - 'automation/concerts/artist_genre_preflight.py'
       - 'automation/concerts/open_world_artist_genre.py'
       - 'automation/concerts/open_world_musicbrainz.py'
@@ -638,6 +639,21 @@ jobs:
             echo "::warning::Recherche musicale ouverte indisponible ; aucune admission."
           else
             echo "Mémoire musicale ouverte privée mise à jour sans confiance ni approbation."
+          fi
+
+      - name: Actualiser l'encyclopédie musicale privée
+        if: steps.access.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! timeout 30s python public/automation/concerts/artist_encyclopedia.py \
+              --catalogue public/docs/grossesondes/concerts.json \
+              --manifest public/automation/concerts/artist-tour-sources.json \
+              --official confidential/automation/concerts/intake/artist-genre-evidence.json \
+              --unverified confidential/automation/concerts/intake/artist-genre-open-world.json \
+              --out confidential/automation/concerts/intake/artist-encyclopedia.json \
+              > "$RUNNER_TEMP/concerts-private-logs/artist-encyclopedia.log" 2>&1; then
+            echo "::warning::Encyclopédie musicale indisponible ; collecte poursuivie."
           fi
 
       - name: Croiser les annonces officielles de domaines différents (privé seul)
@@ -1349,6 +1365,9 @@ jobs:
           fi
           if [ -f automation/concerts/intake/artist-genre-open-world.json ]; then
             git add --sparse -- automation/concerts/intake/artist-genre-open-world.json
+          fi
+          if [ -f automation/concerts/intake/artist-encyclopedia.json ]; then
+            git add --sparse -- automation/concerts/intake/artist-encyclopedia.json
           fi
           if [ -f automation/concerts/intake/venue-admission-audit.json ]; then
             git add --sparse -- automation/concerts/intake/venue-admission-audit.json

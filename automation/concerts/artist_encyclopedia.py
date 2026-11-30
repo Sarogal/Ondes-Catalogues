@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""Private persistent music encyclopedia; identities and evidence, never authority.
+
+Catalogue IDs are the stable spine. Event genres remain event observations.
+Unknown website profiles are keyed by exact artist name AND source URL, not
+merged into a known artist on a spelling match. Retired IDs cannot reactivate
+themselves. The current manifest and independently verified artist report are
+the only source of active official individual genre evidence here.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+from collections import defaultdict
+from pathlib import Path
+import tempfile
+from zoneinfo import ZoneInfo
+
+import artist_genre_knowledge as knowledge
+import artist_genre_preflight as preflight
+import open_world_artist_genre as open_world
+import open_world_frontier as frontier
+import open_world_site_research as sites
+
+SCHEMA = "grossesondes.concert.artist-encyclopedia.v1"
+MAX_RECORDS = 50_000
+
+
+def day(value, today):
+    try:
+        date = dt.date.fromisoformat(value)
+        return date if date <= today and date.isoformat() == value else None
+    except (ValueError, TypeError):
+        return None
+
+
+def labels(values):
+    if not isinstance(values, list) or not 1 <= len(values) <= 20:
+        return []
+    if not all(knowledge._relevant_genre(v) for v in values):
+        return []
+    return sorted(set(values), key=lambda v: (v.casefold(), v))
+
+
+def valid_name(value):
+    # The published catalogue already owns its identities. Preserve short,
+    # non-Latin and punctuation-only band names, not just search tokens.
+    return (isinstance(value, str) and 1 <= len(value) <= 160
+            and value == value.strip() and not any(ord(ch) < 32 or ord(ch) == 127 for ch in value))
+
+
+def names(values):
+    if not isinstance(values, list) or len(values) > 100:
+        return []
+    return sorted({v for v in values if valid_name(v)}, key=lambda v: (v.casefold(), v))
+
+
+def profile_key(name, url):
+    # No normalisation that would merge accented/punctuated homonyms.
+    return hashlib.sha256(json.dumps([name, url], ensure_ascii=False,
+                          separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def build(catalogue, manifest, today, *, official=None, unverified=None, prior=None):
+    if (type(today) is not dt.date or not isinstance(catalogue, dict)
+            or catalogue.get("schemaVersion") != 1
+            or not isinstance(catalogue.get("artists"), list)
+            or not isinstance(catalogue.get("events"), list)
+            or not isinstance(manifest, dict)
+            or manifest.get("schema") != preflight.SOURCE_SCHEMA
+            or not isinstance(manifest.get("sources"), list)):
+        raise ValueError("invalid encyclopedia inputs")
+    retired = catalogue.get("retiredArtistIds", [])
+    if not isinstance(retired, list) or not all(isinstance(v, str) for v in retired):
+        raise ValueError("invalid retired artist identities")
+    retired = set(retired)
+    old = {}
+    if (isinstance(prior, dict) and prior.get("schema") == SCHEMA
+            and prior.get("publicationAllowed") is False
+            and prior.get("approvalsProposed") == 0
+            and isinstance(prior.get("artists"), dict)):
+        old = prior["artists"]
+    records = {}
+    for artist in catalogue["artists"]:
+        if not isinstance(artist, dict):
+            raise ValueError("invalid catalogue artist")
+        aid, name = artist.get("id"), artist.get("name")
+        if (not isinstance(aid, str) or not 1 <= len(aid) <= 160
+                or not valid_name(name) or aid in records
+                or aid in retired):
+            raise ValueError("invalid or retired catalogue artist")
+        previous = old.get(aid, {})
+        first = day(previous.get("firstSeen"), today) if isinstance(previous, dict) else None
+        records[aid] = {"artistId": aid, "name": name, "aliases": names(artist.get("aliases", [])),
+                        "status": "catalogue_identity", "firstSeen": (first or today).isoformat(),
+                        "lastSeen": today.isoformat(), "individualGenreEvidence": [],
+                        "singleArtistEventGenreHints": [], "officialSourceUrls": [],
+                        "publicationAllowed": False}
+    # Keep identities after their public event disappears; inactive records
+    # retain only identity and observation dates, never active genre authority.
+    for aid, row in old.items():
+        if aid in records or not isinstance(row, dict) or row.get("artistId") != aid:
+            continue
+        if (not isinstance(aid, str) or not 1 <= len(aid) <= 160
+                or not valid_name(row.get("name"))):
+            continue
+        first, last = day(row.get("firstSeen"), today), day(row.get("lastSeen"), today)
+        if first is None or last is None or first > last:
+            continue
+        records[aid] = {"artistId": aid, "name": row["name"], "aliases": names(row.get("aliases", [])),
+                        "status": "retired" if aid in retired or row.get("status") == "retired" else "archived",
+                        "firstSeen": first.isoformat(), "lastSeen": last.isoformat(),
+                        "individualGenreEvidence": [], "singleArtistEventGenreHints": [],
+                        "officialSourceUrls": [], "publicationAllowed": False}
+    if len(records) > MAX_RECORDS:
+        raise ValueError("encyclopedia exceeds bounded record capacity")
+    current = {aid for aid, row in records.items() if row["status"] == "catalogue_identity"}
+    aliases, collisions = knowledge._aliases(catalogue)
+    sources = []
+    for src in manifest["sources"]:
+        if not isinstance(src, dict):
+            continue
+        aid, url = src.get("artistId"), src.get("url")
+        if (not isinstance(aid, str) or aid not in current or src.get("sourceRole") != "artist_official"
+                or src.get("enabled") is not True or not url
+                or sites.safe_page(url) != url):
+            continue
+        name = knowledge.words(records[aid]["name"])
+        if not name or name in collisions or aliases.get(name) != aid:
+            continue
+        sources.append(src)
+        records[aid]["officialSourceUrls"].append(url)
+    # Reuse the preflight's existing strict freshness, manifest and identity
+    # validation; this report cannot make an unregistered fact official.
+    facts = preflight.retained_facts(official, sources, [], catalogue, today)
+    for fact in facts:
+        aid = fact["artistId"]
+        records[aid]["individualGenreEvidence"].append({
+            "genres": labels(fact["genres"]), "sourceUrl": fact["sourceUrl"],
+            "manifestSourceUrl": fact["manifestSourceUrl"], "verifiedAt": fact["verifiedAt"],
+            "evidenceKind": fact["evidenceKind"], "scope": "individual_artist_not_event",
+            "publicationAllowed": False})
+    hints = defaultdict(set)
+    for event in catalogue["events"]:
+        if not isinstance(event, dict) or event.get("status") != "confirmed":
+            continue
+        ids = event.get("artistIds")
+        if (not isinstance(ids, list) or len(ids) != 1
+                or not isinstance(ids[0], str) or ids[0] not in current):
+            continue
+        # A previous event genre is NOT the genre of its sole artist.
+        hints[ids[0]].update(labels(event.get("genres")))
+    for aid in current:
+        row = records[aid]
+        row["officialSourceUrls"] = sorted(set(row["officialSourceUrls"]))
+        row["singleArtistEventGenreHints"] = sorted(hints[aid], key=lambda v: (v.casefold(), v))
+    unresolved = {}
+    if (isinstance(unverified, dict) and unverified.get("schema") == open_world.SCHEMA
+            and unverified.get("publicationAllowed") is False
+            and unverified.get("approvalsProposed") == 0
+            and isinstance(unverified.get("facts"), dict)):
+        for fact in open_world._memory(unverified).values():
+            name, url = fact.get("artistName"), fact.get("sourceUrl")
+            genre_url = fact.get("genreEvidenceUrl")
+            first, last = day(fact.get("firstVerifiedAt"), today), day(fact.get("lastVerifiedAt"), today)
+            if (not name or frontier.readable_name(name) != name
+                    or not url or sites.safe_page(url) != url
+                    or not genre_url or sites.safe_page(genre_url) != genre_url
+                    or fact.get("identityKey") != frontier.identity("artist", name)
+                    or first is None or last is None or first > last
+                    or fact.get("eventDateLocationAndLineupProved") is not False
+                    or not labels(fact.get("genres"))):
+                continue
+            key = profile_key(name, url)
+            unresolved[key] = {"name": name, "sourceUrl": url,
+                               "genreEvidenceUrl": genre_url, "genreHints": labels(fact["genres"]),
+                               "firstObserved": first.isoformat(), "lastObserved": last.isoformat(),
+                               "fresh": (today - last).days <= open_world.PROFILE_REFRESH_DAYS,
+                               "officialDomainVerified": False, "publicationAllowed": False}
+    return {"schema": SCHEMA, "asOf": today.isoformat(),
+            "artists": dict(sorted(records.items())),
+            "unresolvedProfiles": dict(sorted(unresolved.items())),
+            "counts": {"catalogueIdentities": len(current),
+                       "archivedIdentities": sum(v["status"] == "archived" for v in records.values()),
+                       "retiredIdentities": sum(v["status"] == "retired" for v in records.values()),
+                       "withVerifiedIndividualGenres": sum(bool(v["individualGenreEvidence"]) for v in records.values()),
+                       "withSingleArtistEventGenreHints": sum(bool(v["singleArtistEventGenreHints"]) for v in records.values()),
+                       "withRegisteredArtistSources": sum(bool(v["officialSourceUrls"]) for v in records.values()),
+                       "unresolvedProfiles": len(unresolved)},
+            "publicationAllowed": False, "approvalsProposed": 0,
+            "note": "Persistent private identity and research index, not a Publisher authorization."}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    for arg in ("catalogue", "manifest", "out"):
+        parser.add_argument("--" + arg, required=True, type=Path)
+    for arg in ("official", "unverified"):
+        parser.add_argument("--" + arg, type=Path)
+    args = parser.parse_args()
+    def read(path):
+        return json.loads(path.read_text(encoding="utf-8"))
+    def optional(path):
+        try:
+            return read(path) if path else None
+        except (OSError, ValueError):
+            return None
+    report = build(read(args.catalogue), read(args.manifest),
+                   dt.datetime.now(ZoneInfo("Europe/Paris")).date(),
+                   official=optional(args.official), unverified=optional(args.unverified),
+                   prior=optional(args.out))
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=args.out.parent,
+                                     delete=False) as handle:
+        temp = Path(handle.name)
+        try:
+            json.dump(report, handle, ensure_ascii=False, indent=2, sort_keys=True)
+            handle.write("\n")
+            handle.flush()
+            os.replace(temp, args.out)
+        finally:
+            temp.unlink(missing_ok=True)
+    print("Private artist encyclopedia updated; no publication authority.")
+
+
+if __name__ == "__main__":
+    main()
