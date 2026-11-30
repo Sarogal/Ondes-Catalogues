@@ -7,6 +7,7 @@ its exact contents to the append-only attestation before applying a patch.
 """
 from __future__ import annotations
 
+import csv
 import datetime as dt
 from pathlib import Path
 import sys
@@ -40,7 +41,12 @@ def verify(source, venue, today):
     with TemporaryDirectory(prefix="concerts-publisher-acceslibre-") as folder:
         export = Path(folder) / "erp.csv"
         live.download(export)
-        snapshot = live.scan_file(export, lambda rows: live.cache.build(targets, rows, today))
+        try:
+            snapshot = live.scan_file(export, lambda rows: live.cache.build(targets, rows, today))
+        except (csv.Error, IndexError) as exc:
+            # A malformed or truncated directory export is unavailable
+            # evidence, not a fatal error for unrelated Publisher work.
+            raise ValueError("invalid national Acceslibre export") from exc
     row = live.cache.lookup(snapshot, *targets[0], today)
     proof = live.conflict.corroborate(site, tags, position, center, website, [row])
     if proof is None:
