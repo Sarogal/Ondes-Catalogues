@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-11-30T15:52:43+01:00",
+  "updated_at": "2026-11-30T17:57:10+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -24489,6 +24489,26 @@
       "lng": -0.769654,
       "age_min": 4,
       "age_label": "Dès 4 ans"
+    },
+    {
+      "id": "openagenda-1227426-2026-12-14",
+      "title": "Contes frisquets",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2026-12-14",
+      "date_end": "2026-12-14",
+      "time": "10:15",
+      "city": "Herbault",
+      "department": "Loir-et-Cher",
+      "region": "Centre-Val de Loire",
+      "venue": "Salle des fêtes",
+      "source_url": "https://openagenda.com/rncap/events/1227426_contes-frisquets-2349986",
+      "source_label": "Cie Beluette — Licence Ouverte 2.0 — données mises à jour le 08/10/2026",
+      "verified_at": "2026-11-30",
+      "geo_verified_at": "2026-11-30",
+      "geo_precision": "venue",
+      "lat": 47.603237,
+      "lng": 1.139575
     }
   ]
 }
