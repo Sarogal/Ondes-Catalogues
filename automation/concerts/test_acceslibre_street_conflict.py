@@ -59,6 +59,22 @@ class AcceslibreStreetConflictTests(unittest.TestCase):
         self.assertIsNotNone(self.check(rows=[ROW, dict(ROW)]))
         self.assertIsNotNone(self.check(rows=[dict(ROW, commune="Autre"), ROW]))
 
+    def test_legacy_http_directory_url_is_passive_only(self):
+        for url in ("http://salle.example.org", "http://www.salle.example.org/"):
+            with self.subTest(url=url):
+                result = self.check(rows=[dict(ROW, site_internet=url)])
+                self.assertIsNotNone(result)
+                self.assertFalse(result["publicationAllowed"])
+        for url in ("http://clone.example.org", "http://salle.example.org:8080",
+                    "http://user@salle.example.org", "http://salle.example.org/?x=1",
+                    "http://salle.example.org/#x",
+                    "http://salle.example.org.evil.example.org",
+                    "http://salle.example.org/\\evil", "http://salle.example.org/\t"):
+            with self.subTest(url=url):
+                self.assertIsNone(self.check(rows=[dict(ROW, site_internet=url)]))
+        self.assertIsNone(self.check(url="http://salle.example.org/"))
+        self.assertIsNone(self.check(tags=dict(TAGS, website="http://salle.example.org/")))
+
     def test_no_result_without_same_host_number_and_all_coordinates(self):
         self.assertIsNone(self.check(rows=[]))
         self.assertIsNone(self.check(url="https://clone.example.org/"))
