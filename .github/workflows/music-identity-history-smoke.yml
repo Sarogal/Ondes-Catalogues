@@ -1,0 +1,20 @@
+name: Grosses Ondes — qualification identité et historique musical
+on:
+  push:
+    branches: [test/music-identity-history-20261130]
+    paths:
+      - '.github/workflows/music-identity-history-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  identity:
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/test/music-identity-history-20261130'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Tester la chaîne musicale et les conflits hors réseau
+        working-directory: automation/concerts
+        run: python3 -m unittest -v test_festival_music_encyclopedia test_wikidata_music_pages test_wikidata_music_cycle test_music_encyclopedia_integration
