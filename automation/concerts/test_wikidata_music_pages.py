@@ -1,5 +1,10 @@
 """Offline contract tests for the paged Wikidata musical directory."""
 import datetime as dt
+import gzip
+import io
+import zlib
+from urllib.parse import parse_qs
+from unittest.mock import patch
 import json
 from pathlib import Path
 import tempfile
@@ -103,6 +108,44 @@ class WikiMusicPageTests(unittest.TestCase):
         self.assertEqual(len(requests), 1)
         self.assertGreaterEqual(m.retry_seconds("900"), 900)
         self.assertGreaterEqual(m.retry_seconds(None), 60)
+
+
+    def test_v2_transport_uses_official_endpoint_and_explicit_deadline(self):
+        data = result(row("Q1"))
+        raw = json.dumps(data).encode("utf-8")
+        for encoding, body in (("identity", raw), ("gzip", gzip.compress(raw)),
+                               ("deflate", zlib.compress(raw))):
+            with self.subTest(encoding=encoding):
+                response = io.BytesIO(body)
+                response.headers = {"Content-Encoding": encoding}
+                with patch.object(m, "build_opener") as opener:
+                    opener.return_value.open.return_value = response
+                    self.assertEqual(m.fetch(m.query(GENRE)), data)
+                    request, = opener.return_value.open.call_args.args
+                    self.assertEqual(request.full_url, "https://query-next.wikidata.org/sparql")
+                    self.assertEqual(request.get_method(), "POST")
+                    self.assertEqual(parse_qs(request.data.decode("ascii"))["timeout"], ["20s"])
+                    self.assertIn("gzip", request.get_header("Accept-encoding"))
+                    self.assertEqual(opener.return_value.open.call_args.kwargs["timeout"], 25)
+        page = m.make_page(GENRE, DAY, request=lambda q: data)
+        self.assertEqual(page["source"], m.ENDPOINT)
+
+    def test_v2_response_compression_cannot_expand_beyond_byte_budget(self):
+        for encoding, raw in (("gzip", gzip.compress(b"x" * 10000)),
+                              ("deflate", zlib.compress(b"x" * 10000)),
+                              ("gzip", b"not-gzip"), ("deflate", b"not-deflate")):
+            with self.subTest(encoding=encoding):
+                response = io.BytesIO(raw)
+                response.headers = {"Content-Encoding": encoding}
+                with patch.object(m, "build_opener") as opener, patch.object(m, "MAX_BYTES", 100):
+                    opener.return_value.open.return_value = response
+                    with self.assertRaises(m.PageError):
+                        m.fetch(m.query(GENRE))
+
+    def test_standard_prefixes_do_not_depend_on_backend_injection(self):
+        q = m.query(GENRE)
+        for prefix in ("PREFIX wd:", "PREFIX wdt:", "PREFIX rdfs:"):
+            self.assertIn(prefix, q)
 
 
 if __name__ == "__main__":

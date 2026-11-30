@@ -10,6 +10,9 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import hashlib
+import gzip
+import io
+import zlib
 from email.utils import parsedate_to_datetime
 import json
 import os
@@ -23,7 +26,8 @@ from urllib.request import (build_opener, HTTPRedirectHandler, ProxyHandler,
 from zoneinfo import ZoneInfo
 
 SCHEMA = "grossesondes.music.wikidata-page.v1"
-ENDPOINT = "https://query.wikidata.org/sparql"
+ENDPOINT = "https://query-next.wikidata.org/sparql"
+BACKEND_TIMEOUT = "20s"
 USER_AGENT = "GrossesOndes-MusicResearch/1.0 (https://grosses-ondes.fr/)"
 GENRES = {"Q38848": "heavy metal music", "Q83270": "hard rock", "Q3071": "punk rock"}
 MAX_ARTISTS = 100
@@ -65,7 +69,10 @@ def query(genre, after="", limit=MAX_ARTISTS):
     # English then French label; a QID-only item stays out of this seed route.
     # Solo artists need a MusicBrainz artist identifier; broad human genre
     # claims are not enough. Exact genre, not text or unbounded graph traversal.
-    return f"""SELECT ?item ?itemLabel ?mbid ?genreLabel ?officialWebsite WHERE {{
+    return f"""PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?item ?itemLabel ?mbid ?genreLabel ?officialWebsite WHERE {{
   {{
     SELECT DISTINCT ?item WHERE {{
       ?item wdt:P136 wd:{genre} ; wdt:P31 ?kind .
@@ -106,16 +113,17 @@ def retry_seconds(value):
 
 def fetch(sparql):
     opener = build_opener(ProxyHandler({}), NoRedirect())
-    req = Request(ENDPOINT, data=urlencode({"query": sparql}).encode("ascii"),
+    req = Request(ENDPOINT, data=urlencode({"query": sparql, "timeout": BACKEND_TIMEOUT}).encode("ascii"),
                   headers={"User-Agent": USER_AGENT,
                            "Accept": "application/sparql-results+json",
                            "Content-Type": "application/x-www-form-urlencoded",
-                           "Accept-Encoding": "identity"}, method="POST")
+                           "Accept-Encoding": "gzip, deflate"}, method="POST")
     try:
         with opener.open(req, timeout=TIMEOUT) as response:
             # WDQS can signal incomplete/limited query results via headers.
             if response.headers.get("X-Sparql-MaxRows") or response.headers.get("X-Sparql-Partial-Results"):
                 raise PageError("Potential partial SPARQL response")
+            encoding = (response.headers.get("Content-Encoding") or "identity").strip().lower()
             raw = response.read(MAX_BYTES + 1)
     except HTTPError as exc:
         raise ServiceHeld("http_" + str(exc.code), retry_seconds(exc.headers.get("Retry-After"))) from None
@@ -124,9 +132,23 @@ def fetch(sparql):
     if len(raw) > MAX_BYTES:
         raise PageError("SPARQL page exceeds byte budget")
     try:
+        if encoding == "gzip":
+            with gzip.GzipFile(fileobj=io.BytesIO(raw)) as stream:
+                raw = stream.read(MAX_BYTES + 1)
+        elif encoding == "deflate":
+            decoder = zlib.decompressobj()
+            raw = decoder.decompress(raw, MAX_BYTES + 1)
+            if not decoder.eof or decoder.unused_data or decoder.unconsumed_tail:
+                raise PageError("Incomplete or oversized deflate response")
+        elif encoding != "identity":
+            raise PageError("Unsupported SPARQL response encoding")
+        if len(raw) > MAX_BYTES:
+            raise PageError("Decoded SPARQL page exceeds byte budget")
         data = json.loads(raw)
-    except (ValueError, UnicodeError):
-        raise PageError("Invalid SPARQL JSON") from None
+    except PageError:
+        raise
+    except (ValueError, UnicodeError, OSError, EOFError, zlib.error):
+        raise PageError("Invalid SPARQL JSON or compressed response") from None
     return data
 
 
