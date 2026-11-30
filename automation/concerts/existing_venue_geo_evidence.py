@@ -1023,7 +1023,8 @@ def discovered_venue_sources(registry, venues, today):
             for vid, hosts in candidates.items() if len(hosts) == 1}
 
 
-def verify_venue_source(source, venue, *, fetch=probe.safe_fetch, cache=None):
+def verify_venue_source(source, venue, *, fetch=probe.safe_fetch, cache=None,
+                        street_conflict_observer=None):
     """Correct an existing coarse pin without needing a published concert.
 
     Require a registered origin or independent named OSM website attribution,
@@ -1087,8 +1088,10 @@ def verify_venue_source(source, venue, *, fetch=probe.safe_fetch, cache=None):
         require(address_source.eligible_address(site), "non-geocodable postal identity")
         if registered:
             stage = "registered_geo"
+            options = {} if street_conflict_observer is None else {
+                "street_conflict_observer": street_conflict_observer}
             feature, lat, lon, precision = geo.verify(
-                site, bounded, official_website=source)
+                site, bounded, official_website=source, **options)
         else:
             # The private URL is only a hint. Independently match the exact
             # postal address and named OSM feature, then its HTTPS website.
