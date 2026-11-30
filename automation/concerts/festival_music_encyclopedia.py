@@ -26,7 +26,7 @@ ENCYCLOPEDIA = "grossesondes.concert.artist-encyclopedia.v1"
 MAX_NAMES = 50_000
 MAX_WIKIDATA = 25_000
 MAX_BATCH_ROWS = 5_000
-QID = re.compile(r"https?://www[.]wikidata[.]org/entity/(Q[1-9][0-9]{0,15})\\Z")
+QID = re.compile(r"https?://www[.]wikidata[.]org/entity/(Q[1-9][0-9]{0,15})$")
 
 
 def name_key(value):
