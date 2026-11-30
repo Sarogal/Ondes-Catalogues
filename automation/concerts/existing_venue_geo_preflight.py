@@ -115,6 +115,66 @@ def select(previous, report, reference, current, today, *, publisher=sync.merge)
     return previous, result
 
 
+def acceslibre_fallback(previous, research, current, today, *, verify=None):
+    """At most one freshly corroborated proposal after a real street hold.
+
+    This is not a cache reader. The fresh verifier independently acquires the
+    official source, BAN, OSM and Acceslibre. No new proof is produced merely
+    because an older cache contains a matching venue. The existing select()
+    still requires the actual Publisher to accept exactly the intended delta.
+    """
+    result = {"status": "no_candidate", "eligible": 0, "examined": 0}
+    empty = dict(research, proposals=[])
+    if (research.get("schema") != evidence.SCHEMA + ".scan"
+            or research.get("asOf") != today.isoformat()
+            or research.get("publicationAllowed") is not False
+            or research.get("publisherAuthorityGranted") is not False
+            or not isinstance(research.get("held"), list)):
+        result["status"] = "invalid_research"
+        return empty, result
+    signed = {row["venueId"]: row for row in previous.get(contract.KEY, [])}
+    venues = {v["id"]: v for v in current["venues"]}
+    candidates = {}
+    for item in research["held"]:
+        if (not isinstance(item, dict) or item.get("geoStage") != "registered_geo"
+                or item.get("geoDetail") != "osm_street_conflict"):
+            continue
+        vid = item.get("venueId")
+        if not isinstance(vid, str):
+            continue
+        venue = venues.get(vid)
+        prior = signed.get(vid)
+        if (venue is None or not evidence.eligible(venue)
+                or (prior is not None and
+                    (prior.get("reviewedAt", "") >= today.isoformat()
+                     or prior.get("proofType") != contract.ACCESLIBRE_PROOF))):
+            continue
+        source = evidence.registered_venue_source(venue)
+        if source is not None:
+            candidates[vid] = (source, venue)
+    result["eligible"] = len(candidates)
+    if not candidates:
+        return empty, result
+    ordered = sorted(candidates)
+    vid = ordered[today.toordinal() % len(ordered)]
+    source, venue = candidates[vid]
+    result.update(examined=1, venueId=vid, status="held")
+    if verify is None:
+        from scripts.concert_acceslibre_fresh_geo import verify
+    try:
+        proposal = verify(source, venue, today)
+        row = contract.signed_proposal(proposal, today)
+        contract.require(row["proofType"] == contract.ACCESLIBRE_PROOF
+                         and row["venueId"] == vid
+                         and row["officialUrl"] == source,
+                         "fallback returned different proof identity")
+        contract.plan(row, current, today)
+    except (ValueError, TypeError, KeyError, OSError, TimeoutError):
+        return empty, result
+    result["status"] = "corroborated"
+    return dict(research, proposals=[proposal]), result
+
+
 def main():
     parser = argparse.ArgumentParser()
     for name in ("before", "reference", "catalogue", "report"):
@@ -122,6 +182,7 @@ def main():
     parser.add_argument("--slot", type=int, required=True)
     parser.add_argument("--registry", type=Path)
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--acceslibre-only", action="store_true")
     args = parser.parse_args()
     def load(path):
         return json.loads(path.read_text(encoding="utf-8"))
@@ -136,11 +197,35 @@ def main():
             prior = saved.get("research")
     except (OSError, ValueError, TypeError):
         pass
-    registry = load(args.registry) if args.registry else None
-    research = evidence.scan(current, today, slot=args.slot, prior=prior,
-                             registry=registry)
     previous = load(args.before)
-    proposed, report = select(previous, research, load(args.reference), current, today)
+    reference = load(args.reference)
+    if args.acceslibre_only:
+        # The workflow requires a successful ordinary step in this same job.
+        # Independently reject stale, already validated or malformed reports.
+        saved = load(args.report)
+        research = saved.get("research") if isinstance(saved, dict) else None
+        report = saved.get("preflight") if isinstance(saved, dict) else None
+        if (not isinstance(research, dict) or not isinstance(report, dict)
+                or research.get("asOf") != today.isoformat()
+                or report.get("validatedByPublisher") is not False
+                or report.get("applied") is not False
+                or "acceslibreFallback" in research):
+            return
+        proposed = previous
+        extra, diagnostic = acceslibre_fallback(previous, research, current, today)
+        research["acceslibreFallback"] = diagnostic
+        if extra["proposals"]:
+            proposed, fallback_report = select(previous, extra, reference, current, today)
+            if fallback_report["validatedByPublisher"]:
+                report = fallback_report
+                research["proposals"].extend(extra["proposals"])
+            else:
+                report["acceslibrePreflight"] = fallback_report
+    else:
+        registry = load(args.registry) if args.registry else None
+        research = evidence.scan(current, today, slot=args.slot, prior=prior,
+                                 registry=registry)
+        proposed, report = select(previous, research, reference, current, today)
     if args.apply and report["validatedByPublisher"]:
         atomic_store(args.before, proposed)
         report["applied"] = True

@@ -19,6 +19,8 @@ PATCH = frozenset({"address", "postalCode", "latitude", "longitude",
                    "geoSource", "geoPrecision"})
 PROOF = "existing-venue-official-address-ban-osm-v1"
 STANDALONE_PROOF = "existing-venue-standalone-official-address-ban-osm-v1"
+ACCESLIBRE_PROOF = "existing-venue-standalone-official-address-ban-osm-acceslibre-v1"
+MAX_ACCESLIBRE_PENDING = 1
 FIELDS = frozenset({"venueId", "eventId", "eventDate", "officialUrl",
                     "officialVenueSourceUrl", "originalVenue", "venuePatch",
                     "reviewDecision", "reviewedBy", "reviewedAt", "proofType"})
@@ -28,6 +30,14 @@ MAX_PENDING = 4
 def require(ok, message):
     if not ok:
         raise ValueError("Existing venue geo correction: " + message)
+
+
+def valid_acceslibre_evidence(value):
+    return (isinstance(value, dict) and set(value) == {"id", "osmStreet"}
+            and all(isinstance(value[k], str) and value[k].strip()
+                    and len(value[k]) <= maximum
+                    and not any(ord(ch) < 32 or ord(ch) == 127 for ch in value[k])
+                    for k, maximum in (("id", 100), ("osmStreet", 160))))
 
 
 def signed_proposal(proposal, today):
@@ -41,21 +51,30 @@ def signed_proposal(proposal, today):
             and proposal.get("publicationAllowed") is False
             and proposal.get("publisherAuthorityGranted") is False,
             "invalid research proposal")
-    return {**{k: copy.deepcopy(proposal[k]) for k in (
+    standalone = proposal.get("eventId") is None and proposal.get("eventDate") is None
+    supplemental = {}
+    if "acceslibreEvidence" in proposal:
+        require(standalone and valid_acceslibre_evidence(proposal["acceslibreEvidence"]),
+                "invalid standalone Acceslibre evidence")
+        supplemental["acceslibreEvidence"] = copy.deepcopy(proposal["acceslibreEvidence"])
+    return {**supplemental, **{k: copy.deepcopy(proposal[k]) for k in (
         "venueId", "eventId", "eventDate", "officialUrl",
         "officialVenueSourceUrl", "originalVenue", "venuePatch")},
         "reviewDecision": "approved", "reviewedBy": "independent-official-verifier",
         "reviewedAt": today.isoformat(), "proofType": (
-            STANDALONE_PROOF if proposal.get("eventId") is None
-            and proposal.get("eventDate") is None else PROOF)}
+            ACCESLIBRE_PROOF if supplemental else STANDALONE_PROOF if standalone else PROOF)}
 
 
 def plan(row, catalogue, today):
-    require(isinstance(row, dict) and set(row) == FIELDS
+    require(isinstance(row, dict), "invalid correction signature")
+    acceslibre = row.get("proofType") == ACCESLIBRE_PROOF
+    require(set(row) == (FIELDS | {"acceslibreEvidence"} if acceslibre else FIELDS)
             and row["reviewDecision"] == "approved"
             and row["reviewedBy"] == "independent-official-verifier"
-            and row["proofType"] in {PROOF, STANDALONE_PROOF}, "invalid correction signature")
-    standalone = row["proofType"] == STANDALONE_PROOF
+            and row["proofType"] in {PROOF, STANDALONE_PROOF, ACCESLIBRE_PROOF}
+            and (not acceslibre or valid_acceslibre_evidence(row["acceslibreEvidence"])),
+            "invalid correction signature")
+    standalone = row["proofType"] in {STANDALONE_PROOF, ACCESLIBRE_PROOF}
     try:
         checked = dt.date.fromisoformat(row["reviewedAt"])
         event_day = None if standalone else dt.date.fromisoformat(row["eventDate"])
@@ -86,6 +105,12 @@ def plan(row, catalogue, today):
             and -56 <= patch["latitude"] <= 52 and -180 <= patch["longitude"] <= 180,
             "invalid named geographic patch")
     target = dict(original, **patch)
+    if acceslibre:
+        house, street = evidence.geo._street_parts(patch["address"])
+        require(bool(house and re.fullmatch(r"[0-9]{1,4}", house)
+                     and street and evidence.geo.clean(row["acceslibreEvidence"]["osmStreet"])
+                     and evidence.geo.clean(row["acceslibreEvidence"]["osmStreet"]) != street),
+                "Acceslibre requires a numbered street discrepancy")
     require(evidence.address_source.eligible_address(target),
             "invalid corrected postal identity")
     a = evidence.intake.valid_https(row["officialUrl"])
@@ -109,11 +134,11 @@ def plan(row, catalogue, today):
             "published venue is neither signed original nor exact correction")
     return {"original": original, "target": target, "event": event,
             "already": venues[0] == target, "checked": checked,
-            "eventDay": event_day, "standalone": standalone}
+            "eventDay": event_day, "standalone": standalone, "acceslibre": acceslibre}
 
 
 def prepare(catalogue, approvals, today, *, verify_one=None, verify_standalone=None,
-            defer_unavailable=False):
+            verify_acceslibre=None, defer_unavailable=False):
     """Return normalized original view and validated correction plans.
 
     The original view MUST pass the unchanged Publisher historical checks.
@@ -132,7 +157,10 @@ def prepare(catalogue, approvals, today, *, verify_one=None, verify_standalone=N
             # geographic state, not a new permission to move an existing pin.
             require(candidate["checked"] > prior["checked"]
                     and candidate["original"] == prior["original"]
-                    and candidate["target"] == prior["target"],
+                    and candidate["target"] == prior["target"]
+                    and (not (candidate["acceslibre"] or prior["acceslibre"])
+                         or (candidate["acceslibre"] and prior["acceslibre"]
+                             and row["acceslibreEvidence"] == latest[vid]["acceslibreEvidence"])),
                     "duplicate, non-monotonic or geographically different renewal")
         plans[vid] = candidate
         latest[vid] = row
@@ -150,15 +178,30 @@ def prepare(catalogue, approvals, today, *, verify_one=None, verify_standalone=N
     if not defer_unavailable:
         require(len(pending) <= MAX_PENDING, "pending corrections exceed review budget")
     offset = (today.toordinal() * MAX_PENDING) % len(live) if live else 0
+    rotated = live[offset:] + live[:offset]
+    # The separate one-export budget must not starve one venue when the
+    # ordinary four-slot rotation happens to divide the queue length.
+    special = [row for row in live if row["proofType"] == ACCESLIBRE_PROOF]
+    shift = today.toordinal() % len(special) if special else 0
     selected = {row["venueId"] for row in
-                (live[offset:] + live[:offset])[:MAX_PENDING]}
+                (special[shift:] + special[:shift])[:MAX_ACCESLIBRE_PENDING]}
+    for row in rotated:
+        if len(selected) >= MAX_PENDING:
+            break
+        if row["proofType"] != ACCESLIBRE_PROOF:
+            selected.add(row["venueId"])
     for row in pending:
         p = plans[row["venueId"]]
         try:
             require(row["venueId"] in selected,
                     "first application needs fresh confirmed event proof or next review slot")
-            fresh = (verify_standalone(row["officialUrl"], p["original"])
-                     if p["standalone"] else verify_one(p["event"], p["original"]))
+            if p["acceslibre"]:
+                if verify_acceslibre is None:
+                    from scripts.concert_acceslibre_fresh_geo import verify as verify_acceslibre
+                fresh = verify_acceslibre(row["officialUrl"], p["original"], today)
+            else:
+                fresh = (verify_standalone(row["officialUrl"], p["original"])
+                         if p["standalone"] else verify_one(p["event"], p["original"]))
             require(signed_proposal(fresh, p["checked"]) == row,
                     "fresh independent evidence disagrees with signed correction")
         except (ValueError, TypeError, KeyError, OSError, TimeoutError):
