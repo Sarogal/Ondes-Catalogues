@@ -74,6 +74,31 @@ def website(value):
         return None
 
 
+def slug_ok(value):
+    return isinstance(value, str) and 1 <= len(value) <= 160 and not any(
+        ord(c) < 32 or ord(c) == 127 for c in value)
+
+
+def history_for(fid, old, today):
+    """Retain previous festival observations separately from current lineups."""
+    if not isinstance(old, dict) or old.get("festivalNameId") != fid:
+        return None
+    first, last = date(old.get("firstSeen")), date(old.get("lastSeen"))
+    if not first or not last or not first <= last <= today.isoformat():
+        return None
+    if old.get("publicationAllowed") is not False:
+        return None
+    labels = old.get("observedNames", [])
+    if not isinstance(labels, list) or not labels or any(
+            not name_key(x) or stable_name_key(x) != fid for x in labels):
+        return None
+    slugs = old.get("historicalFestivalSlugs", [])
+    current = old.get("festivalSlugs", [])
+    if not isinstance(slugs, list) or not isinstance(current, list):
+        return None
+    return first, last, set(labels), {x for x in slugs + current if slug_ok(x)}
+
+
 def build(encyclopedia, festivals, today, *, wikidata=None, prior=None):
     if (type(today) is not dt.date or not isinstance(encyclopedia, dict)
             or encyclopedia.get("schema") != ENCYCLOPEDIA
@@ -106,8 +131,7 @@ def build(encyclopedia, festivals, today, *, wikidata=None, prior=None):
         if not isinstance(festival, dict):
             continue
         slug, lineup = festival.get("slug"), festival.get("lineup")
-        if (not isinstance(slug, str) or not 1 <= len(slug) <= 160
-                or not isinstance(lineup, list)):
+        if not slug_ok(slug) or not isinstance(lineup, list):
             continue
         for name in lineup:
             key = name_key(name)
@@ -115,34 +139,34 @@ def build(encyclopedia, festivals, today, *, wikidata=None, prior=None):
                 continue
             fid = stable_name_key(name)
             if fid not in names:
-                old = names_before.get(fid, {})
-                first = date(old.get("firstSeen")) if isinstance(old, dict) else None
-                names[fid] = {"festivalNameId": fid, "observedNames": set(),
-                              "festivalSlugs": set(), "firstSeen": first or today.isoformat(),
+                old = history_for(fid, names_before.get(fid), today)
+                first, _, labels, slugs = old or (today.isoformat(), today.isoformat(), set(), set())
+                names[fid] = {"festivalNameId": fid, "observedNames": labels,
+                              "festivalSlugs": set(), "historicalFestivalSlugs": slugs, "firstSeen": first,
                               "lastSeen": today.isoformat(), "archived": False,
                               "publicationAllowed": False}
             names[fid]["observedNames"].add(name.strip())
             names[fid]["festivalSlugs"].add(slug)
+            names[fid]["historicalFestivalSlugs"].add(slug)
     if len(names) > MAX_NAMES:
         raise ValueError("Too many festival names")
     for fid, old in names_before.items():
-        if fid in names or not isinstance(old, dict) or old.get("festivalNameId") != fid:
+        if fid in names:
             continue
-        if not date(old.get("firstSeen")) or not date(old.get("lastSeen")):
+        history = history_for(fid, old, today)
+        if history is None:
             continue
-        labels = [x for x in old.get("observedNames", []) if name_key(x)]
-        if (not labels or any(stable_name_key(x) != fid for x in labels)
-                or old.get("publicationAllowed") is not False):
-            continue
-        names[fid] = {"festivalNameId": fid, "observedNames": set(labels),
-                      "festivalSlugs": set(), "firstSeen": old["firstSeen"],
-                      "lastSeen": old["lastSeen"], "archived": True,
+        first, last, labels, slugs = history
+        names[fid] = {"festivalNameId": fid, "observedNames": labels,
+                      "festivalSlugs": set(), "historicalFestivalSlugs": slugs, "firstSeen": first,
+                      "lastSeen": last, "archived": True,
                       "publicationAllowed": False}
     if len(names) > MAX_NAMES:
         raise ValueError("Too many historical names")
     for fid, row in names.items():
         row["observedNames"] = sorted(row["observedNames"])
         row["festivalSlugs"] = sorted(row["festivalSlugs"])
+        row["historicalFestivalSlugs"] = sorted(row["historicalFestivalSlugs"])
         row["possibleConcertArtistIds"] = sorted({
             aid for n in row["observedNames"] for aid in matches[name_key(n)]})
         row["identityAuthenticated"] = False
@@ -200,6 +224,15 @@ def build(encyclopedia, festivals, today, *, wikidata=None, prior=None):
     for fid, row in names.items():
         for label in row["observedNames"]:
             festival_by_name[name_key(label)].add(fid)
+    # Reverse indexes make shared external identifiers and normalized-name
+    # collisions explicit. They are hypotheses, never automatic merges.
+    mbid_owners = defaultdict(set)
+    label_owners = defaultdict(set)
+    for qid, row in candidates.items():
+        for ident in row["musicbrainzIdHints"]:
+            mbid_owners[ident].add(qid)
+        for label in row["labels"]:
+            label_owners[name_key(label)].add(qid)
     for qid, row in candidates.items():
         row["possibleConcertArtistIds"] = sorted({aid for n in row["labels"] for aid in matches[name_key(n)]})
         row["possibleFestivalNameIds"] = sorted({fid for n in row["labels"] for fid in festival_by_name[name_key(n)]})
@@ -209,7 +242,14 @@ def build(encyclopedia, festivals, today, *, wikidata=None, prior=None):
         row["concertVerified"] = False
         row["openDataSource"] = "Wikidata structured data (CC0-1.0); not a first-party proof"
         row["entityUrl"] = "https://www.wikidata.org/wiki/" + qid
-        row["identifierConflict"] = len(row["musicbrainzIdHints"]) > 1
+        row["sharedMusicbrainzIds"] = sorted(
+            ident for ident in row["musicbrainzIdHints"] if len(mbid_owners[ident]) > 1)
+        row["identifierConflict"] = len(row["musicbrainzIdHints"]) > 1 or bool(row["sharedMusicbrainzIds"])
+        row["externalNameAmbiguous"] = any(len(label_owners[name_key(label)]) > 1
+                                           for label in row["labels"])
+        row["localNameAmbiguous"] = len(row["possibleConcertArtistIds"]) > 1
+        row["identityReviewRequired"] = (row["identifierConflict"] or row["externalNameAmbiguous"]
+                                         or row["localNameAmbiguous"])
         for k in ("labels", "musicbrainzIdHints", "websiteHints", "genreHints"):
             row[k] = sorted(row[k])
     return {"schema": SCHEMA, "asOf": today.isoformat(),
@@ -223,7 +263,10 @@ def build(encyclopedia, festivals, today, *, wikidata=None, prior=None):
                        "wikidataCandidateEntities": len(candidates),
                        "wikidataCandidatesWithAnyNameMatch": sum(bool(r["possibleConcertArtistIds"] or
                            r["possibleFestivalNameIds"]) for r in candidates.values()),
-                       "wikidataIdentifierConflicts": sum(r["identifierConflict"] for r in candidates.values())},
+                       "wikidataIdentifierConflicts": sum(r["identifierConflict"] for r in candidates.values()),
+                       "wikidataSharedMusicbrainzIds": sum(len(owners) > 1 for owners in mbid_owners.values()),
+                       "wikidataAmbiguousNames": sum(r["externalNameAmbiguous"] or r["localNameAmbiguous"] for r in candidates.values()),
+                       "wikidataIdentityReviewRequired": sum(r["identityReviewRequired"] for r in candidates.values())},
             "sourceLicenses": {"wikidataStructuredData": "CC0-1.0"},
             "publicationAllowed": False, "approvalsProposed": 0,
             "note": "Cross-catalogue and open-data hypotheses ONLY; no verified identities or concerts."}
