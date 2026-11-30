@@ -320,7 +320,8 @@ def _registered_address(site, tags, position, fetch, website, min_score):
         return False
 
 
-def _osm_map(site, center, fetch, *, official_website=None, min_score=0.78):
+def _osm_map(site, center, fetch, *, official_website=None, min_score=0.78,
+             street_conflict_observer=None):
     lat, lon = center
     require(-56 <= lat <= 52 and -180 <= lon <= 180,
             "address geocode outside territorial bounds")
@@ -423,6 +424,11 @@ def _osm_map(site, center, fetch, *, official_website=None, min_score=0.78):
         match, tags, position = conflicting_street[0]
         if _registered_address(site, tags, position, fetch, official_website, min_score):
             matches.append(match)
+        elif street_conflict_observer is not None:
+            # Diagnostic only: a return value can never enter matches.
+            # Pass copies so an observer cannot change verified inputs.
+            street_conflict_observer(dict(site), dict(tags), position,
+                                     center, official_website)
     if len(matches) != 1:
         if len(matches) > 1 or len(conflicting_street) > 1:
             code = "osm_multiple_named_features"
@@ -442,7 +448,8 @@ def _osm_map(site, center, fetch, *, official_website=None, min_score=0.78):
     return matches[0]
 
 
-def verify(site, fetch, *, min_score=0.78, official_website=None):
+def verify(site, fetch, *, min_score=0.78, official_website=None,
+           street_conflict_observer=None):
     """The caller must have verified a single dated first-party Event beforehand.
 
     fetch(url, byte_cap) -> (body, final_url); the production fetch honours
@@ -454,5 +461,7 @@ def verify(site, fetch, *, min_score=0.78, official_website=None):
         for field in ("name", "city", "address", "postalCode", "region")),
         "official event site identity absent")
     center = _ban_result(site, fetch, min_score=min_score)
+    options = {} if street_conflict_observer is None else {
+        "street_conflict_observer": street_conflict_observer}
     return _osm_map(site, center, fetch, official_website=official_website,
-                    min_score=min_score)
+                    min_score=min_score, **options)
