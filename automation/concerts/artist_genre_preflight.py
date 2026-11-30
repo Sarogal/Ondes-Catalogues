@@ -25,6 +25,10 @@ SOURCE_SCHEMA = "grossesondes.concert.artist_tour_sources.v1"
 
 
 MAX_EVIDENCE_AGE = dt.timedelta(days=60)
+# A verified individual profile is reusable research knowledge, not a
+# per-concert proof. Keep its original verification date and refresh after
+# fourteen days instead of fetching the same artist on every daily cycle.
+PROFILE_REFRESH_AGE = dt.timedelta(days=14)
 
 
 def retained_facts(prior, candidates, selected, catalogue, today):
@@ -166,12 +170,21 @@ def build(sources, catalogue, today, *, fetch=discover.download,
         if not isinstance(url, str) or not url.startswith("https://"):
             continue
         candidates.append(source)
-    # Fixed cohort selection rotates artist sources across daily slots.
+    # The current manifest and unambiguous catalogue identity must still
+    # bind each saved fact. A removed source, stale or conflicting fact
+    # cannot suppress fresh research or grant publication authority.
     candidates.sort(key=lambda s: (s["artistId"], s["url"]))
-    if candidates:
-        offset = ((today.toordinal() * 3 + scan_slot) * limit) % len(candidates)
-        selected = [candidates[(offset + i) % len(candidates)]
-                    for i in range(min(limit, len(candidates)))]
+    remembered = retained_facts(prior, candidates, [], catalogue, today)
+    fresh_keys = {(fact["artistId"], fact["manifestSourceUrl"])
+                  for fact in remembered
+                  if today - dt.date.fromisoformat(fact["verifiedAt"]) < PROFILE_REFRESH_AGE}
+    due = [source for source in candidates
+           if (source["artistId"], source["url"]) not in fresh_keys]
+    # Rotate the remaining eligible sources. No profile is dropped because
+    # it has no upcoming show in the current discovery batch.
+    if due:
+        offset = ((today.toordinal() * 3 + scan_slot) * limit) % len(due)
+        selected = (due[offset:] + due[:offset])[:limit]
     else:
         selected = []
     counters = Counter()
@@ -222,6 +235,9 @@ def build(sources, catalogue, today, *, fetch=discover.download,
         "sourceManifest": "committed-public-artist-tour-sources",
         "artistSourcesEligible": len(candidates),
         "artistSourcesChecked": len(selected),
+        "artistSourcesDue": len(due),
+        "artistSourcesReusedWithoutFetch": len(candidates) - len(due),
+        "profileRefreshDays": PROFILE_REFRESH_AGE.days,
         "retainedEvidenceCount": retained_count,
         "newlyVerifiedEvidenceCount": len(evidence) - retained_count,
         "verifiedArtistCount": len({fact["artistId"] for fact in evidence}),

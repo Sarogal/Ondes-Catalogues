@@ -189,8 +189,37 @@ class OfficialArtistGenrePreflightTests(unittest.TestCase):
         self.assertEqual(preflight.retained_facts(
             prior, candidates, candidates, CATALOGUE, DAY), [])
         self.assertEqual(preflight.build(
-            SOURCES, CATALOGUE, DAY, prior=prior,
+            SOURCES, CATALOGUE, DAY + preflight.PROFILE_REFRESH_AGE, prior=prior,
             robots=lambda *a: False)["verifiedArtists"], [])
+
+    def test_known_artist_is_reused_on_subsequent_cycles_without_refreshing_date(self):
+        prior = check()
+        for delta in (0, 1, 13):
+            for slot in (0, 1, 2):
+                result = preflight.build(
+                    SOURCES, CATALOGUE, DAY + dt.timedelta(days=delta),
+                    prior=prior, scan_slot=slot,
+                    robots=lambda *a: self.fail("fresh artist must not be fetched"),
+                    fetch=lambda *a, **k: self.fail("fresh artist must not be fetched"))
+                self.assertEqual(result["artistSourcesChecked"], 0)
+                self.assertEqual(result["artistSourcesReusedWithoutFetch"], 1)
+                self.assertEqual(result["verifiedArtists"], prior["verifiedArtists"])
+                self.assertFalse(result["publicationAllowed"])
+
+    def test_due_refresh_replaces_observation_and_removed_source_is_forgotten(self):
+        prior = check()
+        day = DAY + preflight.PROFILE_REFRESH_AGE
+        refreshed = preflight.build(
+            SOURCES, CATALOGUE, day, prior=prior,
+            robots=lambda *a: True,
+            fetch=lambda *a, **k: (HTML.replace("Punk", "Black Metal"), SOURCE["url"]))
+        self.assertEqual(refreshed["artistSourcesChecked"], 1)
+        self.assertEqual(refreshed["verifiedArtists"][0]["verifiedAt"], day.isoformat())
+        self.assertEqual(refreshed["verifiedArtists"][0]["genres"], ["Black Metal"])
+        removed = preflight.build(
+            dict(SOURCES, sources=[dict(SOURCE, enabled=False)]), CATALOGUE, DAY,
+            prior=prior, fetch=lambda *a, **k: self.fail("disabled source"))
+        self.assertEqual(removed["verifiedArtists"], [])
 
     def test_legacy_exact_structured_fact_can_be_retained(self):
         prior = check()
