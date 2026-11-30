@@ -116,7 +116,7 @@ def select(previous, report, reference, current, today, *, publisher=sync.merge)
 
 
 def acceslibre_fallback(previous, research, current, today, *, verify=None):
-    """At most one freshly corroborated proposal after a real street hold.
+    """At most one freshly corroborated proposal after ordinary venue research fails.
 
     This is not a cache reader. The fresh verifier independently acquires the
     official source, BAN, OSM and Acceslibre. No new proof is produced merely
@@ -134,13 +134,42 @@ def acceslibre_fallback(previous, research, current, today, *, verify=None):
         return empty, result
     signed = {row["venueId"]: row for row in previous.get(contract.KEY, [])}
     venues = {v["id"]: v for v in current["venues"]}
+    # Ordinary event-backed verification does not report standalone geo
+    # details. A freshly held event-backed venue may be independently
+    # examined through its exact registered address source instead. This
+    # is only a research trigger, never evidence of a street conflict.
+    future_official = set()
+    for event in current.get("events", []):
+        if (not isinstance(event, dict) or event.get("status") != "confirmed"
+                or event.get("sourceType") != "salle"
+                or not evidence.intake.valid_https(event.get("officialUrl"))):
+            continue
+        try:
+            if dt.date.fromisoformat(event.get("date")) >= today:
+                future_official.add(event.get("venueId"))
+        except (ValueError, TypeError):
+            continue
     candidates = {}
+    event_holds = {}
+    event_reasons = {"event_fetch_unavailable", "event_identity_or_address_unconfirmed",
+                     "linked_practical_address_unconfirmed", "other_evidence_unconfirmed"}
     for item in research["held"]:
-        if (not isinstance(item, dict) or item.get("geoStage") != "registered_geo"
-                or item.get("geoDetail") != "osm_street_conflict"):
+        if not isinstance(item, dict):
+            continue
+        direct = (item.get("geoStage") == "registered_geo"
+                  and item.get("geoDetail") == "osm_street_conflict")
+        counts = item.get("reasonCounts")
+        event_held = (item.get("reason") == "no_verified_address"
+                      and not any(k in item for k in ("geoStage", "geoDetail", "addressStage"))
+                      and isinstance(counts, dict) and bool(counts)
+                      and set(counts) <= event_reasons
+                      and all(type(n) is int and n > 0 for n in counts.values()))
+        if not direct and not event_held:
             continue
         vid = item.get("venueId")
         if not isinstance(vid, str):
+            continue
+        if not direct and vid not in future_official:
             continue
         venue = venues.get(vid)
         prior = signed.get(vid)
@@ -151,14 +180,20 @@ def acceslibre_fallback(previous, research, current, today, *, verify=None):
             continue
         source = evidence.registered_venue_source(venue)
         if source is not None:
-            candidates[vid] = (source, venue)
-    result["eligible"] = len(candidates)
-    if not candidates:
+            (candidates if direct else event_holds)[vid] = (source, venue)
+    result["eligible"] = len(set(candidates) | set(event_holds))
+    result["directStreetHolds"] = len(candidates)
+    result["eventBackedHolds"] = len(set(event_holds) - set(candidates))
+    # Prefer actual observed street conflicts, then independently examine
+    # one held event-backed venue. Preserve the existing one-attempt budget.
+    pool = candidates or event_holds
+    if not pool:
         return empty, result
-    ordered = sorted(candidates)
+    ordered = sorted(pool)
     vid = ordered[today.toordinal() % len(ordered)]
-    source, venue = candidates[vid]
-    result.update(examined=1, venueId=vid, status="held")
+    source, venue = pool[vid]
+    result.update(examined=1, venueId=vid, status="held",
+                  trigger="registered_street_conflict" if candidates else "event_backed_address_hold")
     if verify is None:
         from scripts.concert_acceslibre_fresh_geo import verify
     try:
