@@ -66,5 +66,40 @@ class ExistingMemoryTests(unittest.TestCase):
             index.build(ENC, FEST, wd, memory("musicbrainz", {}), DAY)
 
 
+    def test_cli_writes_derived_index_and_preserves_previous_on_failure(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        import wikidata_music_cycle as cycle
+
+        state = cycle.new_state()
+        state["research"] = FEST
+        wd = memory("wikidata", {"arc": obs("Arc", "qid", "Q123")})
+        mb = memory("musicbrainz", {"arc": obs("Arc", "mbid", MB)})
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = {"encyclopedia": ENC, "state": state, "wikidata": wd,
+                    "musicbrainz": mb}
+            args = ["index"]
+            for name, value in data.items():
+                target = root / (name + ".json")
+                target.write_text(json.dumps(value), encoding="utf-8")
+                args += ["--" + name, str(target)]
+            output = root / "index.json"
+            args += ["--out", str(output)]
+            with patch("sys.argv", args):
+                self.assertEqual(index.main(), 0)
+            original = output.read_bytes()
+            report = json.loads(original)
+            self.assertEqual(report["counts"]["namesInBothDirectories"], 1)
+            self.assertFalse(report["publicationAllowed"])
+            wd["publicationAllowed"] = True
+            (root / "wikidata.json").write_text(json.dumps(wd), encoding="utf-8")
+            with patch("sys.argv", args):
+                self.assertEqual(index.main(), 1)
+            self.assertEqual(output.read_bytes(), original)
+
+
 if __name__ == "__main__":
     unittest.main()
