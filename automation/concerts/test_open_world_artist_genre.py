@@ -54,6 +54,40 @@ class OpenWorldArtistGenreTests(unittest.TestCase):
                 self.assertEqual(denied["memoryFactCount"], 0, changes)
                 self.assertFalse(denied["publicationAllowed"])
 
+    def test_corroborated_homepage_claim_remains_private(self):
+        title = "<title>New Act | Modern Metalcore with a mission</title>"
+        intro = "<p>Latest release.</p>" * 5
+        claim = ("<p>New Act are redefining modern metalcore – mixing "
+                 "heavy riffs and powerful vocals.</p>")
+        html = title + "<body>" + intro + claim + "</body>"
+        out = research.build(registry(), DAY, fetch=lambda *a: html)
+        self.assertEqual(out["profilesRefreshed"], 1)
+        fact = next(iter(out["facts"].values()))
+        self.assertEqual(fact["genres"], ["Metalcore"])
+        self.assertFalse(fact["officialDomainVerified"])
+        self.assertFalse(fact["eventDateLocationAndLineupProved"])
+        self.assertFalse(out["publicationAllowed"])
+        self.assertEqual(out["approvalsProposed"], 0)
+        # The Publisher's existing direct description reader is not changed.
+        with self.assertRaises(ValueError):
+            research.bio.direct_artist_description(html, NAME)
+        for page in (
+                html.replace("New Act |", "Other Act |"),
+                html.replace("Modern Metalcore", "Modern Death Metal"),
+                html.replace("are redefining", "are not redefining"),
+                html.replace("New Act are", "Other Act are"),
+                html.replace("<p>New Act", "<p hidden>New Act"),
+                html.replace("<p>New Act", '<p>"New Act'),
+                html.replace("are redefining modern metalcore", "are influenced by metalcore"),
+                html.replace("with a mission", "tribute"),
+                "<title>Home</title>" + claim,
+                html + PROFILE.replace(NAME, "Other Act")):
+            with self.subTest(page=page[:100]):
+                denied = research.build(registry(), DAY, fetch=lambda *a: page)
+                self.assertEqual(denied["memoryFactCount"], 0)
+                self.assertEqual(denied["approvalsProposed"], 0)
+                self.assertFalse(denied["publicationAllowed"])
+
     def test_embedded_profilepage_is_private_research_only(self):
         subject = {"@type": "MusicGroup", "name": NAME, "genre": "Metalcore"}
         profile = {"@type": "ProfilePage", "mainEntity": subject}
