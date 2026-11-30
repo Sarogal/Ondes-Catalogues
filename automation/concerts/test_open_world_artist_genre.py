@@ -31,6 +31,53 @@ def registry(hints=None, *, source="open_world_visible_card_research"):
 
 
 class OpenWorldArtistGenreTests(unittest.TestCase):
+    def test_profile_budget_prioritizes_distinct_genre_blocked_dates(self):
+        reg = registry()
+        reg["items"] = {}
+        def add(key, name, day, bucket="genre_unknown"):
+            row = copy.deepcopy(registry()["items"]["key"])
+            row["candidate"].update(
+                candidateId=key, date=day, reviewBucket=bucket,
+                officialArtistNames=[name], leadArtist=name,
+                artistWebsiteHints=[{"name": name,
+                                     "url": "https://" + name.lower() + ".example.org/"}])
+            reg["items"][key] = row
+        for i in range(8):
+            add("duplicate-" + str(i), "Duplicate", "2027-02-10")
+        for i, day in enumerate(("2027-02-10", "2027-02-11", "2027-02-12")):
+            add("tour-" + str(i), "Tour", day)
+        for i, day in enumerate(("2027-03-10", "2027-03-11", "2027-03-12",
+                                 "2027-03-13")):
+            add("known-" + str(i), "Known", day, "genre_tag_review")
+        add("expired", "Duplicate", "2026-11-01")
+        calls = []
+        def fetch(url, cache):
+            calls.append(url)
+            raise OSError("offline fixture")
+        result = research.build(reg, DAY, limit=1, fetch=fetch)
+        self.assertEqual(calls, ["https://tour.example.org/"])
+        self.assertEqual(result["selectedGenreBlockedArtistDates"], 3)
+        self.assertEqual(result["approvalsProposed"], 0)
+        self.assertFalse(result["publicationAllowed"])
+        calls.clear()
+        later = research.build(reg, DAY, limit=1, fetch=fetch, prior=result)
+        self.assertEqual(calls, ["https://duplicate.example.org/"])
+        self.assertEqual(later["selectedGenreBlockedArtistDates"], 1)
+
+    def test_profile_priority_preserves_oldest_and_unvisited_first(self):
+        sources = [{"name": "Tour", "identityKey": "tour",
+                    "url": "https://tour.example.org/"},
+                   {"name": "Solo", "identityKey": "solo",
+                    "url": "https://solo.example.org/"}]
+        attempts = {research._source_key(sources[0]): {
+            "checkedAt": (DAY - dt.timedelta(days=40)).isoformat(),
+            "status": "held"}}
+        chosen, count = research._due_sources(
+            sources, attempts, DAY, 0, 1,
+            genre_blocked_dates={research.mb.exact("Tour"): set(range(20))})
+        self.assertEqual(count, 2)
+        self.assertEqual(chosen, [sources[1]])
+
     def test_solo_musician_roles_do_not_authorize_unknown_origin(self):
         for fields in (
                 {"jobTitle": ["Auteur", "Guitariste"]},
