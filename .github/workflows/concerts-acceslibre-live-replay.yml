@@ -1,0 +1,50 @@
+name: Concerts — rejeu national des divergences de rue (lecture seule)
+on:
+  pull_request:
+    paths:
+      - 'scripts/concerts_acceslibre_live_replay.py'
+      - 'tests/test_concerts_acceslibre_live_replay.py'
+      - '.github/workflows/concerts-acceslibre-live-replay.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate missing-postcode and ambiguity safeguards
+        env:
+          PYTHONPATH: scripts:tests
+        run: python -m unittest -v test_concerts_acceslibre_live_replay
+      - name: Read-only reproduction of the reported venue and generic sample
+        shell: bash
+        run: |
+          set -euo pipefail
+          time python scripts/concerts_acceslibre_live_replay.py \
+            --concerts docs/grossesondes/concerts.json \
+            --day "$(TZ=Europe/Paris date +%F)" \
+            --venue-id la-cigale-paris --limit 4 --live > "$RUNNER_TEMP/street-replay.json"
+          python - "$RUNNER_TEMP/street-replay.json" <<'PY'
+          import json, os, sys
+          with open(sys.argv[1]) as f:
+              result = json.load(f)
+          assert result["publicationAllowed"] is False
+          assert result["publisherAuthorityGranted"] is False
+          assert result["approvalsProposed"] == 0
+          assert result["export_passes"] in (0, 1)
+          assert len(result["outcomes"]) <= 4
+          assert sum(result["corroboration_counts"].values()) == result["observed_street_conflicts"]
+          summary = json.dumps(result, indent=2, ensure_ascii=False)
+          print(summary)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("### Read-only replay results\n\n```json\n" + summary + "\n```\n")
+          PY
+          git diff --exit-code -- docs/
