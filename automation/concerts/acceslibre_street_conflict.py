@@ -8,6 +8,7 @@ No network or catalogue mutation. Callers must establish input provenance.
 from __future__ import annotations
 
 import re
+from urllib.parse import urlsplit
 
 import independent_named_site_geo as geo
 
@@ -25,12 +26,31 @@ def _near(left, right):
             and geo._distance_meters(*left, *right) <= MAX_CORROBORATION_METERS)
 
 
+def _passive_directory_host(value):
+    """Compare legacy HTTP metadata only; never fetch or upgrade this URL."""
+    if not isinstance(value, str) or value != value.strip() or any(
+            ord(ch) < 33 or ch == "\\" for ch in value):
+        return None
+    try:
+        parts = urlsplit(value)
+        if parts.scheme == "https":
+            return geo._website_host(value)
+        if (parts.scheme != "http" or not parts.hostname
+                or parts.username is not None or parts.password is not None
+                or parts.port not in (None, 80) or parts.query or parts.fragment):
+            return None
+        return parts.hostname.casefold().removeprefix("www.")
+    except ValueError:
+        return None
+
+
 def corroborate(site, osm_tags, osm_position, ban_center, website, rows):
     """Return one private diagnostic, preserving conflicting streets verbatim.
 
     Never match a venue merely by name, address text similarity or proximity.
     All three locations must agree within a bounded distance, and the OSM
-    and Acceslibre URLs must match the supplied official HTTPS host. Even
+    and Acceslibre URLs must match the supplied official HTTPS host. Legacy
+    HTTP directory metadata is compared passively; no HTTP fetch is allowed. Even
     then, an actual street renaming is not established by this function.
     """
     if not isinstance(site, dict) or not isinstance(osm_tags, dict):
@@ -79,7 +99,7 @@ def corroborate(site, osm_tags, osm_position, ban_center, website, rows):
         return None
     rid, (number, road, url, latitude, longitude) = next(iter(matches.items()))
     if (geo.clean(number) != house or geo.clean(road) != street
-            or geo._website_host(url) != host):
+            or _passive_directory_host(url) != host):
         return None
     try:
         if isinstance(latitude, bool) or isinstance(longitude, bool):
