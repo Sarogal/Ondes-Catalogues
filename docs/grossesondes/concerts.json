@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "edition": "v0.6+cloud — vérifications officielles",
   "mode": "preview-public-unlisted",
-  "updatedAt": "2026-11-28",
+  "updatedAt": "2026-11-30",
   "source": "Catalogue v0.5 intégral + nouvelles dates sourcées des agendas officiels des salles, Ticketmaster en couche discovery future",
   "artists": [
     {
@@ -2620,6 +2620,11 @@
     {
       "id": "downterra",
       "name": "Downterra",
+      "aliases": []
+    },
+    {
+      "id": "breakdown-of-sanity",
+      "name": "BREAKDOWN OF SANITY",
       "aliases": []
     }
   ],
@@ -16420,6 +16425,64 @@
         {
           "date": "2026-11-28",
           "change": "Identité artistique rectifiée après nouvelle vérification de la fiche officielle"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270422-paris-breakdown-of-sanity",
+      "title": "BREAKDOWN OF SANITY",
+      "date": "2027-04-22",
+      "artistIds": [
+        "breakdown-of-sanity"
+      ],
+      "venueId": "backstage-by-the-mill-paris",
+      "genres": [
+        "Metalcore"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://www.backstage-btm.com/agenda/breakdown-of-sanity/",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "Backstage By The Mill",
+      "ticketUrl": null,
+      "lastVerified": "2026-11-30",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-11-30",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20261204-strasbourg-arabrot",
+      "title": "Årabrot",
+      "date": "2026-12-04",
+      "artistIds": [
+        "arabrot"
+      ],
+      "venueId": "la-maison-bleue-strasbourg",
+      "genres": [
+        "Rock"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://www.lamaisonbleue-stbg.com/evenements/arabrot-4-decembre-2026-strasbourg-la-maison-bleue/",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "La Maison Bleue",
+      "ticketUrl": null,
+      "lastVerified": "2026-11-30",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-11-30",
+          "change": "Ajout après revue des preuves officielles"
         }
       ]
     }
