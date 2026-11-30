@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-11-30T11:51:34+01:00",
+  "updated_at": "2026-11-30T15:52:43+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -24447,6 +24447,48 @@
       "lng": -0.043466,
       "age_min": 3,
       "age_label": "Dès 3 ans"
+    },
+    {
+      "id": "openagenda-25965524-2026-12-04",
+      "title": "Joyeux Noël Lili Chipie",
+      "category": "spectacle-jeunesse",
+      "category_label": "Spectacle jeune public",
+      "date_start": "2026-12-04",
+      "date_end": "2026-12-04",
+      "time": "19:30",
+      "city": "Péchabou",
+      "department": "Haute-Garonne",
+      "region": "Occitanie",
+      "venue": "Médiathèque de Pechabou",
+      "source_url": "https://openagenda.com/hautegaronne/events/25965524_joyeux-noel-lili-chipie-6910989",
+      "source_label": "Agenda de Pechabou — Licence Ouverte 2.0 — données mises à jour le 19/11/2026",
+      "verified_at": "2026-11-30",
+      "geo_verified_at": "2026-11-30",
+      "geo_precision": "venue",
+      "lat": 43.500301,
+      "lng": 1.507863
+    },
+    {
+      "id": "openagenda-11208806-2026-12-16",
+      "title": "Petits contes pour Noël",
+      "category": "spectacle-jeunesse",
+      "category_label": "Spectacle jeune public",
+      "date_start": "2026-12-16",
+      "date_end": "2026-12-16",
+      "time": "10:30",
+      "city": "Le Barp",
+      "department": "Gironde",
+      "region": "Nouvelle-Aquitaine",
+      "venue": "médiathèque Le Chalet",
+      "source_url": "https://openagenda.com/agence-cest-a-dire/events/11208806_petits-contes-pour-noel-5480066",
+      "source_label": "Agence C'est à Dire — Licence Ouverte 2.0 — données mises à jour le 13/10/2026",
+      "verified_at": "2026-11-30",
+      "geo_verified_at": "2026-11-30",
+      "geo_precision": "venue",
+      "lat": 44.6055,
+      "lng": -0.769654,
+      "age_min": 4,
+      "age_label": "Dès 4 ans"
     }
   ]
 }
