@@ -78,7 +78,7 @@ def validate_state(state):
 
 
 def step(encyclopedia, festivals, now, *, prior, build, collect, held_error, page_error,
-         limit=MAX_PAGE_ARTISTS):
+         limit=MAX_PAGE_ARTISTS, clock=None):
     """Refresh local research; collect at most one page if globally eligible.
 
     Exceptions in ingestion propagate, so callers preserve their old state.
@@ -95,6 +95,12 @@ def step(encyclopedia, festivals, now, *, prior, build, collect, held_error, pag
     output = dict(state, pages=dict(state["pages"]))
     research = require_private(build(encyclopedia, festivals, today, prior=state["research"]),
                                RESEARCH_SCHEMA)
+    if state["research"] is not None:
+        old_candidates = state["research"].get("wikidataCandidates")
+        refreshed_candidates = research.get("wikidataCandidates")
+        if (not isinstance(old_candidates, dict) or not isinstance(refreshed_candidates, dict)
+                or not set(old_candidates) <= set(refreshed_candidates)):
+            raise ValueError("Local refresh would discard Wikidata candidates")
     output["research"] = research
     output["lastOutcome"] = "cooldown"
     if state["notBefore"] is not None and now < timestamp(state["notBefore"]):
@@ -114,6 +120,13 @@ def step(encyclopedia, festivals, now, *, prior, build, collect, held_error, pag
 
     index, genre, previous = choice
     output["lastAttempt"] = now.isoformat()
+    def finished():
+        # A Retry-After delay starts when the server response arrives, not
+        # when the request starts. The CLI supplies the actual UTC clock.
+        current = clock() if clock is not None else now
+        if not isinstance(current, dt.datetime) or current.tzinfo is None:
+            raise ValueError("Invalid completion clock")
+        return max(now, current.astimezone(dt.timezone.utc))
     # Timeouts and service-specific errors must not advance the old cursor.
     try:
         page = collect(genre, today, previous=previous, limit=limit)
@@ -122,14 +135,14 @@ def step(encyclopedia, festivals, now, *, prior, build, collect, held_error, pag
         delay = delay if type(delay) is int and delay >= 0 else 3600
         # A gigantic server delay must fail closed rather than overflow.
         try:
-            until = now + max(MIN_INTERVAL, dt.timedelta(seconds=delay))
+            until = finished() + max(MIN_INTERVAL, dt.timedelta(seconds=delay))
         except OverflowError:
             until = dt.datetime.max.replace(tzinfo=dt.timezone.utc)
         output["notBefore"] = until.isoformat()
         output["lastOutcome"] = "service_held"
         return output
     except page_error:
-        output["notBefore"] = (now + FAILURE_INTERVAL).isoformat()
+        output["notBefore"] = (finished() + FAILURE_INTERVAL).isoformat()
         output["lastOutcome"] = "invalid_page_held"
         return output
     require_private(page, PAGE_SCHEMA)
@@ -165,7 +178,7 @@ def step(encyclopedia, festivals, now, *, prior, build, collect, held_error, pag
     output["pages"][genre] = page
     output["successfulPages"] += 1
     output["nextGenreIndex"] = (index + 1) % len(GENRES)
-    output["notBefore"] = (now + MIN_INTERVAL).isoformat()
+    output["notBefore"] = (finished() + MIN_INTERVAL).isoformat()
     output["lastOutcome"] = "page_ingested"
     return validate_state(output)
 
@@ -209,7 +222,8 @@ def main():
         result = step(read_json(args.encyclopedia), read_json(args.festivals),
                       dt.datetime.now(dt.timezone.utc), prior=previous, build=seed.build,
                       collect=wd.make_page, held_error=wd.ServiceHeld,
-                      page_error=wd.PageError, limit=args.limit)
+                      page_error=wd.PageError, limit=args.limit,
+                      clock=lambda: dt.datetime.now(dt.timezone.utc))
         write_state(args.state, result)
     except (OSError, ValueError, TypeError, KeyError, OverflowError):
         print("Private music cycle held; previous checkpoint preserved.")
