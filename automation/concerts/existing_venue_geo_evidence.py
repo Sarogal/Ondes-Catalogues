@@ -1033,10 +1033,12 @@ def verify_venue_source(source, venue, *, fetch=probe.safe_fetch, cache=None,
     """
     from open_world_site_research import safe_page
     require(isinstance(venue, dict) and eligible(venue)
-            and isinstance(source, str) and safe_page(source) == source
-            and not urlsplit(source).query,
+            and isinstance(source, str) and safe_page(source) == source,
             "unsafe venue source")
     registered = registered_venue_source(venue) == source
+    # Query strings are allowed exclusively on the exact registered agenda,
+    # never on a discovered hint or an arbitrary same-host variant.
+    require(registered or not urlsplit(source).query, "unsafe venue source")
     cache = {} if cache is None else cache
     # The wider bounded HTML reader is exclusively for an existing registered
     # venue origin and its single visible same-origin practical link.
@@ -1090,8 +1092,12 @@ def verify_venue_source(source, venue, *, fetch=probe.safe_fetch, cache=None,
             stage = "registered_geo"
             options = {} if street_conflict_observer is None else {
                 "street_conflict_observer": street_conflict_observer}
+            # The geographic verifier only compares the official host.
+            # Strip the query for host attribution, not for the actual fetch
+            # or the signed source URL.
+            website = urlsplit(source)._replace(query="").geturl()
             feature, lat, lon, precision = geo.verify(
-                site, bounded, official_website=source, **options)
+                site, bounded, official_website=website, **options)
         else:
             # The private URL is only a hint. Independently match the exact
             # postal address and named OSM feature, then its HTTPS website.
