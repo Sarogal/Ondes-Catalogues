@@ -87,6 +87,35 @@ class AcceslibrePublisherProofTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 fresh.verify(row["officialUrl"], catalogue["venues"][0], TODAY)
 
+    def test_real_publisher_defers_unavailable_acceslibre_and_preserves_events(self):
+        import json
+        from pathlib import Path
+        from scripts import concerts_cloud_sync as sync
+        root = Path(__file__).resolve().parents[1]
+        reference = json.loads((root / "docs/grossesondes/concerts-reference.json").read_text(encoding="utf-8"))
+        original = next(v for v in reference["venues"] if v["id"] == "le-grillen-colmar")
+        _, proposal, _ = special_fixture()
+        proposal.update(venueId=original["id"], originalVenue=copy.deepcopy(original))
+        row = contract.signed_proposal(proposal, TODAY)
+        ledger = {"schema": sync.SCHEMA, "approvals": [], contract.KEY: [row]}
+        current = copy.deepcopy(reference)
+        with mock.patch.object(fresh, "verify", side_effect=ValueError("invalid national Acceslibre export")):
+            unchanged, stats = sync.merge(reference, current, ledger, TODAY)
+        self.assertEqual(stats["correctedVenues"], 0)
+        self.assertEqual(unchanged["venues"], current["venues"])
+        self.assertEqual(unchanged["events"], current["events"])
+        self.assertEqual(unchanged["artists"], current["artists"])
+        with mock.patch.object(fresh, "verify", return_value=proposal):
+            changed, stats = sync.merge(reference, current, ledger, TODAY)
+        self.assertEqual(stats["correctedVenues"], 1)
+        self.assertEqual(stats["newEvents"], 0)
+        self.assertEqual(changed["events"], current["events"])
+        self.assertEqual(changed["artists"], current["artists"])
+        self.assertEqual(next(v for v in changed["venues"] if v["id"] == original["id"]),
+                         dict(original, **row["venuePatch"]))
+        self.assertEqual(reference, current)
+
+
 
 if __name__ == "__main__":
     unittest.main()
