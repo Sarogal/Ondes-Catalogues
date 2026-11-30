@@ -179,16 +179,17 @@ def prepare(catalogue, approvals, today, *, verify_one=None, verify_standalone=N
         require(len(pending) <= MAX_PENDING, "pending corrections exceed review budget")
     offset = (today.toordinal() * MAX_PENDING) % len(live) if live else 0
     rotated = live[offset:] + live[:offset]
-    selected = set()
-    acceslibre_selected = 0
+    # The separate one-export budget must not starve one venue when the
+    # ordinary four-slot rotation happens to divide the queue length.
+    special = [row for row in live if row["proofType"] == ACCESLIBRE_PROOF]
+    shift = today.toordinal() % len(special) if special else 0
+    selected = {row["venueId"] for row in
+                (special[shift:] + special[:shift])[:MAX_ACCESLIBRE_PENDING]}
     for row in rotated:
         if len(selected) >= MAX_PENDING:
             break
-        if row["proofType"] == ACCESLIBRE_PROOF:
-            if acceslibre_selected >= MAX_ACCESLIBRE_PENDING:
-                continue
-            acceslibre_selected += 1
-        selected.add(row["venueId"])
+        if row["proofType"] != ACCESLIBRE_PROOF:
+            selected.add(row["venueId"])
     for row in pending:
         p = plans[row["venueId"]]
         try:
