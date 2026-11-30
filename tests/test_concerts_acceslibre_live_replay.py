@@ -25,7 +25,8 @@ ROW = {"id": "erp-1", "name": SITE["name"], "commune": SITE["city"],
 
 
 def held(source, venue, *, street_conflict_observer):
-    street_conflict_observer(SITE, TAGS, CENTER, CENTER, URL)
+    street_conflict_observer(SITE, TAGS, CENTER, CENTER, URL,
+                             ("https://www.openstreetmap.org/node/1", *CENTER, "named-site-point"))
     raise live.evidence.StandaloneGeoHeld(
         "registered_geo", live.evidence.geo.NamedFeatureHeld("osm_street_conflict"))
 
@@ -74,7 +75,8 @@ class LiveReplayTests(unittest.TestCase):
     def test_unrelated_observation_is_not_accepted(self):
         def unrelated(source, venue, *, street_conflict_observer):
             street_conflict_observer(dict(SITE, name="Autre salle"),
-                                     TAGS, CENTER, CENTER, URL)
+                                     TAGS, CENTER, CENTER, URL,
+                                     ("https://www.openstreetmap.org/node/1", *CENTER, "named-site-point"))
             raise live.evidence.StandaloneGeoHeld(
                 "registered_geo", live.evidence.geo.NamedFeatureHeld("osm_street_conflict"))
         _, observations = self.collect(unrelated)

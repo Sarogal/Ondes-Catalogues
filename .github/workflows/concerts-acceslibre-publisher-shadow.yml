@@ -1,0 +1,48 @@
+name: Concerts — répétition indépendante du Publisher Acceslibre
+on:
+  pull_request:
+    paths:
+      - 'scripts/concerts_acceslibre_publisher_shadow.py'
+      - 'tests/test_concerts_acceslibre_publisher_shadow.py'
+      - '.github/workflows/concerts-acceslibre-publisher-shadow.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shadow:
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate shadow comparison and immutability
+        env:
+          PYTHONPATH: scripts:tests
+        run: python -m unittest -v test_concerts_acceslibre_publisher_shadow test_concerts_acceslibre_live_replay
+      - name: Rehearse two independent live passes on the reported case
+        shell: bash
+        run: |
+          set -euo pipefail
+          time python scripts/concerts_acceslibre_publisher_shadow.py \
+            --concerts docs/grossesondes/concerts.json \
+            --day "$(TZ=Europe/Paris date +%F)" --venue-id la-cigale-paris \
+            > "$RUNNER_TEMP/ondes-shadow.json"
+          python - "$RUNNER_TEMP/ondes-shadow.json" <<'PY'
+          import json, os, sys
+          with open(sys.argv[1]) as f:
+              result = json.load(f)
+          assert result["publicationAllowed"] is False
+          assert result["publisherAuthorityGranted"] is False
+          assert result["approvalsPersisted"] == result["publicWrites"] == 0
+          assert result["shadow_contract_passes"] == result["stable_candidates"]
+          summary = json.dumps(result, indent=2, ensure_ascii=False)
+          print(summary)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("### Shadow Publisher rehearsal\n\n```json\n" + summary + "\n```\n")
+          PY
+          git diff --exit-code -- docs/

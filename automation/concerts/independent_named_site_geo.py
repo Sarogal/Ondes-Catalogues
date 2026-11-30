@@ -428,7 +428,7 @@ def _osm_map(site, center, fetch, *, official_website=None, min_score=0.78,
             # Diagnostic only: a return value can never enter matches.
             # Pass copies so an observer cannot change verified inputs.
             street_conflict_observer(dict(site), dict(tags), position,
-                                     center, official_website)
+                                     center, official_website, match)
     if len(matches) != 1:
         if len(matches) > 1 or len(conflicting_street) > 1:
             code = "osm_multiple_named_features"

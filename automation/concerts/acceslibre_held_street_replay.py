@@ -46,7 +46,7 @@ def replay(catalogue, today, lookup, *, slot=0, limit=MAX_VENUES,
     for venue, source in selected:
         observed = []
 
-        def observe(site, tags, position, center, website):
+        def observe(site, tags, position, center, website, match):
             # Recheck the *fresh official* identity, not just catalogue input.
             row = lookup(site.get("name"), site.get("city"),
                          site.get("postalCode"), today)
