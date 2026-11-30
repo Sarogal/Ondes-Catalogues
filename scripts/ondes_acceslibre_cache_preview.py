@@ -23,14 +23,15 @@ def produce(concerts, children, today, path):
     if (concerts.get("schemaVersion") != 1
             or not isinstance(concerts.get("venues"), list)):
         raise ValueError("invalid_concert_catalogue")
-    go = set()
+    go_counts = {}
     for venue in concerts["venues"]:
         if not isinstance(venue, dict):
             raise ValueError("invalid_concert_venue")
         key = cache._identity(venue.get("name"), venue.get("city"),
                               venue.get("postalCode"))
         if key is not None:
-            go.add(key)
+            go_counts[key] = go_counts.get(key, 0) + 1
+    go = {key for key, count in go_counts.items() if count == 1}
     po = {(norm(group["city"]), _name(group["venue"]))
           for group in research_queue(children, today)["research_groups"]}
     if len(go) + len(po) > cache.MAX_TARGETS:
@@ -81,7 +82,9 @@ def produce(concerts, children, today, path):
         summary = {
             "schema": "ondes.acceslibre.shared-cache-preview.v1",
             "national_rows_scanned": total, "export_passes": 1,
-            "concert_targets": len(go), "children_accepted_targets": len(po_accepted),
+            "concert_targets": len(go),
+            "concert_ambiguous_catalogue_identities": sum(
+                count for count in go_counts.values() if count > 1), "children_accepted_targets": len(po_accepted),
             "shared_targets": len(go & po_accepted),
             "concert_cache_hits": sum(cache.lookup(snapshot, *key, today) is not None for key in go),
             "children_cache_hits": sum(cache.lookup(snapshot, *key, today) is not None for key in po_accepted),
