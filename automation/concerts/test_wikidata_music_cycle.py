@@ -83,6 +83,15 @@ class MusicCycleTests(unittest.TestCase):
         self.assertEqual(resumed["successfulPages"], 1)
         self.assertIn("Q38848", resumed["pages"])
 
+    def test_retry_after_starts_at_response_time(self):
+        def held(*args, **kwargs):
+            raise Held(10800)
+        result = m.step(E, F, NOW, prior=None, collect=held, build=seed,
+                        held_error=Held, page_error=PageError,
+                        clock=lambda: NOW + dt.timedelta(seconds=24))
+        self.assertEqual(m.timestamp(result["notBefore"]),
+                         NOW + dt.timedelta(hours=3, seconds=24))
+
     def test_invalid_page_does_not_move_cursor(self):
         first = step()
         def invalid(*args, **kwargs):
