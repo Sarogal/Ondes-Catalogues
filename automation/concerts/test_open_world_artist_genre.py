@@ -550,6 +550,46 @@ class DirectoryArtistResearchTests(unittest.TestCase):
                 "publicationAllowed": False, "approvalsProposed": 0,
                 "entries": {research.mb.exact(NAME): item}}
 
+    def test_exact_navigation_agreement_is_measured_but_never_authenticates(self):
+        args = {"musicbrainz": self.directory(), "wikidata": self.directory(wiki=True)}
+        sources, ambiguous = research.candidate_sources(registry(), DAY, **args)
+        self.assertEqual(ambiguous, 0)
+        self.assertEqual(sources[0]["navigationEvidenceKinds"],
+                         ["musicbrainz", "registry", "wikidata"])
+        report = research.build(registry(), DAY, fetch=lambda *a: PROFILE, **args)
+        self.assertEqual(report["concordantNavigationSources"], 1)
+        self.assertEqual(report["concordantNavigationSourcesChecked"], 1)
+        self.assertEqual(report["concordantNavigationWithRecentGenreHint"], 1)
+        self.assertEqual(report["officialDomainsAuthenticated"], 0)
+        self.assertEqual(report["approvalsProposed"], 0)
+        self.assertFalse(next(iter(report["facts"].values()))["officialDomainVerified"])
+        # Fresh corroboration is measured even during profile cooldown.
+        again = research.build(registry(), DAY, prior=report,
+                               fetch=lambda *a: self.fail("cooldown"), **args)
+        self.assertEqual(again["sourcesChecked"], 0)
+        self.assertEqual(again["concordantNavigationWithRecentGenreHint"], 1)
+
+    def test_stale_or_different_directory_url_does_not_corroborate(self):
+        for changes in ({"checkedAt": "2026-10-01"},
+                        {"homepageHints": ["https://newact.example.org/"]},
+                        {"homepageHints": ["https://clone.example.org/music"]},
+                        {"identityVerified": True}):
+            with self.subTest(changes=changes):
+                report = research.build(registry(), DAY, fetch=lambda *a: PROFILE,
+                                        musicbrainz=self.directory(**changes))
+                self.assertEqual(report["concordantNavigationSources"], 0)
+                self.assertEqual(report["concordantNavigationWithRecentGenreHint"], 0)
+                self.assertEqual(report["profilesRefreshed"], 1)
+
+    def test_two_directories_are_navigation_only_without_event_hint(self):
+        report = research.build(registry([]), DAY, fetch=lambda *a: PROFILE,
+                                musicbrainz=self.directory(),
+                                wikidata=self.directory(wiki=True))
+        self.assertEqual(report["concordantNavigationSources"], 1)
+        self.assertEqual(report["concordantNavigationWithRecentGenreHint"], 1)
+        self.assertEqual(report["officialDomainsAuthenticated"], 0)
+        self.assertFalse(report["publicationAllowed"])
+
     def test_directory_lead_is_researched_without_importing_directory_genres(self):
         for wiki in (False, True):
             with self.subTest(wiki=wiki):
