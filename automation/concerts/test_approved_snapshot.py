@@ -1304,9 +1304,15 @@ class ApprovalBatchTests(unittest.TestCase):
                 "la-maison-bleue-strasbourg",
                 "https://billetterie.lamaisonbleue-stbg.com/share/event/385-Dirty8-Birthday-LOCAL-HEROES-Dazzling-Bravery-BRDN-Curtains-Foggy-Froggies"),
         }
+        # This fixture concerns the historical 2 November review batch,
+        # not all subsequent independently verified concerts at these venues.
+        # Keep exact assertions for all original rows (even if metadata
+        # changes), and reject unexpected rows in the original batch.
         chosen={x["event"]["id"]:x for x in self.rows
-                if x["event"]["venueId"] in
-                   ("rock-n-eat-lyon","la-maison-bleue-strasbourg")}
+                if x["event"]["id"] in cases or (
+                    x["event"]["venueId"] in
+                    ("rock-n-eat-lyon","la-maison-bleue-strasbourg")
+                    and x["reviewedAt"] == "2026-11-02")}
         self.assertEqual(set(chosen),set(cases))
         for event_id,(date,title,artists,new,venue,url) in cases.items():
             with self.subTest(event_id=event_id):
