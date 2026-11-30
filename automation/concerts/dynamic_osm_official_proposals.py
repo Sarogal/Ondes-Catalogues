@@ -432,7 +432,17 @@ _VENUE_IDENTITY_REPLAY_REASONS = frozenset({
     "official_event_content: Source admission: unique first-party music event not found: venue_name_or_location_mismatch",
     "publisher_recheck: Unlisted official source: no unique exact first-party MusicEvent: venue_name_mismatch",
 })
-_EXTRACTION_REASONS = _GEO_REPLAY_REASONS | _VENUE_IDENTITY_REPLAY_REASONS | frozenset({
+# Visible-detail parsers also evolve. Keep only exact known diagnostics,
+# including the wrapped admission form, for revision-driven rechecks.
+_VISIBLE_DETAIL_REPLAY_REASONS = frozenset(
+    prefix + reason
+    for prefix in ("official_event_content: visible detail: ",
+                   "official_event_content: Source admission: visible detail: ")
+    for reason in ("unique_date_bill_genre_room_card_missing",
+                   "city_or_exact_footer_address_missing",
+                   "artist_heading_date_mismatch", "invalid_artist_heading")
+)
+_EXTRACTION_REASONS = _GEO_REPLAY_REASONS | _VENUE_IDENTITY_REPLAY_REASONS | _VISIBLE_DETAIL_REPLAY_REASONS | frozenset({
     _MISSING_ADDRESS_REPLAY,
     "official_event_content: Source admission: unique first-party music event not found: named_bill_missing_or_ambiguous",
     "official_event_content: Source admission: unique first-party music event not found: relevant_artist_or_event_genre_missing",
@@ -470,7 +480,7 @@ def _retry_memory(prior, selected):
         # The previous release did not remember this diagnostic. Recover it
         # from the last exact correlated window, without resetting other holds.
         migration_reasons = ({_MISSING_ADDRESS_REPLAY} | _GEO_REPLAY_REASONS |
-                             _VENUE_IDENTITY_REPLAY_REASONS)
+                             _VENUE_IDENTITY_REPLAY_REASONS | _VISIBLE_DETAIL_REPLAY_REASONS)
     elif "extractionRetryMemory" in prior:
         return {}
     else:
