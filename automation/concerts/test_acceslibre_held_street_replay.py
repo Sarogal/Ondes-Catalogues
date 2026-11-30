@@ -37,7 +37,7 @@ class HeldStreetReplayTests(unittest.TestCase):
     def test_observer_cannot_convert_a_refusal_into_success(self):
         seen = []
         with patch.object(geo, "_registered_address", return_value=False):
-            def observer(site, tags, position, center, url):
+            def observer(site, tags, position, center, url, match):
                 seen.append((site, tags))
                 tags["addr:street"] = "boulevard des Artistes"
                 site["address"] = "changed"
@@ -64,7 +64,8 @@ class HeldStreetReplayTests(unittest.TestCase):
 
     def test_replay_keeps_corroboration_private_and_still_held(self):
         def verify(source, venue, *, street_conflict_observer):
-            street_conflict_observer(SITE, TAGS, CENTER, CENTER, URL)
+            street_conflict_observer(SITE, TAGS, CENTER, CENTER, URL,
+                                     ("https://www.openstreetmap.org/node/1", *CENTER, "named-site-point"))
             raise evidence.StandaloneGeoHeld("registered_geo",
                     geo.NamedFeatureHeld("osm_street_conflict"))
         result = replay.replay({"venues": [SITE]}, DAY, lambda *args: ROW,
