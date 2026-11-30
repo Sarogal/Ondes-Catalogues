@@ -333,7 +333,8 @@ def _attempt_memory(prior, sources, facts, today):
     return attempts
 
 
-def _due_sources(sources, attempts, today, slot, limit):
+def _due_sources(sources, attempts, today, slot, limit, *,
+                 future_dates=None, genre_blocked_dates=None):
     if not sources:
         return [], 0
     offset = ((today.toordinal() * 3 + slot) * limit) % len(sources)
@@ -348,9 +349,18 @@ def _due_sources(sources, attempts, today, slot, limit):
         refresh = PROFILE_REFRESH_DAYS if attempt["status"] == "read" else PROFILE_RETRY_DAYS
         if (today - day).days >= refresh or _reader_retry_due(attempt):
             due.append((day.toordinal(), source))
-    # Never-visited sources first, then least recently attempted. Rotation
-    # breaks ties without favoring specific artist names or official sites.
-    due.sort(key=lambda row: row[0])
+    # Keep unvisited and oldest attempts first to avoid starvation. For
+    # equally due artists, resolve the largest distinct future genre backlog
+    # first. Duplicate observations of one artist/date count only once.
+    # Rotation breaks remaining ties; this changes scheduling, not trust.
+    future_dates = future_dates or {}
+    genre_blocked_dates = genre_blocked_dates or {}
+    def priority(row):
+        age, source = row
+        key = mb.exact(source["name"])
+        return (age, -len(genre_blocked_dates.get(key, ())),
+                -len(future_dates.get(key, ())))
+    due.sort(key=priority)
     return [source for _, source in due[:limit]], len(due)
 
 
@@ -362,7 +372,12 @@ def build(registry, today, *, prior=None, slot=0, limit=18,
     sources, ambiguous = candidate_sources(registry, today, musicbrainz=musicbrainz, wikidata=wikidata)
     facts = _memory(prior)
     attempts = _attempt_memory(prior, sources, facts, today)
-    selection, due_count = _due_sources(sources, attempts, today, slot, limit)
+    future_dates, genre_blocked_dates = {}, {}
+    mb.candidate_tasks(registry, today, future_dates=future_dates,
+                       genre_blocked_dates=genre_blocked_dates)
+    selection, due_count = _due_sources(
+        sources, attempts, today, slot, limit, future_dates=future_dates,
+        genre_blocked_dates=genre_blocked_dates)
     revision_retry_due = sum(_reader_retry_due(row) for row in attempts.values())
     revision_retries = sum(_reader_retry_due(attempts.get(_source_key(s), {}))
                            for s in selection)
@@ -449,6 +464,10 @@ def build(registry, today, *, prior=None, slot=0, limit=18,
         "directoryHintSourcesChecked": sum(s["discoveryKind"] == "directory-hint" for s in selection),
         "ambiguousArtistSourcesHeld": ambiguous,
         "sourcesChecked": len(selection),
+        # Artist/date pairs, not distinct concerts or future approvals.
+        "selectedGenreBlockedArtistDates": sum(
+            len(genre_blocked_dates.get(mb.exact(s["name"]), ()))
+            for s in selection),
         "dueArtistSources": due_count,
         "readerRevision": READER_REVISION,
         "readerRevisionRetryPendingBefore": revision_retry_due,
