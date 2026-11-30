@@ -103,5 +103,29 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(bad["approvalsProposed"], 0)
 
 
+    def test_workflow_private_boundary_and_network_disabled_by_default(self):
+        workflow = (ROOT / ".github/workflows/grossesondes-concerts-private-intake-on-public-runners.yml").read_text("utf-8")
+        self.assertIn("github.ref == 'refs/heads/main'", workflow)
+        self.assertNotIn("\n  pull_request:", workflow)
+        self.assertNotIn("\n  pull_request_target:", workflow)
+        self.assertIn("group: grossesondes-concerts-public-private-intake", workflow)
+        self.assertIn("cancel-in-progress: false", workflow)
+        start = workflow.index("- name: Actualiser le référentiel commun Concerts et Festivals (privé)")
+        end = workflow.index("- name: Croiser les annonces officielles", start)
+        step = workflow[start:end]
+        self.assertIn("steps.music_encyclopedia.outputs.ready == 'true'", step)
+        self.assertIn("network_args=(--offline)", step)
+        self.assertIn("\"$MUSIC_WIKIDATA_ENABLED\" = 'enabled'", step)
+        self.assertIn("timeout 75s", step)
+        self.assertIn("--state confidential/automation/concerts/intake/music-encyclopedia-research.json", step)
+        self.assertIn("> \"$RUNNER_TEMP/concerts-private-logs/music-encyclopedia-cycle.log\" 2>&1", step)
+        self.assertNotIn("secrets.", step)
+        self.assertNotIn("upload-artifact", step)
+        archive = workflow[workflow.index("- name: Conserver uniquement le registre et les revues dans le dépôt privé"):]
+        self.assertIn("working-directory: confidential", archive)
+        self.assertIn("git add --sparse -- automation/concerts/intake/music-encyclopedia-research.json", archive)
+        self.assertNotIn("git push --force", archive)
+
+
 if __name__ == "__main__":
     unittest.main()
