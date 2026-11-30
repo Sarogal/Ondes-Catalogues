@@ -19,13 +19,14 @@ import uuid
 from collections import defaultdict
 from pathlib import Path
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 
 SCHEMA = "grossesondes.music.festival-wikidata-research.v1"
 ENCYCLOPEDIA = "grossesondes.concert.artist-encyclopedia.v1"
 MAX_NAMES = 50_000
 MAX_WIKIDATA = 25_000
 MAX_BATCH_ROWS = 5_000
-QID = re.compile(r"https?://www\\.wikidata\\.org/entity/(Q[1-9][0-9]{0,15})\\Z")
+QID = re.compile(r"https?://www[.]wikidata[.]org/entity/(Q[1-9][0-9]{0,15})\\Z")
 
 
 def name_key(value):
@@ -159,6 +160,8 @@ def build(encyclopedia, festivals, today, *, wikidata=None, prior=None):
                            "musicbrainzIdHints": set(x for x in old.get("musicbrainzIdHints", []) if mbid(x)),
                            "websiteHints": set(x for x in old.get("websiteHints", []) if website(x)),
                            "genreHints": set(x for x in old.get("genreHints", []) if name_key(x)),
+                           "firstObserved": date(old.get("firstObserved")) or today.isoformat(),
+                           "lastObserved": date(old.get("lastObserved")) or today.isoformat(),
                            "publicationAllowed": False}
 
     if wikidata is not None:
@@ -177,8 +180,11 @@ def build(encyclopedia, festivals, today, *, wikidata=None, prior=None):
             qid = match.group(1)
             row = candidates.setdefault(qid, {
                 "qid": qid, "labels": set(), "musicbrainzIdHints": set(),
-                "websiteHints": set(), "genreHints": set(), "publicationAllowed": False})
+                "websiteHints": set(), "genreHints": set(),
+                "firstObserved": today.isoformat(), "lastObserved": today.isoformat(),
+                "publicationAllowed": False})
             row["labels"].add(label.strip())
+            row["lastObserved"] = today.isoformat()
             ident = mbid(binding(raw, "mbid"))
             if ident:
                 row["musicbrainzIdHints"].add(ident)
@@ -201,6 +207,8 @@ def build(encyclopedia, festivals, today, *, wikidata=None, prior=None):
         row["genreAuthenticated"] = False
         row["officialWebsiteAuthenticated"] = False
         row["concertVerified"] = False
+        row["openDataSource"] = "Wikidata structured data (CC0-1.0); not a first-party proof"
+        row["entityUrl"] = "https://www.wikidata.org/wiki/" + qid
         row["identifierConflict"] = len(row["musicbrainzIdHints"]) > 1
         for k in ("labels", "musicbrainzIdHints", "websiteHints", "genreHints"):
             row[k] = sorted(row[k])
@@ -232,7 +240,7 @@ def main():
         return json.loads(path.read_text(encoding="utf-8"))
     previous = read(args.out) if args.out.exists() else None
     report = build(read(args.encyclopedia), read(args.festivals),
-                   dt.date.today(), wikidata=read(args.wikidata_batch) if args.wikidata_batch else None,
+                   dt.datetime.now(ZoneInfo("Europe/Paris")).date(), wikidata=read(args.wikidata_batch) if args.wikidata_batch else None,
                    prior=previous)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=args.out.parent, delete=False) as handle:
