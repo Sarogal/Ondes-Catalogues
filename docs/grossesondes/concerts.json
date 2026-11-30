@@ -2871,15 +2871,15 @@
     {
       "id": "la-cigale-paris",
       "name": "La Cigale",
-      "address": "Adresse exacte à vérifier",
-      "postalCode": "À vérifier",
+      "address": "120 boulevard Marguerite de Rochechouart",
+      "postalCode": "75018",
       "city": "Paris",
       "department": "75",
       "region": "Île-de-France",
-      "latitude": 48.866,
-      "longitude": 2.343,
-      "geoPrecision": "centre de commune (position indicative, pas la salle)",
-      "geoSource": "Géolocalisation indicative par commune"
+      "latitude": 48.8824754,
+      "longitude": 2.3401302,
+      "geoPrecision": "named-site-point",
+      "geoSource": "https://www.openstreetmap.org/node/701428639"
     },
     {
       "id": "rockstore-montpellier",
