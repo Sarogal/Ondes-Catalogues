@@ -40,6 +40,7 @@ def candidate_sources(registry, today, *, musicbrainz=None, wikidata=None):
             or not isinstance(today, dt.date) or isinstance(today, dt.datetime)):
         raise ValueError("Invalid private concert registry")
     hints = defaultdict(set)
+    navigation = defaultdict(set)
     for record in registry["items"].values():
         if (not isinstance(record, dict)
                 or record.get("status", "pending_review") != "pending_review"
@@ -66,6 +67,7 @@ def candidate_sources(registry, today, *, musicbrainz=None, wikidata=None):
             url = sites.safe_page(link.get("url"))
             if key in named and url:
                 hints[key].add((named[key], url))
+                navigation[(key, url)].add("registry")
         # A singular artist's own tour is also a lead, not an authority.
         if (str(lead.get("source") or "").startswith("artist_official_")
                 or lead.get("source") == "open_world_artist_tour_research"):
@@ -73,7 +75,9 @@ def candidate_sources(registry, today, *, musicbrainz=None, wikidata=None):
                 name = next(iter(named.values()))
                 url = sites.safe_page(lead.get("sourceUrl"))
                 if url:
-                    hints[frontier.normalized(name)].add((name, url))
+                    key = frontier.normalized(name)
+                    hints[key].add((name, url))
+                    navigation[(key, url)].add("registry")
     # Directory results are ONLY additional navigation hints for names
     # present in the live pending registry. Never import community genres.
     # Prefer event-attached links. A directory may also supply an explicit
@@ -92,11 +96,11 @@ def candidate_sources(registry, today, *, musicbrainz=None, wikidata=None):
     for _, task in mb.candidate_tasks(registry, today).items():
         name = task[2]
         key = frontier.normalized(name)
-        if not key or (key in direct_keys and key not in direct_origins):
+        if not key:
             continue
-        for directory, schema, id_field, valid_id in (
-                (musicbrainz, mb.SCHEMA, "mbid", mb.valid_id),
-                (wikidata, wd.SCHEMA, "qid", wd.valid_id)):
+        for channel, directory, schema, id_field, valid_id in (
+                ("musicbrainz", musicbrainz, mb.SCHEMA, "mbid", mb.valid_id),
+                ("wikidata", wikidata, wd.SCHEMA, "qid", wd.valid_id)):
             if (not isinstance(directory, dict) or directory.get("schema") != schema
                     or directory.get("publicationAllowed") is not False
                     or directory.get("approvalsProposed") != 0
@@ -121,6 +125,12 @@ def candidate_sources(registry, today, *, musicbrainz=None, wikidata=None):
                 url = sites.safe_page(raw)
                 if not url:
                     continue
+                # A directory can corroborate an exact existing URL without
+                # replacing an event-attached hint or resolving a rival host.
+                if key in direct_keys and key not in direct_origins:
+                    if any(existing == url for _, existing in hints[key]):
+                        navigation[(key, url)].add(channel)
+                    continue
                 if key in direct_origins:
                     parts = urlsplit(url)
                     if (parts.netloc.casefold() != direct_origins[key]
@@ -128,6 +138,7 @@ def candidate_sources(registry, today, *, musicbrainz=None, wikidata=None):
                             or parts.query or parts.fragment):
                         continue
                 hints[key].add((name, url))
+                navigation[(key, url)].add(channel)
     selected, ambiguous = [], 0
     for name_key, values in sorted(hints.items()):
         urls = {u for _, u in values}
@@ -152,6 +163,9 @@ def candidate_sources(registry, today, *, musicbrainz=None, wikidata=None):
             "identityKey": frontier.identity("artist", display_name),
             "url": url,
             "discoveryKind": "event-attached-hint" if name_key in direct_keys else "directory-hint",
+            # Exact URL agreement only. These channels may copy each other;
+            # never count them as independent official identity proofs.
+            "navigationEvidenceKinds": sorted(navigation[(name_key, url)]),
         })
     return selected, ambiguous
 
@@ -359,7 +373,8 @@ def _due_sources(sources, attempts, today, slot, limit, *,
         age, source = row
         key = mb.exact(source["name"])
         return (age, -len(genre_blocked_dates.get(key, ())),
-                -len(future_dates.get(key, ())))
+                -len(future_dates.get(key, ())),
+                -len(source.get("navigationEvidenceKinds", ())))
     due.sort(key=priority)
     return [source for _, source in due[:limit]], len(due)
 
@@ -455,10 +470,27 @@ def build(registry, today, *, prior=None, slot=0, limit=18,
             if stage in READER_RETRY_STAGES:
                 attempts[fact_key]["readerRevision"] = READER_REVISION
             held_stages[stage] += 1
+    def recent_matching_fact(source):
+        fact = facts.get(_source_key(source), {})
+        try:
+            age = (today - dt.date.fromisoformat(fact["lastVerifiedAt"])).days
+        except (KeyError, TypeError, ValueError):
+            return False
+        return (0 <= age <= PROFILE_REFRESH_DAYS
+                and fact.get("artistName") == source["name"]
+                and fact.get("sourceUrl") == source["url"]
+                and fact.get("identityKey") == source["identityKey"])
+
+    concordant = [s for s in sources if len(s["navigationEvidenceKinds"]) >= 2]
     return {
         "schema": SCHEMA,
         "asOf": today.isoformat(),
         "scanSlot": slot,
+        "concordantNavigationSources": len(concordant),
+        "concordantNavigationSourcesChecked": sum(
+            len(s["navigationEvidenceKinds"]) >= 2 for s in selection),
+        "concordantNavigationWithRecentGenreHint": sum(
+            recent_matching_fact(s) for s in concordant),
         "candidateArtistSources": len(sources),
         "directoryHintSources": sum(s["discoveryKind"] == "directory-hint" for s in sources),
         "directoryHintSourcesChecked": sum(s["discoveryKind"] == "directory-hint" for s in selection),
