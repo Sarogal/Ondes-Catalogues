@@ -1,0 +1,58 @@
+name: Ondes — mesure nationale Acceslibre (lecture seule)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/ondes-acceslibre-shared-coverage.yml'
+      - 'scripts/ondes_acceslibre_export.py'
+      - 'scripts/ondes_acceslibre_shared_coverage.py'
+      - 'tests/test_ondes_acceslibre_shared_coverage.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  coverage:
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate offline parity and ambiguity refusal
+        env:
+          PYTHONPATH: scripts:tests
+        run: python -m unittest -v test_ondes_acceslibre_shared_coverage test_ptitesondes_acceslibre_geo_hints
+      - name: Measure both public catalogues with a single live export
+        shell: bash
+        run: |
+          set -euo pipefail
+          time python scripts/ondes_acceslibre_shared_coverage.py \
+            --concerts docs/grossesondes/concerts.json \
+            --children docs/ptitesondes/sorties.json \
+            --day "$(TZ=Europe/Paris date +%F)" --live > "$RUNNER_TEMP/ondes-coverage.json"
+          python - "$RUNNER_TEMP/ondes-coverage.json" <<'PY'
+          import json, os, sys
+          with open(sys.argv[1]) as f:
+              report = json.load(f)
+          assert report["schema"] == "ondes.acceslibre.shared-coverage.v1"
+          assert report["export_passes"] == 1
+          assert report["publication_ready"] is False and report["public_writes"] == 0
+          concerts, children = report["concerts"], report["children"]
+          assert concerts["rows_scanned"] == children["rows_scanned"] > 0
+          assert concerts["eligible_venues"] == sum(concerts[k] for k in ("unique_identity_hints", "ambiguous_venues", "unmatched_venues"))
+          assert all(x["publication_ready"] is False and x["public_writes"] == 0 for x in (concerts, children))
+          lines = ["## National Acceslibre coverage (research only)", f"- Rows: {concerts['rows_scanned']}", "- Export passes: 1"]
+          for title, section in (("Concerts", concerts), ("P’tites Ondes", children)):
+              lines.append(f"### {title}")
+              for key, value in section.items():
+                  if type(value) is int:
+                      lines.append(f"- {key}: {value}")
+          summary = "\n".join(lines)
+          print(summary)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write(summary + "\n")
+          PY
+          git diff --exit-code -- docs/
