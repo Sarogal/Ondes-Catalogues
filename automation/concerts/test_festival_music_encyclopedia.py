@@ -105,5 +105,68 @@ class FestivalWikidataTests(unittest.TestCase):
         self.assertEqual(report["approvalsProposed"], 0)
 
 
+    def test_shared_mbid_across_qids_requires_review_of_both(self):
+        rows = [{"item": binding("http://www.wikidata.org/entity/Q123", "uri"),
+                 "itemLabel": binding("Arc"), "mbid": binding(MBID1)}]
+        old = m.build(BASE, FEST, TODAY, wikidata={"results": {"bindings": rows}})
+        self.assertFalse(old["wikidataCandidates"]["Q123"]["identifierConflict"])
+        rows = [{"item": binding("http://www.wikidata.org/entity/Q456", "uri"),
+                 "itemLabel": binding("Different band"), "mbid": binding(MBID1)}]
+        new = m.build(BASE, FEST, TODAY + dt.timedelta(days=1), prior=old,
+                      wikidata={"results": {"bindings": rows}})
+        self.assertEqual(len(new["wikidataCandidates"]), 2)
+        for qid in ("Q123", "Q456"):
+            item = new["wikidataCandidates"][qid]
+            self.assertEqual(item["sharedMusicbrainzIds"], [MBID1])
+            self.assertTrue(item["identifierConflict"])
+            self.assertTrue(item["identityReviewRequired"])
+            self.assertFalse(item["identityAuthenticated"])
+        self.assertEqual(new["counts"]["wikidataSharedMusicbrainzIds"], 1)
+        self.assertEqual(new["counts"]["wikidataIdentifierConflicts"], 2)
+
+    def test_homonyms_remain_distinct_even_with_different_mbids(self):
+        rows = [{"item": binding("http://www.wikidata.org/entity/" + qid, "uri"),
+                 "itemLabel": binding(label), "mbid": binding(mbid)}
+                for qid, label, mbid in (("Q123", "Arc", MBID1), ("Q456", "ARC", MBID2))]
+        report = m.build(BASE, FEST, TODAY, wikidata={"results": {"bindings": rows}})
+        self.assertEqual(report["counts"]["wikidataAmbiguousNames"], 2)
+        for row in report["wikidataCandidates"].values():
+            self.assertTrue(row["externalNameAmbiguous"])
+            self.assertTrue(row["localNameAmbiguous"])
+            self.assertTrue(row["identityReviewRequired"])
+            self.assertFalse(row["identifierConflict"])
+            self.assertFalse(row["identityAuthenticated"])
+
+    def test_archived_festival_associations_survive_removal_and_return(self):
+        initial = m.build(BASE, FEST, TODAY)
+        empty = dict(FEST, festivals=[])
+        old = m.build(BASE, empty, TODAY + dt.timedelta(days=1), prior=initial)
+        fid = m.stable_name_key("Arc")
+        self.assertEqual(old["festivalNames"][fid]["festivalSlugs"], [])
+        self.assertEqual(old["festivalNames"][fid]["historicalFestivalSlugs"], ["one", "two"])
+        self.assertTrue(old["festivalNames"][fid]["archived"])
+        renewed = dict(FEST, festivals=[{"slug": "three", "lineup": ["Arc"]}])
+        latest = m.build(BASE, renewed, TODAY + dt.timedelta(days=2), prior=old)
+        row = latest["festivalNames"][fid]
+        self.assertEqual(row["festivalSlugs"], ["three"])
+        self.assertEqual(row["historicalFestivalSlugs"], ["one", "three", "two"])
+        self.assertEqual(row["observedNames"], ["ARC", "Arc"])
+        self.assertFalse(row["archived"])
+        self.assertEqual(row["firstSeen"], TODAY.isoformat())
+        self.assertEqual(row["lastSeen"], (TODAY + dt.timedelta(days=2)).isoformat())
+
+    def test_invalid_prior_dates_and_names_are_not_inherited(self):
+        old = m.build(BASE, FEST, TODAY)
+        fid = m.stable_name_key("Arc")
+        old["festivalNames"][fid]["firstSeen"] = "2028-01-01"
+        old["festivalNames"][fid]["observedNames"].append("Unrelated")
+        old["festivalNames"][fid]["historicalFestivalSlugs"].append("untrusted")
+        new = m.build(BASE, FEST, TODAY + dt.timedelta(days=1), prior=old)
+        row = new["festivalNames"][fid]
+        self.assertEqual(row["firstSeen"], (TODAY + dt.timedelta(days=1)).isoformat())
+        self.assertNotIn("Unrelated", row["observedNames"])
+        self.assertNotIn("untrusted", row["historicalFestivalSlugs"])
+
+
 if __name__ == "__main__":
     unittest.main()
