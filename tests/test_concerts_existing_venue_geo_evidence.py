@@ -492,6 +492,34 @@ class StandaloneVenueSourceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 evidence.verify_venue_source(source, VENUE, fetch=lambda *a: html)
 
+    def test_exact_registered_query_agenda_preserves_source_and_geo_checks(self):
+        source = "https://unknown-room.fr/agenda?category=concerts"
+        html = "<footer><address>New Room: 19 rue des Jardins, 68000 Colmar</address></footer>"
+        calls = []
+        def fetch(url, cache):
+            calls.append(url)
+            return html
+        with patch.object(evidence, "registered_venue_source", return_value=source), \
+             patch.object(evidence.geo, "verify",
+                          return_value=(OSM, 48.08, 7.36, "named-site-point")) as geo:
+            proof = evidence.verify_venue_source(source, VENUE, fetch=fetch)
+            self.assertEqual(calls, [source])
+            self.assertEqual(proof["officialUrl"], source)
+            self.assertEqual(proof["officialVenueSourceUrl"], source)
+            self.assertEqual(geo.call_args.kwargs["official_website"],
+                             "https://unknown-room.fr/agenda")
+            self.assertFalse(proof["publicationAllowed"])
+            self.assertFalse(proof["publisherAuthorityGranted"])
+            for altered in (source + "&other=1", source.replace("concerts", "other"),
+                            source.replace("unknown-room.fr", "other.fr")):
+                with self.assertRaises(ValueError):
+                    evidence.verify_venue_source(altered, VENUE,
+                        fetch=lambda *a: self.fail("unregistered query must not be fetched"))
+        with patch.object(evidence, "registered_venue_source", return_value=None):
+            with self.assertRaises(ValueError):
+                evidence.verify_venue_source(source, VENUE,
+                    fetch=lambda *a: self.fail("unregistered query must not be fetched"))
+
     def test_large_registered_venue_pages_keep_independent_geographic_replay(self):
         source = "https://unknown-room.fr/"
         padding = "<script>" + "x" * 450_000 + "</script>"
