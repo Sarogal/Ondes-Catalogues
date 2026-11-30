@@ -56,12 +56,12 @@ def capture(catalogue, *, requested=(), limit=MAX_VENUES,
     for venue, source in selected:
         observed = []
 
-        def observe(site, tags, position, center, website):
+        def observe(site, tags, position, center, website, match):
             if (cache._identity(site.get("name"), site.get("city"),
                                 site.get("postalCode")) is not None
                     and evidence.geo.clean(site["name"]) == evidence.geo.clean(venue.get("name"))
                     and evidence.geo.clean(site["city"]) == evidence.geo.clean(venue.get("city"))):
-                observed.append((dict(site), dict(tags), position, center, website))
+                observed.append((dict(site), dict(tags), position, center, website, match))
 
         result = {"venueId": venue["id"]}
         try:
@@ -90,14 +90,14 @@ def evaluate(report, observations, today, path=None):
     if type(today) is not dt.date:
         raise ValueError("invalid replay date")
     targets = {(site["name"], site["city"], site["postalCode"])
-               for _, (site, _, _, _, _) in observations}
+               for _, (site, _, _, _, _, _) in observations}
     if targets and path is None:
         raise ValueError("missing directory export")
     snapshot = (scan_file(path, lambda rows: cache.build(targets, rows, today))
                 if targets else cache.build((), (), today))
     dossiers = {}
     counts = Counter()
-    for vid, (site, tags, pos, center, website) in observations:
+    for vid, (site, tags, pos, center, website, match) in observations:
         row = cache.lookup(snapshot, site["name"], site["city"], site["postalCode"], today)
         if row is None:
             counts["no_unique_fresh_directory_hint"] += 1
