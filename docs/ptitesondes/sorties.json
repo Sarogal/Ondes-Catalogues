@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-11-30T08:51:50+01:00",
+  "updated_at": "2026-11-30T11:51:34+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -24405,6 +24405,48 @@
       "geo_precision": "venue",
       "lat": 48.800525,
       "lng": 2.130391
+    },
+    {
+      "id": "openagenda-5019003-2026-12-05",
+      "title": "Bébés lecteurs",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2026-12-05",
+      "date_end": "2026-12-05",
+      "time": "10:00",
+      "city": "Saint-Denis",
+      "department": "La Réunion",
+      "region": "La Réunion",
+      "venue": "Bibliothèque Intercommunale Alain Lorraine",
+      "source_url": "https://openagenda.com/reseau-des-mediatheques-cinor/events/5019003_bebes-lecteurs-8265341",
+      "source_label": "Réseau de Lecture Publique de la CINOR — Licence Ouverte 2.0 — données mises à jour le 30/11/2026",
+      "verified_at": "2026-11-30",
+      "geo_verified_at": "2026-11-30",
+      "geo_precision": "venue",
+      "lat": -20.892702,
+      "lng": 55.451302
+    },
+    {
+      "id": "openagenda-59553511-2026-12-18",
+      "title": "Spectacle Hiberner c'est un métier a Grignols",
+      "category": "conte-musical",
+      "category_label": "Conte musical",
+      "date_start": "2026-12-18",
+      "date_end": "2026-12-18",
+      "time": "10:00",
+      "city": "Grignols",
+      "department": "Gironde",
+      "region": "Nouvelle-Aquitaine",
+      "venue": "École grignols",
+      "source_url": "https://openagenda.com/laissez-vous-conter/events/59553511_spectacle-hiberner-cest-un-metier-a-grignols",
+      "source_label": "Ambre Brucker, conteuse — Licence Ouverte 2.0 — données mises à jour le 29/11/2026",
+      "verified_at": "2026-11-30",
+      "geo_verified_at": "2026-11-30",
+      "geo_precision": "venue",
+      "lat": 44.401025,
+      "lng": -0.043466,
+      "age_min": 3,
+      "age_label": "Dès 3 ans"
     }
   ]
 }
