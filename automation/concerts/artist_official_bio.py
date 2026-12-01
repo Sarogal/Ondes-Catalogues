@@ -225,6 +225,17 @@ def direct_artist_description(html, name):
         rf"{re.escape(target)} (?:est|sont) (?:un |une |le |la )?"
         rf"(?:groupe|duo|trio|artiste|musicien) (?:de |du |d )?"
         rf"({genre_list})" + suffix,
+        # Explicit relative clauses / participles describing the named
+        # performer, rather than a guest, influence, review or tour bill.
+        # No wildcard adjectives or free text between the subject and genre.
+        rf"{re.escape(target)} (?:is|are) (?:an? |the )?"
+        rf"(?:band|group|duo|trio|artist|musician) "
+        rf"(?:playing|performing|that (?:plays|play|performs|perform)) "
+        rf"({genre_list})" + suffix,
+        rf"{re.escape(target)} (?:est|sont) (?:un |une |le |la )?"
+        rf"(?:groupe|duo|trio|artiste|musicien) "
+        rf"(?:qui (?:joue|jouent|pratique|pratiquent)|jouant|pratiquant) "
+        rf"(?:du |de la |de l |de |le |la |l )?({genre_list})" + suffix,
         # Explicit named performance style, not an event-wide tag or an
         # association with another artist. The entire sentence must match.
         rf"{re.escape(target)} (?:plays|play|performs|perform) ({genre_list})",

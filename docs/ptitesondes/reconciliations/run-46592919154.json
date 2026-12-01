@@ -1,0 +1,409 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-01",
+  "slot": 0,
+  "source_series_checked": 30,
+  "total_source_series": 279,
+  "before_count": 1238,
+  "after_count": 1290,
+  "source_summary": {
+    "official_new_session_admitted": 2,
+    "official_new_session_held": 1,
+    "official_time_corrected": 1,
+    "official_unavailable": 1,
+    "official_unchanged": 27
+  },
+  "catalogue_before_sha256": "bfe5fb7361348559b14afd613ac0a87b27c1bfa45ecdddf5e3d57528c31e4ec8",
+  "catalogue_after_sha256": "13a9007cac5645ece72a28b816b93770f59531d48b41ee66893fde8f42085e8c",
+  "operations": [
+    {
+      "id": "openagenda-32792402-2027-06-02",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/32792402_mercredis-des-tout-petits",
+      "new_event_sha256": "0fe0d795e74c59af5b49cb48343db56fe83954cb0477e1e17e9091c5cecb0d58"
+    },
+    {
+      "id": "openagenda-81826305-2026-12-03",
+      "action": "correct_time",
+      "reason": "official_time_corrected",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "expected_event_sha256": "f5c8dfacfe32b01a419625d3d9d4c7d045d33ee33e6aca94efdb3ac6a838eed5",
+      "new_time": "11:00"
+    },
+    {
+      "id": "openagenda-81826305-2026-12-10",
+      "action": "correct_time",
+      "reason": "official_time_corrected",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "expected_event_sha256": "fc613a9ef6cb7f15d9ca708ea9c1d665c85edcfba187a124fbc207a26013526f",
+      "new_time": "11:00"
+    },
+    {
+      "id": "openagenda-81826305-2026-12-17",
+      "action": "correct_time",
+      "reason": "official_time_corrected",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "expected_event_sha256": "0d67d03498bf09456fe3f19a78ebc0b567635acd06b57c3ef28b0b683e314b4b",
+      "new_time": "11:00"
+    },
+    {
+      "id": "openagenda-81826305-2026-12-02",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "9c3cb62d891d1699672544e0c39e630ac72d7f6e8646773e3ae65547164d6cf1"
+    },
+    {
+      "id": "openagenda-81826305-2026-12-09",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "1dae28cad43e84c41b9848c0a1cfb90e2e3ea0a04a6d510a1c360b7158410fa9"
+    },
+    {
+      "id": "openagenda-81826305-2026-12-16",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "e862a0b6af046ee6beaee134ded41a6c5e92e04b3cab4adc534d19bd9ec393ef"
+    },
+    {
+      "id": "openagenda-81826305-2026-12-23",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "dc92908866da7b6d7b9d3fcaaf0054715e8955e69b3f77a9860c8418e539e6db"
+    },
+    {
+      "id": "openagenda-81826305-2026-12-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "ff0b1741fb370ebcfb34ed334932b5a19edad83eddc6bf59f194628b27dbdb8f"
+    },
+    {
+      "id": "openagenda-81826305-2026-12-30",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "0f18d0dcece78f3d474a829c26dc1e228563de42758c2aee4dabe8dac9dbbf22"
+    },
+    {
+      "id": "openagenda-81826305-2026-12-31",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "b9a6b1222dbebedd018800dd742727917d0d57082e6fe6d78438c1c8cfd13eaa"
+    },
+    {
+      "id": "openagenda-81826305-2027-01-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "c03ea42c315104200c59e15cba76cc65ffbb4b459dc4aee9b9b8d32e473deffb"
+    },
+    {
+      "id": "openagenda-81826305-2027-01-07",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "a9b1a6285c219abbd595bbd9b542a365650481daedf01c320c9cf92d728882c5"
+    },
+    {
+      "id": "openagenda-81826305-2027-01-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "729f5f8891384502391d683ba3ae747d94fc45c68bf5bb1bb0dbd65d36a29ad1"
+    },
+    {
+      "id": "openagenda-81826305-2027-01-14",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "3e02943fee2ef5ac470332418cb0953052658e0cfc328c4fb73dcb89a67c6bfa"
+    },
+    {
+      "id": "openagenda-81826305-2027-01-20",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "c003cd027c9f3f9b8159b2d93ade1e13d02c5ea179299cc1c61e8c36ff20bd2f"
+    },
+    {
+      "id": "openagenda-81826305-2027-01-21",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "860ec075e080a8e1702a4780670fe2a7d085656a4098a1a05804d178f6d4d9ab"
+    },
+    {
+      "id": "openagenda-81826305-2027-01-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "80f02ec73cbdc90ba94e0e086d03e6dde9a3262c0a389de5c1ca0b6078130b96"
+    },
+    {
+      "id": "openagenda-81826305-2027-01-28",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "b41ab524239727c48d2901f2a835f98716c1f446a1489cadcfeea6f4b37f8173"
+    },
+    {
+      "id": "openagenda-81826305-2027-02-03",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "b64bdf7d6e9d1bc860da6abe6530b640fb2fa0c5bc514efe2e5aab122b5c79ce"
+    },
+    {
+      "id": "openagenda-81826305-2027-02-04",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "d74c578354ee66a8bad8b3f12b7966a95ad69374d7a3f5859be95a45df0840cf"
+    },
+    {
+      "id": "openagenda-81826305-2027-02-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "c6b4fa1c1cd7fd28e2386f6f9596c6fa9d0878e37cc35784fabdceb57636cf9d"
+    },
+    {
+      "id": "openagenda-81826305-2027-02-11",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "b3c284054793467c89fa6cae99c29cdae972b5190ead1a7eb60f694d3c78bc06"
+    },
+    {
+      "id": "openagenda-81826305-2027-02-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "5ac66b405814a82f06a6d5705b5c8cc8a1cad53918c248e0e997b790e482bb49"
+    },
+    {
+      "id": "openagenda-81826305-2027-02-18",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "787ae4755f05185306207607e62004fe6010f08b3af936285d189cb24f81b43a"
+    },
+    {
+      "id": "openagenda-81826305-2027-02-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "5d67b5d6a4377291dc2b6c768bbff09ae498ede94ab3dc72c179431793349c3f"
+    },
+    {
+      "id": "openagenda-81826305-2027-02-25",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "f41d1a02b81e20965d84c659bf5e71b5292ac6b94152d52741a2d64d46b49007"
+    },
+    {
+      "id": "openagenda-81826305-2027-03-03",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "c97a9308192f6df62e5defac677c1b17cafd8a40410720b75da70496ecfab466"
+    },
+    {
+      "id": "openagenda-81826305-2027-03-04",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "98f22951f356c0dc0897ae95cf14ddd098fb66df141486aa53dec2e592c9671f"
+    },
+    {
+      "id": "openagenda-81826305-2027-03-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "227937b8ff7d46fd0f1370a33b6ef0a50ac88a62c7b2373ee68707e101de8fd6"
+    },
+    {
+      "id": "openagenda-81826305-2027-03-11",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "70a57ed8aa443c4ffc9fb8f9fdf680f0257033c932a066b1176257bceb88a695"
+    },
+    {
+      "id": "openagenda-81826305-2027-03-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "3356f46e6f24ff86ac873027c4e8782affcb0b6c679a4e2006453c3374811a4f"
+    },
+    {
+      "id": "openagenda-81826305-2027-03-18",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "8149a14db4e4da3f39ffbd33a12a5cd242e0ce371d2e9a68f8cd159bf87c7936"
+    },
+    {
+      "id": "openagenda-81826305-2027-03-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "592042429f4c2e3ef75fbda40cb9cb0b2b6808b6e7b5367dc2d954abd62f4e6d"
+    },
+    {
+      "id": "openagenda-81826305-2027-03-25",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "2c29329dffc24e3d3db5e821ad1e72ef5ff62af738037ea1d42e41d56ea827a7"
+    },
+    {
+      "id": "openagenda-81826305-2027-03-31",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "a36f80e7f8ad1bed1deeb04f94cd96403bcf118cf9ed5f94e6eedc16b24a931a"
+    },
+    {
+      "id": "openagenda-81826305-2027-04-01",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "eb7769ffcbd04df9adb9a67d19f44791d393f2c09cb7378e6469a858282aa119"
+    },
+    {
+      "id": "openagenda-81826305-2027-04-07",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "3d745fa36897219b71c9883d6bfebec44ff3562cb40cc6f4cfc3d8d50f386902"
+    },
+    {
+      "id": "openagenda-81826305-2027-04-08",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "cf36886d2fe8c151552e39a19a4408dbb5dde1caf07e624df8201c51aa6ba212"
+    },
+    {
+      "id": "openagenda-81826305-2027-04-14",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "debf782e6a05c4bcd340133c2b4cb338427fc556c32ed93897f7920da61c2f63"
+    },
+    {
+      "id": "openagenda-81826305-2027-04-15",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "1ecc1b3ab4facee342ee32adf984cdd8d561cae8a642416a7c94343e4691022c"
+    },
+    {
+      "id": "openagenda-81826305-2027-04-21",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "d7ee72ddfd48f55fbda3842ea8967177da09e982d33466f5771da746565530f1"
+    },
+    {
+      "id": "openagenda-81826305-2027-04-22",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "5db76f9f41d7f3eaaee825611cdffa38abf9d7e252a560a9a8a481a8f32d44f1"
+    },
+    {
+      "id": "openagenda-81826305-2027-04-28",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "6572a30e8279456dda9d2707ecc8d6bf75d561eed70e1c64db7753d5ae715c58"
+    },
+    {
+      "id": "openagenda-81826305-2027-04-29",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "04a1bade792b0b2b64602a93246e9b7ea4a30c0fab54201bdb6ac024637e094e"
+    },
+    {
+      "id": "openagenda-81826305-2027-05-05",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "3530b8ea1cee170e560db8155c6dc7060a22d022efa87e93bf06f403630a911f"
+    },
+    {
+      "id": "openagenda-81826305-2027-05-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "52e7bdb587e33871aa5c298aa6d851e0f6732f7fdfbea54b5ff28aad197c2de6"
+    },
+    {
+      "id": "openagenda-81826305-2027-05-12",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "7da579a86d6a5df12636ecfaa57947038bca6a46e94647ca2eeaed592afeeb1c"
+    },
+    {
+      "id": "openagenda-81826305-2027-05-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "7061716f031b2e7a2fcf35bcf44dbed82c77636d1b81a550f38a0dea94c922d9"
+    },
+    {
+      "id": "openagenda-81826305-2027-05-19",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "15fb8c63c59e0c12cfe24d0b68f769310e7b8f1e4661600870286af5bfe14875"
+    },
+    {
+      "id": "openagenda-81826305-2027-05-20",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "06d096836d63b1784809188101f2d0ab86902f1d9ad1b7829563ef7e3b0e921e"
+    },
+    {
+      "id": "openagenda-81826305-2027-05-26",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "877034d52d70fa3d55c03a2badb5bb13935b7f076bdcde8ee4a84c24b8ab8daf"
+    },
+    {
+      "id": "openagenda-81826305-2027-05-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "f69f83469e7a8c4a497f8cfb49b415daf0ffdc011cf7a23b160b110a5655d1b4"
+    },
+    {
+      "id": "openagenda-81826305-2027-06-02",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "c9721c76ce3b6f24287c2bddf8be347665f021e581a488221ea16f13a8d167d0"
+    },
+    {
+      "id": "openagenda-81826305-2027-06-03",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "56a677c7d70f04578c7684cfbe5f27126d0bf58746d7e1d2ceba8e2839af3a8d"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}
