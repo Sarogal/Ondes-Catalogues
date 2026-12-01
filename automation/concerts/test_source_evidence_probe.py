@@ -405,6 +405,34 @@ class SourceProbeTests(unittest.TestCase):
                     probe.safe_fetch(DETAIL, cache, page_cap=cap)
             self.assertEqual(len(calls), 3)
 
+    def test_fetch_hold_codes_preserve_http_denials_and_close_connection(self):
+        for status, code in ((301, "http_redirect"), (302, "http_redirect"),
+                             (403, "http_access_denied"), (429, "http_rate_limit"),
+                             (503, "http_other_status")):
+            with self.subTest(status=status), patch.object(probe, "PinnedHTTPS") as connection:
+                response = connection.return_value.getresponse.return_value
+                response.status = status
+                with self.assertRaises(probe.FetchHeld) as caught:
+                    probe.request_pinned(DETAIL, "unknown-venue.fr", "8.8.8.8")
+                self.assertEqual(caught.exception.code, code)
+                response.read.assert_not_called()
+                connection.return_value.close.assert_called_once()
+
+    def test_fetch_hold_codes_distinguish_robots_and_missing_page(self):
+        def fake_request(url, host, ip, cap=probe.MAX_BYTES):
+            if url.endswith("/robots.txt"):
+                return 200, "User-agent: *\nDisallow: /hidden/\n"
+            return 404, ""
+        with patch.object(probe, "public_ip_addresses", return_value=["8.8.8.8"]), \
+             patch.object(probe, "request_pinned", side_effect=fake_request):
+            cache = {}
+            with self.assertRaises(probe.FetchHeld) as caught:
+                probe.safe_fetch("https://unknown-venue.fr/hidden/page", cache)
+            self.assertEqual(caught.exception.code, "robots_denied")
+            with self.assertRaises(probe.FetchHeld) as caught:
+                probe.safe_fetch(DETAIL, cache)
+            self.assertEqual(caught.exception.code, "page_missing")
+
     def test_registered_html_response_cap_is_hard_and_not_truncated(self):
         class Response:
             status = 200

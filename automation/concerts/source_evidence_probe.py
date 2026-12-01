@@ -41,24 +41,38 @@ EMBEDDED_IPV4_NETWORKS = tuple(ipaddress.ip_network(prefix) for prefix in (
 ))
 
 
+FETCH_HOLD_CODES = frozenset({
+    "unsafe_origin", "unsafe_dns", "transport_unavailable", "robots_denied",
+    "http_redirect", "http_rate_limit", "http_access_denied", "http_other_status",
+    "response_over_cap", "page_missing", "network_error", "unclassified_fetch_hold",
+})
+
+
+class FetchHeld(ValueError):
+    """Fixed diagnostic code only; still a fail-closed ValueError."""
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code if code in FETCH_HOLD_CODES else "unclassified_fetch_hold"
+
+
 def public_ip_addresses(host):
     """Fail closed for ALL DNS answers, including IPv4-mapped/NAT64 IPs."""
     if intake.valid_https("https://" + str(host) + "/") != host:
-        raise ValueError("Untrusted DNS hostname")
+        raise FetchHeld("unsafe_dns", "Untrusted DNS hostname")
     infos = socket.getaddrinfo(
         host, 443, type=socket.SOCK_STREAM, proto=socket.IPPROTO_TCP)
     if not infos or len(infos) > 32:
-        raise ValueError("DNS origin has unsafe or missing address")
+        raise FetchHeld("unsafe_dns", "DNS origin has unsafe or missing address")
     ips = []
     for family, socktype, protocol, _canonical, address in infos:
         if family not in (socket.AF_INET, socket.AF_INET6) or socktype != socket.SOCK_STREAM:
-            raise ValueError("Unexpected DNS family")
+            raise FetchHeld("unsafe_dns", "Unexpected DNS family")
         ip = ipaddress.ip_address(address[0])
         if (not ip.is_global or ip.is_reserved or ip.is_multicast
                 or getattr(ip, "ipv4_mapped", None) is not None
                 or (ip.version == 6 and any(
                     ip in prefix for prefix in EMBEDDED_IPV4_NETWORKS))):
-            raise ValueError("DNS origin has unsafe or missing address")
+            raise FetchHeld("unsafe_dns", "DNS origin has unsafe or missing address")
         exact = str(ip)
         if exact not in ips:
             ips.append(exact)
@@ -84,12 +98,12 @@ class PinnedHTTPS(http.client.HTTPSConnection):
 
 def checked_uri(url, host):
     if intake.valid_https(url) != host:
-        raise ValueError("Untrusted HTTPS host or URI")
+        raise FetchHeld("unsafe_origin", "Untrusted HTTPS host or URI")
     parts = urlsplit(url)
     if (parts.scheme != "https" or parts.username or parts.password or parts.port
             or parts.fragment or not parts.path.startswith("/")
             or "\r" in url or "\n" in url):
-        raise ValueError("Invalid first-party URI")
+        raise FetchHeld("unsafe_origin", "Invalid first-party URI")
     return parts.path + (("?" + parts.query) if parts.query else "")
 
 
@@ -104,10 +118,14 @@ def request_pinned(url, host, ip, cap=MAX_BYTES):
         response = connection.getresponse()
         # No redirects of any kind, including to apparently trusted hosts.
         if response.status not in (200, 404):
-            raise ValueError("Source returned non-success HTTP status")
+            code = ("http_redirect" if 300 <= response.status < 400 else
+                    "http_rate_limit" if response.status == 429 else
+                    "http_access_denied" if response.status in (401, 403) else
+                    "http_other_status")
+            raise FetchHeld(code, "Source returned non-success HTTP status")
         data = response.read(cap + 1)
         if len(data) > cap:
-            raise ValueError("Source response over cap")
+            raise FetchHeld("response_over_cap", "Source response over cap")
         return response.status, data.decode("utf-8", errors="replace")
     finally:
         connection.close()
@@ -123,7 +141,7 @@ def safe_fetch(url, cache, *, page_cap=MAX_BYTES):
         raise ValueError("Unsupported bounded source page cap")
     host = intake.valid_https(url)
     if host is None:
-        raise ValueError("Untrusted HTTPS origin")
+        raise FetchHeld("unsafe_origin", "Untrusted HTTPS origin")
     if host not in cache:
         # A DNS answer may have an unreachable transport on the public
         # GitHub runner. Fail closed unless ONE already-audited public IP
@@ -152,14 +170,14 @@ def safe_fetch(url, cache, *, page_cap=MAX_BYTES):
             if host in cache:
                 break
         else:
-            raise ValueError("All independently verified public IP transports unavailable")
+            raise FetchHeld("transport_unavailable", "All independently verified public IP transports unavailable")
     ip, robots = cache[host]
     if robots is not None and not robots.can_fetch(AGENT, url):
-        raise ValueError("robots.txt forbids the candidate page")
+        raise FetchHeld("robots_denied", "robots.txt forbids the candidate page")
     status, content = (request_pinned(url, host, ip) if page_cap == MAX_BYTES
                        else request_pinned(url, host, ip, cap=page_cap))
     if status != 200:
-        raise ValueError("First-party page missing")
+        raise FetchHeld("page_missing", "First-party page missing")
     return content
 
 
