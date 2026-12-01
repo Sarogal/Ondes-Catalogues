@@ -108,6 +108,35 @@ def describe_osm(discovery, archive):
     }
 
 
+def describe_open_world(report):
+    """Report only validated, private discovery counters; never approval claims."""
+    keys = ("openWorldSitesConsidered", "openWorldBatchWikidataSites",
+            "openWorldInternationalPilotSites", "openWorldInternationalPilotCandidates",
+            "openWorldCandidates")
+    unknown = dict.fromkeys(keys)
+    if (not isinstance(report, dict)
+            or report.get("schema") != "grossesondes.concert.discovery.v1"
+            or report.get("sourceChannel") != "open_world_research"
+            or report.get("publicationAllowed") is not False
+            or report.get("automaticPublication") is not False):
+        return unknown
+    candidates = report.get("candidates")
+    if (not isinstance(candidates, list) or len(candidates) > 100_000
+            or not all(isinstance(c, dict) and c.get("publicationAllowed") is False
+                       and c.get("reviewRequired") is True for c in candidates)):
+        return unknown
+    total, batch, pilot, leads = (report.get(k) for k in (
+        "sitesConsidered", "batchWikidataSitesConsidered",
+        "internationalPilotSitesConsidered", "internationalPilotCandidateCount"))
+    if (not all(type(n) is int for n in (total, batch, pilot, leads))
+            or not 0 <= pilot <= min(batch, 1)
+            or not 0 <= batch <= total <= 5
+            or not 0 <= leads <= 100_000
+            or (not pilot and leads)):
+        return unknown
+    return dict(zip(keys, (total, batch, pilot, leads, len(candidates))))
+
+
 def describe_preflight(report):
     """Distinguish all-lane proposal, validation and ledger counts from publication.
 
@@ -146,7 +175,8 @@ def describe_preflight(report):
 
 
 def build(discovery, tours, registry, official, watch, archive_summaries, when,
-          organizers=None, osm_venues=None, osm_archive=None, preflight=None):
+          organizers=None, osm_venues=None, osm_archive=None, preflight=None,
+          open_world=None):
     if discovery.get("schema") != "grossesondes.concert.discovery.v1":
         raise ValueError("Invalid venue discovery")
     if tours.get("schema") != "grossesondes.concert.discovery.v1":
@@ -176,6 +206,7 @@ def build(discovery, tours, registry, official, watch, archive_summaries, when,
         "schema": "grossesondes.concert.intake.metrics.v1",
         **osm_metrics,
         **describe_preflight(preflight),
+        **describe_open_world(open_world),
         "generatedAt": when,
         "publicCatalogueEventsObservedAtDiscovery": discovery.get(
             "catalogue", {}).get("events"),
@@ -246,6 +277,7 @@ def main():
     parser.add_argument("--osm-venues")
     parser.add_argument("--osm-archive")
     parser.add_argument("--preflight")
+    parser.add_argument("--open-world")
     def read_preflight(path):
         try:
             return read(path) if path else None
@@ -260,7 +292,8 @@ def main():
                  organizers=read(args.organizers),
                  osm_venues=read(args.osm_venues) if args.osm_venues else None,
                  osm_archive=read(args.osm_archive) if args.osm_archive else None,
-                 preflight=read_preflight(args.preflight))
+                 preflight=read_preflight(args.preflight),
+                 open_world=read_preflight(args.open_world))
     target = Path(args.out)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(

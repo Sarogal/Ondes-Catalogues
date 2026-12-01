@@ -168,6 +168,28 @@ class PrivateMetricsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             m.describe_osm(None, {"added": 1})
 
+    def test_open_world_counters_only_and_distinguish_missing_from_zero(self):
+        report = {"schema": "grossesondes.concert.discovery.v1",
+                  "sourceChannel": "open_world_research",
+                  "publicationAllowed": False, "automaticPublication": False,
+                  "sitesConsidered": 5, "batchWikidataSitesConsidered": 2,
+                  "internationalPilotSitesConsidered": 1,
+                  "internationalPilotCandidateCount": 1,
+                  "candidates": [{"publicationAllowed": False, "reviewRequired": True,
+                                  "sourceUrl": "https://private.example/"}]}
+        result = m.describe_open_world(report)
+        self.assertEqual(result["openWorldInternationalPilotCandidates"], 1)
+        self.assertEqual(result["openWorldCandidates"], 1)
+        self.assertNotIn("private.example", str(result))
+        for invalid in (None, {}, dict(report, internationalPilotSitesConsidered=2),
+                        dict(report, internationalPilotSitesConsidered=True),
+                        dict(report, publicationAllowed=True),
+                        dict(report, internationalPilotSitesConsidered=0)):
+            self.assertTrue(all(v is None for v in m.describe_open_world(invalid).values()))
+        zero = dict(report, internationalPilotSitesConsidered=0,
+                    internationalPilotCandidateCount=0, candidates=[])
+        self.assertEqual(m.describe_open_world(zero)["openWorldInternationalPilotCandidates"], 0)
+
     def test_rejects_broken_or_missing_source_payload(self):
         with self.assertRaises(ValueError):
             m.build({"schema": "other"}, {}, {}, {}, {}, [], "2026-11-09")

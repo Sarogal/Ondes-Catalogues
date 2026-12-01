@@ -536,6 +536,7 @@ def scan(catalogue, registry, frontier_report, day, *, slot=0,
                            slot=slot, limit=max_sites, musicbrainz=musicbrainz,
                            wikidata=wikidata, music_state=music_state)
     candidates = {}
+    pilot_candidate_ids = set()
     counters = Counter()
     for seed in seeds:
         cache, seen = {}, set()
@@ -557,6 +558,8 @@ def scan(catalogue, registry, frontier_report, day, *, slot=0,
                         artist_leads(body, url, seed, catalogue, day))
                 for row in rows:
                     candidates.setdefault(row["candidateId"], row)
+                    if seed.get("internationalPilot") is True:
+                        pilot_candidate_ids.add(row["candidateId"])
                 counters["pagesRead"] += 1
                 if len(seen) >= max_details + 1:
                     continue
@@ -582,6 +585,7 @@ def scan(catalogue, registry, frontier_report, day, *, slot=0,
         "siteKindsConsidered": dict(Counter(s["kind"] for s in seeds)),
         "batchWikidataSitesConsidered": sum(s.get("batchWikidataHint") is True for s in seeds),
         "internationalPilotSitesConsidered": sum(s.get("internationalPilot") is True for s in seeds),
+        "internationalPilotCandidateCount": len(pilot_candidate_ids),
         "triageCounts": counts, "shortlistReviewCount": len(shortlist),
         "candidates": classified,
     }
