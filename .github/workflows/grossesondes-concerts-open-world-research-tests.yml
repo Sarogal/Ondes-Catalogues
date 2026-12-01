@@ -6,6 +6,10 @@ on:
       - 'automation/concerts/open_world_frontier.py'
       - 'automation/concerts/open_world_site_research.py'
       - 'automation/concerts/open_world_visible_cards.py'
+      - 'automation/concerts/open_world_artist_genre.py'
+      - 'automation/concerts/wikidata_music_cycle.py'
+      - 'automation/concerts/test_music_batch_tour_handoff.py'
+      - 'automation/concerts/test_music_international_tour_pilot.py'
       - 'tests/test_concerts_open_world_frontier.py'
       - 'tests/test_concerts_open_world_site_research.py'
       - '.github/workflows/grossesondes-concerts-open-world-research-tests.yml'
@@ -15,6 +19,10 @@ on:
       - 'automation/concerts/open_world_frontier.py'
       - 'automation/concerts/open_world_site_research.py'
       - 'automation/concerts/open_world_visible_cards.py'
+      - 'automation/concerts/open_world_artist_genre.py'
+      - 'automation/concerts/wikidata_music_cycle.py'
+      - 'automation/concerts/test_music_batch_tour_handoff.py'
+      - 'automation/concerts/test_music_international_tour_pilot.py'
       - 'tests/test_concerts_open_world_frontier.py'
       - 'tests/test_concerts_open_world_site_research.py'
       - '.github/workflows/grossesondes-concerts-open-world-research-tests.yml'
@@ -35,3 +43,6 @@ jobs:
           python-version: '3.12'
       - name: Validate new sites, tours, research isolation and safety
         run: python -m unittest discover -s tests -p 'test_concerts_open_world*.py' -v
+      - name: Validate music encyclopedia tour handoff and bounded international pilot
+        working-directory: automation/concerts
+        run: python -m unittest -v test_music_batch_tour_handoff test_music_international_tour_pilot

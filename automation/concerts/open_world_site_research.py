@@ -216,7 +216,81 @@ def select_sources(frontier_report, registry, day, *, slot=0, limit=3,
                 "kind": "artist", "identity": row, "url": target,
                 "host": host, "claimedOfficial": False, "batchWikidataHint": True,
             })
-    return balanced_sites(seeds.values(), day, slot, limit)
+    chosen = balanced_sites(seeds.values(), day, slot, limit)
+    # A small discovery-only pilot for the imported international names that
+    # are not yet represented in our French event research. Use only a
+    # single artist slot in the last scheduled daily cohort, or spare
+    # capacity. Never remove a venue or the sole established artist slot.
+    if music_state is not None and slot == 2:
+        pilot = international_tour_seed(
+            batch, music_state, frontier_report, registry, seeds.values(), day)
+        if pilot is not None:
+            artist_positions = [i for i, seed in enumerate(chosen)
+                                if seed["kind"] == "artist"]
+            if len(chosen) < limit:
+                chosen.append(pilot)
+            elif len(artist_positions) >= 2:
+                chosen[artist_positions[-1]] = pilot
+    return chosen
+
+
+def international_tour_seed(batch, state, frontier_report, registry, known_seeds, day):
+    """One deterministic exploration lead, never a French tour or genre proof."""
+    if not batch:
+        return None
+    try:
+        candidates = state["research"]["wikidataCandidates"]
+    except (KeyError, TypeError):
+        return None
+    if not isinstance(candidates, dict):
+        return None
+    local_names = {frontier.normalized(row.get("name"))
+                   for row in frontier_report["artistResearch"] if isinstance(row, dict)}
+    # Include the entire registry, not just the current rotating frontier.
+    # An already observed name belongs in normal event-led research.
+    for record in registry["items"].values():
+        if isinstance(record, dict) and isinstance(record.get("candidate"), dict):
+            local_names.update(frontier.normalized(n)
+                               for n in frontier.observed_artists(record["candidate"]))
+    existing_hosts = {seed["host"] for seed in known_seeds}
+    host_owners = {}
+    for qid, row in candidates.items():
+        if not isinstance(row, dict) or not isinstance(row.get("websiteHints"), list):
+            continue
+        for url in row["websiteHints"]:
+            target = safe_page(url)
+            if target:
+                host_owners.setdefault(urlsplit(target).hostname, set()).add(qid)
+    pool = {}
+    for key, entry in sorted(batch.items()):
+        qid = entry["qid"]
+        row = candidates.get(qid, {})
+        if (row.get("possibleConcertArtistIds") != []
+                or row.get("possibleFestivalNameIds") != []
+                or any(frontier.normalized(n) in local_names for n in row["labels"])
+                or len(entry["homepageHints"]) != 1):
+            continue
+        name = frontier.readable_name(entry["artistName"])
+        url = safe_page(entry["homepageHints"][0])
+        if not name or not url:
+            continue
+        host = urlsplit(url).hostname
+        if (host in existing_hosts or host_owners.get(host) != {qid}
+                or host in SHARED_IDENTITY_PLATFORMS
+                or any(host.endswith("." + suffix) for suffix in SHARED_IDENTITY_PLATFORMS)):
+            continue
+        # The QID is kept as a research annotation, not a local artist ID.
+        # The existing artist extractor must still see the exact performer.
+        identity = {"key": frontier.identity("artist", name), "name": name,
+                    "firstSeen": "international_research", "knownArtistId": None,
+                    "researchOnly": True, "wikidataQidHint": qid}
+        pool.setdefault(qid, {"kind": "artist", "identity": identity,
+                              "url": url, "host": host, "claimedOfficial": False,
+                              "batchWikidataHint": True, "internationalPilot": True})
+    if not pool:
+        return None
+    ordered = [pool[qid] for qid in sorted(pool)]
+    return ordered[day.toordinal() % len(ordered)]
 
 
 def balanced_sites(seeds, day, slot, limit):
@@ -507,6 +581,7 @@ def scan(catalogue, registry, frontier_report, day, *, slot=0,
         "siteBudget": max_sites, "detailBudgetPerSite": max_details,
         "siteKindsConsidered": dict(Counter(s["kind"] for s in seeds)),
         "batchWikidataSitesConsidered": sum(s.get("batchWikidataHint") is True for s in seeds),
+        "internationalPilotSitesConsidered": sum(s.get("internationalPilot") is True for s in seeds),
         "triageCounts": counts, "shortlistReviewCount": len(shortlist),
         "candidates": classified,
     }
