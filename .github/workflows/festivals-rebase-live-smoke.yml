@@ -1,0 +1,33 @@
+name: Festivals — qualification réelle de la correction Infomaniak
+on:
+  push:
+    branches: [test/festivals-verified-infomaniak-rebase-live-20261201]
+    paths:
+      - '.github/workflows/festivals-rebase-live-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/test/festivals-verified-infomaniak-rebase-live-20261201'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Tests de régression du synchroniseur
+        run: python3 -m unittest discover -s tests -p 'test_grosses_cloud_sync.py' -v
+      - name: Vérifier les véritables fichiers Infomaniak sans écriture
+        run: |
+          python3 - <<'PY'
+          import sys, json
+          sys.path.insert(0,'scripts')
+          import grossesondes_cloud_sync as s
+          manifest=json.loads(s.MANIFEST.read_text())
+          snap=s.load_production(manifest)
+          current=json.loads((s.ROOT/'festivals.json').read_text())
+          history=json.loads((s.ROOT/'festival-history.json').read_text())
+          s.verify_published_head(current)
+          s.validate_history_extension(snap['festival-history.json'],history)
+          print('VERIFIED_REBASE',json.dumps({'baselineFestivals':len(snap['festivals.json']['festivals']),'baselineArchives':len(snap['festival-history.json']['knownFestivals']),'publishedFestivals':len(current['festivals']),'publishedArchives':len(history['knownFestivals'])}))
+          PY
