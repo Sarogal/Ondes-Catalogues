@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "edition": "v0.6+cloud — vérifications officielles",
   "mode": "preview-public-unlisted",
-  "updatedAt": "2026-11-30",
+  "updatedAt": "2026-12-01",
   "source": "Catalogue v0.5 intégral + nouvelles dates sourcées des agendas officiels des salles, Ticketmaster en couche discovery future",
   "artists": [
     {
@@ -2630,6 +2630,11 @@
     {
       "id": "de-kift",
       "name": "De Kift",
+      "aliases": []
+    },
+    {
+      "id": "hot-water-music",
+      "name": "HOT WATER MUSIC",
       "aliases": []
     }
   ],
@@ -16529,6 +16534,35 @@
       "history": [
         {
           "date": "2026-11-30",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270412-paris-hot-water-music",
+      "title": "HOT WATER MUSIC",
+      "date": "2027-04-12",
+      "artistIds": [
+        "hot-water-music"
+      ],
+      "venueId": "backstage-by-the-mill-paris",
+      "genres": [
+        "Punk Rock"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://www.backstage-btm.com/agenda/hot-water-music/",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "Backstage By The Mill",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-01",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-01",
           "change": "Ajout après revue des preuves officielles"
         }
       ]
