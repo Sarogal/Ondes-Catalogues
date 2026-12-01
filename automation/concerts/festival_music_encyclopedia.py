@@ -1,0 +1,259 @@
+#!/usr/bin/env python3
+"""Private, offline cross-catalogue seed + Wikidata batch staging.
+
+Festival names, Wikidata IDs and MusicBrainz IDs are hypotheses, never
+first-party artist evidence, concert evidence or Publisher authorisations.
+Network fetching, SPARQL execution and release decisions belong elsewhere.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import re
+import tempfile
+import os
+import unicodedata
+import uuid
+from collections import defaultdict
+from pathlib import Path
+from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
+
+SCHEMA = "grossesondes.music.festival-wikidata-research.v1"
+ENCYCLOPEDIA = "grossesondes.concert.artist-encyclopedia.v1"
+MAX_NAMES = 50_000
+MAX_WIKIDATA = 25_000
+MAX_BATCH_ROWS = 5_000
+QID = re.compile(r"https?://www[.]wikidata[.]org/entity/(Q[1-9][0-9]{0,15})$")
+
+
+def name_key(value):
+    if (not isinstance(value, str) or not 1 <= len(value) <= 160
+            or any(ord(c) < 32 or ord(c) == 127 for c in value)):
+        return ""
+    return " ".join(unicodedata.normalize("NFKC", value).casefold().split())
+
+
+def stable_name_key(name):
+    return "festival-name-" + hashlib.sha256(name_key(name).encode("utf-8")).hexdigest()[:32]
+
+
+def date(value):
+    try:
+        x = dt.date.fromisoformat(value)
+        return x.isoformat() if x.isoformat() == value else None
+    except (ValueError, TypeError):
+        return None
+
+
+def binding(row, key):
+    value = row.get(key, {})
+    if not isinstance(value, dict) or value.get("type") not in {"literal", "uri"}:
+        return None
+    text = value.get("value")
+    return text if isinstance(text, str) and len(text) <= 1000 else None
+
+
+def mbid(value):
+    try:
+        return value if str(uuid.UUID(value)) == value else None
+    except (ValueError, TypeError, AttributeError):
+        return None
+
+
+def website(value):
+    if not isinstance(value, str) or len(value) > 1000:
+        return None
+    try:
+        u = urlsplit(value)
+        return value if (u.scheme == "https" and u.hostname and not u.username
+                         and not u.password and not u.fragment) else None
+    except ValueError:
+        return None
+
+
+def build(encyclopedia, festivals, today, *, wikidata=None, prior=None):
+    if (type(today) is not dt.date or not isinstance(encyclopedia, dict)
+            or encyclopedia.get("schema") != ENCYCLOPEDIA
+            or encyclopedia.get("publicationAllowed") is not False
+            or encyclopedia.get("approvalsProposed") != 0
+            or not isinstance(encyclopedia.get("artists"), dict)
+            or not isinstance(festivals, dict) or festivals.get("schema") != 1
+            or not isinstance(festivals.get("festivals"), list)):
+        raise ValueError("Invalid catalogue/encyclopedia inputs")
+    previous = prior if (isinstance(prior, dict) and prior.get("schema") == SCHEMA
+                         and prior.get("publicationAllowed") is False
+                         and prior.get("approvalsProposed") == 0) else {}
+    names_before = previous.get("festivalNames", {})
+    external_before = previous.get("wikidataCandidates", {})
+    if not isinstance(names_before, dict) or not isinstance(external_before, dict):
+        raise ValueError("Invalid private research memory")
+    matches = defaultdict(set)
+    for aid, artist in encyclopedia["artists"].items():
+        if (not isinstance(aid, str) or not isinstance(artist, dict)
+                or artist.get("artistId") != aid
+                or artist.get("status") == "retired"):
+            continue
+        for label in [artist.get("name")] + (artist.get("aliases") if isinstance(artist.get("aliases"), list) else []):
+            key = name_key(label)
+            if key:
+                matches[key].add(aid)
+
+    names = {}
+    for festival in festivals["festivals"]:
+        if not isinstance(festival, dict):
+            continue
+        slug, lineup = festival.get("slug"), festival.get("lineup")
+        if (not isinstance(slug, str) or not 1 <= len(slug) <= 160
+                or not isinstance(lineup, list)):
+            continue
+        for name in lineup:
+            key = name_key(name)
+            if not key:
+                continue
+            fid = stable_name_key(name)
+            if fid not in names:
+                old = names_before.get(fid, {})
+                first = date(old.get("firstSeen")) if isinstance(old, dict) else None
+                names[fid] = {"festivalNameId": fid, "observedNames": set(),
+                              "festivalSlugs": set(), "firstSeen": first or today.isoformat(),
+                              "lastSeen": today.isoformat(), "archived": False,
+                              "publicationAllowed": False}
+            names[fid]["observedNames"].add(name.strip())
+            names[fid]["festivalSlugs"].add(slug)
+    if len(names) > MAX_NAMES:
+        raise ValueError("Too many festival names")
+    for fid, old in names_before.items():
+        if fid in names or not isinstance(old, dict) or old.get("festivalNameId") != fid:
+            continue
+        if not date(old.get("firstSeen")) or not date(old.get("lastSeen")):
+            continue
+        labels = [x for x in old.get("observedNames", []) if name_key(x)]
+        if (not labels or any(stable_name_key(x) != fid for x in labels)
+                or old.get("publicationAllowed") is not False):
+            continue
+        names[fid] = {"festivalNameId": fid, "observedNames": set(labels),
+                      "festivalSlugs": set(), "firstSeen": old["firstSeen"],
+                      "lastSeen": old["lastSeen"], "archived": True,
+                      "publicationAllowed": False}
+    if len(names) > MAX_NAMES:
+        raise ValueError("Too many historical names")
+    for fid, row in names.items():
+        row["observedNames"] = sorted(row["observedNames"])
+        row["festivalSlugs"] = sorted(row["festivalSlugs"])
+        row["possibleConcertArtistIds"] = sorted({
+            aid for n in row["observedNames"] for aid in matches[name_key(n)]})
+        row["identityAuthenticated"] = False
+        row["genreAuthenticated"] = False
+        row["concertVerified"] = False
+
+    candidates = {}
+    for qid, old in external_before.items():
+        if (not isinstance(qid, str) or not re.fullmatch(r"Q[1-9][0-9]{0,15}", qid)
+                or not isinstance(old, dict) or old.get("qid") != qid
+                or old.get("publicationAllowed") is not False):
+            continue
+        labels = [s for s in old.get("labels", []) if name_key(s)]
+        candidates[qid] = {"qid": qid, "labels": set(labels),
+                           "musicbrainzIdHints": set(x for x in old.get("musicbrainzIdHints", []) if mbid(x)),
+                           "websiteHints": set(x for x in old.get("websiteHints", []) if website(x)),
+                           "genreHints": set(x for x in old.get("genreHints", []) if name_key(x)),
+                           "firstObserved": date(old.get("firstObserved")) or today.isoformat(),
+                           "lastObserved": date(old.get("lastObserved")) or today.isoformat(),
+                           "publicationAllowed": False}
+
+    if wikidata is not None:
+        if (not isinstance(wikidata, dict) or not isinstance(wikidata.get("results"), dict)
+                or not isinstance(wikidata["results"].get("bindings"), list)
+                or len(wikidata["results"]["bindings"]) > MAX_BATCH_ROWS):
+            raise ValueError("Invalid or oversized Wikidata SPARQL batch")
+        for raw in wikidata["results"]["bindings"]:
+            if not isinstance(raw, dict):
+                continue
+            uri = binding(raw, "item")
+            match = QID.fullmatch(uri or "")
+            label = binding(raw, "itemLabel")
+            if not match or not name_key(label):
+                continue
+            qid = match.group(1)
+            row = candidates.setdefault(qid, {
+                "qid": qid, "labels": set(), "musicbrainzIdHints": set(),
+                "websiteHints": set(), "genreHints": set(),
+                "firstObserved": today.isoformat(), "lastObserved": today.isoformat(),
+                "publicationAllowed": False})
+            row["labels"].add(label.strip())
+            row["lastObserved"] = today.isoformat()
+            ident = mbid(binding(raw, "mbid"))
+            if ident:
+                row["musicbrainzIdHints"].add(ident)
+            url = website(binding(raw, "officialWebsite"))
+            if url:
+                row["websiteHints"].add(url)
+            genre = binding(raw, "genreLabel")
+            if name_key(genre):
+                row["genreHints"].add(genre.strip())
+    if len(candidates) > MAX_WIKIDATA:
+        raise ValueError("Too many Wikidata candidates for a single private document")
+    festival_by_name = defaultdict(set)
+    for fid, row in names.items():
+        for label in row["observedNames"]:
+            festival_by_name[name_key(label)].add(fid)
+    for qid, row in candidates.items():
+        row["possibleConcertArtistIds"] = sorted({aid for n in row["labels"] for aid in matches[name_key(n)]})
+        row["possibleFestivalNameIds"] = sorted({fid for n in row["labels"] for fid in festival_by_name[name_key(n)]})
+        row["identityAuthenticated"] = False
+        row["genreAuthenticated"] = False
+        row["officialWebsiteAuthenticated"] = False
+        row["concertVerified"] = False
+        row["openDataSource"] = "Wikidata structured data (CC0-1.0); not a first-party proof"
+        row["entityUrl"] = "https://www.wikidata.org/wiki/" + qid
+        row["identifierConflict"] = len(row["musicbrainzIdHints"]) > 1
+        for k in ("labels", "musicbrainzIdHints", "websiteHints", "genreHints"):
+            row[k] = sorted(row[k])
+    return {"schema": SCHEMA, "asOf": today.isoformat(),
+            "festivalCatalogueGeneratedAt": festivals.get("generatedAt"),
+            "festivalNames": dict(sorted(names.items())),
+            "wikidataCandidates": dict(sorted(candidates.items())),
+            "counts": {"currentFestivalNames": sum(not row["archived"] for row in names.values()),
+                       "archivedFestivalNames": sum(row["archived"] for row in names.values()),
+                       "festivalNamesWithConcertNameMatch": sum(bool(row["possibleConcertArtistIds"]) and
+                                                             not row["archived"] for row in names.values()),
+                       "wikidataCandidateEntities": len(candidates),
+                       "wikidataCandidatesWithAnyNameMatch": sum(bool(r["possibleConcertArtistIds"] or
+                           r["possibleFestivalNameIds"]) for r in candidates.values()),
+                       "wikidataIdentifierConflicts": sum(r["identifierConflict"] for r in candidates.values())},
+            "sourceLicenses": {"wikidataStructuredData": "CC0-1.0"},
+            "publicationAllowed": False, "approvalsProposed": 0,
+            "note": "Cross-catalogue and open-data hypotheses ONLY; no verified identities or concerts."}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--encyclopedia", required=True, type=Path)
+    parser.add_argument("--festivals", required=True, type=Path)
+    parser.add_argument("--wikidata-batch", type=Path)
+    parser.add_argument("--out", required=True, type=Path)
+    args = parser.parse_args()
+    def read(path):
+        return json.loads(path.read_text(encoding="utf-8"))
+    previous = read(args.out) if args.out.exists() else None
+    report = build(read(args.encyclopedia), read(args.festivals),
+                   dt.datetime.now(ZoneInfo("Europe/Paris")).date(), wikidata=read(args.wikidata_batch) if args.wikidata_batch else None,
+                   prior=previous)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=args.out.parent, delete=False) as handle:
+        temp = Path(handle.name)
+        try:
+            json.dump(report, handle, sort_keys=True, ensure_ascii=False, indent=2)
+            handle.write("\n")
+            handle.flush()
+            os.replace(temp, args.out)
+        finally:
+            temp.unlink(missing_ok=True)
+    print("Private musical research staged; no concert or genre approval.")
+
+
+if __name__ == "__main__":
+    main()
