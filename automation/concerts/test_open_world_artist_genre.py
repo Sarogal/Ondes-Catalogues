@@ -315,6 +315,31 @@ class OpenWorldArtistGenreTests(unittest.TestCase):
         self.assertEqual(out["rememberedHeldStageCounts"], {})
         self.assertNotIn("untrusted text", json.dumps(out))
 
+    def test_fetch_diagnostics_are_private_allowlisted_and_persistent(self):
+        for error, code in (
+                (research.probe.FetchHeld("http_redirect", "private URL"), "http_redirect"),
+                (research.probe.FetchHeld("robots_denied", "private URL"), "robots_denied"),
+                (OSError("private URL"), "network_error"),
+                (ValueError("private URL"), "unclassified_fetch_hold")):
+            def failed(*args):
+                raise error
+            with self.subTest(code=code):
+                report = research.build(registry(), DAY, fetch=failed)
+                self.assertEqual(report["fetchHoldCounts"], {code: 1})
+                self.assertEqual(report["rememberedFetchHoldCounts"], {code: 1})
+                self.assertNotIn("private URL", json.dumps(report))
+                self.assertFalse(report["publicationAllowed"])
+                self.assertEqual(report["approvalsProposed"], 0)
+                later = research.build(registry(), DAY, prior=report,
+                                       fetch=lambda *a: self.fail("cooldown"))
+                self.assertEqual(later["fetchHoldCounts"], {})
+                self.assertEqual(later["rememberedFetchHoldCounts"], {code: 1})
+                next(iter(later["profileAttempts"].values()))["fetchHoldCode"] = "private URL"
+                clean = research.build(registry(), DAY, prior=later,
+                                       fetch=lambda *a: self.fail("cooldown"))
+                self.assertEqual(clean["rememberedFetchHoldCounts"], {})
+                self.assertNotIn("private URL", json.dumps(clean))
+
     def test_changed_reader_retries_extraction_failure_once_same_day(self):
         first = research.build(registry(), DAY,
                                fetch=lambda *a: "<title>New Act</title>")
