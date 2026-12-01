@@ -59,7 +59,7 @@ def safe_page(value):
 
 
 def select_sources(frontier_report, registry, day, *, slot=0, limit=3,
-                   musicbrainz=None, wikidata=None):
+                   musicbrainz=None, wikidata=None, music_state=None):
     """Choose claims overlapping the rotating open-world frontier; no trust."""
     if (not isinstance(frontier_report, dict)
             or frontier_report.get("schema") != frontier.SCHEMA
@@ -187,6 +187,35 @@ def select_sources(frontier_report, registry, day, *, slot=0, limit=3,
                         "kind": "artist", "identity": row, "url": target,
                         "host": host, "claimedOfficial": False,
                     })
+    # Reuse the same batch-hint validation as individual genre research.
+    # Import locally: artist_genre uses safe_page from this module.
+    # Only current frontier names are eligible; a batch never displaces a
+    # directly observed or named-directory site, nor adds a competing host.
+    if music_state is not None:
+        from open_world_artist_genre import batch_directory_hints
+        batch = batch_directory_hints(music_state, day, wikidata, musicbrainz)
+        occupied = {s["identity"]["key"] for s in seeds.values() if s["kind"] == "artist"}
+        for row in artists.values():
+            if row.get("ambiguousKnownIdentity") is True or row["key"] in occupied:
+                continue
+            entry = batch.get(mb.exact(row.get("name")))
+            if not entry:
+                continue
+            urls = entry["homepageHints"]
+            # Even multiple URLs on one host may refer to different acts.
+            if len(urls) != 1:
+                continue
+            target = safe_page(urls[0])
+            if not target:
+                continue
+            host = urlsplit(target).hostname
+            if (host in SHARED_IDENTITY_PLATFORMS
+                    or any(host.endswith("." + suffix) for suffix in SHARED_IDENTITY_PLATFORMS)):
+                continue
+            seeds.setdefault(("artist", row["key"], host), {
+                "kind": "artist", "identity": row, "url": target,
+                "host": host, "claimedOfficial": False, "batchWikidataHint": True,
+            })
     return balanced_sites(seeds.values(), day, slot, limit)
 
 
@@ -421,7 +450,7 @@ def artist_leads(body, url, seed, catalogue, today):
 
 def scan(catalogue, registry, frontier_report, day, *, slot=0,
          max_sites=3, max_details=3, fetch=probe.safe_fetch, musicbrainz=None,
-         wikidata=None):
+         wikidata=None, music_state=None):
     if (not isinstance(catalogue, dict)
             or catalogue.get("schemaVersion") != 1
             or not all(isinstance(catalogue.get(k), list)
@@ -431,7 +460,7 @@ def scan(catalogue, registry, frontier_report, day, *, slot=0,
         raise ValueError("Invalid catalogue or detail budget")
     seeds = select_sources(frontier_report, registry, day,
                            slot=slot, limit=max_sites, musicbrainz=musicbrainz,
-                           wikidata=wikidata)
+                           wikidata=wikidata, music_state=music_state)
     candidates = {}
     counters = Counter()
     for seed in seeds:
@@ -477,6 +506,7 @@ def scan(catalogue, registry, frontier_report, day, *, slot=0,
         "sitesConsidered": len(seeds), "sourceChecks": dict(counters),
         "siteBudget": max_sites, "detailBudgetPerSite": max_details,
         "siteKindsConsidered": dict(Counter(s["kind"] for s in seeds)),
+        "batchWikidataSitesConsidered": sum(s.get("batchWikidataHint") is True for s in seeds),
         "triageCounts": counts, "shortlistReviewCount": len(shortlist),
         "candidates": classified,
     }
@@ -489,6 +519,7 @@ def main():
     p.add_argument("--frontier", required=True, type=Path)
     p.add_argument("--musicbrainz", type=Path)
     p.add_argument("--wikidata", type=Path)
+    p.add_argument("--music-state", type=Path)
     p.add_argument("--output", required=True, type=Path)
     p.add_argument("--day", default=None)
     p.add_argument("--scan-slot", type=int, choices=(0, 1, 2), default=0)
@@ -497,6 +528,13 @@ def main():
     args = p.parse_args()
     today = (dt.date.fromisoformat(args.day) if args.day else
              dt.datetime.now(ZoneInfo("Europe/Paris")).date())
+    music_state = None
+    if args.music_state:
+        from wikidata_music_cycle import read_json
+        try:
+            music_state = read_json(args.music_state)
+        except (OSError, ValueError, TypeError):
+            pass  # Optional private hints cannot stop ordinary discovery.
     report = scan(
         json.loads(args.catalogue.read_text("utf-8")),
         json.loads(args.registry.read_text("utf-8")),
@@ -506,7 +544,8 @@ def main():
         musicbrainz=json.loads(args.musicbrainz.read_text('utf-8'))
         if args.musicbrainz and args.musicbrainz.exists() else None,
         wikidata=json.loads(args.wikidata.read_text('utf-8'))
-        if args.wikidata and args.wikidata.exists() else None)
+        if args.wikidata and args.wikidata.exists() else None,
+        music_state=music_state)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n", "utf-8")

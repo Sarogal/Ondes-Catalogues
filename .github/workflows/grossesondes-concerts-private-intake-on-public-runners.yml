@@ -529,6 +529,7 @@ jobs:
               --frontier confidential/automation/concerts/intake/open-world-frontier.json \
               --musicbrainz confidential/automation/concerts/intake/musicbrainz-research.json \
               --wikidata confidential/automation/concerts/intake/wikidata-research.json \
+              --music-state confidential/automation/concerts/intake/music-encyclopedia-research.json \
               --day "$(TZ=Europe/Paris date +%F)" \
               --scan-slot "$SCAN_SLOT" --max-sites 5 --max-details 3 \
               --output "$RUNNER_TEMP/concerts-open-world/candidates.json" \
