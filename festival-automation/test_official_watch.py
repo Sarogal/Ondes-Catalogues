@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from official_watch import (
     GIT, ORIGIN, PAGES, analyze, choose_sources, fingerprint, indexed,
     latest_patch, merge_deferred, permitted_url, run, source_inventory, source_leads,
-    choose_pending_rechecks, verify_references,
+    choose_pending_rechecks, verify_references, load_verified_origin,
 )
 
 
@@ -64,6 +64,56 @@ class OfficialWatchTests(unittest.TestCase):
         changed["festivals"][2]["officialSite"] = None
         with self.assertRaisesRegex(ValueError, "champs d'édition divergents=1"):
             verify_references(changed, doc, doc)
+
+    def test_approved_site_deployment_retains_original_watcher_authority(self):
+        from hashlib import sha1, sha256
+        from unittest.mock import patch as mock_patch
+        from official_watch import PAGES, GIT
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+        from grossesondes_cloud_sync import SOURCES
+        old_calendar = catalogue()
+        current_calendar = copy.deepcopy(old_calendar)
+        current_calendar["generatedAt"] = "2026-11-30"
+        current_calendar["festivals"].append({"slug": "new-2027"})
+        history = {"schema": 2, "updatedAt": "2026-10-22",
+                   "knownFestivals": [{"slug": f"archive-{i}"} for i in range(100)]}
+        current_history = copy.deepcopy(history)
+        current_history["updatedAt"] = "2026-11-30"
+        originals = dict(zip([x[0] for x in SOURCES], (old_calendar, history)))
+        deployed = dict(zip([x[0] for x in SOURCES], (current_calendar, current_history)))
+        manifest = {"sources": {}, "approvedSiteDeployment": {"sources": {}}}
+        archived, live = {}, {}
+        for filename, url, key, version in SOURCES:
+            old = json.dumps(originals[filename]).encode()
+            new = json.dumps(deployed[filename]).encode()
+            archived[filename] = old
+            live[url] = new
+            manifest["sources"][filename] = {
+                "url": url, "sha256": sha256(old).hexdigest(),
+                "count": len(originals[filename][key])}
+            manifest["approvedSiteDeployment"]["sources"][filename] = {
+                "sha256": sha256(new).hexdigest(),
+                "gitBlobSha": sha1(b"blob " + str(len(new)).encode() + b"\0" + new).hexdigest(),
+                "count": len(deployed[filename][key])}
+        def origin():
+            return load_verified_origin(manifest=manifest, reader=live.__getitem__,
+                                        reference_reader=archived.__getitem__)
+        self.assertEqual(origin(), old_calendar)
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock_patch("official_watch.get_json", side_effect=lambda url: current_calendar) as public, \
+                    mock_patch("official_watch.load_verified_origin", side_effect=origin):
+                report = run(Path(tmp), "2026-12-01", limit=1,
+                             download_page=lambda url: "<p>" + "Official festival. "*20 + "</p>")
+            self.assertEqual([x.args[0] for x in public.call_args_list], [PAGES, GIT])
+            self.assertEqual(report["references"]["origin"], 100)
+            self.assertEqual(report["references"]["published"], 101)
+        # No automatic acceptance of unknown or partially deployed bytes.
+        live[ORIGIN] += b" "
+        with self.assertRaises(ValueError):
+            origin()
+        live[ORIGIN] = archived["festivals.json"]
+        with self.assertRaises(ValueError):
+            origin()
 
     def test_reject_duplicate_slugs(self):
         doc = catalogue()
