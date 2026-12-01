@@ -129,6 +129,64 @@ class CloudSyncTests(unittest.TestCase):
         lookup[urls["festivals.json"]]+=b" "
         with self.assertRaises(ValueError):
             load_production(manifest,lambda url:lookup[url])
+    def test_reviewed_site_deployment_retains_original_patch_authority(self):
+        from grossesondes_cloud_sync import SOURCES, git_blob_sha
+        c,h,_=fixtures()
+        originals = {"festivals.json":c,"festival-history.json":h}
+        newer = {"festivals.json":dict(c, generatedAt="2026-11-30"),
+                 "festival-history.json":dict(h, updatedAt="2026-11-30")}
+        old_raw = {n:json.dumps(d).encode() for n,d in originals.items()}
+        live_raw = {n:json.dumps(d).encode() for n,d in newer.items()}
+        manifest={"sources":{}, "approvedSiteDeployment":{"sources":{}}}
+        urls={}
+        for n,url,key,_ in SOURCES:
+            urls[url]=n
+            manifest["sources"][n]={"url":url,"sha256":hashlib.sha256(old_raw[n]).hexdigest(),
+                                    "count":len(originals[n][key])}
+            manifest["approvedSiteDeployment"]["sources"][n]={
+                "sha256":hashlib.sha256(live_raw[n]).hexdigest(),
+                "gitBlobSha":git_blob_sha(live_raw[n]),"count":len(newer[n][key])}
+        def load():
+            return load_production(manifest,lambda url:live_raw[urls[url]],
+                                   reference_reader=lambda n:old_raw[n])
+        self.assertEqual(load(),originals)
+        name="festivals.json"
+        saved=live_raw[name]
+        # An unknown byte change, even harmless whitespace, still fails.
+        live_raw[name]=saved+b" "
+        with self.assertRaises(ValueError):
+            load()
+        live_raw[name]=old_raw[name]
+        with self.assertRaisesRegex(ValueError,"générations mélangées"):
+            load()
+        live_raw[name]=saved
+        # The local historical reference cannot be silently tampered with.
+        original=old_raw[name]
+        old_raw[name]=original+b" "
+        with self.assertRaisesRegex(ValueError,"référence historique locale altérée"):
+            load()
+        old_raw[name]=original
+        # An independent blob hash remains mandatory, as does the reviewed count.
+        entry=manifest["approvedSiteDeployment"]["sources"][name]
+        blob=entry["gitBlobSha"]
+        entry["gitBlobSha"]="0"*40
+        with self.assertRaises(ValueError):
+            load()
+        entry["gitBlobSha"]=blob
+        entry["count"]+=1
+        with self.assertRaises(ValueError):
+            load()
+
+    def test_archived_real_reference_matches_original_manifest(self):
+        from grossesondes_cloud_sync import HISTORICAL_REFERENCE, SOURCES, MANIFEST
+        manifest=json.loads(MANIFEST.read_text(encoding="utf-8"))
+        for name,url,key,version in SOURCES:
+            raw=(HISTORICAL_REFERENCE/name).read_bytes()
+            self.assertEqual(hashlib.sha256(raw).hexdigest(),manifest["sources"][name]["sha256"])
+            data=json.loads(raw.decode("utf-8-sig"))
+            self.assertEqual(data["schema"],version)
+            self.assertEqual(len(data[key]),manifest["sources"][name]["count"])
+
     def test_production_read_retries_transient_503_and_preserves_reference(self):
         from unittest.mock import Mock, patch
         from urllib.error import HTTPError

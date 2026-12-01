@@ -14,5 +14,24 @@
       "source_date": "2026-10-22",
       "sha256": "8e100c12a71ab2822b9bdec5cdd880b8e19025bc4e78feb35aa602f012f7e86e"
     }
+  },
+  "approvedSiteDeployment": {
+    "date": "2026-11-30",
+    "verificationRun": 46573987289,
+    "description": "Exact bytes independently matched to previously approved public Git artifacts after site deployment. Original source checksums remain immutable.",
+    "sources": {
+      "festivals.json": {
+        "sha256": "c4c4f1b1ffa1b86a5b862c0d3cde4ba3697ce118a407746cc45e733a241d3fc2",
+        "count": 141,
+        "gitCommit": "885c95df29f979ced1994b77a78f2803bf370683",
+        "gitBlobSha": "ec3d155ff294349588277fbff92a4eba382e4d7e"
+      },
+      "festival-history.json": {
+        "sha256": "da217b90dd95dd2931e7c70fca12fd82a1c9d9942c7403d338c1c853f8766421",
+        "count": 173,
+        "gitCommit": "5c7385a96cd842a161be3bc74634d98f1415f3e8",
+        "gitBlobSha": "7cab2306e50b901c451d6b629af1de6d39015412"
+      }
+    }
   }
 }
