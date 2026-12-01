@@ -364,6 +364,7 @@ PROFILE_REFRESH_DAYS = 14
 PROFILE_RETRY_DAYS = 1
 
 # Bounded private telemetry, never remote exception strings, URLs or HTML.
+FETCH_STAGES = frozenset({"profile_fetch", "biography_fetch"})
 PROFILE_HELD_STAGES = frozenset({
     "profile_fetch", "structured_profile_rejected", "biography_link_rejected",
     "biography_fetch", "biography_evidence_rejected", "direct_description_rejected",
@@ -413,6 +414,10 @@ def _attempt_memory(prior, sources, facts, today):
                 if (row["status"] == "held" and isinstance(stage, str)
                         and stage in PROFILE_HELD_STAGES):
                     attempts[key]["heldStage"] = stage
+                    code = row.get("fetchHoldCode")
+                    if (stage in FETCH_STAGES and isinstance(code, str)
+                            and code in probe.FETCH_HOLD_CODES):
+                        attempts[key]["fetchHoldCode"] = code
                     revision = row.get("readerRevision")
                     if (isinstance(revision, str) and len(revision) == 64
                             and all(c in "0123456789abcdef" for c in revision)):
@@ -485,6 +490,7 @@ def build(registry, today, *, prior=None, slot=0, limit=18,
                            for s in selection)
     counters, cache, refreshed = Counter(), {}, 0
     held_stages = Counter()
+    fetch_holds = Counter()
     for source in selection:
         url = source["url"]
         fact_key = _source_key(source)
@@ -551,12 +557,20 @@ def build(registry, today, *, prior=None, slot=0, limit=18,
             counters["selfDeclaredProfileRead"] += 1
             refreshed += 1
         except (ValueError, TypeError, KeyError, OSError, TimeoutError,
-                RecursionError):
+                RecursionError) as exc:
             counters["profileHeld"] += 1
             attempts[fact_key]["heldStage"] = stage
             if stage in READER_RETRY_STAGES:
                 attempts[fact_key]["readerRevision"] = READER_REVISION
             held_stages[stage] += 1
+            if stage in FETCH_STAGES:
+                code = (exc.code if isinstance(exc, probe.FetchHeld) else
+                        "network_error" if isinstance(exc, OSError) else
+                        "unclassified_fetch_hold")
+                if code not in probe.FETCH_HOLD_CODES:
+                    code = "unclassified_fetch_hold"
+                attempts[fact_key]["fetchHoldCode"] = code
+                fetch_holds[code] += 1
     def recent_matching_fact(source):
         fact = facts.get(_source_key(source), {})
         try:
@@ -601,6 +615,10 @@ def build(registry, today, *, prior=None, slot=0, limit=18,
         "memoryFactCount": len(facts),
         "reasonCounts": dict(sorted(counters.items())),
         "heldStageCounts": dict(sorted(held_stages.items())),
+        "fetchHoldCounts": dict(sorted(fetch_holds.items())),
+        "rememberedFetchHoldCounts": dict(sorted(Counter(
+            row["fetchHoldCode"] for row in attempts.values()
+            if row.get("status") == "held" and "fetchHoldCode" in row).items())),
         "rememberedHeldStageCounts": dict(sorted(Counter(
             row["heldStage"] for row in attempts.values()
             if row.get("status") == "held" and "heldStage" in row).items())),
