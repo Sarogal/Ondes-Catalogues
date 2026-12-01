@@ -235,7 +235,7 @@ def direct_artist_description(html, name):
         rf"{re.escape(target)} (?:est|sont) (?:un |une |le |la )?"
         rf"(?:groupe|duo|trio|artiste|musicien) "
         rf"(?:qui (?:joue|jouent|pratique|pratiquent)|jouant|pratiquant) "
-        rf"(?:du |de la |de l |de )?({genre_list})" + suffix,
+        rf"(?:du |de la |de l |de |le |la |l )?({genre_list})" + suffix,
         # Explicit named performance style, not an event-wide tag or an
         # association with another artist. The entire sentence must match.
         rf"{re.escape(target)} (?:plays|play|performs|perform) ({genre_list})",
