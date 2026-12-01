@@ -35,6 +35,10 @@ on:
       - 'automation/concerts/registry_funnel.py'
       - 'automation/concerts/artist_genre_knowledge.py'
       - 'automation/concerts/artist_encyclopedia.py'
+      - 'automation/concerts/festival_music_encyclopedia.py'
+      - 'automation/concerts/wikidata_music_pages.py'
+      - 'automation/concerts/wikidata_music_cycle.py'
+      - 'automation/concerts/music_existing_directory_index.py'
       - 'automation/concerts/artist_genre_preflight.py'
       - 'automation/concerts/open_world_artist_genre.py'
       - 'automation/concerts/open_world_musicbrainz.py'
@@ -642,6 +646,7 @@ jobs:
           fi
 
       - name: Actualiser l'encyclopédie musicale privée
+        id: music_encyclopedia
         if: steps.access.outputs.ready == 'true'
         shell: bash
         run: |
@@ -654,6 +659,49 @@ jobs:
               --out confidential/automation/concerts/intake/artist-encyclopedia.json \
               > "$RUNNER_TEMP/concerts-private-logs/artist-encyclopedia.log" 2>&1; then
             echo "::warning::Encyclopédie musicale indisponible ; collecte poursuivie."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Actualiser le référentiel commun Concerts et Festivals (privé)
+        id: music_common_research
+        if: steps.access.outputs.ready == 'true' && steps.music_encyclopedia.outputs.ready == 'true'
+        shell: bash
+        env:
+          MUSIC_WIKIDATA_ENABLED: ${{ vars.GROSSES_ONDES_MUSIC_WIKIDATA_ENABLED }}
+        run: |
+          set -euo pipefail
+          # Default off: private catalogue seeding works without network access.
+          # No private name, token or registry is sent to Wikidata.
+          network_args=(--offline)
+          if [[ "$MUSIC_WIKIDATA_ENABLED" = 'enabled' ]]; then
+            network_args=()
+          fi
+          if ! timeout 75s python public/automation/concerts/wikidata_music_cycle.py \
+              --encyclopedia confidential/automation/concerts/intake/artist-encyclopedia.json \
+              --festivals public/docs/grossesondes/festivals.json \
+              --state confidential/automation/concerts/intake/music-encyclopedia-research.json \
+              --limit 100 "${network_args[@]}" \
+              > "$RUNNER_TEMP/concerts-private-logs/music-encyclopedia-cycle.log" 2>&1; then
+            echo "::warning::Recherche musicale commune différée ; mémoire précédente conservée."
+          else
+            echo "Référentiel musical commun actualisé en privé ; aucune approbation."
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Indexer les mémoires musicales existantes (privé, sans réseau)
+        if: steps.access.outputs.ready == 'true' && steps.music_common_research.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! timeout 30s python public/automation/concerts/music_existing_directory_index.py \
+              --encyclopedia confidential/automation/concerts/intake/artist-encyclopedia.json \
+              --state confidential/automation/concerts/intake/music-encyclopedia-research.json \
+              --wikidata confidential/automation/concerts/intake/wikidata-research.json \
+              --musicbrainz confidential/automation/concerts/intake/musicbrainz-research.json \
+              --out confidential/automation/concerts/intake/music-existing-directory-index.json \
+              > "$RUNNER_TEMP/concerts-private-logs/music-existing-directory-index.log" 2>&1; then
+            echo "::warning::Index musical différé ; index précédent conservé."
           fi
 
       - name: Croiser les annonces officielles de domaines différents (privé seul)
@@ -1368,6 +1416,12 @@ jobs:
           fi
           if [ -f automation/concerts/intake/artist-encyclopedia.json ]; then
             git add --sparse -- automation/concerts/intake/artist-encyclopedia.json
+          fi
+          if [ -f automation/concerts/intake/music-encyclopedia-research.json ]; then
+            git add --sparse -- automation/concerts/intake/music-encyclopedia-research.json
+          fi
+          if [ -f automation/concerts/intake/music-existing-directory-index.json ]; then
+            git add --sparse -- automation/concerts/intake/music-existing-directory-index.json
           fi
           if [ -f automation/concerts/intake/venue-admission-audit.json ]; then
             git add --sparse -- automation/concerts/intake/venue-admission-audit.json
