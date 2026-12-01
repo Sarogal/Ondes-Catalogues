@@ -20,6 +20,29 @@ def samples():
     return c,h,p
 
 class TestGrossesPreview(unittest.TestCase):
+    def test_cli_uses_verified_immutable_reference_not_live_json(self):
+        import json
+        import tempfile
+        from unittest.mock import patch as mock
+        import grossesondes_preview as preview
+        import grossesondes_cloud_sync as sync
+        c,h,p=samples()
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/"festivals.json").write_text(json.dumps(c),encoding="utf-8")
+            (root/"festival-history.json").write_text(json.dumps(h),encoding="utf-8")
+            manifest=root/"reference-manifest.json"
+            manifest.write_text("{}",encoding="utf-8")
+            with mock.object(preview,"ROOT",root), mock.object(preview,"load_patch",return_value=(p,"synthetic-patch")), mock.object(sync,"MANIFEST",manifest), mock.object(sync,"load_production",return_value={"festivals.json":c,"festival-history.json":h}) as guarded, mock.object(preview,"fetch_json",side_effect=AssertionError("direct live reference must not be used")), mock("builtins.print") as output:
+                preview.main()
+            guarded.assert_called_once_with({})
+            report=json.loads(output.call_args.args[0])
+            self.assertEqual(report["current_calendar"],100)
+            self.assertEqual(report["fields_to_review"],1)
+            self.assertIn("INTERDITE",report["publication"])
+            self.assertEqual(report["deleted"],0)
+            self.assertEqual(json.loads((root/"festivals.json").read_text()),c)
+
     def test_strict_preview(self):
         c,h,p=samples()
         z=audit(c,h,p,c,h)
