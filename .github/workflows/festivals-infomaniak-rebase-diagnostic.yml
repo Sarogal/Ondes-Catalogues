@@ -1,0 +1,50 @@
+name: Festivals — diagnostic lecture seule Infomaniak après déploiement du site
+on:
+  push:
+    branches: [test/festivals-infomaniak-rebase-diagnostic-20261201]
+    paths:
+      - '.github/workflows/festivals-infomaniak-rebase-diagnostic.yml'
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/test/festivals-infomaniak-rebase-diagnostic-20261201'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Comparer octets et contenu aux versions Git historiques
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, subprocess, urllib.request
+          from pathlib import Path
+          root = Path('docs/grossesondes')
+          manifest = json.loads((root / 'reference-manifest.json').read_text())
+          for name, key in [('festivals.json','festivals'), ('festival-history.json','knownFestivals')]:
+              url = manifest['sources'][name]['url']
+              request = urllib.request.Request(url, headers={'User-Agent':'GrossesOndesCloudAudit/1.0','Accept':'application/json'})
+              with urllib.request.urlopen(request,timeout=30) as resp:
+                  assert resp.status == 200 and resp.geturl() == url
+                  raw = resp.read(2000001)
+              assert len(raw) <= 2000000
+              live = json.loads(raw.decode('utf-8-sig'))
+              current = json.loads((root/name).read_text())
+              def index(doc):
+                  return {r['slug']:r for r in doc[key]}
+              a,b = index(live),index(current)
+              path = str(root/name)
+              commits = subprocess.check_output(['git','log','--format=%H','--',path],text=True).splitlines()
+              exact, semantic, rows_match = [], [], []
+              for commit in commits:
+                  old = subprocess.check_output(['git','show',commit+':'+path])
+                  doc = json.loads(old.decode('utf-8-sig'))
+                  if old == raw: exact.append(commit)
+                  if doc == live: semantic.append(commit)
+                  if doc.get(key) == live.get(key): rows_match.append(commit)
+              genesis = subprocess.check_output(['git','show','e778ca5d00e41bca87c5c370cbed8a82ebe232c3:'+path])
+              print('DIAGNOSTIC', json.dumps({'file':name,'sha256':hashlib.sha256(raw).hexdigest(),'originalSha256':manifest['sources'][name]['sha256'],'genesisGitSha256':hashlib.sha256(genesis).hexdigest(),'liveCount':len(a),'gitCount':len(b),'liveOnly':len(a.keys()-b.keys()),'gitOnly':len(b.keys()-a.keys()),'modifiedCommon':sum(a[k]!=b[k] for k in a.keys() & b.keys()),'currentObjectEqual':live==current,'exactGitCommits':exact,'semanticGitCommits':semantic,'rowsMatchGitCommits':rows_match,'liveDate':live.get('generatedAt',live.get('updatedAt'))},sort_keys=True))
+          PY
