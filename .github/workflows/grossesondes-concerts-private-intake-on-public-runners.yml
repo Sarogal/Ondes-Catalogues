@@ -638,6 +638,7 @@ jobs:
               --out confidential/automation/concerts/intake/artist-genre-open-world.json \
               --musicbrainz confidential/automation/concerts/intake/musicbrainz-research.json \
               --wikidata confidential/automation/concerts/intake/wikidata-research.json \
+              --music-state confidential/automation/concerts/intake/music-encyclopedia-research.json \
               --scan-slot "$SCAN_SLOT" --max-sources 18 \
               > "$RUNNER_TEMP/concerts-private-logs/open-world-artist-genre.log" 2>&1; then
             echo "::warning::Recherche musicale ouverte indisponible ; aucune admission."
