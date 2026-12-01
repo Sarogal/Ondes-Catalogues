@@ -1,9 +1,10 @@
 """Bounded international artist exploration in the existing tour budget."""
 import datetime as dt
+import json
 import unittest
 
 import open_world_site_research as sites
-from test_music_batch_tour_handoff import DAY, NAME, URL, REGISTRY, queue, state
+from test_music_batch_tour_handoff import CATALOGUE, DAY, NAME, URL, REGISTRY, queue, state
 
 
 def pilot_state(**changes):
@@ -93,6 +94,34 @@ class InternationalTourPilotTests(unittest.TestCase):
             qid="Q456", labels=["Different Act"])
         self.assertEqual(sites.select_sources(queue("Other Act"), REGISTRY, DAY,
                                                slot=2, music_state=report), [])
+
+    def test_pilot_metrics_count_distinct_private_leads_not_publications(self):
+        event = {"@type": "MusicEvent", "name": NAME,
+                 "startDate": "2027-01-03T20:00:00+01:00",
+                 "performer": {"@type": "MusicGroup", "name": NAME},
+                 "location": {"@type": "Place", "name": "La Salle",
+                              "address": {"addressCountry": "FR",
+                                          "addressLocality": "Nantes"}}}
+        script = '<script type="application/ld+json">' + json.dumps(event) + '</script>'
+        report = sites.scan(CATALOGUE, REGISTRY, queue("Other Act"), DAY,
+                            slot=2, max_sites=1, max_details=1,
+                            fetch=lambda url, cache: script + script,
+                            music_state=pilot_state())
+        self.assertEqual(report["internationalPilotSitesConsidered"], 1)
+        self.assertEqual(report["internationalPilotCandidateCount"], 1)
+        self.assertEqual(len(report["candidates"]), 1)
+        self.assertFalse(report["publicationAllowed"])
+        self.assertFalse(report["automaticPublication"])
+        self.assertTrue(report["candidates"][0]["reviewRequired"])
+        self.assertFalse(report["candidates"][0]["publicationAllowed"])
+        def unavailable(url, cache):
+            raise OSError("synthetic unavailable")
+        held = sites.scan(CATALOGUE, REGISTRY, queue("Other Act"), DAY,
+                          slot=2, max_sites=1, max_details=1,
+                          fetch=unavailable, music_state=pilot_state())
+        self.assertEqual(held["internationalPilotSitesConsidered"], 1)
+        self.assertEqual(held["internationalPilotCandidateCount"], 0)
+        self.assertEqual(held["sourceChecks"]["pagesHeld"], 1)
 
     def test_pilot_rotates_distinct_entities(self):
         report = pilot_state()
