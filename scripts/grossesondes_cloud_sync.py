@@ -119,6 +119,7 @@ from grossesondes_cernunnos_running_order import (
 )
 
 MANIFEST=ROOT/"reference-manifest.json"
+HISTORICAL_REFERENCE = Path(__file__).resolve().parents[1] / "references/grossesondes/2026-10-29"
 PUBLISHED_HEAD=Path("reviews/grossesondes-published-head.json")
 GENESIS_BLOB_SHA="7fca36caba870d327ec5aadb504c46c251956c6d"
 
@@ -220,23 +221,53 @@ def read_production_bytes(url, *, opener=None, sleeper=None):
             sleeper((2, 5)[attempt])
 
 
-def load_production(reference_manifest, reader=None):
+def load_production(reference_manifest, reader=None, *, reference_reader=None):
+    """Keep the original patch authority, recognize only a reviewed site deployment.
+
+    The legacy source SHA-256 values are immutable. A newer site snapshot may
+    be acknowledged only through a separately reviewed exact byte hash and
+    Git blob. It never becomes the baseline used for historical patch proofs.
+    Unknown changes still require manual review; no learning from live data.
+    """
     if reader is None:
         reader = read_production_bytes
-    data={}
+    if reference_reader is None:
+        reference_reader = lambda filename: (HISTORICAL_REFERENCE / filename).read_bytes()
+    approved = reference_manifest.get("approvedSiteDeployment", {})
+    allowed = approved.get("sources", {}) if isinstance(approved, dict) else {}
+    data = {}
+    generations = set()
     for filename,url,key,version in SOURCES:
-        expected=reference_manifest["sources"][filename]
-        require(expected["url"]==url,"URL de référence divergente")
-        raw=reader(url)
+        expected = reference_manifest["sources"][filename]
+        require(expected["url"] == url, "URL de référence divergente")
+        raw = reader(url)
         require(isinstance(raw,bytes) and len(raw)<=2_000_000,
                 "octets JSON non valides ou trop volumineux")
-        require(sha256(raw).hexdigest()==expected["sha256"],
-                "SOURCE INFOMANIAK MODIFIÉE : "+filename+" ; rebasage manuel nécessaire")
-        obj=json.loads(raw.decode("utf-8-sig"))
-        mapping=index(obj,key,version)
-        require(len(mapping)==expected["count"],"volume de référence inattendu")
-        data[filename]=obj
+        digest = sha256(raw).hexdigest()
+        if digest == expected["sha256"]:
+            generations.add("original")
+            baseline_raw = raw
+        else:
+            deployment = allowed.get(filename) if isinstance(allowed, dict) else None
+            require(isinstance(deployment,dict)
+                    and digest == deployment.get("sha256")
+                    and git_blob_sha(raw) == deployment.get("gitBlobSha"),
+                    "SOURCE INFOMANIAK MODIFIÉE : "+filename+" ; rebasage manuel nécessaire")
+            live = json.loads(raw.decode("utf-8-sig"))
+            require(len(index(live,key,version)) == deployment.get("count"),
+                    "volume du déploiement Infomaniak approuvé divergent")
+            generations.add("approved_deployment")
+            baseline_raw = reference_reader(filename)
+            require(isinstance(baseline_raw,bytes) and len(baseline_raw)<=2_000_000
+                    and sha256(baseline_raw).hexdigest() == expected["sha256"],
+                    "référence historique locale altérée : "+filename)
+        obj = json.loads(baseline_raw.decode("utf-8-sig"))
+        require(len(index(obj,key,version)) == expected["count"],
+                "volume de référence inattendu")
+        data[filename] = obj
+    require(len(generations) == 1, "déploiement Infomaniak partiel : générations mélangées")
     return data
+
 
 def _certified_new_commune_delta(old, new, *, allow_direct=False):
     """Safely retain independent town-centre pins on post-baseline editions.
