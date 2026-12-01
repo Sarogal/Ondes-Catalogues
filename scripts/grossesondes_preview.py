@@ -162,7 +162,12 @@ def main():
     p,path=load_patch(token,today)
     c=json.loads((ROOT/"festivals.json").read_text(encoding="utf-8"))
     h=json.loads((ROOT/"festival-history.json").read_text(encoding="utf-8"))
-    production_calendar,production_history=fetch_json(CAL_URL),fetch_json(HIS_URL)
+    # A reviewed site deployment may serve newer bytes. Keep the original
+    # patch authority and verify both live files through the Publisher guard.
+    from grossesondes_cloud_sync import MANIFEST, load_production
+    snapshot=load_production(json.loads(MANIFEST.read_text(encoding="utf-8")))
+    production_calendar=snapshot["festivals.json"]
+    production_history=snapshot["festival-history.json"]
     check_known_calendar(production_calendar,c)
     validate_history_extension(production_history,h)
     # Le patch décrit toujours la photographie publique initiale.
