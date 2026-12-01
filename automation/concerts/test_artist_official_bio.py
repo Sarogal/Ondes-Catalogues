@@ -132,6 +132,44 @@ class OfficialLinkedBioEvidenceTests(unittest.TestCase):
             with self.subTest(head=head), self.assertRaises(ValueError):
                 bio.verify_official_biography(SOURCE, CATALOGUE, bad, link, link, DAY)
 
+    def test_explicit_named_artist_relative_clauses_and_participles(self):
+        title = "<title>7WEEKS</title>"
+        cases = (
+            ("7WEEKS is a band playing death metal.", ["Death Metal"]),
+            ("7WEEKS are a group that performs hard rock.", ["Hard Rock"]),
+            ("7WEEKS est un groupe qui joue du death metal.", ["Death Metal"]),
+            ("7WEEKS est un groupe pratiquant le metalcore.", None),
+            ("7WEEKS est un groupe pratiquant du metalcore.", ["Metalcore"]),
+            ("7WEEKS est un trio jouant du stoner rock et du doom metal.",
+             ["Doom Metal", "Stoner Rock"]),
+        )
+        for sentence, expected in cases:
+            with self.subTest(sentence=sentence):
+                page = title + "<p>" + sentence + "</p>"
+                if expected is None:
+                    with self.assertRaises(ValueError):
+                        bio.direct_artist_description(page, "7WEEKS")
+                else:
+                    self.assertEqual(bio.direct_artist_description(page, "7WEEKS"), expected)
+
+    def test_relative_clause_does_not_import_influences_or_other_performers(self):
+        title = "<title>7WEEKS</title>"
+        for sentence in (
+                "7WEEKS is a band influenced by death metal.",
+                "7WEEKS is a band that likes death metal.",
+                "7WEEKS is a band that does not play death metal.",
+                "7WEEKS is a band playing with a death metal group.",
+                "7WEEKS is a band playing death metal covers.",
+                "7WEEKS est un groupe qui joue avec un groupe de death metal.",
+                "7WEEKS est un groupe qui ne joue pas du death metal.",
+                "Another act is a group playing death metal.",
+                "7WEEKS is a group playing hardcore techno.",
+                "7WEEKS is a group playing death metal and techno.",
+                "7WEEKS is a group playing death metal inspired by another group.",
+                "7WEEKS is a group playing death metal at a festival."):
+            with self.subTest(sentence=sentence), self.assertRaises(ValueError):
+                bio.direct_artist_description(title + "<p>" + sentence + "</p>", "7WEEKS")
+
     def test_hidden_or_inert_paragraphs_cannot_establish_genre(self):
         title = "<title>7WEEKS</title>"
         description = "<p>7WEEKS are a heavy rock band.</p>"
