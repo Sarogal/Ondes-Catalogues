@@ -1,0 +1,75 @@
+"""Bounded international artist exploration in the existing tour budget."""
+import datetime as dt
+import unittest
+
+import open_world_site_research as sites
+from test_music_batch_tour_handoff import DAY, NAME, URL, REGISTRY, queue, state
+
+
+def pilot_state(**changes):
+    return state(possibleConcertArtistIds=[], possibleFestivalNameIds=[], **changes)
+
+
+class InternationalTourPilotTests(unittest.TestCase):
+    def test_pilot_only_last_cohort_and_no_publication_authority(self):
+        for slot in (0, 1):
+            self.assertEqual(sites.select_sources(queue("Other Act"), REGISTRY, DAY,
+                                                  slot=slot, music_state=pilot_state()), [])
+        out = sites.select_sources(queue("Other Act"), REGISTRY, DAY,
+                                   slot=2, limit=1, music_state=pilot_state())
+        self.assertEqual(len(out), 1)
+        self.assertTrue(out[0]["internationalPilot"])
+        self.assertEqual(out[0]["identity"]["name"], NAME)
+        self.assertIsNone(out[0]["identity"]["knownArtistId"])
+        self.assertFalse(out[0]["claimedOfficial"])
+        self.assertTrue(out[0]["identity"]["researchOnly"])
+
+    def test_pilot_preserves_venue_and_sole_existing_artist_slots(self):
+        known = "https://known.example.org/"
+        candidate = {"date": "2027-01-03", "source": "agenda_officiel_example",
+                     "sourceUrl": "https://venue.example.org/event",
+                     "officialArtistNames": ["Other Act"], "publicationAllowed": False,
+                     "reviewRequired": True, "artistWebsiteHints": [
+                         {"name": "Other Act", "url": known}]}
+        registry = {**REGISTRY, "items": {"one": {"status": "pending_review",
+                                                   "candidate": candidate}}}
+        selected = sites.select_sources(queue("Other Act"), registry, DAY,
+                                        slot=2, limit=1, music_state=pilot_state())
+        self.assertEqual([x["url"] for x in selected], [known])
+        selected = sites.select_sources(queue("Other Act"), registry, DAY,
+                                        slot=2, limit=2, music_state=pilot_state())
+        self.assertEqual({x["url"] for x in selected}, {known, URL})
+        self.assertEqual(sum(bool(x.get("internationalPilot")) for x in selected), 1)
+
+    def test_pilot_rejects_local_matched_stale_and_conflicting_hosts(self):
+        for report in (
+                state(possibleConcertArtistIds=["existing"], possibleFestivalNameIds=[]),
+                state(possibleConcertArtistIds=[], possibleFestivalNameIds=["festival"]),
+                pilot_state(identityReviewRequired=True),
+                pilot_state(lastObserved="2026-09-01"),
+                pilot_state(websiteHints=[URL, "https://another.example.org/"]),
+                pilot_state(websiteHints=["https://www.facebook.com/example"]),
+                {"research": {"wikidataCandidates": []}}):
+            with self.subTest(report=report):
+                self.assertEqual(sites.select_sources(queue("Other Act"), REGISTRY, DAY,
+                                                       slot=2, music_state=report), [])
+        report = pilot_state()
+        report["research"]["wikidataCandidates"]["Q456"] = dict(
+            report["research"]["wikidataCandidates"]["Q123"],
+            qid="Q456", labels=["Different Act"])
+        self.assertEqual(sites.select_sources(queue("Other Act"), REGISTRY, DAY,
+                                               slot=2, music_state=report), [])
+
+    def test_pilot_rotates_distinct_entities(self):
+        report = pilot_state()
+        report["research"]["wikidataCandidates"]["Q456"] = dict(
+            report["research"]["wikidataCandidates"]["Q123"],
+            qid="Q456", labels=["Different Act"], websiteHints=["https://different.example.org/"])
+        selected = [sites.select_sources(queue("Other Act"), REGISTRY,
+                     DAY + dt.timedelta(days=i), slot=2, limit=1,
+                     music_state=report)[0] for i in range(2)]
+        self.assertEqual({x["identity"]["wikidataQidHint"] for x in selected}, {"Q123", "Q456"})
+
+
+if __name__ == "__main__":
+    unittest.main()
