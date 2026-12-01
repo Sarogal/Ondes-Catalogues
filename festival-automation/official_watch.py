@@ -8,6 +8,7 @@ from html.parser import HTMLParser
 import ipaddress
 import json
 from pathlib import Path
+import sys
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zoneinfo import ZoneInfo
@@ -381,9 +382,36 @@ def latest_patch(folder, today):
     return patch
 
 
-def run(folder, today, phase="primary", limit=24, download_json=get_json, download_page=get_page, download_vendor=None):
+def load_verified_origin(*, manifest=None, reader=None, reference_reader=None):
+    """Use exactly the Publisher's approved-deployment and immutable-base guard.
+
+    The website may serve a newer approved catalogue. Private historical
+    proposals must still be compared with the original 123-edition snapshot.
+    Import lazily because some Publisher modules also use this watcher.
+    """
+    root = Path(__file__).resolve().parents[1]
+    scripts = str(root / "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    from grossesondes_cloud_sync import load_production
+    if manifest is None:
+        manifest = json.loads((root / "docs/grossesondes/reference-manifest.json")
+                              .read_text(encoding="utf-8"))
+    return load_production(manifest, reader=reader,
+                           reference_reader=reference_reader)["festivals.json"]
+
+
+def run(folder, today, phase="primary", limit=24, download_json=None,
+        download_page=get_page, download_vendor=None, *, download_origin=None):
     folder = Path(folder)
-    pages, git, origin = (download_json(u) for u in (PAGES, GIT, ORIGIN))
+    if download_json is None:
+        download_json = get_json
+        if download_origin is None:
+            download_origin = load_verified_origin
+    # Explicit fixture loaders remain offline. The production path checks both
+    # deployed files against the same immutable manifest as the Publisher.
+    pages, git = (download_json(u) for u in (PAGES, GIT))
+    origin = download_origin() if download_origin else download_json(ORIGIN)
     reference = verify_references(pages, git, origin)
     inventory, without_source = source_inventory(pages, date.fromisoformat(today))
     leads = source_leads(pages, date.fromisoformat(today))
