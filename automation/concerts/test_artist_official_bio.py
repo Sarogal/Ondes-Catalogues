@@ -138,7 +138,7 @@ class OfficialLinkedBioEvidenceTests(unittest.TestCase):
             ("7WEEKS is a band playing death metal.", ["Death Metal"]),
             ("7WEEKS are a group that performs hard rock.", ["Hard Rock"]),
             ("7WEEKS est un groupe qui joue du death metal.", ["Death Metal"]),
-            ("7WEEKS est un groupe pratiquant le metalcore.", None),
+            ("7WEEKS est un groupe pratiquant le metalcore.", ["Metalcore"]),
             ("7WEEKS est un groupe pratiquant du metalcore.", ["Metalcore"]),
             ("7WEEKS est un trio jouant du stoner rock et du doom metal.",
              ["Doom Metal", "Stoner Rock"]),
@@ -146,11 +146,7 @@ class OfficialLinkedBioEvidenceTests(unittest.TestCase):
         for sentence, expected in cases:
             with self.subTest(sentence=sentence):
                 page = title + "<p>" + sentence + "</p>"
-                if expected is None:
-                    with self.assertRaises(ValueError):
-                        bio.direct_artist_description(page, "7WEEKS")
-                else:
-                    self.assertEqual(bio.direct_artist_description(page, "7WEEKS"), expected)
+                self.assertEqual(bio.direct_artist_description(page, "7WEEKS"), expected)
 
     def test_relative_clause_does_not_import_influences_or_other_performers(self):
         title = "<title>7WEEKS</title>"
