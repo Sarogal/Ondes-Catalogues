@@ -7,6 +7,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'festival-automation/official_watch.py'
       - 'festival-automation/institutional_event_card.py'
       - 'festival-automation/national_live_index_recheck.py'
       - '.github/workflows/grossesondes-festivals-private-intake-on-public-runners.yml'
