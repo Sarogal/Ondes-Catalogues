@@ -236,9 +236,13 @@ def select_sources(frontier_report, registry, day, *, slot=0, limit=3,
 
 def international_tour_seed(batch, state, frontier_report, registry, known_seeds, day):
     """One deterministic exploration lead, never a French tour or genre proof."""
+    if not batch:
+        return None
     try:
         candidates = state["research"]["wikidataCandidates"]
     except (KeyError, TypeError):
+        return None
+    if not isinstance(candidates, dict):
         return None
     local_names = {frontier.normalized(row.get("name"))
                    for row in frontier_report["artistResearch"] if isinstance(row, dict)}
