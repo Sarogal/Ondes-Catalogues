@@ -30,7 +30,86 @@ def registry(hints=None, *, source="open_world_visible_card_research"):
                               "candidate": candidate}}}
 
 
+def batch_state(*, name=NAME, qid="Q123", url=URL, **changes):
+    from wikidata_music_cycle import new_state, RESEARCH_SCHEMA
+    state = new_state()
+    row = {
+        "qid": qid, "labels": [name], "websiteHints": [url],
+        "musicbrainzIdHints": [], "lastObserved": DAY.isoformat(),
+        **{flag: False for flag in (
+            "publicationAllowed", "identityAuthenticated", "genreAuthenticated",
+            "officialWebsiteAuthenticated", "concertVerified", "identifierConflict",
+            "externalNameAmbiguous", "localNameAmbiguous", "identityReviewRequired")},
+        **changes,
+    }
+    state["research"] = {"schema": RESEARCH_SCHEMA, "publicationAllowed": False,
+                         "approvalsProposed": 0, "wikidataCandidates": {qid: row}}
+    return state
+
+
 class OpenWorldArtistGenreTests(unittest.TestCase):
+    def test_batch_homepage_reaches_pending_artist_without_granting_authority(self):
+        reg = registry([])
+        reg["items"]["key"]["candidate"]["reviewBucket"] = "genre_unknown"
+        seen = []
+        def fetch(url, cache):
+            seen.append(url)
+            return PROFILE
+        state = batch_state(genreHints=["Black Metal"])
+        out = research.build(reg, DAY, music_state=state, fetch=fetch)
+        self.assertEqual(seen, [URL])
+        self.assertEqual(out["batchWikidataHintSourcesChecked"], 1)
+        self.assertEqual(out["selectedGenreBlockedArtistDates"], 1)
+        fact = next(iter(out["facts"].values()))
+        self.assertEqual(fact["genres"], ["Death Metal"])
+        self.assertFalse(fact["officialDomainVerified"])
+        self.assertFalse(out["publicationAllowed"])
+        self.assertEqual(out["approvalsProposed"], 0)
+
+    def test_batch_held_on_stale_conflicting_or_nonmatching_identity(self):
+        reg = registry([])
+        for changes in ({"identityReviewRequired": True},
+                        {"identifierConflict": True}, {"localNameAmbiguous": True},
+                        {"lastObserved": "2026-09-01"}, {"lastObserved": "2027-01-01"},
+                        {"name": "Unrelated"}, {"url": "http://example.org"},
+                        {"identityAuthenticated": True}):
+            with self.subTest(changes=changes):
+                sources, _ = research.candidate_sources(reg, DAY, music_state=batch_state(**changes))
+                self.assertEqual(sources, [])
+        state = batch_state()
+        state["research"]["wikidataCandidates"]["Q456"] = dict(
+            state["research"]["wikidataCandidates"]["Q123"], qid="Q456",
+            identityReviewRequired=True)
+        self.assertEqual(research.candidate_sources(reg, DAY, music_state=state)[0], [])
+
+    def test_batch_never_overrides_direct_source_or_named_directory_conflict(self):
+        state = batch_state(url="https://other.example.org/")
+        sources, _ = research.candidate_sources(registry(), DAY, music_state=state)
+        self.assertEqual([s["url"] for s in sources], [URL])
+        self.assertFalse(sources[0]["batchWikidataHint"])
+        named = {"schema": research.wd.SCHEMA, "publicationAllowed": False,
+                 "approvalsProposed": 0, "entries": {research.mb.exact(NAME): {
+                     "artistName": NAME, "status": "hypothesis", "qid": "Q456",
+                     "checkedAt": DAY.isoformat(), "identityVerified": False,
+                     "publicationAllowed": False, "homepageHints": [URL]}}}
+        sources, _ = research.candidate_sources(registry([]), DAY,
+                                               wikidata=named, music_state=state)
+        self.assertEqual([s["url"] for s in sources], [URL])
+        self.assertFalse(sources[0]["batchWikidataHint"])
+
+    def test_batch_and_named_wikidata_are_one_navigation_channel(self):
+        named = {"schema": research.wd.SCHEMA, "publicationAllowed": False,
+                 "approvalsProposed": 0, "entries": {research.mb.exact(NAME): {
+                     "artistName": NAME, "status": "hypothesis", "qid": "Q123",
+                     "checkedAt": DAY.isoformat(), "identityVerified": False,
+                     "publicationAllowed": False, "homepageHints": [URL]}}}
+        sources, _ = research.candidate_sources(registry([]), DAY,
+                                               wikidata=named, music_state=batch_state())
+        self.assertEqual(len(sources), 1)
+        self.assertEqual(sources[0]["navigationEvidenceKinds"], ["wikidata"])
+        self.assertTrue(sources[0]["batchWikidataHint"])
+
+
     def test_profile_budget_prioritizes_distinct_genre_blocked_dates(self):
         reg = registry()
         reg["items"] = {}
