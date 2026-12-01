@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-01T07:57:43+01:00",
+  "updated_at": "2026-12-01T08:51:21+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -26719,6 +26719,66 @@
       "geo_precision": "venue",
       "lat": 48.827858,
       "lng": 2.266494
+    },
+    {
+      "id": "openagenda-61766545-2027-01-17",
+      "title": "Spectacle : Qui es-tu ? Homme ou bête ?",
+      "category": "spectacle-jeunesse",
+      "category_label": "Spectacle jeune public",
+      "date_start": "2027-01-17",
+      "date_end": "2027-01-17",
+      "time": "15:00",
+      "city": "Issy-les-Moulineaux",
+      "department": "Hauts-de-Seine",
+      "region": "Île-de-France",
+      "venue": "Maison du Val de Seine",
+      "source_url": "https://openagenda.com/clavim/events/61766545_spectacle-qui-es-tu-homme-ou-bete",
+      "source_label": "CLAVIM — Licence Ouverte 2.0 — données mises à jour le 23/07/2026",
+      "verified_at": "2026-12-01",
+      "geo_verified_at": "2026-12-01",
+      "geo_precision": "venue",
+      "lat": 48.829008,
+      "lng": 2.266894
+    },
+    {
+      "id": "openagenda-34659778-2027-01-22",
+      "title": "Contes frisquets",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2027-01-22",
+      "date_end": "2027-01-22",
+      "time": "18:00",
+      "city": "Parçay-Meslay",
+      "department": "Indre-et-Loire",
+      "region": "Centre-Val de Loire",
+      "venue": "Bibliothèque",
+      "source_url": "https://openagenda.com/rncap/events/34659778_contes-frisquets-1933537",
+      "source_label": "Cie Beluette — Licence Ouverte 2.0 — données mises à jour le 25/11/2026",
+      "verified_at": "2026-12-01",
+      "geo_verified_at": "2026-12-01",
+      "geo_precision": "venue",
+      "lat": 47.44236,
+      "lng": 0.744361
+    },
+    {
+      "id": "openagenda-79728506-2027-01-17",
+      "title": "Spectacle Mon arbre et son jardin",
+      "category": "spectacle-jeunesse",
+      "category_label": "Spectacle jeune public",
+      "date_start": "2027-01-17",
+      "date_end": "2027-01-17",
+      "time": "11:00 ; 16:00",
+      "city": "Issy-les-Moulineaux",
+      "department": "Hauts-de-Seine",
+      "region": "Île-de-France",
+      "venue": "Le Temps des Cerises",
+      "source_url": "https://openagenda.com/clavim/events/79728506_spectacle-mon-arbre-et-son-jardin",
+      "source_label": "Le Temps des Cerises — Licence Ouverte 2.0 — données mises à jour le 02/11/2026",
+      "verified_at": "2026-12-01",
+      "geo_verified_at": "2026-12-01",
+      "geo_precision": "venue",
+      "lat": 48.816278,
+      "lng": 2.267067
     }
   ]
 }
