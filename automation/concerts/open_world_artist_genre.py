@@ -32,7 +32,83 @@ MAX_SOURCES = 24
 MAX_HTML = probe.MAX_BYTES
 
 
-def candidate_sources(registry, today, *, musicbrainz=None, wikidata=None):
+def batch_directory_hints(state, today, wikidata=None, musicbrainz=None):
+    """Project fresh unambiguous batch observations into navigation hints only.
+
+    An exact name remains a hypothesis, not a resolved artist identity.
+    Check all observed label owners (including held records), and do not
+    contradict existing named-directory identifiers. Never copy genres.
+    """
+    from wikidata_music_cycle import validate_state
+    from festival_music_encyclopedia import MAX_WIKIDATA
+    try:
+        report = validate_state(state)["research"]
+        rows = report["wikidataCandidates"]
+        if not isinstance(rows, dict) or len(rows) > MAX_WIKIDATA:
+            return {}
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return {}
+    owners = defaultdict(set)
+    for qid, row in rows.items():
+        if not isinstance(row, dict):
+            continue
+        labels = row.get("labels")
+        if not isinstance(labels, list) or len(labels) > 100:
+            continue
+        for label in labels:
+            if isinstance(label, str) and 1 <= len(label) <= 160:
+                owners[mb.exact(label)].add(qid)
+    def named_entry(directory, schema, key):
+        if (isinstance(directory, dict) and directory.get("schema") == schema
+                and directory.get("publicationAllowed") is False
+                and directory.get("approvalsProposed") == 0
+                and isinstance(directory.get("entries"), dict)):
+            entry = directory["entries"].get(key)
+            if isinstance(entry, dict) and mb.exact(entry.get("artistName")) == key:
+                return entry
+        return {}
+    result = {}
+    for qid, row in rows.items():
+        if (not wd.valid_id(qid) or not isinstance(row, dict) or row.get("qid") != qid
+                or any(row.get(flag) is not False for flag in (
+                    "publicationAllowed", "identityAuthenticated", "genreAuthenticated",
+                    "officialWebsiteAuthenticated", "concertVerified", "identifierConflict",
+                    "externalNameAmbiguous", "localNameAmbiguous", "identityReviewRequired"))
+                or not isinstance(row.get("labels"), list) or len(row["labels"]) > 100
+                or not isinstance(row.get("websiteHints"), list) or len(row["websiteHints"]) > 20
+                or not isinstance(row.get("musicbrainzIdHints"), list)
+                or len(row["musicbrainzIdHints"]) > 1
+                or not all(mb.valid_id(x) for x in row["musicbrainzIdHints"])):
+            continue
+        try:
+            age = (today - dt.date.fromisoformat(row["lastObserved"])).days
+        except (KeyError, ValueError, TypeError):
+            continue
+        if not 0 <= age <= 30:
+            continue
+        urls = sorted({url for raw in row["websiteHints"]
+                       if (url := sites.safe_page(raw))})
+        if not urls:
+            continue
+        for label in row["labels"]:
+            key = mb.exact(label)
+            if not key or owners.get(key) != {qid}:
+                continue
+            existing = named_entry(wikidata, wd.SCHEMA, key)
+            if (existing.get("status") in {"ambiguous_or_incomplete", "identity_held"}
+                    or (existing.get("status") == "hypothesis" and existing.get("qid") != qid)):
+                continue
+            other = named_entry(musicbrainz, mb.SCHEMA, key)
+            if (other.get("status") == "hypothesis" and row["musicbrainzIdHints"]
+                    and other.get("mbid") not in row["musicbrainzIdHints"]):
+                continue
+            result[key] = {"artistName": label, "qid": qid, "status": "hypothesis",
+                           "checkedAt": row["lastObserved"], "homepageHints": urls,
+                           "identityVerified": False, "publicationAllowed": False}
+    return result
+
+
+def candidate_sources(registry, today, *, musicbrainz=None, wikidata=None, music_state=None):
     """Follow only named, performer-specific links; ambiguous hosts stay held."""
     if (not isinstance(registry, dict)
             or registry.get("schema") != "grossesondes.concert.intake.v1"
@@ -93,6 +169,10 @@ def candidate_sources(registry, today, *, musicbrainz=None, wikidata=None):
                            for u in urls)
         if len(urls) > 1 and len(origins) == 1 and not has_homepage:
             direct_origins[key] = next(iter(origins))
+    batch_entries = batch_directory_hints(music_state, today, wikidata, musicbrainz)
+    batch_directory = {"schema": wd.SCHEMA, "publicationAllowed": False,
+                       "approvalsProposed": 0, "entries": batch_entries}
+    batch_used = set()
     for _, task in mb.candidate_tasks(registry, today).items():
         name = task[2]
         key = frontier.normalized(name)
@@ -100,7 +180,8 @@ def candidate_sources(registry, today, *, musicbrainz=None, wikidata=None):
             continue
         for channel, directory, schema, id_field, valid_id in (
                 ("musicbrainz", musicbrainz, mb.SCHEMA, "mbid", mb.valid_id),
-                ("wikidata", wikidata, wd.SCHEMA, "qid", wd.valid_id)):
+                ("wikidata", wikidata, wd.SCHEMA, "qid", wd.valid_id),
+                ("wikidata", batch_directory, wd.SCHEMA, "qid", wd.valid_id)):
             if (not isinstance(directory, dict) or directory.get("schema") != schema
                     or directory.get("publicationAllowed") is not False
                     or directory.get("approvalsProposed") != 0
@@ -130,6 +211,8 @@ def candidate_sources(registry, today, *, musicbrainz=None, wikidata=None):
                 if key in direct_keys and key not in direct_origins:
                     if any(existing == url for _, existing in hints[key]):
                         navigation[(key, url)].add(channel)
+                        if directory is batch_directory:
+                            batch_used.add((key, url))
                     continue
                 if key in direct_origins:
                     parts = urlsplit(url)
@@ -139,6 +222,8 @@ def candidate_sources(registry, today, *, musicbrainz=None, wikidata=None):
                         continue
                 hints[key].add((name, url))
                 navigation[(key, url)].add(channel)
+                if directory is batch_directory:
+                    batch_used.add((key, url))
     selected, ambiguous = [], 0
     for name_key, values in sorted(hints.items()):
         urls = {u for _, u in values}
@@ -166,6 +251,7 @@ def candidate_sources(registry, today, *, musicbrainz=None, wikidata=None):
             # Exact URL agreement only. These channels may copy each other;
             # never count them as independent official identity proofs.
             "navigationEvidenceKinds": sorted(navigation[(name_key, url)]),
+            "batchWikidataHint": (name_key, url) in batch_used,
         })
     return selected, ambiguous
 
@@ -380,11 +466,12 @@ def _due_sources(sources, attempts, today, slot, limit, *,
 
 
 def build(registry, today, *, prior=None, slot=0, limit=18,
-          fetch=probe.safe_fetch, musicbrainz=None, wikidata=None):
+          fetch=probe.safe_fetch, musicbrainz=None, wikidata=None, music_state=None):
     if (slot not in (0, 1, 2) or type(limit) is not int
             or not 1 <= limit <= MAX_SOURCES):
         raise ValueError("Invalid bounded artist research cohort")
-    sources, ambiguous = candidate_sources(registry, today, musicbrainz=musicbrainz, wikidata=wikidata)
+    sources, ambiguous = candidate_sources(registry, today, musicbrainz=musicbrainz,
+                                           wikidata=wikidata, music_state=music_state)
     facts = _memory(prior)
     attempts = _attempt_memory(prior, sources, facts, today)
     future_dates, genre_blocked_dates = {}, {}
@@ -492,6 +579,8 @@ def build(registry, today, *, prior=None, slot=0, limit=18,
         "concordantNavigationWithRecentGenreHint": sum(
             recent_matching_fact(s) for s in concordant),
         "candidateArtistSources": len(sources),
+        "batchWikidataHintSources": sum(s["batchWikidataHint"] for s in sources),
+        "batchWikidataHintSourcesChecked": sum(s["batchWikidataHint"] for s in selection),
         "directoryHintSources": sum(s["discoveryKind"] == "directory-hint" for s in sources),
         "directoryHintSourcesChecked": sum(s["discoveryKind"] == "directory-hint" for s in selection),
         "ambiguousArtistSourcesHeld": ambiguous,
@@ -531,6 +620,7 @@ def main():
     p.add_argument("--out", required=True, type=Path)
     p.add_argument("--musicbrainz", type=Path)
     p.add_argument("--wikidata", type=Path)
+    p.add_argument("--music-state", type=Path)
     p.add_argument("--scan-slot", type=int, choices=(0, 1, 2), default=0)
     p.add_argument("--max-sources", type=int, default=18)
     args = p.parse_args()
@@ -545,7 +635,8 @@ def main():
     result = build(registry, day, prior=prior, slot=args.scan_slot,
                    limit=args.max_sources,
                    musicbrainz=optional_directory(args.musicbrainz),
-                   wikidata=optional_directory(args.wikidata))
+                   wikidata=optional_directory(args.wikidata),
+                   music_state=optional_directory(args.music_state))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(
         json.dumps(result, indent=2, ensure_ascii=False, sort_keys=True)
