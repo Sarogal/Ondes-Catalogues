@@ -41,6 +41,40 @@ class InternationalTourPilotTests(unittest.TestCase):
         self.assertEqual({x["url"] for x in selected}, {known, URL})
         self.assertEqual(sum(bool(x.get("internationalPilot")) for x in selected), 1)
 
+    def test_full_mixed_budget_never_displaces_a_venue(self):
+        report = queue("Other Act")
+        report["artistResearch"].extend(queue("Third Act")["artistResearch"])
+        report["venueResearch"] = [{
+            "name": "Example Venue", "city": "Nantes",
+            "key": "venue:example-venue:nantes", "researchOnly": True}]
+        candidate = {
+            "date": "2027-01-03", "source": "agenda_officiel_example",
+            "sourceUrl": "https://venue.example.org/event",
+            "venue": "Example Venue", "city": "Nantes",
+            "officialArtistNames": ["Other Act", "Third Act"],
+            "publicationAllowed": False, "reviewRequired": True,
+            "artistWebsiteHints": [
+                {"name": "Other Act", "url": "https://other.example.org/"},
+                {"name": "Third Act", "url": "https://third.example.org/"}]}
+        registry = {**REGISTRY, "items": {"one": {"status": "pending_review",
+                                                   "candidate": candidate}}}
+        for limit in (2, 3):
+            with self.subTest(limit=limit):
+                baseline = sites.select_sources(report, registry, DAY,
+                                                slot=2, limit=limit)
+                selected = sites.select_sources(report, registry, DAY,
+                                                slot=2, limit=limit,
+                                                music_state=pilot_state())
+                self.assertEqual(len(baseline), limit)
+                self.assertEqual(len(selected), limit)
+                self.assertEqual([x for x in baseline if x["kind"] == "venue"],
+                                 [x for x in selected if x["kind"] == "venue"])
+                self.assertEqual(sum(bool(x.get("internationalPilot"))
+                                     for x in selected), limit - 2)
+                self.assertTrue(any(x["kind"] == "artist"
+                                    and not x.get("internationalPilot")
+                                    for x in selected))
+
     def test_pilot_rejects_local_matched_stale_and_conflicting_hosts(self):
         for report in (
                 state(possibleConcertArtistIds=["existing"], possibleFestivalNameIds=[]),
