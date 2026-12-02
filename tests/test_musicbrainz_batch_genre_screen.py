@@ -77,7 +77,8 @@ class BatchGenreScreenTests(unittest.TestCase):
         self.assertFalse(result["privateCandidates"])
 
     def test_negative_or_invalid_genre_and_electronic_conflict(self):
-        for genres, reason in (([{"name":"heavy metal","count":0}], "invalid_genres"),
+        for genres, reason in ((None, "invalid_genres"),
+                               ([{"name":"heavy metal","count":0}], "invalid_genres"),
                                ([{"name":"heavy metal","count":True}], "invalid_genres"),
                                ([{"name":"heavy metal","count":1},
                                  {"name":"hardcore techno","count":1}], "electronic_conflict")):

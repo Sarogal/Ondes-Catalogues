@@ -22,8 +22,8 @@ def normalized_hints(values):
 
 
 def archive_genres(row):
-    values = row.get("genres")
-    if values is None or values == []:
+    values = row.get("genres", [])
+    if values == []:
         return "missing_genres", frozenset()
     if not isinstance(values, list) or not 1 <= len(values) <= 100:
         return "invalid_genres", frozenset()
