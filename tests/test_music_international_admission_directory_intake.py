@@ -107,6 +107,43 @@ class DirectoryIntakeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             intake.hints(data, today=TODAY)
 
+    def test_match_snapshot_pins_both_reads_and_rejects_bad_ref(self):
+        sha = "a" * 40
+        urls = [intake.PRIVATE_MAIN_URL,
+                intake.MEMORY_URL.removesuffix("main") + sha,
+                intake.RESEARCH_URL.removesuffix("main") + sha]
+        class Response(io.BytesIO):
+            status = 200
+            headers = {}
+            def __init__(self, url, payload):
+                super().__init__(json.dumps(payload).encode())
+                self.url = url
+            def geturl(self):
+                return self.url
+        class Opener:
+            def __init__(self, ref):
+                self.ref = ref
+                self.urls = []
+            def open(self, request, timeout):
+                url = request.full_url
+                self.urls.append(url)
+                data = self.ref if url == urls[0] else {"fixture": True}
+                return Response(url, data)
+        ref = {"ref": "refs/heads/main", "object": {"type": "commit", "sha": sha}}
+        opener = Opener(ref)
+        self.assertEqual(intake.read_private_match_snapshot("fixture-token", opener=opener),
+                         ({"fixture": True}, {"fixture": True}))
+        self.assertEqual(opener.urls, urls)
+        for bad in ("main", "../other", "a" * 39):
+            ref["object"]["sha"] = bad
+            opener = Opener(ref)
+            with self.assertRaises(ValueError):
+                intake.read_private_match_snapshot("fixture-token", opener=opener)
+            self.assertEqual(opener.urls, urls[:1])
+        with self.assertRaises(ValueError):
+            intake._read_private("fixture-token", intake.MEMORY_URL,
+                                 intake.MAX_MEMORY_BYTES, opener=opener)
+
 
 if __name__ == "__main__":
     unittest.main()

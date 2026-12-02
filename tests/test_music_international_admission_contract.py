@@ -41,6 +41,9 @@ class InternationalAdmissionTests(unittest.TestCase):
         before = copy.deepcopy((WD, MB))
         result = verify()
         self.assertEqual(result["genres"], ["heavy metal"])
+        self.assertEqual(result["genreEvidenceLicenses"], {
+            "wikidata:P136": "CC0-1.0", "musicbrainz:genre-associations": "CC-BY-NC-SA-3.0"})
+        self.assertFalse(result["commercialReuseCleared"])
         self.assertEqual(result["wikidataId"], Q)
         self.assertEqual(result["musicbrainzId"], M)
         self.assertTrue(result["requiresEditorialAdmission"])

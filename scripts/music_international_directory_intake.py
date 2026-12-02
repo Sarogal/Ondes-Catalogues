@@ -7,6 +7,7 @@ returned. Malformed or ambiguous buckets cannot supply candidate pairs.
 """
 import datetime as dt
 import json
+import re
 from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
 from urllib.error import URLError
 from collections import defaultdict
@@ -72,6 +73,13 @@ MAX_INDEX_BYTES = 16_000_000
 RESEARCH_URL = ("https://api.github.com/repos/Sarogal/GrossesOndes/contents/"
                 "automation/concerts/intake/music-encyclopedia-research.json?ref=main")
 MAX_RESEARCH_BYTES = 48_000_000
+PRIVATE_MAIN_URL = 'https://api.github.com/repos/Sarogal/GrossesOndes/git/ref/heads/main'
+MEMORY_URL = ('https://api.github.com/repos/Sarogal/GrossesOndes/contents/'
+              'automation/concerts/intake/musicbrainz-match-history.json?ref=main')
+MAX_MEMORY_BYTES = 48_000_000
+MAX_REF_BYTES = 16_000
+SHA = re.compile(r'[0-9a-f]{40}')
+
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -89,15 +97,37 @@ def read_private_research(token, *, opener=None):
     return _read_private(token, RESEARCH_URL, MAX_RESEARCH_BYTES, opener=opener)
 
 
+def read_private_match_snapshot(token, *, opener=None):
+    """Read both fixed documents at one authenticated private main commit."""
+    ref = _read_private(token, PRIVATE_MAIN_URL, MAX_REF_BYTES, opener=opener)
+    scope.require(isinstance(ref, dict) and ref.get("ref") == "refs/heads/main"
+                  and isinstance(ref.get("object"), dict)
+                  and ref["object"].get("type") == "commit")
+    sha = ref["object"].get("sha")
+    scope.require(isinstance(sha, str) and SHA.fullmatch(sha))
+    memory = _read_private(token, MEMORY_URL.removesuffix("main") + sha,
+                           MAX_MEMORY_BYTES, opener=opener)
+    research = _read_private(token, RESEARCH_URL.removesuffix("main") + sha,
+                             MAX_RESEARCH_BYTES, opener=opener)
+    return memory, research
+
+
 def _read_private(token, url, max_bytes, *, opener=None):
-    scope.require((url, max_bytes) in ((INDEX_URL, MAX_INDEX_BYTES),
-                                     (RESEARCH_URL, MAX_RESEARCH_BYTES)))
+    pinned = any(max_bytes == bound
+                 and url.startswith(fixed.removesuffix("main"))
+                 and SHA.fullmatch(url[len(fixed.removesuffix("main")):])
+                 for fixed, bound in ((MEMORY_URL, MAX_MEMORY_BYTES),
+                                      (RESEARCH_URL, MAX_RESEARCH_BYTES)))
+    scope.require(pinned or (url, max_bytes) in ((INDEX_URL, MAX_INDEX_BYTES),
+                                     (RESEARCH_URL, MAX_RESEARCH_BYTES),
+                                     (PRIVATE_MAIN_URL, MAX_REF_BYTES)))
     scope.require(isinstance(token, str) and 1 <= len(token) <= 1024
                   and token.isascii() and all(32 < ord(c) < 127 for c in token))
     opener = opener if opener is not None else build_opener(ProxyHandler({}), NoRedirect())
     req = Request(url, headers={
         "Authorization": "Bearer " + token,
-        "Accept": "application/vnd.github.raw+json",
+        "Accept": ("application/vnd.github+json" if url == PRIVATE_MAIN_URL
+                   else "application/vnd.github.raw+json"),
         "X-GitHub-Api-Version": "2022-11-28",
         "Accept-Encoding": "identity",
         "User-Agent": "GrossesOndes-MusicIntake/1.0"})

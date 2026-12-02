@@ -23,6 +23,7 @@ from scripts import music_publisher_registry_git as git_store
 from scripts import music_publisher_registry_bootstrap as bootstrap
 from scripts import music_international_admission_scheduler as scheduler
 from scripts import music_international_directory_intake as intake
+from scripts import musicbrainz_current_match_hints as matches
 from scripts.concerts_cloud_sync import generic_publisher_genre_attested
 
 STATE_PATH = "automation/music/international-admissions.json"
@@ -133,6 +134,20 @@ def reserve_directory(repo, base, *, now, scheduled=False, read_index=None):
                          now=now)
 
 
+def reserve_matches(repo, base, *, now, read_snapshot=None):
+    """Manual-only source of hints; never bypass the existing service hold."""
+    state = load(repo, base)
+    if (state["reservation"] is not None
+            or now < state["nextAllowedAt"]
+            or (state["day"] == scheduler.day_for(now).isoformat()
+                and state["dailyAttempts"] >= scheduler.DAILY_LIMIT)):
+        return reserve_hints(repo, base, [], now=now)
+    reader = read_snapshot if read_snapshot is not None else intake.read_private_match_snapshot
+    memory, checkpoint = reader(os.environ.get("GROSSES_ONDES_INTAKE_READ_TOKEN", ""))
+    hints = matches.hints(memory, checkpoint, today=scheduler.day_for(now))
+    return reserve_hints(repo, base, hints, now=now)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, required=True)
@@ -140,21 +155,26 @@ def main():
     parser.add_argument("--phase", choices=("reserve", "complete"), required=True)
     parser.add_argument("--qid")
     parser.add_argument("--mbid")
-    parser.add_argument("--directory", action="store_true")
+    sources = parser.add_mutually_exclusive_group()
+    sources.add_argument("--directory", action="store_true")
+    sources.add_argument("--matches", action="store_true")
     parser.add_argument("--scheduled", action="store_true")
     parser.add_argument("--reserved-at", type=int)
     args = parser.parse_args()
     now = int(time.time())
     scope.require(not args.scheduled or (args.directory and args.phase == "reserve"))
     if args.phase == "reserve":
-        if args.directory:
+        if args.matches:
+            scope.require(args.qid is None and args.mbid is None)
+            report = reserve_matches(args.repo, args.main_sha, now=now)
+        elif args.directory:
             scope.require(args.qid is None and args.mbid is None)
             report = reserve_directory(args.repo, args.main_sha, now=now,
                                        scheduled=args.scheduled)
         else:
             report = reserve(args.repo, args.main_sha, args.qid, args.mbid, now=now)
     else:
-        scope.require(not args.directory and args.reserved_at is not None)
+        scope.require(not args.directory and not args.matches and args.reserved_at is not None)
         report = finish(args.repo, args.main_sha, args.qid, args.mbid,
                         reserved_at=args.reserved_at, now=now)
     print(json.dumps(report, sort_keys=True))
