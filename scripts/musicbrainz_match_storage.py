@@ -28,6 +28,7 @@ from scripts import musicbrainz_match_history as history
 
 SOURCE = "automation/concerts/intake/music-encyclopedia-research.json"
 TARGET = "automation/concerts/intake/musicbrainz-match-history.json"
+GENRE_TARGET = "automation/concerts/intake/musicbrainz-genre-screen.json"
 ORIGINS = {"https://github.com/Sarogal/GrossesOndes",
            "https://github.com/Sarogal/GrossesOndes.git"}
 MAX_BYTES = 48_000_000
@@ -58,7 +59,7 @@ def check_checkout(repo, base):
 
 
 def committed_bytes(repo, base, path):
-    scope.require(path in (SOURCE, TARGET))
+    scope.require(path in (SOURCE, TARGET, GENRE_TARGET))
     row = git_store.git(repo, "ls-tree", "-z", base, "--", path)
     if not row:
         return None
@@ -74,8 +75,9 @@ def committed_bytes(repo, base, path):
     return raw
 
 
-def check_target(repo, previous):
-    target = repo / TARGET
+def check_target(repo, previous, path=TARGET):
+    scope.require(path in (TARGET, GENRE_TARGET))
+    target = repo / path
     for part in reversed(target.parents):
         if part == repo or repo not in part.parents:
             continue
