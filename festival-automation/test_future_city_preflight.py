@@ -40,6 +40,31 @@ def catalogue(row=ROW):
 
 class FutureCityProofTests(unittest.TestCase):
 
+    def test_branded_title_and_named_return_sentence_after_old_recap(self):
+        row = dict(ROW, name="ExempleFest 2027", startDate="2027-09-04", endDate="2027-09-04")
+        html = ("<html><head><title>ExempleFest · Festival metal à Colonne</title></head>"
+                "<body><main><h1>2e édition, festival metal à Colonne</h1>"
+                "<p>4 septembre 2027</p><p>Annonce lors du concert du 30/01 au Caveau.</p>"
+                "<p>Le 26 juin 2026, la première édition a fait trembler la Halle. "
+                "Le ExempleFest revient le 4 septembre 2027 pour sa deuxième édition.</p>"
+                "<p>La programmation sera annoncée le 30 janvier au Caveau.</p></main></body></html>")
+        self.assertEqual(exact_edition_city(html, row),
+                         {"slug": ROW["slug"], "city": "Colonne", "source": SITE})
+        for bad in (html.replace("ExempleFest ·", "AutreFest ·"),
+                    html.replace("Festival metal à Colonne</title>", "Festival metal à Colonne et Douai</title>"),
+                    html.replace("revient le 4 septembre 2027", "revient le 4 septembre 2026"),
+                    html.replace("pour sa deuxième édition.", "pour un concert de présentation de sa deuxième édition."),
+                    html.replace("pour sa deuxième édition.", "à Douai pour sa deuxième édition."),
+                    html.replace("<head>", "<svg>").replace("</head>", "</svg>"),
+                    html.replace("<title>", "<title>Autre titre</title><title>"),
+                    html.replace("<p>Le 26 juin", "<p hidden>Le 26 juin")):
+            with self.subTest(html=bad):
+                # Test the new branch in isolation: the explicit Douai
+                # claim may be valid in an older, stronger extractor.
+                from future_city_preflight import _city_from_branded_title_and_return_announcement
+                self.assertIsNone(_city_from_branded_title_and_return_announcement(bad, row))
+
+
     def test_named_date_and_venue_in_same_heading_with_visible_line_break(self):
         row = dict(ROW, name="ExempleFest 2027")
         # Reproduce the observed CMS structure, not its festival identity.

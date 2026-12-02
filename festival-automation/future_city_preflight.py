@@ -1178,6 +1178,118 @@ def _city_from_dated_named_venue_hero(html, row):
     return None
 
 
+def _city_from_branded_title_and_return_announcement(html, row):
+    """Bounded first-party title naming the brand and town, plus exact return.
+
+    The official site may advertise its permanent festival identity in the
+    document title without a department code, and announce the new edition
+    in a sentence following a historical recap. Only an explicit named
+    return on the signed dates can nominate the title's commune. This is
+    never evidence of a venue, postcode, or unchanged historical address.
+    """
+    start, end = iso_day(row.get("startDate")), iso_day(row.get("endDate"))
+    if not start or not end or start.year != end.year:
+        return None
+    words = re.findall(r"[a-z0-9]+", re.sub(
+        r"\b20[2-4]\d\b", "", fold(row.get("name", ""))))
+    if len("".join(words)) < 8:
+        return None
+    identity = r"[\W_]+".join(map(re.escape, words))
+    # Restrict to one actual document head title. SVG and body titles
+    # are not the site's brand. No generic or historical SEO metadata.
+    class HeadTitle(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.in_head = False
+            self.inside = False
+            self.titles = []
+        def handle_starttag(self, tag, attrs):
+            if tag == "head":
+                self.in_head = True
+            if tag == "title" and self.in_head:
+                self.titles.append([])
+                self.inside = True
+        def handle_endtag(self, tag):
+            if tag == "title":
+                self.inside = False
+            if tag == "head":
+                self.in_head = False
+                self.inside = False
+        def handle_data(self, data):
+            if self.inside:
+                self.titles[-1].append(data)
+
+    class MainBody(VisibleParagraphs):
+        def handle_starttag(self, tag, attrs):
+            if tag in ("nav", "footer", "aside", "header"):
+                attrs = list(attrs) + [("hidden", None)]
+            super().handle_starttag(tag, attrs)
+
+    title, body = HeadTitle(), MainBody()
+    try:
+        title.feed(html)
+        title.close()
+        body.feed(html)
+        body.close()
+    except (ValueError, TypeError, UnicodeError):
+        return None
+    if len(title.titles) != 1:
+        return None
+    raw_title = " ".join(" ".join(title.titles[0]).split())
+    if not 15 <= len(raw_title) <= 180:
+        return None
+    # Explicit brand | Festival [musical descriptor] à Commune.
+    # Require exactly one town, no date, generic footer or promotion.
+    head = re.fullmatch(
+        identity + r"\s*[·|–—-]\s*festival(?:\s+(?:metal|rock|punk|hardcore|musical|de musique|hard rock)){0,3}\s+a\s+(.+)",
+        fold(raw_title))
+    if head is None:
+        return None
+    city_match = re.search(
+        r"\bà\s+([A-ZÀ-ÖØ-Ý][A-Za-zÀ-ÖØ-öø-ÿ'’\-]+"
+        r"(?:\s+[A-ZÀ-ÖØ-Ý][A-Za-zÀ-ÖØ-öø-ÿ'’\-]+){0,3})$",
+        raw_title)
+    if city_match is None:
+        return None
+    city = _name(city_match.group(1))
+    if not city or re.search(r"\b(?:france|festival|et|ou|confirmer)\b", fold(city)):
+        return None
+
+    blocks = [raw.strip() for raw in " ".join(body.parts).split(body.SEP)
+              if raw.strip()]
+    # The return is an affirmative full sentence, not an afterparty,
+    # promotional concert, teaser, or year inferred from another sentence.
+    # An old recap in the same paragraph is deliberately not reused.
+    found = False
+    for raw in blocks:
+        if len(raw) > 1600:
+            continue
+        for sentence in re.split(r"(?<=[.!?])\s+", raw):
+            paragraph = " ".join(fold(sentence).split())
+            if CANCEL.search(paragraph):
+                return None
+            if not re.match(r"^(?:(?:le|la|les)\s+)?" + identity +
+                            r"\s+(?:revient|est de retour)\s+(?:le|les|du)\s+",
+                            paragraph):
+                continue
+            if (re.search(r"\b(?:concert|annonce|devoilement|billetterie|"
+                          r"soiree|tournee|prevente|incertain|peut[\W_]+etre)\b", paragraph)
+                    or set(re.findall(r"(?<!\d)20[2-4]\d(?!\d)", paragraph))
+                       != {str(start.year)}
+                    or not re.search(r"\bedition\b", paragraph)):
+                return None
+            ranges = {(a, b) for _, _, a, b in explicit_ranges(paragraph, start.year)}
+            if dominant_visible_range(ranges) != (start, end):
+                return None
+            # A different explicit place in this sentence must not be
+            # overwritten by the site title. Let the existing extractor
+            # verify the stronger current-year location instead.
+            if re.search(r"\b(?:a|au|aux|dans)\s+", paragraph):
+                return None
+            found = True
+    return city if found else None
+
+
 def exact_edition_city(html, row):
     """One city of one 2027 edition, or nothing. Never infer from old years."""
     if not isinstance(html, str) or not 0 < len(html) <= 650_000:
@@ -1208,16 +1320,17 @@ def exact_edition_city(html, row):
     multivenue_place = _city_from_multivenue_edition(html, row)
     named_venue_hero = _city_from_dated_named_venue_hero(html, row)
     title_place = _city_from_official_title_plus_named_current_dates(html, row)
+    branded_return_place = _city_from_branded_title_and_return_announcement(html, row)
     image_alt_place = _city_from_current_edition_image_alt(html, row)
     tourism_place = _signed_tourism_current_postal_city(html, row)
     description = current_edition_description(html, row)
     description_city = description['city'] if description else None
     evidence = [c for c in (structured, visible, title, evergreen, countdown_place, multivenue_place, named_venue_hero, title_place,
-                            image_alt_place, tourism_place, description_city) if c is not None]
+                            image_alt_place, tourism_place, description_city, branded_return_place) if c is not None]
     if len({_normal(c) for c in evidence}) > 1:
         return None
     city = (structured or visible or title or evergreen or countdown_place or multivenue_place or title_place
-            or named_venue_hero or image_alt_place or tourism_place or description_city)
+            or named_venue_hero or image_alt_place or tourism_place or description_city or branded_return_place)
     if not city or (row.get("city") and _normal(city) != _normal(row["city"])):
         return None
     return {"slug": row["slug"], "city": city, "source": row["officialSite"]}
