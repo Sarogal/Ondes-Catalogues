@@ -23,7 +23,7 @@ from scripts import concert_artist_scope_contract as scope
 from scripts import music_international_admission_contract as contract
 
 SCHEMA = "grossesondes.music.musicbrainz-dump-identities.v1"
-MEMBERS = {"mbdump/artist", "artist/mbdump/artist"}
+MEMBERS = {"mbdump/artist", "artist/mbdump/artist", "./mbdump/artist", "./artist/mbdump/artist"}
 MAX_TARGETS = 10000
 MAX_LINE = 64 * 1024 * 1024
 MAX_COMPRESSED = 5 * 1024**3
@@ -31,6 +31,7 @@ MAX_ARTIST_BYTES = 100 * 1024**3
 MAX_ROWS = 10_000_000
 LINK = re.compile(r"https?://www\.wikidata\.org/wiki/(Q[1-9][0-9]{0,15})")
 SHA = re.compile(r"[a-f0-9]{64}")
+SIGNING_FINGERPRINT = "D5E63B4BDCCE195642948684B8FC2375C777580F"
 
 
 def unique(pairs):
@@ -131,13 +132,55 @@ def scan(path, targets, expected_sha):
             "eventPublicationAllowed": False}
 
 
+def signed_manifest_digest(manifest, status):
+    """Check GnuPG machine status after successful detached verification.
+
+    The caller must run GnuPG itself, check exit status and use a temporary
+    keyring. This parser is not an independent cryptographic verifier.
+    """
+    scope.require(isinstance(manifest, str) and len(manifest) <= 100000
+                  and isinstance(status, str) and len(status) <= 100000)
+    signatures = []
+    bad = {"BADSIG", "ERRSIG", "EXPSIG", "EXPKEYSIG", "REVKEYSIG",
+           "NO_PUBKEY", "KEYEXPIRED", "SIGEXPIRED", "KEYREVOKED", "FAILURE"}
+    for line in status.splitlines():
+        if not line.startswith("[GNUPG:] "):
+            continue
+        fields = line.split()
+        scope.require(len(fields) >= 2 and fields[1] not in bad)
+        if fields[1] == "VALIDSIG":
+            # Fingerprint of the signing key followed by signature fields and,
+            # when present, the primary-key fingerprint. Pin either the actual
+            # primary key or a signing subkey bound to the pinned primary.
+            scope.require(len(fields) in (11, 12))
+            primary = fields[11] if len(fields) == 12 else fields[2]
+            scope.require(primary == SIGNING_FINGERPRINT)
+            signatures.append(fields[2])
+    scope.require(len(signatures) == 1)
+    digests = [m.group(1) for line in manifest.splitlines()
+               if (m := re.fullmatch(r"([a-f0-9]{64})\s+\*?artist\.tar\.xz", line))]
+    scope.require(len(digests) == 1)
+    return digests[0]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--archive", required=True, type=Path)
-    parser.add_argument("--sha256", required=True)
-    parser.add_argument("--mbid", action="append", required=True)
-    parser.add_argument("--output", required=True, type=Path)
+    sub = parser.add_subparsers(dest="command", required=True)
+    manifest = sub.add_parser("manifest")
+    manifest.add_argument("--manifest", type=Path, required=True)
+    manifest.add_argument("--signature-status", type=Path, required=True)
+    scanner = sub.add_parser("scan")
+    scanner.add_argument("--archive", required=True, type=Path)
+    scanner.add_argument("--sha256", required=True)
+    scanner.add_argument("--mbid", action="append", required=True)
+    scanner.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
+    if args.command == "manifest":
+        scope.require(args.manifest.stat().st_size <= 100000
+                      and args.signature_status.stat().st_size <= 100000)
+        print(signed_manifest_digest(args.manifest.read_text(encoding="utf-8"),
+                                    args.signature_status.read_text(encoding="utf-8")))
+        return
     report = scan(args.archive, set(args.mbid), args.sha256)
     # Never leave a partial report if a scan or archive validation fails.
     scope.require(not args.output.exists())

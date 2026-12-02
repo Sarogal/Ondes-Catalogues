@@ -35,6 +35,21 @@ class DumpTests(unittest.TestCase):
             tar.addfile(info, io.BytesIO(payload))
         return dump.digest(self.path)
 
+    def test_signed_manifest_pinned_primary_and_unique_artist_digest(self):
+        manifest = "a" * 64 + "  artist.tar.xz\n"
+        # GnuPG status syntax: signing fingerprint, date, epoch, expiry,
+        # version, reserved, public key algorithm, hash, class, primary.
+        status = ("[GNUPG:] VALIDSIG " + "1" * 40 +
+                  " 2026-11-28 1795860000 0 4 0 1 10 00 " +
+                  dump.SIGNING_FINGERPRINT)
+        self.assertEqual(dump.signed_manifest_digest(manifest, status), "a" * 64)
+        for invalid in ("", status.replace(dump.SIGNING_FINGERPRINT, "2" * 40),
+                        status + "\n[GNUPG:] REVKEYSIG 123", status + "\n" + status):
+            with self.assertRaises(ValueError):
+                dump.signed_manifest_digest(manifest, invalid)
+        with self.assertRaises(ValueError):
+            dump.signed_manifest_digest(manifest + manifest, status)
+
     def test_selected_identity_only(self):
         sha = self.archive([artist(), artist(N, "Q99")])
         result = dump.scan(self.path, {M}, sha)
