@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "edition": "v0.6+cloud — vérifications officielles",
   "mode": "preview-public-unlisted",
-  "updatedAt": "2026-12-01",
+  "updatedAt": "2026-12-02",
   "source": "Catalogue v0.5 intégral + nouvelles dates sourcées des agendas officiels des salles, Ticketmaster en couche discovery future",
   "artists": [
     {
@@ -2635,6 +2635,26 @@
     {
       "id": "hot-water-music",
       "name": "HOT WATER MUSIC",
+      "aliases": []
+    },
+    {
+      "id": "beartooth",
+      "name": "BEARTOOTH",
+      "aliases": []
+    },
+    {
+      "id": "fit-for-a-king",
+      "name": "FIT FOR A KING",
+      "aliases": []
+    },
+    {
+      "id": "currents",
+      "name": "CURRENTS",
+      "aliases": []
+    },
+    {
+      "id": "gideon",
+      "name": "GIDEON",
       "aliases": []
     }
   ],
@@ -16563,6 +16583,39 @@
       "history": [
         {
           "date": "2026-12-01",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270628-villeurbanne-beartooth",
+      "title": "BEARTOOTH + FIT FOR A KING + CURRENTS + GIDEON",
+      "date": "2027-06-28",
+      "artistIds": [
+        "beartooth",
+        "fit-for-a-king",
+        "currents",
+        "gideon"
+      ],
+      "venueId": "la-rayonne",
+      "genres": [
+        "Metalcore",
+        "Metalcore progressif"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://larayonne.org/evenement/beartooth/",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "La Rayonne",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-02",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-02",
           "change": "Ajout après revue des preuves officielles"
         }
       ]
