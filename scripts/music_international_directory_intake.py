@@ -69,6 +69,9 @@ def hints(index, *, today):
 INDEX_URL = ("https://api.github.com/repos/Sarogal/GrossesOndes/contents/"
              "automation/concerts/intake/music-existing-directory-index.json?ref=main")
 MAX_INDEX_BYTES = 16_000_000
+RESEARCH_URL = ("https://api.github.com/repos/Sarogal/GrossesOndes/contents/"
+                "automation/concerts/intake/music-encyclopedia-research.json?ref=main")
+MAX_RESEARCH_BYTES = 48_000_000
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -77,11 +80,22 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def read_private_index(token, *, opener=None):
-    """Read one fixed private GitHub object; no token or raw data is logged."""
+    """Read the fixed private directory index."""
+    return _read_private(token, INDEX_URL, MAX_INDEX_BYTES, opener=opener)
+
+
+def read_private_research(token, *, opener=None):
+    """Read the fixed paginated research checkpoint; never log raw content."""
+    return _read_private(token, RESEARCH_URL, MAX_RESEARCH_BYTES, opener=opener)
+
+
+def _read_private(token, url, max_bytes, *, opener=None):
+    scope.require((url, max_bytes) in ((INDEX_URL, MAX_INDEX_BYTES),
+                                     (RESEARCH_URL, MAX_RESEARCH_BYTES)))
     scope.require(isinstance(token, str) and 1 <= len(token) <= 1024
                   and token.isascii() and all(32 < ord(c) < 127 for c in token))
     opener = opener if opener is not None else build_opener(ProxyHandler({}), NoRedirect())
-    req = Request(INDEX_URL, headers={
+    req = Request(url, headers={
         "Authorization": "Bearer " + token,
         "Accept": "application/vnd.github.raw+json",
         "X-GitHub-Api-Version": "2022-11-28",
@@ -89,10 +103,10 @@ def read_private_index(token, *, opener=None):
         "User-Agent": "GrossesOndes-MusicIntake/1.0"})
     try:
         with opener.open(req, timeout=20) as response:
-            scope.require(response.status == 200 and response.geturl() == INDEX_URL)
+            scope.require(response.status == 200 and response.geturl() == url)
             scope.require((response.headers.get("Content-Encoding") or "identity").lower() == "identity")
-            raw = response.read(MAX_INDEX_BYTES + 1)
-        scope.require(0 < len(raw) <= MAX_INDEX_BYTES)
+            raw = response.read(max_bytes + 1)
+        scope.require(0 < len(raw) <= max_bytes)
         def unique(pairs):
             obj = {}
             for key, value in pairs:

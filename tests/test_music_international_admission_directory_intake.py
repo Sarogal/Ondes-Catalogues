@@ -69,6 +69,33 @@ class DirectoryIntakeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "^Private directory index unavailable or invalid$"):
             intake.read_private_index("fixture-token", opener=Denied())
 
+    def test_research_reader_is_fixed_bounded_and_refuses_redirect(self):
+        class Response(io.BytesIO):
+            status = 200
+            headers = {}
+            def geturl(self):
+                return intake.RESEARCH_URL
+        class Opener:
+            def __init__(self, response):
+                self.response = response
+            def open(self, request, timeout):
+                self.request = request
+                return self.response
+        opener = Opener(Response(b'{"research":{}}'))
+        self.assertEqual(intake.read_private_research("fixture-token", opener=opener),
+                         {"research": {}})
+        self.assertEqual(opener.request.full_url, intake.RESEARCH_URL)
+        for payload in (b'{"a":1,"a":2}', b'not-json'):
+            with self.assertRaises(ValueError):
+                intake.read_private_research("fixture-token", opener=Opener(Response(payload)))
+        class Redirect(Response):
+            def geturl(self):
+                return "https://other.invalid"
+        with self.assertRaises(ValueError):
+            intake.read_private_research("fixture-token", opener=Opener(Redirect(b'{}')))
+        with self.assertRaises(ValueError):
+            intake._read_private("fixture-token", "https://other.invalid", 100, opener=opener)
+
     def test_future_and_claimed_authority_rejected(self):
         data = index({"example": bucket("example")})
         for field in ("identityAuthenticated", "publicationAllowed"):
