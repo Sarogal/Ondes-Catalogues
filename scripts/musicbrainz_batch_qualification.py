@@ -1,0 +1,107 @@
+"""Bounded independent bulk qualification of already screened artists.
+
+One request per Wikidata client, up to 20 public QIDs. A single verified
+MusicBrainz archive scan can corroborate up to 1,000 selected pairs using
+fresh independently fetched Wikidata entities, with no MusicBrainz API calls.
+The trusted caller owns freshness, signed-manifest verification, service
+budgets and private storage. No automatic admissions, no event publication.
+"""
+import datetime as dt
+from urllib.parse import urlencode
+
+from scripts import concert_artist_scope_contract as scope
+from scripts import music_international_admission_contract as contract
+from scripts import music_international_admission_client as client
+from scripts import musicbrainz_artist_dump as dump
+
+WD_API = "https://www.wikidata.org/w/api.php"
+MAX_REQUEST_IDS = 20
+MAX_QUALIFY = 1000
+MAX_ARCHIVE_AGE = dt.timedelta(days=7)
+
+
+class WikidataBatchClient(client.Client):
+    """Fixed-origin read-only client, sharing the existing transport guards."""
+
+    def fetch_entities(self, qids):
+        scope.require(isinstance(qids, (list, tuple))
+                      and 1 <= len(qids) <= MAX_REQUEST_IDS
+                      and all(contract.qid(q) for q in qids)
+                      and len(set(qids)) == len(qids) and not self.used)
+        self.used = True
+        url = WD_API + "?" + urlencode({
+            "action": "wbgetentities", "ids": "|".join(sorted(qids)),
+            "props": "labels|claims", "languages": "en|fr",
+            "format": "json", "maxlag": "5"})
+        data = self._read(url, "wikidata")
+        if "error" in data or data.get("warnings") or type(data.get("success")) is not int or data["success"] != 1:
+            raise client.ServiceHeld("wikidata", "invalid_response")
+        entities = data.get("entities")
+        if (not isinstance(entities, dict) or set(entities) != set(qids)
+                or any(not isinstance(row, dict) or row.get("id") != q
+                       for q, row in entities.items())):
+            raise client.ServiceHeld("wikidata", "invalid_response")
+        # Never follow entity redirects or silently substitute another QID.
+        return entities
+
+
+def qualify(pairs, entities, *, archive, expected_sha, archive_date, today,
+            genre_attested):
+    """Independently verify raw evidence, not the previous genre hints.
+
+    The caller must supply independently fetched raw entity responses from
+    today's bounded Wikidata requests and the authenticated date of the
+    signed archive. Date is a caller trust boundary, not inferred from a hash.
+    Only exact reciprocal identities surviving the complete scan qualify.
+    """
+    scope.require(type(today) is dt.date and type(archive_date) is dt.date
+                  and dt.timedelta(0) <= today-archive_date <= MAX_ARCHIVE_AGE
+                  and callable(genre_attested)
+                  and isinstance(pairs, list) and 1 <= len(pairs) <= MAX_QUALIFY
+                  and isinstance(entities, dict))
+    expected = {}
+    seen_q = set()
+    for pair in pairs:
+        scope.require(isinstance(pair, dict) and set(pair) == {"wikidataId", "musicbrainzId"})
+        q, m = pair["wikidataId"], pair["musicbrainzId"]
+        scope.require(contract.qid(q) and contract.mbid(m)
+                      and q not in seen_q and m not in expected)
+        seen_q.add(q)
+        expected[m] = q
+    scope.require(set(entities) == seen_q
+                  and all(isinstance(row, dict) and row.get("id") == q
+                          for q, row in entities.items()))
+    verified = {}
+    def observe(row):
+        m = row["id"]
+        q = expected[m]
+        wd = entities[q]
+        if "missing" in wd:
+            return
+        try:
+            proof = contract.verify(wd, row, expected_qid=q, expected_mbid=m,
+                                    genre_attested=genre_attested)
+        except (ValueError, TypeError, KeyError):
+            return
+        verified[m] = proof
+    report = dump.scan(archive, set(expected), expected_sha, observe=observe)
+    surviving = {x["musicbrainzId"] for x in report["identities"]
+                 if expected[x["musicbrainzId"]] == x["wikidataId"]}
+    proofs = [verified[m] for m in sorted(surviving & set(verified))]
+    scope.require(all(p["requiresEditorialAdmission"] is True
+                      and p["eventPublicationAllowed"] is False
+                      and p["commercialReuseCleared"] is False for p in proofs))
+    return {"schema": "grossesondes.music.private-batch-qualification.v1",
+            "sourceSha256": report["sourceSha256"], "archiveDate": archive_date.isoformat(),
+            "observedOn": today.isoformat(), "candidatePairs": len(pairs),
+            "rowsScanned": report["rowsScanned"], "identityMatches": len(surviving),
+            "qualifiedProofCount": len(proofs), "unconfirmedCount": len(pairs)-len(proofs),
+            "privateProofs": proofs, "requiresEditorialAdmission": True,
+            "eventPublicationAllowed": False, "commercialReuseCleared": False}
+
+
+def metrics(report):
+    return {key: report[key] for key in ("schema", "sourceSha256", "archiveDate",
+            "observedOn", "candidatePairs", "rowsScanned", "identityMatches",
+            "qualifiedProofCount", "unconfirmedCount", "requiresEditorialAdmission",
+            "eventPublicationAllowed", "commercialReuseCleared")}
