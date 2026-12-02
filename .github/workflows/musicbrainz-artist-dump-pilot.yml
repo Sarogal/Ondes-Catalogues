@@ -153,6 +153,7 @@ jobs:
         id: storage
         env:
           STORAGE_MODE: ${{ inputs.mode }}
+          INTAKE_READ_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
@@ -164,13 +165,24 @@ jobs:
           echo "base=$base" >> "$GITHUB_OUTPUT"
           # The CLI reads committed blobs, verifies the archive and writes
           # only the fixed private file, and only in bootstrap/refresh mode.
-          # The read token is not present in the process environment.
+          # Checkout is blobless. Allow Git to hydrate missing committed
+          # objects with read-only credentials, scoped to this private step.
+          test -n "$INTAKE_READ_TOKEN"
+          HEADER="$(printf 'x-access-token:%s' "$INTAKE_READ_TOKEN" | base64 -w0)"
+          echo "::add-mask::$HEADER"
+          unset INTAKE_READ_TOKEN
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0='http.https://github.com/Sarogal/GrossesOndes.extraheader'
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $HEADER"
+          export GIT_TERMINAL_PROMPT=0
           if ! python scripts/musicbrainz_match_storage.py \
             --repo confidential --main-sha "$base" \
             --archive "$RUNNER_TEMP/artist.tar.xz" \
             --sha256 "$(cat "$RUNNER_TEMP/artist.sha256")" \
-            --mode "$mode" > "$RUNNER_TEMP/musicbrainz-storage-metrics.json" 2>/dev/null; then
-            echo "::error::Préparation de la mémoire privée refusée ; aucune écriture distante."
+            --mode "$mode" > "$RUNNER_TEMP/musicbrainz-storage-metrics.json" 2>"$RUNNER_TEMP/musicbrainz-storage-error.log"; then
+            # Emit only a fixed allowlisted diagnostic, never raw stderr.
+            stage="$(grep -Ex 'Private match storage refused: (checkout_preflight|source_blob|history_blob|target_preflight|history_preflight|research_and_archive_scan|history_transition|checkout_recheck|atomic_local_write|invalid_invocation)' "$RUNNER_TEMP/musicbrainz-storage-error.log" | tail -n 1 || true)"
+            echo "::error::Préparation de la mémoire privée refusée ; ${stage:-diagnostic indisponible} ; aucune écriture distante."
             exit 1
           fi
           python - "$RUNNER_TEMP/musicbrainz-storage-metrics.json" "$mode" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
@@ -236,4 +248,4 @@ jobs:
           echo "Mémoire des concordances enregistrée uniquement dans le dépôt privé." | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Nettoyer l'archive
         if: always()
-        run: rm -f "$RUNNER_TEMP/musicbrainz-storage-metrics.json" "$RUNNER_TEMP/artist.tar.xz" "$RUNNER_TEMP/SHA256SUMS" "$RUNNER_TEMP/SHA256SUMS.asc" "$RUNNER_TEMP/signature.status" "$RUNNER_TEMP/artist.sha256" "$RUNNER_TEMP/artist-identities.json"
+        run: rm -f "$RUNNER_TEMP/musicbrainz-storage-error.log" "$RUNNER_TEMP/musicbrainz-storage-metrics.json" "$RUNNER_TEMP/artist.tar.xz" "$RUNNER_TEMP/SHA256SUMS" "$RUNNER_TEMP/SHA256SUMS.asc" "$RUNNER_TEMP/signature.status" "$RUNNER_TEMP/artist.sha256" "$RUNNER_TEMP/artist-identities.json"

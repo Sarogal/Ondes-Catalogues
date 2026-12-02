@@ -119,3 +119,28 @@ class MatchStorageTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.run_storage("bootstrap")
         self.assertFalse(self.target.exists())
+
+
+    def test_sparse_checkout_matches_actions_worktree(self):
+        # The actual runner uses non-cone sparse patterns, not a full tree.
+        outside = self.repo / "unrelated.txt"
+        outside.write_text("outside scope")
+        self.base = self.commit()
+        self.git("sparse-checkout", "set", "--no-cone",
+                 "/" + storage.SOURCE, "/" + storage.TARGET)
+        self.assertFalse(outside.exists())
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        result = self.run_storage("preview")
+        self.assertEqual(result["matchedPairsCount"], 1)
+        self.assertFalse(self.target.exists())
+        self.run_storage("bootstrap")
+        self.base = self.commit()
+        self.assertFalse(self.run_storage("refresh")["historyWritten"])
+
+    def test_diagnostics_are_fixed_stage_not_raw_exception(self):
+        with patch.object(storage, "committed_bytes", side_effect=ValueError("private text")):
+            with self.assertRaisesRegex(storage.StorageRefused, "^source_blob$"):
+                self.run_storage()
+        with patch.object(storage.research, "reconcile", side_effect=ValueError("private text")):
+            with self.assertRaisesRegex(storage.StorageRefused, "^research_and_archive_scan$"):
+                self.run_storage()
