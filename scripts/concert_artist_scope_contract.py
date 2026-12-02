@@ -97,3 +97,62 @@ def verify_published_artist_admission(catalogue, *, artist_id, source_event_id,
         "scope": "artist_music_only",
         "eventPublicationAllowed": False,
     }
+
+
+def verify_archived_artist_admission(current, historical, *, revoked_source_event_ids,
+                                     revoked_artist_ids, artist_id, source_event_id,
+                                     proposed_event_id, official_artist_names,
+                                     genre_attested):
+    """Revalidate a historical admission after catalogue rotation.
+
+    TRUST BOUNDARY: current and historical must be independently authenticated
+    Publisher catalogues, both predating the proposal. The caller must obtain
+    historical from trusted publication history, never from an approval or a
+    collector report, and supply cumulative editorial revocations from that
+    same trusted history. This pure function does not authenticate storage.
+    Absence from the active catalogue alone is not a revocation.
+    """
+    for catalogue in (current, historical):
+        require(isinstance(catalogue, dict) and catalogue.get("schemaVersion") == 1
+                and isinstance(catalogue.get("artists"), list)
+                and isinstance(catalogue.get("events"), list))
+    for ids in (revoked_source_event_ids, revoked_artist_ids):
+        require(isinstance(ids, (list, tuple, set, frozenset))
+                and all(isinstance(x, str) and x for x in ids))
+    require(source_event_id not in revoked_source_event_ids
+            and artist_id not in revoked_artist_ids)
+    kwargs = dict(artist_id=artist_id, source_event_id=source_event_id,
+                  proposed_event_id=proposed_event_id,
+                  official_artist_names=official_artist_names,
+                  genre_attested=genre_attested)
+    # Prove the original admission independently before considering rotation.
+    verify_published_artist_admission(historical, **kwargs)
+
+    def identities(catalogue):
+        result = {}
+        for row in catalogue["artists"]:
+            require(isinstance(row, dict) and isinstance(row.get("id"), str)
+                    and row["id"] not in result and exact(row.get("name"))
+                    and isinstance(row.get("aliases", []), list)
+                    and all(exact(n) for n in row.get("aliases", [])))
+            result[row["id"]] = row
+        return result
+
+    old, live = identities(historical), identities(current)
+    # An unexplained rename needs independent editorial identity review.
+    if artist_id in live:
+        require(exact(live[artist_id]["name"]) == exact(old[artist_id]["name"]))
+    # Preserve archived identities for collision detection, but use the latest
+    # aliases for identities still present. Removed aliases are not authority.
+    combined = {**old, **live}
+    # Reject collisions introduced by newer or archived names; the original
+    # proof above also checks the historical aliases.
+    current_events = [e for e in current["events"] if isinstance(e, dict)
+                      and e.get("id") == source_event_id]
+    require(len(current_events) <= 1)
+    source = current_events or [e for e in historical["events"]
+                                if isinstance(e, dict)
+                                and e.get("id") == source_event_id]
+    # Current corrections win over an old favourable observation.
+    evidence_view = dict(current, artists=list(combined.values()), events=source)
+    return verify_published_artist_admission(evidence_view, **kwargs)
