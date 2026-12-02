@@ -55,6 +55,10 @@ def validate(state):
                       and row.get("scope") == "artist_music_only"
                       and row.get("status") == "accepted"
                       and row.get("eventPublicationAllowed") is False)
+        # Legacy records lack provenance; never infer commercial clearance.
+        if "genreEvidenceLicenses" in row or "commercialReuseCleared" in row:
+            scope.require(row.get("genreEvidenceLicenses") == contract.GENRE_EVIDENCE_LICENSES
+                          and row.get("commercialReuseCleared") is False)
         genres = identifiers(row.get("genreQids"), contract.qid)
         scope.require(bool(genres) and genres.issubset(contract.GENRES)
                       and row.get("genres") == sorted(contract.GENRES[g] for g in genres))

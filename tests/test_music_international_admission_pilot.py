@@ -115,6 +115,33 @@ class InternationalPilotTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             pilot.reserve(self.root, sha, Q, M, now=NOW+86400)
 
+    def test_matches_reserve_only_and_keep_service_hold(self):
+        from scripts import musicbrainz_match_history as history
+        from scripts import music_international_admission_scheduler as scheduler
+        from test_musicbrainz_match_history import report, INPUT
+        from test_musicbrainz_wikidata_research_batch import row, state
+        today = scheduler.day_for(NOW)
+        memory = history.incorporate(history.empty(), report((Q, M)),
+                                     today=today, input_sha=INPUT)
+        checkpoint = state(row(Q, [M]))
+        calls = []
+        def read(token):
+            calls.append(True)
+            return memory, checkpoint
+        result = pilot.reserve_matches(self.root, self.base, now=NOW, read_snapshot=read)
+        self.assertTrue(result["reserved"])
+        self.assertEqual(len(calls), 1)
+        sha = self.commit()
+        self.assertFalse(pilot.reserve_matches(self.root, sha, now=NOW+1,
+                                              read_snapshot=read)["reserved"])
+        self.assertEqual(len(calls), 1)
+        transport = Transport()
+        result = pilot.finish(self.root, sha, Q, M, reserved_at=NOW,
+                              now=NOW+2, transport=transport)
+        self.assertEqual(result["status"], "accepted")
+        self.assertFalse(result["eventPublicationAllowed"])
+        self.assertEqual(transport.calls, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

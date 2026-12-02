@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Sélection manuelle ou depuis l'index privé
+        description: Sélection manuelle, index privé ou concordances enregistrées
         type: choice
-        options: [manual, directory]
+        options: [manual, directory, matches]
         default: manual
         required: true
       wikidata_id:
@@ -54,6 +54,7 @@ jobs:
         run: |
           set -euo pipefail
           python -m unittest discover -s tests -p 'test_music_international_admission*.py' -v
+          python -m unittest discover -s tests -p 'test_musicbrainz*.py' -v
           test -z "$(git status --porcelain --untracked-files=all)"
       - name: Réserver une seule paire
         env:
@@ -69,6 +70,9 @@ jobs:
           elif [ "$MODE" = directory ]; then
             test -z "$QID$MBID"
             python scripts/music_international_publisher_pilot.py --repo . --main-sha "$BASE" --phase reserve --directory > "$RUNNER_TEMP/reservation.json"
+          elif [ "$MODE" = matches ]; then
+            test -z "$QID$MBID"
+            python scripts/music_international_publisher_pilot.py --repo . --main-sha "$BASE" --phase reserve --matches > "$RUNNER_TEMP/reservation.json"
           else
             test "$MODE" = manual
             python scripts/music_international_publisher_pilot.py --repo . --main-sha "$BASE" --phase reserve --qid "$QID" --mbid "$MBID" > "$RUNNER_TEMP/reservation.json"

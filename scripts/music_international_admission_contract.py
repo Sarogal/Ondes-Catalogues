@@ -16,6 +16,8 @@ from scripts import music_international_genre_taxonomy as taxonomy
 GENRES = taxonomy.GENRES
 KIND = {"Q215380": "Group", "Q5": "Person"}
 WIKIDATA = "https://www.wikidata.org/wiki/"
+GENRE_EVIDENCE_LICENSES = {"wikidata:P136": "CC0-1.0",
+                           "musicbrainz:genre-associations": "CC-BY-NC-SA-3.0"}
 
 
 def mbid(value):
@@ -112,5 +114,7 @@ def verify(wikidata, musicbrainz, *, expected_qid, expected_mbid, genre_attested
             "wikidataId": expected_qid, "musicbrainzId": expected_mbid,
             "name": name, "artistType": musicbrainz["type"],
             "genreQids": supported, "genres": sorted(GENRES[g] for g in supported),
+            "genreEvidenceLicenses": dict(GENRE_EVIDENCE_LICENSES),
+            "commercialReuseCleared": False,
             "scope": "artist_music_only", "requiresEditorialAdmission": True,
             "eventPublicationAllowed": False}
