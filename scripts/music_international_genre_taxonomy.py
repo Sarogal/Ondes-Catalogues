@@ -44,6 +44,10 @@ GENRES = {
     "Q11363": "screamo",
     "Q11365": "grunge",
     "Q181861": "noise rock",
+    # Reviewed additional fusion genres. Keep existing rotation positions.
+    "Q20378": "alternative metal",
+    "Q856872": "rap metal",
+    "Q667659": "funk metal",
 }
 
 # Explicit spelling equivalence only; no generic ancestor matching.

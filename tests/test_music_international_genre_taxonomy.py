@@ -10,7 +10,7 @@ from test_music_international_admission_contract import WD, MB, item, verify
 
 class TaxonomyTests(unittest.TestCase):
     def test_all_reviewed_genres_independently_pass_existing_publisher_scope(self):
-        self.assertEqual(len(taxonomy.GENRES), 34)
+        self.assertEqual(len(taxonomy.GENRES), 37)
         self.assertEqual(len(set(taxonomy.GENRES.values())), len(taxonomy.GENRES))
         for qid, label in taxonomy.GENRES.items():
             with self.subTest(qid=qid, label=label):
@@ -26,8 +26,9 @@ class TaxonomyTests(unittest.TestCase):
         mb["genres"] = [{"name": "Death Metal", "count": 2}]
         self.assertEqual(verify(wd, mb)["genres"], ["death metal"])
         mb["genres"] = [{"name": "heavy metal", "count": 2}]
-        with self.assertRaises(ValueError):
-            verify(wd, mb)
+        result = verify(wd, mb)
+        self.assertEqual(result["genres"], ["death metal", "heavy metal"])
+        self.assertEqual(result["genreConfidence"], "compatible_genres")
 
     def test_controlled_spelling_variants_not_fuzzy_genre_inheritance(self):
         for label, alias in (("pop punk", "pop-punk"), ("nu metal", "nü metal"),
@@ -44,6 +45,23 @@ class TaxonomyTests(unittest.TestCase):
             mb["genres"].append({"name": label, "count": 1})
             with self.subTest(label=label), self.assertRaises(ValueError):
                 verify(WD, mb)
+
+    def test_hybrid_ragga_metal_with_supported_genres(self):
+        # Skindred: public genre combination, synthetic identity fixture.
+        wd, mb = copy.deepcopy((WD, MB))
+        wd["claims"]["P136"] = [item("P136", "Q20378"),
+                                   item("P136", "Q263734"),
+                                   item("P136", "Q38848")]
+        mb["genres"] = [{"name": label, "count": 2} for label in
+                        ("alternative metal", "nu metal", "reggae rock",
+                         "ragga metal", "reggae", "dubstep", "hip hop")]
+        result = verify(wd, mb)
+        self.assertEqual(result["genreConfidence"], "shared_genre")
+        self.assertEqual(result["genres"], ["alternative metal", "heavy metal", "nu metal"])
+        self.assertFalse(result["eventPublicationAllowed"])
+        self.assertTrue(taxonomy.matches("rap metal", ["rap-metal"]))
+        self.assertFalse(taxonomy.matches("rap metal", ["rap"]))
+        self.assertFalse(taxonomy.matches("funk metal", ["funk"]))
 
     def test_unknown_qid_or_broad_rock_cannot_admit(self):
         wd, mb = copy.deepcopy((WD, MB))

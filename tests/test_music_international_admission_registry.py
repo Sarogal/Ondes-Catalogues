@@ -35,6 +35,21 @@ class DurableInternationalTests(unittest.TestCase):
         self.assertNotIn("genres", proof)
         self.assertEqual(admit(state, today=dt.date(2040, 1, 1)), state)
 
+    def test_one_source_admission_is_durable_and_provenance_checked(self):
+        state = admit(reg.empty(), mb=dict(MB, genres=[]))
+        row = state["artists"][Q]
+        self.assertEqual(row["genreConfidence"], "wikidata_only")
+        self.assertEqual(row["genreEvidenceLicenses"], {"wikidata:P136": "CC0-1.0"})
+        self.assertEqual(row["genreEvidenceBySource"], {"wikidata:P136": ["Q38848"]})
+        self.assertFalse(lookup(state)["eventPublicationAllowed"])
+        for field, value in (("genreConfidence", "shared_genre"),
+                             ("genreEvidenceLicenses", {"musicbrainz:genre-associations": "CC0-1.0"}),
+                             ("genreEvidenceBySource", {"wikidata:P136": ["Q3071"]})):
+            bad = copy.deepcopy(state)
+            bad["artists"][Q][field] = value
+            with self.assertRaises(ValueError):
+                reg.validate(bad)
+
     def test_revocation_is_sticky_for_both_ids(self):
         state = reg.revoke(admit(reg.empty()), wikidata_id=Q, musicbrainz_id=M)
         self.assertEqual(state["artists"], {})

@@ -26,3 +26,16 @@ Sources : https://musicbrainz.org/doc/About/Data_License ;
 https://musicbrainz.org/doc/MusicBrainz_Database ;
 https://creativecommons.org/licenses/by-nc-sa/3.0/ ;
 https://www.wikidata.org/wiki/Wikidata:Licensing .
+
+## Politique de qualification musicale
+
+Une identité suffisamment corroborée peut être admise musicalement à partir
+d'une seule source fiable. Un genre absent dans l'autre source n'est pas
+une contradiction. Des genres différents mais tous deux dans le périmètre
+sont compatibles; une concordance exacte augmente le niveau de confiance.
+Une source renseignée exclusivement hors périmètre ou un conflit électronique
+impose une recherche complémentaire. Les tags seuls ne valent pas preuve.
+Les nouvelles preuves conservent les genres par source et leur licence.
+Le pilote international actuel conserve les deux identifiants pour résoudre
+l'identité; l'admission d'artistes présents dans un seul annuaire exige une
+voie distincte d'identification, par exemple à partir d'un site officiel.

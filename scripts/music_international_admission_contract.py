@@ -60,8 +60,33 @@ def claim_values(entity, prop, datatype):
     return values
 
 
+QUALIFIED_LEVELS = {"shared_genre", "compatible_genres", "wikidata_only", "musicbrainz_only"}
+
+
+def electronic_conflict(labels):
+    return any(re.search(r"\b(techno|gabber|hardstyle|hardtek|frenchcore|hardcore dance|electronic dance|hardcore electro|electro hardcore|electronic hardcore|hardcore electronic|hardcore edm)\b",
+                         taxonomy.label_key(x)) for x in labels)
+
+
+def genre_decision(wd, mb, *, wd_present, mb_present):
+    """Missing is not contradictory. Different in-scope genres are compatible."""
+    scope.require(type(wd_present) is bool and type(mb_present) is bool
+                  and isinstance(wd, set) and isinstance(mb, set)
+                  and (wd | mb).issubset(GENRES)
+                  and (not wd or wd_present) and (not mb or mb_present))
+    if wd and mb:
+        return ("shared_genre" if wd & mb else "compatible_genres", sorted(wd | mb))
+    if wd and not mb_present:
+        return "wikidata_only", sorted(wd)
+    if mb and not wd_present:
+        return "musicbrainz_only", sorted(mb)
+    if wd or mb:
+        return "other_genre_review", []
+    return "no_supported_genre", []
+
+
 def verify(wikidata, musicbrainz, *, expected_qid, expected_mbid, genre_attested):
-    """Check reciprocal IDs, artist type, name, and matching explicit genres.
+    """Check reciprocal identity independently of explicit musical scope.
 
     A pair of directory entries is corroborated evidence, not proof that any
     newly discovered concert names this identity. Keep its source IDs and
@@ -96,25 +121,31 @@ def verify(wikidata, musicbrainz, *, expected_qid, expected_mbid, genre_attested
         linked.add(target[len(WIKIDATA):])
     scope.require(linked == {expected_qid})
     wd_genres = claim_values(wikidata, "P136", "wikibase-item")
-    mb_genres = musicbrainz.get("genres")
-    scope.require(isinstance(mb_genres, list) and 1 <= len(mb_genres) <= 100)
+    mb_genres = musicbrainz.get("genres", [])
+    scope.require(isinstance(mb_genres, list) and len(mb_genres) <= 100)
     labels = set()
     for row in mb_genres:
         scope.require(isinstance(row, dict) and bool(scope.exact(row.get("name")))
                       and type(row.get("count")) is int and row["count"] > 0)
         labels.add(scope.exact(row["name"]))
-    # Reject conflicting electronic-homonym hints instead of relying on a
-    # positive metal/punk label elsewhere in the same response.
-    scope.require(not any(re.search(r"\b(techno|gabber|hardstyle|hardtek|frenchcore|hardcore dance|electronic dance|hardcore electro|electro hardcore|electronic hardcore|hardcore electronic|hardcore edm)\b", x)
-                          for x in labels))
-    supported = sorted(g for g in wd_genres if g in GENRES and taxonomy.matches(GENRES[g], labels)
-                       and genre_attested([GENRES[g]]))
-    scope.require(bool(supported))
+    scope.require(not electronic_conflict(labels))
+    wd = {q for q in wd_genres if q in GENRES and genre_attested([GENRES[q]])}
+    mb = {q for q, label in GENRES.items() if taxonomy.matches(label, labels)
+          and genre_attested([label])}
+    level, supported = genre_decision(wd, mb, wd_present=bool(wd_genres),
+                                      mb_present=bool(labels))
+    scope.require(level in QUALIFIED_LEVELS)
+    sources = {}
+    if wd:
+        sources["wikidata:P136"] = sorted(wd)
+    if mb:
+        sources["musicbrainz:genre-associations"] = sorted(mb)
     return {"evidenceKind": "reciprocal_international_directory_genre",
             "wikidataId": expected_qid, "musicbrainzId": expected_mbid,
             "name": name, "artistType": musicbrainz["type"],
             "genreQids": supported, "genres": sorted(GENRES[g] for g in supported),
-            "genreEvidenceLicenses": dict(GENRE_EVIDENCE_LICENSES),
+            "genreEvidenceLicenses": {k: GENRE_EVIDENCE_LICENSES[k] for k in sources},
+            "genreEvidenceBySource": sources, "genreConfidence": level,
             "commercialReuseCleared": False,
             "scope": "artist_music_only", "requiresEditorialAdmission": True,
             "eventPublicationAllowed": False}
