@@ -14,6 +14,7 @@ import sys
 import tarfile
 import tempfile
 import os
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -82,6 +83,8 @@ def scan(path, targets, expected_sha):
     scope.require(digest(path) == expected_sha)
     found, seen, conflicts = {}, set(), set()
     rows, members = 0, 0
+    scan_start = time.monotonic()
+    final_record_without_newline = False
     with tarfile.open(path, "r|xz") as archive:
         for member in archive:
             if member.name not in MEMBERS:
@@ -92,16 +95,36 @@ def scan(path, targets, expected_sha):
                           and 0 < member.size <= MAX_ARTIST_BYTES)
             handle = archive.extractfile(member)
             scope.require(handle is not None)
+            consumed = 0
             with handle:
                 while True:
                     line = handle.readline(MAX_LINE + 1)
                     if not line:
                         break
                     rows += 1
-                    scope.require(rows <= MAX_ROWS and len(line) <= MAX_LINE
-                                  and line.endswith(b"\n"))
-                    row = json.loads(line, object_pairs_hook=unique)
-                    scope.require(isinstance(row, dict) and contract.mbid(row.get("id")))
+                    consumed += len(line)
+                    if rows > MAX_ROWS:
+                        raise ValueError(f"Artist row budget exceeded at row {rows}")
+                    if len(line) > MAX_LINE:
+                        raise ValueError(f"Artist record exceeds byte limit at row {rows}")
+                    if consumed > member.size:
+                        raise ValueError("Artist member exceeds declared size")
+                    if not line.endswith(b"\n"):
+                        # JSONL permits a complete final JSON value without LF.
+                        # Only accept it at the exact end of the signed tar
+                        # member. Never accept a truncated or partial record.
+                        if consumed != member.size:
+                            raise ValueError(f"Non-final record without LF at row {rows}")
+                        final_record_without_newline = True
+                    try:
+                        row = json.loads(line, object_pairs_hook=unique)
+                    except (ValueError, UnicodeError, RecursionError):
+                        raise ValueError(f"Invalid artist JSON at row {rows}") from None
+                    if not isinstance(row, dict) or not contract.mbid(row.get("id")):
+                        raise ValueError(f"Invalid artist identity at row {rows}")
+                    if rows % 250000 == 0:
+                        print(f"Artist scan: {rows} rows, {consumed} bytes", file=sys.stderr,
+                              flush=True)
                     mid = row["id"]
                     if mid not in targets:
                         continue
@@ -113,6 +136,8 @@ def scan(path, targets, expected_sha):
                     record = identity(row)
                     if record is not None:
                         found[mid] = record
+            if consumed != member.size:
+                raise ValueError("Incomplete artist member")
     scope.require(members == 1 and rows > 0)
     # One QID must not identify different selected MusicBrainz artists.
     owners = {}
@@ -125,6 +150,8 @@ def scan(path, targets, expected_sha):
         found.pop(mid, None)
     return {"schema": SCHEMA, "sourceSha256": expected_sha,
             "rowsScanned": rows, "targetsRequested": len(targets),
+            "artistMemberBytes": consumed, "scanSeconds": round(time.monotonic() - scan_start, 2),
+            "finalRecordWithoutNewline": final_record_without_newline,
             "targetsFound": len(seen), "conflictingTargets": len(conflicts),
             "identities": [found[m] for m in sorted(found)],
             "source": "MusicBrainz artist JSON dump", "license": "CC0-1.0",

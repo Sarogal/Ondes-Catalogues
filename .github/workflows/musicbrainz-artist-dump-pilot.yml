@@ -58,7 +58,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python scripts/musicbrainz_artist_dump.py scan --archive "$RUNNER_TEMP/artist.tar.xz" --sha256 "$(cat "$RUNNER_TEMP/artist.sha256")" --mbid 65f4f0c5-ef9e-490c-aee3-909e7ae6b2ab --output "$RUNNER_TEMP/artist-identities.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          /usr/bin/time -v python scripts/musicbrainz_artist_dump.py scan --archive "$RUNNER_TEMP/artist.tar.xz" --sha256 "$(cat "$RUNNER_TEMP/artist.sha256")" --mbid 65f4f0c5-ef9e-490c-aee3-909e7ae6b2ab --output "$RUNNER_TEMP/artist-identities.json" | tee -a "$GITHUB_STEP_SUMMARY"
           python - "$RUNNER_TEMP/artist-identities.json" <<'PY'
           import json, sys
           report = json.load(open(sys.argv[1]))
