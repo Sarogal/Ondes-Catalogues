@@ -582,6 +582,29 @@ def build(registry, today, *, prior=None, slot=0, limit=18,
                 and fact.get("sourceUrl") == source["url"]
                 and fact.get("identityKey") == source["identityKey"])
 
+    # Count exact artist/date research coverage, NOT events or approvals.
+    # A missing source and a source with no recent genre hint are different
+    # bottlenecks. Do not expose names, URLs or evidence in these counters.
+    blocked_keys = set(genre_blocked_dates)
+    covered_keys = blocked_keys & {mb.exact(s["name"]) for s in sources}
+    hinted_keys = covered_keys & {
+        mb.exact(s["name"]) for s in sources if recent_matching_fact(s)
+    }
+    selected_keys = covered_keys & {mb.exact(s["name"]) for s in selection}
+    def date_count(keys):
+        return sum(len(genre_blocked_dates[key]) for key in keys)
+    coverage = {
+        "artistNames": len(blocked_keys),
+        "artistNamesWithSource": len(covered_keys),
+        "artistNamesWithoutSource": len(blocked_keys - covered_keys),
+        "artistNamesWithRecentHint": len(hinted_keys),
+        "artistNamesSelected": len(selected_keys),
+        "artistDates": date_count(blocked_keys),
+        "artistDatesWithSource": date_count(covered_keys),
+        "artistDatesWithRecentHint": date_count(hinted_keys),
+        "artistDatesSelected": date_count(selected_keys),
+    }
+
     concordant = [s for s in sources if len(s["navigationEvidenceKinds"]) >= 2]
     return {
         "schema": SCHEMA,
@@ -593,6 +616,7 @@ def build(registry, today, *, prior=None, slot=0, limit=18,
         "concordantNavigationWithRecentGenreHint": sum(
             recent_matching_fact(s) for s in concordant),
         "candidateArtistSources": len(sources),
+        "genreBlockedResearchCoverage": coverage,
         "batchWikidataHintSources": sum(s["batchWikidataHint"] for s in sources),
         "batchWikidataHintSourcesChecked": sum(s["batchWikidataHint"] for s in selection),
         "directoryHintSources": sum(s["discoveryKind"] == "directory-hint" for s in sources),
