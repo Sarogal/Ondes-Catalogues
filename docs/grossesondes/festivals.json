@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-01",
+  "generatedAt": "2026-12-02",
   "festivals": [
     {
       "slug": "ex-tenebris-lux-2026",
@@ -6529,16 +6529,16 @@
     },
     {
       "name": "Dell’Fest 2027",
-      "showOnMap": false,
+      "showOnMap": true,
       "endDate": "2027-09-04",
       "department": null,
       "region": null,
       "bands": 0,
       "source": "https://dellfest.fr/",
-      "lastVerified": "2026-12-01",
+      "lastVerified": "2026-12-02",
       "lineup": [],
       "notes": "Édition annoncée sur une page du site officiel ; dates visibles revérifiées. Lieu, séances, tarifs et coordonnées à confirmer.",
-      "lat": null,
+      "lat": 47.509,
       "venue": null,
       "price": null,
       "status": "Annoncé",
@@ -6547,9 +6547,23 @@
       "dateRangeIsContinuous": false,
       "officialSite": "https://dellfest.fr/",
       "verificationStatus": "Édition vérifiée sur le site officiel de l'archive ; lieu et coordonnées 2027 non confirmés",
-      "lon": null,
+      "lon": 6.996,
       "sourceConfidence": "Site officiel (HTML visible vérifié indépendamment)",
-      "city": null
+      "city": "Delle",
+      "geoCity": "Delle",
+      "geoPrecision": "commune",
+      "geoInsee": "90033",
+      "geoSource": "https://geo.api.gouv.fr/communes?nom=Delle&fields=nom%2Ccode%2CcodeDepartement%2Cdepartement%2Ccentre&format=geojson&geometry=centre&zone=metro%2Cdrom%2Ccom",
+      "geoVerification": {
+        "proofMode": "current-edition-commune-direct-official.v1",
+        "firstObserved": "2026-12-02",
+        "verifiedAt": "2026-12-02",
+        "officialSite": "https://dellfest.fr/",
+        "markerMeaning": "centre_indicatif_de_commune"
+      },
+      "auditSources": [
+        "https://dellfest.fr/"
+      ]
     }
   ]
 }
