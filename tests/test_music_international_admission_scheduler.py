@@ -57,8 +57,24 @@ class SchedulerTests(unittest.TestCase):
         state, ticket = reserve(scheduler.empty())
         result = complete(state, ticket, Transport(client.ServiceHeld("wikidata", "http_429", 7200)))
         self.assertEqual(result["nextAllowedAt"], NOW + 7200)
+        self.assertEqual(result["attempts"][ticket["key"]]["diagnostic"],
+                         {"source": "wikidata", "reason": "http_429"})
         self.assertIsNone(reserve(result, now=NOW + 7199)[1])
         self.assertIsNotNone(reserve(result, now=NOW + 7200)[1])
+
+    def test_legacy_holds_remain_valid_and_untrusted_diagnostic_is_redacted(self):
+        state, ticket = reserve(scheduler.empty())
+        result = complete(state, ticket, Transport(client.ServiceHeld(
+            "untrusted source", "secret-looking diagnostic", 3600)))
+        self.assertEqual(result["attempts"][ticket["key"]]["diagnostic"],
+                         {"source": "unknown", "reason": "unknown"})
+        legacy = copy.deepcopy(result)
+        del legacy["attempts"][ticket["key"]]["diagnostic"]
+        scheduler.validate(legacy)
+        self.assertIsNone(reserve(legacy, now=NOW + 3599)[1])
+        result["attempts"][ticket["key"]]["diagnostic"]["reason"] = "arbitrary data"
+        with self.assertRaises(ValueError):
+            scheduler.validate(result)
 
     def test_unconfirmed_proof_does_not_admit_and_rotates(self):
         state, ticket = reserve(scheduler.empty())
@@ -77,6 +93,8 @@ class SchedulerTests(unittest.TestCase):
         result = scheduler.abandon(state, now=NOW + 3600)
         self.assertIsNone(result["reservation"])
         self.assertEqual(result["nextAllowedAt"], NOW + 7200)
+        self.assertEqual(result["attempts"][ticket["key"]]["diagnostic"],
+                         {"source": "scheduler", "reason": "interrupted_reservation"})
 
     def test_daily_budget_and_conflicting_hints(self):
         state = scheduler.empty()

@@ -7,6 +7,7 @@ does not fetch or write storage itself and cannot publish events.
 """
 import copy
 import datetime as dt
+import re
 
 from scripts import concert_artist_scope_contract as scope
 from scripts import music_international_admission_contract as contract
@@ -51,6 +52,24 @@ def split_key(key):
     return q, m
 
 
+HOLD_SOURCES = {"wikidata", "musicbrainz", "unknown", "scheduler"}
+HOLD_REASONS = {"unexpected_response", "unsupported_encoding",
+                "unexpected_media_type", "network_unavailable",
+                "invalid_response", "interrupted_reservation", "unknown"}
+
+
+def hold_reason(value):
+    return isinstance(value, str) and (value in HOLD_REASONS or
+                                       re.fullmatch(r"http_[1-5][0-9]{2}", value) is not None)
+
+
+def hold_diagnostic(exc):
+    # No raw response, exception text, URLs, credentials or arbitrary strings.
+    source = exc.source if isinstance(exc.source, str) and exc.source in HOLD_SOURCES else "unknown"
+    reason = exc.status if hold_reason(exc.status) else "unknown"
+    return {"source": source, "reason": reason}
+
+
 def validate(state):
     scope.require(isinstance(state, dict) and state.get("schema") == SCHEMA
                   and state.get("eventPublicationAllowed") is False
@@ -68,6 +87,13 @@ def validate(state):
         scope.require(isinstance(row, dict)
                       and row.get("status") in ("reserved", "held", "accepted", "unconfirmed"))
         timestamp(row.get("retryAt"))
+        if "diagnostic" in row:
+            diagnostic = row["diagnostic"]
+            scope.require(row["status"] == "held" and isinstance(diagnostic, dict)
+                          and set(diagnostic) == {"source", "reason"}
+                          and isinstance(diagnostic["source"], str)
+                          and diagnostic["source"] in HOLD_SOURCES
+                          and hold_reason(diagnostic["reason"]))
     reservation = state.get("reservation")
     if reservation is not None:
         scope.require(isinstance(reservation, dict))
@@ -156,7 +182,8 @@ def complete(state, reservation, *, now, genre_attested, transport=None):
         delay = max(SERVICE_COOLDOWN, timestamp(exc.retry_after))
         retry = timestamp(now + delay)
         result["nextAllowedAt"] = max(result["nextAllowedAt"], retry)
-        outcome = {"status": "held", "retryAt": retry}
+        outcome = {"status": "held", "retryAt": retry,
+                   "diagnostic": hold_diagnostic(exc)}
     except ValueError:
         outcome = {"status": "unconfirmed", "retryAt": timestamp(now + REVIEW_COOLDOWN)}
     else:
@@ -176,7 +203,9 @@ def abandon(state, *, now):
                   and now >= state["attempts"][reservation["key"]]["retryAt"])
     result = copy.deepcopy(state)
     retry = timestamp(now + SERVICE_COOLDOWN)
-    result["attempts"][reservation["key"]] = {"status": "held", "retryAt": retry}
+    result["attempts"][reservation["key"]] = {"status": "held", "retryAt": retry,
+                                               "diagnostic": {"source": "scheduler",
+                                                              "reason": "interrupted_reservation"}}
     result["nextAllowedAt"] = max(result["nextAllowedAt"], retry)
     result["reservation"] = None
     validate(result)
