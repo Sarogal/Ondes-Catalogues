@@ -1,0 +1,72 @@
+name: Grosses Ondes — essai import MusicBrainz CC0
+on:
+  pull_request:
+    paths:
+      - 'scripts/musicbrainz_artist_dump.py'
+      - 'tests/test_musicbrainz_artist_dump.py'
+      - '.github/workflows/musicbrainz-artist-dump-pilot.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p 'test_musicbrainz_artist_dump.py' -v
+  pilot:
+    needs: tests
+    if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    concurrency:
+      group: musicbrainz-dump-pilot
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Télécharger une archive officielle datée et contrôler son intégrité
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          BASE=https://ftp.musicbrainz.org/pub/musicbrainz/data/json-dumps/20261128-001001
+          curl --fail --silent --show-error --proto '=https' --max-time 60 --max-filesize 100000 "$BASE/SHA256SUMS" -o SHA256SUMS
+          curl --fail --silent --show-error --proto '=https' --max-time 60 --max-filesize 100000 "$BASE/SHA256SUMS.asc" -o SHA256SUMS.asc
+          # Trust only the full signing-key fingerprint published in the
+          # official MusicBrainz database download documentation.
+          export GNUPGHOME="$(mktemp -d "$RUNNER_TEMP/mb-gpg.XXXXXX")"
+          chmod 700 "$GNUPGHOME"
+          trap 'rm -rf "$GNUPGHOME"' EXIT
+          FINGERPRINT=D5E63B4BDCCE195642948684B8FC2375C777580F
+          timeout 90 gpg --batch --no-tty --keyserver hkps://keyserver.ubuntu.com --recv-keys "$FINGERPRINT"
+          gpg --batch --no-tty --no-auto-key-retrieve --status-fd 1 --verify SHA256SUMS.asc SHA256SUMS > signature.status
+          PYTHONDONTWRITEBYTECODE=1 python "$GITHUB_WORKSPACE/scripts/musicbrainz_artist_dump.py" manifest --manifest SHA256SUMS --signature-status signature.status > artist.sha256
+          echo "Signature du manifeste validée avec la clé MusicBrainz épinglée." >> "$GITHUB_STEP_SUMMARY"
+          curl --fail --silent --show-error --proto '=https' --max-time 1800 --max-filesize 5368709120 "$BASE/artist.tar.xz" -o artist.tar.xz
+      - name: Parcourir sans extraction et vérifier un artiste témoin
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/musicbrainz_artist_dump.py scan --archive "$RUNNER_TEMP/artist.tar.xz" --sha256 "$(cat "$RUNNER_TEMP/artist.sha256")" --mbid 65f4f0c5-ef9e-490c-aee3-909e7ae6b2ab --output "$RUNNER_TEMP/artist-identities.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          python - "$RUNNER_TEMP/artist-identities.json" <<'PY'
+          import json, sys
+          report = json.load(open(sys.argv[1]))
+          assert report["eventPublicationAllowed"] is False
+          assert report["genreAuthenticated"] is False
+          assert len(report["identities"]) == 1
+          assert report["identities"][0]["wikidataId"] == "Q15920"
+          PY
+      - name: Nettoyer l'archive
+        if: always()
+        run: rm -f "$RUNNER_TEMP/artist.tar.xz" "$RUNNER_TEMP/SHA256SUMS" "$RUNNER_TEMP/SHA256SUMS.asc" "$RUNNER_TEMP/signature.status" "$RUNNER_TEMP/artist.sha256" "$RUNNER_TEMP/artist-identities.json"
