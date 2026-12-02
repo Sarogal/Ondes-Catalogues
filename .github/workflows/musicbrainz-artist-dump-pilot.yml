@@ -10,13 +10,17 @@ on:
       - 'tests/test_music_international_admission_directory_intake.py'
       - 'scripts/musicbrainz_wikidata_research_batch.py'
       - 'tests/test_musicbrainz_wikidata_research_batch.py'
+      - 'scripts/musicbrainz_match_history.py'
+      - 'tests/test_musicbrainz_match_history.py'
+      - 'scripts/musicbrainz_match_storage.py'
+      - 'tests/test_musicbrainz_match_storage.py'
       - '.github/workflows/musicbrainz-artist-dump-pilot.yml'
   workflow_dispatch:
     inputs:
       mode:
-        description: Artiste témoin ou rapprochement privé par lots (métriques uniquement)
+        description: Témoin, rapprochement en lecture seule ou stockage privé explicite
         type: choice
-        options: [witness, directory, research]
+        options: [witness, directory, research, storage-preview, storage-bootstrap, storage-refresh]
         default: witness
         required: true
 permissions:
@@ -129,6 +133,107 @@ jobs:
               print(f"- {key}: {report[key]}")
           print(f"- matchedPairsCount: {len(report['matchedPairs'])}")
           PY
+      # Only explicit manual main runs may use the private checkout.
+      - name: Lire le référentiel privé épinglé
+        if: ${{ startsWith(inputs.mode, 'storage-') }}
+        uses: actions/checkout@v4
+        with:
+          repository: Sarogal/GrossesOndes
+          ref: main
+          path: confidential
+          token: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout: |
+            automation/concerts/intake/music-encyclopedia-research.json
+            automation/concerts/intake/musicbrainz-match-history.json
+          sparse-checkout-cone-mode: false
+      - name: Préparer la mémoire privée (métriques uniquement)
+        if: ${{ startsWith(inputs.mode, 'storage-') }}
+        id: storage
+        env:
+          STORAGE_MODE: ${{ inputs.mode }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$STORAGE_MODE" in
+            storage-preview|storage-bootstrap|storage-refresh) mode="${STORAGE_MODE#storage-}" ;;
+            *) exit 1 ;;
+          esac
+          base="$(git -C confidential rev-parse --verify HEAD)"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          # The CLI reads committed blobs, verifies the archive and writes
+          # only the fixed private file, and only in bootstrap/refresh mode.
+          # The read token is not present in the process environment.
+          if ! python scripts/musicbrainz_match_storage.py \
+            --repo confidential --main-sha "$base" \
+            --archive "$RUNNER_TEMP/artist.tar.xz" \
+            --sha256 "$(cat "$RUNNER_TEMP/artist.sha256")" \
+            --mode "$mode" > "$RUNNER_TEMP/musicbrainz-storage-metrics.json" 2>/dev/null; then
+            echo "::error::Préparation de la mémoire privée refusée ; aucune écriture distante."
+            exit 1
+          fi
+          python - "$RUNNER_TEMP/musicbrainz-storage-metrics.json" "$mode" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, sys
+          report = json.load(open(sys.argv[1]))
+          assert report["mode"] == sys.argv[2]
+          for key in ("identityAuthenticated", "genreAuthenticated", "eventPublicationAllowed"):
+              assert report[key] is False
+          for key in ("candidatePairs", "rowsScanned", "matchedPairsCount", "mismatchedPairs",
+                      "unresolvedPairs", "historicalPairs"):
+              value = report[key]
+              assert type(value) is int and value >= 0
+              print(f"- {key}: {value}")
+          for key in ("historyChanged", "historyWritten"):
+              assert type(report[key]) is bool
+              print(f"- {key}: {report[key]}")
+          if sys.argv[2] == "preview":
+              assert report["historyWritten"] is False
+          PY
+      - name: Archiver uniquement la mémoire dans le dépôt privé
+        if: ${{ inputs.mode == 'storage-bootstrap' || inputs.mode == 'storage-refresh' }}
+        working-directory: confidential
+        env:
+          INTAKE_PUSH_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_WRITE_TOKEN }}
+          EXPECTED_BASE: ${{ steps.storage.outputs.base }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TARGET=automation/concerts/intake/musicbrainz-match-history.json
+          test -n "$INTAKE_PUSH_TOKEN"
+          test "$(git rev-parse --verify HEAD)" = "$EXPECTED_BASE"
+          test "$(git remote get-url origin)" = 'https://github.com/Sarogal/GrossesOndes'
+          status="$(git status --porcelain --untracked-files=all)"
+          if [[ -z "$status" ]]; then
+            echo "Mémoire inchangée ; aucun commit."
+            exit 0
+          fi
+          if [[ "$status" != "?? $TARGET" && "$status" != " M $TARGET" ]]; then
+            echo "::error::Modification privée inattendue ; aucun push."
+            exit 1
+          fi
+          test -f "$TARGET" && test ! -L "$TARGET"
+          HEADER="$(printf 'x-access-token:%s' "$INTAKE_PUSH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$HEADER"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0='http.https://github.com/.extraheader'
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $HEADER"
+          # Never rebase a stale scan or overwrite another private writer.
+          remote="$(git ls-remote --exit-code origin refs/heads/main 2>/dev/null | cut -f1)"
+          if [[ "$remote" != "$EXPECTED_BASE" ]]; then
+            echo "::error::Le dépôt privé a évolué ; relancer le scan, aucune écriture forcée."
+            exit 1
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add --sparse -- "$TARGET" >/dev/null 2>&1
+          test "$(git diff --cached --name-only)" = "$TARGET"
+          git commit -m 'data(music): conserver les concordances MusicBrainz privées' >/dev/null 2>&1
+          if ! git push origin HEAD:main >/dev/null 2>&1; then
+            echo "::error::Archivage privé refusé ; aucun push forcé."
+            exit 1
+          fi
+          echo "Mémoire des concordances enregistrée uniquement dans le dépôt privé." | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Nettoyer l'archive
         if: always()
-        run: rm -f "$RUNNER_TEMP/artist.tar.xz" "$RUNNER_TEMP/SHA256SUMS" "$RUNNER_TEMP/SHA256SUMS.asc" "$RUNNER_TEMP/signature.status" "$RUNNER_TEMP/artist.sha256" "$RUNNER_TEMP/artist-identities.json"
+        run: rm -f "$RUNNER_TEMP/musicbrainz-storage-metrics.json" "$RUNNER_TEMP/artist.tar.xz" "$RUNNER_TEMP/SHA256SUMS" "$RUNNER_TEMP/SHA256SUMS.asc" "$RUNNER_TEMP/signature.status" "$RUNNER_TEMP/artist.sha256" "$RUNNER_TEMP/artist-identities.json"
