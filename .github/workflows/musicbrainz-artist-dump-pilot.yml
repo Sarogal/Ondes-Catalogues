@@ -4,8 +4,18 @@ on:
     paths:
       - 'scripts/musicbrainz_artist_dump.py'
       - 'tests/test_musicbrainz_artist_dump.py'
+      - 'scripts/musicbrainz_directory_batch.py'
+      - 'tests/test_musicbrainz_directory_batch.py'
+      - 'scripts/music_international_directory_intake.py'
       - '.github/workflows/musicbrainz-artist-dump-pilot.yml'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Artiste témoin ou rapprochement privé par lots (métriques uniquement)
+        type: choice
+        options: [witness, directory]
+        default: witness
+        required: true
 permissions:
   contents: read
 jobs:
@@ -19,7 +29,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - run: python -m unittest discover -s tests -p 'test_musicbrainz_artist_dump.py' -v
+      - run: python -m unittest discover -s tests -p 'test_musicbrainz*.py' -v
   pilot:
     needs: tests
     if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' }}
@@ -55,6 +65,7 @@ jobs:
           echo "Signature du manifeste validée avec la clé MusicBrainz épinglée." >> "$GITHUB_STEP_SUMMARY"
           curl --fail --silent --show-error --proto '=https' --max-time 1800 --max-filesize 5368709120 "$BASE/artist.tar.xz" -o artist.tar.xz
       - name: Parcourir sans extraction et vérifier un artiste témoin
+        if: ${{ inputs.mode == 'witness' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -66,6 +77,42 @@ jobs:
           assert report["genreAuthenticated"] is False
           assert len(report["identities"]) == 1
           assert report["identities"][0]["wikidataId"] == "Q15920"
+          PY
+      - name: Rapprocher les candidats de l'index privé (métriques uniquement)
+        if: ${{ inputs.mode == 'directory' }}
+        env:
+          GROSSES_ONDES_INTAKE_READ_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import datetime as dt
+          import os
+          from pathlib import Path
+          from scripts import music_international_directory_intake as intake
+          from scripts import musicbrainz_directory_batch as batch
+
+          # The private index and matched pairs remain in process memory.
+          # Never serialize, log or upload them, including on failure.
+          try:
+              token = os.environ.pop("GROSSES_ONDES_INTAKE_READ_TOKEN", "")
+              index = intake.read_private_index(token)
+              del token
+              folder = Path(os.environ["RUNNER_TEMP"])
+              report = batch.reconcile(
+                  index, today=dt.datetime.now(dt.timezone.utc).date(),
+                  archive=folder / "artist.tar.xz",
+                  expected_sha=(folder / "artist.sha256").read_text().strip())
+          except Exception:
+              raise SystemExit("Directory batch validation failed; no data published") from None
+          assert report["identityAuthenticated"] is False
+          assert report["genreAuthenticated"] is False
+          assert report["eventPublicationAllowed"] is False
+          print("### Rapprochement privé — aucune admission")
+          for key in ("candidatePairs", "scanned", "rowsScanned", "targetsFound",
+                      "conflictingTargets", "mismatchedPairs", "unresolvedPairs"):
+              print(f"- {key}: {report[key]}")
+          print(f"- matchedPairsCount: {len(report['matchedPairs'])}")
           PY
       - name: Nettoyer l'archive
         if: always()
