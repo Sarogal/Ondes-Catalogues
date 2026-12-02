@@ -99,8 +99,9 @@ class Client:
         except (ValueError, TypeError, RecursionError):
             raise ServiceHeld(source, "invalid_response") from None
 
-    def verify_pair(self, qid, mbid, *, genre_attested):
-        if not (contract.qid(qid) and contract.mbid(mbid) and callable(genre_attested)):
+    def fetch_pair(self, qid, mbid):
+        """Fetch raw API entities independently, without granting admission."""
+        if not (contract.qid(qid) and contract.mbid(mbid)):
             raise ValueError("Invalid independent artist verification request")
         if self.used:
             raise ValueError("One artist pair per independent verification client")
@@ -118,5 +119,11 @@ class Client:
             raise ValueError("Wikidata identity not corroborated")
         mb = self._read(MB + mbid + "?" + urlencode(
             {"inc": "url-rels+genres", "fmt": "json"}), "musicbrainz")
+        return entity, mb
+
+    def verify_pair(self, qid, mbid, *, genre_attested):
+        if not callable(genre_attested):
+            raise ValueError("Invalid genre predicate")
+        entity, mb = self.fetch_pair(qid, mbid)
         return contract.verify(entity, mb, expected_qid=qid,
                                expected_mbid=mbid, genre_attested=genre_attested)
