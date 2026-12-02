@@ -228,5 +228,64 @@ class MunicipalMusicHandoffTests(unittest.TestCase):
                 self.assertEqual(out["candidates"], [])
 
 
+    @unittest.skipUnless(__import__("shutil").which("bash"), "bash required")
+    def test_workflow_isolates_failed_optional_lane_but_rejects_unsafe_success(self):
+        import json
+        import os
+        from pathlib import Path
+        import subprocess
+        import tempfile
+        import textwrap
+
+        workflow = (Path(__file__).resolve().parents[2] / ".github" / "workflows"
+                    / "grossesondes-concerts-private-intake-on-public-runners.yml"
+                    ).read_text(encoding="utf-8")
+        step = workflow.split(
+            "      - name: Revérifier les événements musicaux municipaux inconnus transmis par Festivals\n",
+            1)[1].split("\n      - name:", 1)[0]
+        script = textwrap.dedent(step.split("        run: |\n", 1)[1])
+        for mode in ("failure", "unsafe_success", "safe_success"):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as work:
+                root = Path(work)
+                runner = root / "runner"
+                (runner / "concerts-municipal-referrals").mkdir(parents=True)
+                (runner / "concerts-private-logs").mkdir()
+                fake = root / "public/automation/concerts/municipal_music_handoff.py"
+                fake.parent.mkdir(parents=True)
+                fake.write_text(
+                    "import json, sys, os\n"
+                    "from pathlib import Path\n"
+                    "mode = os.environ['TEST_MODE']\n"
+                    "out = Path(sys.argv[sys.argv.index('--output') + 1])\n"
+                    "out.write_text(json.dumps({"
+                    "'schema': 'grossesondes.concert.discovery.v1', "
+                    "'publicationAllowed': mode != 'safe_success', "
+                    "'automaticPublication': False, 'candidates': [], "
+                    "'triageCounts': {'undated_lead': 0}}))\n"
+                    "print('private-synthetic-diagnostic')\n"
+                    "sys.exit(1 if mode == 'failure' else 0)\n",
+                    encoding="utf-8")
+                env = dict(os.environ, RUNNER_TEMP=str(runner), TEST_MODE=mode)
+                result = subprocess.run(
+                    ["bash", "-c", script], cwd=root, env=env,
+                    capture_output=True, text=True, timeout=30)
+                self.assertNotIn("private-synthetic-diagnostic", result.stdout + result.stderr)
+                if mode == "unsafe_success":
+                    self.assertNotEqual(result.returncode, 0)
+                    continue
+                self.assertEqual(result.returncode, 0, result.stderr)
+                report = json.loads((runner / "concerts-municipal-referrals"
+                                     / "candidates.json").read_text())
+                self.assertEqual(report["candidates"], [])
+                self.assertFalse(report["publicationAllowed"])
+                self.assertFalse(report["automaticPublication"])
+                self.assertEqual(report["triageCounts"], {"undated_lead": 0})
+                if mode == "failure":
+                    self.assertEqual(report["researchStatus"], "unavailable")
+                    self.assertIn("::warning::", result.stdout)
+                else:
+                    self.assertNotIn("researchStatus", report)
+
+
 if __name__ == "__main__":
     unittest.main()

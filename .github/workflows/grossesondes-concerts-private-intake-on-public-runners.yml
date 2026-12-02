@@ -388,8 +388,20 @@ jobs:
               --output "$RUNNER_TEMP/concerts-municipal-referrals/candidates.json" \
               --limit 4 \
               > "$RUNNER_TEMP/concerts-private-logs/municipal-music-handoff.log" 2>&1; then
-            echo "::error::Passerelle municipale Festivals vers Concerts non vérifiée"
-            exit 1
+            # Optional research lane: discard EVERY partial result on failure.
+            # Other sources still undergo the unchanged independent publisher gate.
+            echo "::warning::Passerelle municipale indisponible ; aucune piste municipale admise, collecte nationale poursuivie."
+            python - <<'PY'
+          import json, os
+          from pathlib import Path
+          p = Path(os.environ["RUNNER_TEMP"]) / "concerts-municipal-referrals/candidates.json"
+          p.write_text(json.dumps({
+              "schema": "grossesondes.concert.discovery.v1",
+              "publicationAllowed": False, "automaticPublication": False,
+              "researchStatus": "unavailable",
+              "candidates": [], "triageCounts": {"undated_lead": 0}
+          }), encoding="utf-8")
+          PY
           fi
           python - <<'PY'
           import json, os
@@ -410,7 +422,11 @@ jobs:
                      and c.get("date") is None
                      and c.get("venue") is None
                      for c in data["candidates"])
-          print("Pistes municipales inconnues transférées en revue Concerts privée uniquement.")
+          if data.get("researchStatus") == "unavailable":
+            assert data["candidates"] == []
+            print("Recherche municipale indisponible ; aucune piste admise.")
+          else:
+            print("Pistes municipales inconnues transférées en revue Concerts privée uniquement.")
           PY
 
       - name: Recouper les étapes de tournées déjà publiées par Festivals
