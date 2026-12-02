@@ -81,6 +81,35 @@ def read_blob(repo, oid):
     return decode(raw)
 
 
+def catalogue_history(repo, base, observed=None):
+    """Enumerate first-parent changes in publication order, never PR history."""
+    if observed is not None:
+        # An ancestor reachable only through a merged side branch is not an
+        # observed main publication. Require membership in first-parent history.
+        chain = git(repo, "rev-list", "--first-parent", base).decode().splitlines()
+        scope.require(observed in chain)
+    revision = base if observed is None else observed + ".." + base
+    changes = git(repo, "log", "--first-parent", "--full-history", "--reverse",
+                  "--format=%H", revision, "--", CATALOGUE_PATH).decode().splitlines()
+    scope.require(all(SHA.fullmatch(x) for x in changes)
+                  and len(changes) == len(set(changes)))
+    return changes
+
+
+def replay(repo, prior, commits, *, genre_attested):
+    """Apply every committed catalogue transition, including intermediate corrections.
+
+    Missing or malformed snapshots fail closed; skipping one could revive an
+    admission whose only revocation appeared in that revision.
+    """
+    for commit in commits:
+        oid = blob_at(repo, commit, CATALOGUE_PATH)
+        scope.require(oid is not None)
+        catalogue = read_blob(repo, oid)
+        prior = registry.advance(prior, catalogue, genre_attested=genre_attested)
+    return prior
+
+
 def prepare(repo, expected_main, *, genre_attested, allow_bootstrap=False):
     """Build deterministic state from committed public data, never proposals.
 
@@ -91,7 +120,6 @@ def prepare(repo, expected_main, *, genre_attested, allow_bootstrap=False):
     base = pinned_main(repo, expected_main)
     cat_oid = blob_at(repo, base, CATALOGUE_PATH)
     scope.require(cat_oid is not None)
-    catalogue = read_blob(repo, cat_oid)
     state_oid = blob_at(repo, base, STATE_PATH)
     if state_oid is None:
         scope.require(allow_bootstrap is True)
@@ -99,6 +127,7 @@ def prepare(repo, expected_main, *, genre_attested, allow_bootstrap=False):
                       base, "--", STATE_PATH)
         scope.require(not history.strip())
         prior = registry.empty()
+        observed = None
     else:
         stored = read_blob(repo, state_oid)
         scope.require(isinstance(stored, dict) and stored.get("schema") == SCHEMA
@@ -113,9 +142,14 @@ def prepare(repo, expected_main, *, genre_attested, allow_bootstrap=False):
         registry.unpack(prior)
         # Bind to the previously observed committed catalogue; no private
         # report or worktree mutation may substitute an alleged source.
-    updated = registry.advance(prior, catalogue, genre_attested=genre_attested)
-    if state_oid is not None and observed_blob == cat_oid and updated == prior:
+    changes = catalogue_history(repo, base, observed)
+    if state_oid is not None and not changes:
+        scope.require(observed_blob == cat_oid)
         return stored
+    scope.require(bool(changes))
+    # Verify the enumerated history ends at the currently committed content.
+    scope.require(blob_at(repo, changes[-1], CATALOGUE_PATH) == cat_oid)
+    updated = replay(repo, prior, changes, genre_attested=genre_attested)
     return {"schema": SCHEMA, "sourceCommit": base,
             "sourceCatalogueBlob": cat_oid, "registry": updated,
             "eventPublicationAllowed": False}

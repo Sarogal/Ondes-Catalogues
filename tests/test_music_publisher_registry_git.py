@@ -107,5 +107,79 @@ class GitStorageTests(unittest.TestCase):
             storage.decode(b'{"schema":1,"schema":2}')
 
 
+    def test_bootstrap_recovers_artist_absent_from_current_catalogue(self):
+        self.put(storage.CATALOGUE_PATH, ROTATED)
+        self.commit()
+        state = self.prepare(bootstrap=True)["registry"]
+        self.assertEqual(len(state["snapshot"]["events"]), 1)
+        self.assertEqual(state["snapshot"]["events"][0]["id"], "old")
+
+    def test_intermediate_correction_cannot_be_skipped_on_bootstrap_or_catchup(self):
+        initial = self.prepare(bootstrap=True)
+        for incremental in (False, True):
+            with self.subTest(incremental=incremental):
+                if incremental:
+                    # Reuse the pre-correction state with its real old anchor.
+                    self.put(storage.STATE_PATH, initial)
+                    self.commit()
+                corrected = copy.deepcopy(CAT)
+                corrected["events"][0]["genres"] = ["Jazz"]
+                self.put(storage.CATALOGUE_PATH, corrected)
+                self.commit()
+                self.put(storage.CATALOGUE_PATH, CAT)
+                self.commit()
+                self.put(storage.CATALOGUE_PATH, ROTATED)
+                self.commit()
+                result = self.prepare(bootstrap=not incremental)["registry"]
+                self.assertEqual(result["snapshot"]["events"], [])
+                self.assertIn("old", result["revokedEventIds"])
+
+    def test_history_deletion_fails_closed_even_after_restoration(self):
+        (self.root / storage.CATALOGUE_PATH).unlink()
+        self.commit()
+        self.put(storage.CATALOGUE_PATH, CAT)
+        self.commit()
+        with self.assertRaises(ValueError):
+            self.prepare(bootstrap=True)
+
+    def test_merged_branch_intermediate_state_is_not_a_main_publication(self):
+        self.git("checkout", "-b", "side")
+        corrected = copy.deepcopy(CAT)
+        corrected["events"][0]["genres"] = ["Jazz"]
+        self.put(storage.CATALOGUE_PATH, corrected)
+        self.commit()
+        side = self.git("rev-parse", "HEAD")
+        # A distinct final tree forces a merge publication, without the
+        # intermediate non-published correction.
+        final = copy.deepcopy(CAT)
+        final["events"][0]["date"] = "2027-01-01"
+        self.put(storage.CATALOGUE_PATH, final)
+        self.commit()
+        self.git("checkout", "main")
+        self.git("merge", "--no-ff", "side", "-m", "merge")
+        base = self.git("rev-parse", "HEAD")
+        self.git("update-ref", "refs/remotes/origin/main", base)
+        state = self.prepare(bootstrap=True)["registry"]
+        self.assertEqual(len(state["snapshot"]["events"]), 1)
+        self.assertEqual(state["revokedEventIds"], [])
+        with self.assertRaises(ValueError):
+            storage.catalogue_history(self.root, base, side)
+
+    def test_same_final_blob_still_replays_transient_revocation(self):
+        initial = self.prepare(bootstrap=True)
+        self.put(storage.STATE_PATH, initial)
+        self.commit()
+        corrected = copy.deepcopy(CAT)
+        corrected["events"][0]["status"] = "cancelled"
+        self.put(storage.CATALOGUE_PATH, corrected)
+        self.commit()
+        self.put(storage.CATALOGUE_PATH, CAT)
+        self.commit()
+        state = self.prepare()
+        self.assertEqual(state["sourceCatalogueBlob"], initial["sourceCatalogueBlob"])
+        self.assertIn("old", state["registry"]["revokedEventIds"])
+        self.assertEqual(state["registry"]["snapshot"]["events"], [])
+
+
 if __name__ == "__main__":
     unittest.main()
