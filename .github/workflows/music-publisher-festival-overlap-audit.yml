@@ -1,0 +1,41 @@
+name: Grosses Ondes — mutualisation musicale Festivals, observation
+on:
+  pull_request:
+    paths:
+      - 'scripts/music_publisher_festival_overlap_audit.py'
+      - 'scripts/music_publisher_registry_git.py'
+      - 'scripts/music_publisher_admission_registry.py'
+      - 'tests/test_music_publisher_festival_overlap_audit.py'
+      - '.github/workflows/music-publisher-festival-overlap-audit.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Tester et mesurer les rapprochements possibles
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -p 'test_music_publisher_festival_overlap_audit.py' -v
+          git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
+          MAIN_SHA="$(git rev-parse refs/remotes/origin/main)"
+          git worktree add --detach "$RUNNER_TEMP/music-festival-main" "$MAIN_SHA"
+          python scripts/music_publisher_festival_overlap_audit.py --repo "$RUNNER_TEMP/music-festival-main" --main-sha "$MAIN_SHA" | tee "$RUNNER_TEMP/festival-overlap.json"
+          test -z "$(git -C "$RUNNER_TEMP/music-festival-main" status --porcelain --untracked-files=all)"
+          python - "$RUNNER_TEMP/festival-overlap.json" <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, sys
+          print("### Mutualisation Festivals : correspondances de noms, pas admissions")
+          for key, value in json.load(open(sys.argv[1])).items():
+              print(f"- {key}: {value}")
+          PY
