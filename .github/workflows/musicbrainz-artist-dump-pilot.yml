@@ -14,13 +14,15 @@ on:
       - 'tests/test_musicbrainz_match_history.py'
       - 'scripts/musicbrainz_match_storage.py'
       - 'tests/test_musicbrainz_match_storage.py'
+      - 'scripts/musicbrainz_genre_probe.py'
+      - 'tests/test_musicbrainz_genre_probe.py'
       - '.github/workflows/musicbrainz-artist-dump-pilot.yml'
   workflow_dispatch:
     inputs:
       mode:
         description: Témoin, rapprochement en lecture seule ou stockage privé explicite
         type: choice
-        options: [witness, directory, research, storage-preview, storage-bootstrap, storage-refresh]
+        options: [witness, directory, research, storage-preview, storage-bootstrap, storage-refresh, genre-probe]
         default: witness
         required: true
 permissions:
@@ -246,6 +248,34 @@ jobs:
             exit 1
           fi
           echo "Mémoire des concordances enregistrée uniquement dans le dépôt privé." | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Mesurer la couverture des genres sans importer de données
+        if: ${{ inputs.mode == 'genre-probe' }}
+        env:
+          GROSSES_ONDES_INTAKE_READ_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import datetime as dt
+          import json, os
+          from pathlib import Path
+          from scripts import music_international_directory_intake as intake
+          from scripts import musicbrainz_wikidata_research_batch as research
+          from scripts import musicbrainz_genre_probe as probe
+          try:
+              token = os.environ.pop("GROSSES_ONDES_INTAKE_READ_TOKEN", "")
+              checkpoint = intake.read_private_research(token)
+              del token
+              candidates = research.hints(checkpoint, today=dt.datetime.now(dt.timezone.utc).date())
+              folder = Path(os.environ["RUNNER_TEMP"])
+              result = probe.probe(candidates, archive=folder / "artist.tar.xz",
+                                   expected_sha=(folder / "artist.sha256").read_text().strip())
+          except Exception:
+              raise SystemExit("Genre coverage probe refused; no data published") from None
+          assert result["genreAuthenticated"] is False
+          assert result["eventPublicationAllowed"] is False
+          print(json.dumps(result, sort_keys=True))
+          PY
       - name: Nettoyer l'archive
         if: always()
         run: rm -f "$RUNNER_TEMP/musicbrainz-storage-error.log" "$RUNNER_TEMP/musicbrainz-storage-metrics.json" "$RUNNER_TEMP/artist.tar.xz" "$RUNNER_TEMP/SHA256SUMS" "$RUNNER_TEMP/SHA256SUMS.asc" "$RUNNER_TEMP/signature.status" "$RUNNER_TEMP/artist.sha256" "$RUNNER_TEMP/artist-identities.json"

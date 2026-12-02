@@ -76,7 +76,11 @@ def identity(row):
             "artistType": row["type"], "wikidataId": next(iter(linked))}
 
 
-def scan(path, targets, expected_sha):
+def scan(path, targets, expected_sha, *, observe=None):
+    # Optional internal observer sees selected rows only. Its result is never
+    # included in this identity report. Consumers must intersect final identities
+    # after duplicate/conflict removal and must not emit raw observations.
+    scope.require(observe is None or callable(observe))
     scope.require(isinstance(targets, (set, frozenset)) and 1 <= len(targets) <= MAX_TARGETS
                   and all(contract.mbid(m) for m in targets)
                   and isinstance(expected_sha, str) and SHA.fullmatch(expected_sha))
@@ -133,6 +137,8 @@ def scan(path, targets, expected_sha):
                         found.pop(mid, None)
                         continue
                     seen.add(mid)
+                    if observe is not None:
+                        observe(row)
                     record = identity(row)
                     if record is not None:
                         found[mid] = record
