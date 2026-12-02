@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-02T11:45:59+01:00",
+  "updated_at": "2026-12-02T16:11:06+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -27259,6 +27259,70 @@
       "geo_precision": "venue",
       "lat": 48.84875,
       "lng": 2.136784
+    },
+    {
+      "id": "openagenda-88393156-2026-12-20",
+      "title": "Le Cabaret des Enfants",
+      "category": "spectacle-jeunesse",
+      "category_label": "Spectacle jeune public",
+      "date_start": "2026-12-20",
+      "date_end": "2026-12-20",
+      "time": "15:00",
+      "city": "Gueugnon",
+      "department": "Saône-et-Loire",
+      "region": "Bourgogne-Franche-Comté",
+      "venue": "Chapeau Claque Cabaret",
+      "source_url": "https://openagenda.com/saison-cabaret2026/events/88393156_le-cabaret-des-enfants-spectacles-jeune-public",
+      "source_label": "Saison Cabaret — Licence Ouverte 2.0 — données mises à jour le 01/12/2026",
+      "verified_at": "2026-12-02",
+      "geo_verified_at": "2026-12-02",
+      "geo_precision": "venue",
+      "lat": 46.600234,
+      "lng": 4.058392,
+      "age_min": 3,
+      "age_label": "Dès 3 ans"
+    },
+    {
+      "id": "openagenda-76357034-2027-01-23",
+      "title": "Lectures pour les 0-3 ans",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2027-01-23",
+      "date_end": "2027-01-23",
+      "time": "10:00",
+      "city": "Auch",
+      "department": "Gers",
+      "region": "Occitanie",
+      "venue": "Médiathèque Grand Auch Coeur de Gascogne",
+      "source_url": "https://openagenda.com/escambis-agenda-du-reseau-des-bibliotheques-du-gers/events/76357034_lectures-pour-les-0-3-ans-2207550",
+      "source_label": "Communication médiathèque de Grand Auch Cœur de Gascogne — Licence Ouverte 2.0 — données mises à jour le 01/12/2026",
+      "verified_at": "2026-12-02",
+      "geo_verified_at": "2026-12-02",
+      "geo_precision": "venue",
+      "lat": 43.646332,
+      "lng": 0.584411
+    },
+    {
+      "id": "openagenda-88393156-2026-12-21",
+      "title": "Le Cabaret des Enfants",
+      "category": "spectacle-jeunesse",
+      "category_label": "Spectacle jeune public",
+      "date_start": "2026-12-21",
+      "date_end": "2026-12-21",
+      "time": "15:00",
+      "city": "Gueugnon",
+      "department": "Saône-et-Loire",
+      "region": "Bourgogne-Franche-Comté",
+      "venue": "Chapeau Claque Cabaret",
+      "source_url": "https://openagenda.com/saison-cabaret2026/events/88393156_le-cabaret-des-enfants-spectacles-jeune-public",
+      "source_label": "Saison Cabaret — Licence Ouverte 2.0 — données mises à jour le 01/12/2026",
+      "verified_at": "2026-12-02",
+      "geo_verified_at": "2026-12-02",
+      "geo_precision": "venue",
+      "lat": 46.600234,
+      "lng": 4.058392,
+      "age_min": 3,
+      "age_label": "Dès 3 ans"
     }
   ]
 }
