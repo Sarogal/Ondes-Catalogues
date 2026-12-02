@@ -1,0 +1,80 @@
+name: Grosses Ondes — initialisation du registre musical
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Prévisualisation, première initialisation explicite, ou actualisation
+        type: choice
+        options: [preview, bootstrap, refresh]
+        default: preview
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ondes-cloud-publication
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  registry:
+    if: ${{ github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: ${{ inputs.mode != 'preview' }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Vérifier et préparer le registre
+        env:
+          MODE: ${{ inputs.mode }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="$(git rev-parse HEAD)"
+          echo "BASE=$BASE" >> "$GITHUB_ENV"
+          python -m unittest discover -s tests -p 'test_music_publisher_registry_git.py' -v
+          python scripts/music_publisher_registry_bootstrap.py --repo . --main-sha "$BASE" --mode "$MODE" | tee "$RUNNER_TEMP/music-registry-report.json"
+          python - "$RUNNER_TEMP/music-registry-report.json" <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, sys
+          with open(sys.argv[1], encoding="utf-8") as handle:
+              data = json.load(handle)
+          print("### Registre musical — état préparé, pas encore publié")
+          print("| Indicateur | Valeur |")
+          print("|---|---:|")
+          for key, value in data.items():
+              print(f"| {key} | {value} |")
+          PY
+      - name: Enregistrer uniquement le registre si autorisé
+        if: ${{ inputs.mode == 'bootstrap' || inputs.mode == 'refresh' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          STATE=automation/music/publisher-admissions.json
+          test "$(git rev-parse HEAD)" = "$BASE"
+          if ! git status --porcelain --untracked-files=all | grep -q .; then
+            echo "Registre inchangé." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git add -- "$STATE"
+          test "$(git diff --cached --name-only)" = "$STATE"
+          git diff --quiet
+          test -z "$(git ls-files --others --exclude-standard)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "data(music): conserver les admissions musicales historiques"
+          # Never rebase or force-push a prepared registry onto a changed base.
+          # A concurrent main update must trigger a new full preparation.
+          git fetch --no-tags origin main
+          test "$(git rev-parse FETCH_HEAD)" = "$BASE"
+          git push origin HEAD:refs/heads/main
+          echo "Registre enregistré dans Git : $(git rev-parse HEAD)." >> "$GITHUB_STEP_SUMMARY"

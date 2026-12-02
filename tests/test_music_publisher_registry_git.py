@@ -181,5 +181,68 @@ class GitStorageTests(unittest.TestCase):
         self.assertEqual(state["registry"]["snapshot"]["events"], [])
 
 
+    def test_bootstrap_preview_writes_nothing_and_explicit_bootstrap_is_idempotent(self):
+        from scripts import music_publisher_registry_bootstrap as bootstrap
+        target = self.root / storage.STATE_PATH
+        preview = bootstrap.run(self.root, self.base, "preview")
+        self.assertEqual(preview["eligibleArtists"], 1)
+        self.assertFalse(preview["registryWritten"])
+        self.assertFalse(target.exists())
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        with self.assertRaises(ValueError):
+            bootstrap.run(self.root, self.base, "refresh")
+        report = bootstrap.run(self.root, self.base, "bootstrap")
+        self.assertTrue(report["registryWritten"])
+        self.assertEqual(report["historicalReceipts"], 1)
+        self.assertFalse(report["eventPublicationAllowed"])
+        self.assertEqual(self.git("status", "--porcelain", "--untracked-files=all"),
+                         "?? " + storage.STATE_PATH)
+        sha = self.commit()
+        original = target.read_bytes()
+        with self.assertRaises(ValueError):
+            bootstrap.run(self.root, sha, "bootstrap")
+        refresh = bootstrap.run(self.root, sha, "refresh")
+        self.assertFalse(refresh["registryChanged"])
+        self.assertFalse(refresh["registryWritten"])
+        self.assertEqual(target.read_bytes(), original)
+
+    def test_bootstrap_refuses_dirty_checkout_and_wrong_base(self):
+        from scripts import music_publisher_registry_bootstrap as bootstrap
+        self.put("unexpected.json", {})
+        with self.assertRaises(ValueError):
+            bootstrap.run(self.root, self.base, "bootstrap")
+        self.assertFalse((self.root / storage.STATE_PATH).exists())
+        (self.root / "unexpected.json").unlink()
+        with self.assertRaises(ValueError):
+            bootstrap.run(self.root, "0" * 40, "bootstrap")
+
+    def test_refresh_writes_only_registry_and_keeps_revocations(self):
+        from scripts import music_publisher_registry_bootstrap as bootstrap
+        bootstrap.run(self.root, self.base, "bootstrap")
+        self.commit()
+        excluded = copy.deepcopy(CAT)
+        excluded["events"] = []
+        excluded["editorialExclusions"] = [{"eventId": "old"}]
+        self.put(storage.CATALOGUE_PATH, excluded)
+        sha = self.commit()
+        original = (self.root / storage.CATALOGUE_PATH).read_bytes()
+        report = bootstrap.run(self.root, sha, "refresh")
+        self.assertTrue(report["registryWritten"])
+        self.assertEqual(report["revokedEventIdsCount"], 1)
+        self.assertEqual(report["eligibleArtists"], 0)
+        self.assertEqual((self.root / storage.CATALOGUE_PATH).read_bytes(), original)
+        self.assertEqual(self.git("diff", "--name-only"), storage.STATE_PATH)
+        state = json.loads((self.root / storage.STATE_PATH).read_text())
+        self.assertIn("old", state["registry"]["revokedEventIds"])
+
+    def test_atomic_write_rejects_symlink_parent(self):
+        from scripts import music_publisher_registry_bootstrap as bootstrap
+        (self.root / "elsewhere").mkdir()
+        (self.root / "automation").symlink_to(self.root / "elsewhere", target_is_directory=True)
+        with self.assertRaises(ValueError):
+            bootstrap.write_state(self.root, b"{}")
+        self.assertFalse((self.root / "elsewhere" / "music").exists())
+
+
 if __name__ == "__main__":
     unittest.main()
