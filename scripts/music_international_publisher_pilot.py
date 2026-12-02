@@ -22,6 +22,7 @@ from scripts import concert_artist_scope_contract as scope
 from scripts import music_publisher_registry_git as git_store
 from scripts import music_publisher_registry_bootstrap as bootstrap
 from scripts import music_international_admission_scheduler as scheduler
+from scripts import music_international_directory_intake as intake
 from scripts.concerts_cloud_sync import generic_publisher_genre_attested
 
 STATE_PATH = "automation/music/international-admissions.json"
@@ -68,8 +69,7 @@ def write(repo, base, state):
             temp.unlink(missing_ok=True)
 
 
-def reserve(repo, base, qid, mbid, *, now):
-    key = scheduler.pair_key(qid, mbid)
+def reserve_hints(repo, base, hints, *, now):
     state = load(repo, base)
     if state["reservation"] is not None:
         # A previous interrupted job never authorizes fresh I/O. Only recover
@@ -79,13 +79,18 @@ def reserve(repo, base, qid, mbid, *, now):
             write(repo, base, scheduler.abandon(state, now=now))
             return {"status": "recovered", "reserved": False}
         return {"status": "previous_reservation_held", "reserved": False}
-    updated, ticket = scheduler.reserve(state, [{"wikidataId": qid,
-                                                "musicbrainzId": mbid}], now=now)
+    updated, ticket = scheduler.reserve(state, hints, now=now)
     if ticket is None:
         return {"status": "not_due_or_already_known", "reserved": False}
-    scope.require(ticket["key"] == key)
+    qid, mbid = scheduler.split_key(ticket["key"])
     write(repo, base, updated)
-    return {"status": "reserved", "reserved": True, "reservedAt": ticket["reservedAt"]}
+    return {"status": "reserved", "reserved": True, "reservedAt": ticket["reservedAt"],
+            "wikidataId": qid, "musicbrainzId": mbid}
+
+
+def reserve(repo, base, qid, mbid, *, now):
+    scheduler.pair_key(qid, mbid)
+    return reserve_hints(repo, base, [{"wikidataId": qid, "musicbrainzId": mbid}], now=now)
 
 
 def finish(repo, base, qid, mbid, *, reserved_at, now, transport=None):
