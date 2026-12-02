@@ -11,13 +11,9 @@ import uuid
 from scripts import concert_artist_scope_contract as scope
 
 QID = re.compile(r"Q[1-9][0-9]{0,15}")
-# Deliberately narrow bootstrap taxonomy. Extend via separately reviewed IDs
-# and genre mappings, not arbitrary labels supplied by a discovery report.
-GENRES = {
-    "Q38848": "heavy metal",
-    "Q83270": "hard rock",
-    "Q3071": "punk rock",
-}
+from scripts import music_international_genre_taxonomy as taxonomy
+
+GENRES = taxonomy.GENRES
 KIND = {"Q215380": "Group", "Q5": "Person"}
 WIKIDATA = "https://www.wikidata.org/wiki/"
 
@@ -107,9 +103,9 @@ def verify(wikidata, musicbrainz, *, expected_qid, expected_mbid, genre_attested
         labels.add(scope.exact(row["name"]))
     # Reject conflicting electronic-homonym hints instead of relying on a
     # positive metal/punk label elsewhere in the same response.
-    scope.require(not any(re.search(r"\b(techno|gabber|hardstyle|hardcore dance|electronic dance)\b", x)
+    scope.require(not any(re.search(r"\b(techno|gabber|hardstyle|hardtek|frenchcore|hardcore dance|electronic dance|hardcore electro|electro hardcore|electronic hardcore|hardcore electronic|hardcore edm)\b", x)
                           for x in labels))
-    supported = sorted(g for g in wd_genres if g in GENRES and GENRES[g] in labels
+    supported = sorted(g for g in wd_genres if g in GENRES and taxonomy.matches(GENRES[g], labels)
                        and genre_attested([GENRES[g]]))
     scope.require(bool(supported))
     return {"evidenceKind": "reciprocal_international_directory_genre",
