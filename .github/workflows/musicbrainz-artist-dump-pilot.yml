@@ -16,13 +16,15 @@ on:
       - 'tests/test_musicbrainz_match_storage.py'
       - 'scripts/musicbrainz_genre_probe.py'
       - 'tests/test_musicbrainz_genre_probe.py'
+      - 'scripts/musicbrainz_batch_genre_screen.py'
+      - 'tests/test_musicbrainz_batch_genre_screen.py'
       - '.github/workflows/musicbrainz-artist-dump-pilot.yml'
   workflow_dispatch:
     inputs:
       mode:
         description: Témoin, rapprochement en lecture seule ou stockage privé explicite
         type: choice
-        options: [witness, directory, research, storage-preview, storage-bootstrap, storage-refresh, genre-probe]
+        options: [witness, directory, research, storage-preview, storage-bootstrap, storage-refresh, genre-probe, genre-screen]
         default: witness
         required: true
 permissions:
@@ -274,6 +276,41 @@ jobs:
               raise SystemExit("Genre coverage probe refused; no data published") from None
           assert result["genreAuthenticated"] is False
           assert result["eventPublicationAllowed"] is False
+          print(json.dumps(result, sort_keys=True))
+          PY
+      - name: Mesurer la concordance musicale des deux sources
+        if: ${{ inputs.mode == 'genre-screen' }}
+        env:
+          GROSSES_ONDES_INTAKE_READ_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import datetime as dt
+          import json, os
+          from pathlib import Path
+          from scripts import music_international_directory_intake as intake
+          from scripts import musicbrainz_batch_genre_screen as screen
+          try:
+              token = os.environ.pop("GROSSES_ONDES_INTAKE_READ_TOKEN", "")
+              checkpoint = intake.read_private_research(token)
+              del token
+              folder = Path(os.environ["RUNNER_TEMP"])
+              report = screen.screen(checkpoint,
+                  today=dt.datetime.now(dt.timezone.utc).date(),
+                  archive=folder / "artist.tar.xz",
+                  expected_sha=(folder / "artist.sha256").read_text().strip())
+              result = screen.metrics(report)
+              assert result["genreAuthenticated"] is False
+              assert result["identityAuthenticated"] is False
+              assert result["eventPublicationAllowed"] is False
+              assert result["commercialReuseCleared"] is False
+              assert result["requiresIndependentVerification"] is True
+              assert result["schema"] == "grossesondes.music.private-genre-screen.v2"
+              assert sum(result["outcomes"].values()) == result["matchedPairsCount"]
+              assert "privateCandidates" not in result
+          except Exception:
+              raise SystemExit("Genre concordance screen refused; no data published") from None
           print(json.dumps(result, sort_keys=True))
           PY
       - name: Nettoyer l'archive
