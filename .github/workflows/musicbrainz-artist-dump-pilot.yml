@@ -7,13 +7,16 @@ on:
       - 'scripts/musicbrainz_directory_batch.py'
       - 'tests/test_musicbrainz_directory_batch.py'
       - 'scripts/music_international_directory_intake.py'
+      - 'tests/test_music_international_admission_directory_intake.py'
+      - 'scripts/musicbrainz_wikidata_research_batch.py'
+      - 'tests/test_musicbrainz_wikidata_research_batch.py'
       - '.github/workflows/musicbrainz-artist-dump-pilot.yml'
   workflow_dispatch:
     inputs:
       mode:
         description: Artiste témoin ou rapprochement privé par lots (métriques uniquement)
         type: choice
-        options: [witness, directory]
+        options: [witness, directory, research]
         default: witness
         required: true
 permissions:
@@ -30,6 +33,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -p 'test_musicbrainz*.py' -v
+      - run: python -m unittest discover -s tests -p 'test_music_international_admission_directory_intake.py' -v
   pilot:
     needs: tests
     if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' }}
@@ -78,28 +82,38 @@ jobs:
           assert len(report["identities"]) == 1
           assert report["identities"][0]["wikidataId"] == "Q15920"
           PY
-      - name: Rapprocher les candidats de l'index privé (métriques uniquement)
-        if: ${{ inputs.mode == 'directory' }}
+      - name: Rapprocher les candidats privés (métriques uniquement)
+        if: ${{ inputs.mode == 'directory' || inputs.mode == 'research' }}
         env:
           GROSSES_ONDES_INTAKE_READ_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
+          BATCH_MODE: ${{ inputs.mode }}
         shell: bash
         run: |
           set -euo pipefail
-          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          python - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
           import datetime as dt
           import os
           from pathlib import Path
           from scripts import music_international_directory_intake as intake
           from scripts import musicbrainz_directory_batch as batch
+          from scripts import musicbrainz_wikidata_research_batch as research
 
           # The private index and matched pairs remain in process memory.
           # Never serialize, log or upload them, including on failure.
           try:
               token = os.environ.pop("GROSSES_ONDES_INTAKE_READ_TOKEN", "")
-              index = intake.read_private_index(token)
+              mode = os.environ.get("BATCH_MODE")
+              if mode == "directory":
+                  index = intake.read_private_index(token)
+                  reconcile = batch.reconcile
+              elif mode == "research":
+                  index = intake.read_private_research(token)
+                  reconcile = research.reconcile
+              else:
+                  raise ValueError("Invalid batch mode")
               del token
               folder = Path(os.environ["RUNNER_TEMP"])
-              report = batch.reconcile(
+              report = reconcile(
                   index, today=dt.datetime.now(dt.timezone.utc).date(),
                   archive=folder / "artist.tar.xz",
                   expected_sha=(folder / "artist.sha256").read_text().strip())
@@ -109,6 +123,7 @@ jobs:
           assert report["genreAuthenticated"] is False
           assert report["eventPublicationAllowed"] is False
           print("### Rapprochement privé — aucune admission")
+          print(f"- mode: {mode}")
           for key in ("candidatePairs", "scanned", "rowsScanned", "targetsFound",
                       "conflictingTargets", "mismatchedPairs", "unresolvedPairs"):
               print(f"- {key}: {report[key]}")
