@@ -4700,7 +4700,7 @@ def validate_approval(approval, venues, known_artist_ids, today):
                 and any(re.search(
                     r"(?<!\w)" + re.escape(tag) + r"(?!\w)",
                     norm(" ".join(genres)))
-                    for tag in ("metal", "punk", "hardcore", "deathcore",
+                    for tag in ("metal", "metalcore", "punk", "hardcore", "deathcore",
                                 "grindcore", "sludge", "stoner", "shoegaze",
                                 "grunge", "blackgaze", "screamo", "mathcore",
                                 "post rock", "noise rock", "psychedelic rock",
