@@ -6,6 +6,7 @@ serialization. This program never fetches credentials, commits, pushes,
 authenticates genres or authorizes publication. Preview is the default.
 """
 import argparse
+from contextlib import contextmanager
 import datetime as dt
 import hashlib
 import json
@@ -13,6 +14,7 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import subprocess
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,6 +31,19 @@ TARGET = "automation/concerts/intake/musicbrainz-match-history.json"
 ORIGINS = {"https://github.com/Sarogal/GrossesOndes",
            "https://github.com/Sarogal/GrossesOndes.git"}
 MAX_BYTES = 48_000_000
+
+
+class StorageRefused(ValueError):
+    """Fixed stage only; never include private paths, content or Git stderr."""
+
+
+@contextmanager
+def stage(name):
+    try:
+        yield
+    except (OSError, ValueError, TypeError, KeyError, RuntimeError,
+            subprocess.SubprocessError, RecursionError, UnicodeError):
+        raise StorageRefused(name) from None
 
 
 def check_checkout(repo, base):
@@ -91,33 +106,43 @@ def write_atomic(target, payload):
 def run(repo, base, archive, expected_sha, *, today, mode="preview"):
     scope.require(mode in ("preview", "bootstrap", "refresh") and type(today) is dt.date)
     repo = Path(repo).resolve()
-    check_checkout(repo, base)
-    source = committed_bytes(repo, base, SOURCE)
-    scope.require(source is not None)
-    previous = committed_bytes(repo, base, TARGET)
-    target = check_target(repo, previous)
-    if previous is None:
-        # Never silently rebuild a deleted history, even in preview.
-        scope.require(not git_store.git(repo, "log", "--first-parent", "--full-history",
-                                        "-1", "--format=%H", base, "--", TARGET).strip())
-        scope.require(mode != "refresh")
-        prior = history.empty()
-    else:
-        scope.require(mode != "bootstrap")
-        prior = git_store.decode(previous)
-        history.validate(prior)
-    report = research.reconcile(git_store.decode(source), today=today,
-                                archive=Path(archive), expected_sha=expected_sha)
-    updated = history.incorporate(prior, report, today=today,
-                                  input_sha=hashlib.sha256(source).hexdigest())
-    payload = git_store.encode(updated)
-    scope.require(len(payload) <= MAX_BYTES)
-    changed = previous is None or updated != prior
-    # Recheck the checkout after the long scan before writing anything.
-    check_checkout(repo, base)
-    check_target(repo, previous)
+    with stage("checkout_preflight"):
+        check_checkout(repo, base)
+    with stage("source_blob"):
+        source = committed_bytes(repo, base, SOURCE)
+        scope.require(source is not None)
+    with stage("history_blob"):
+        previous = committed_bytes(repo, base, TARGET)
+    with stage("target_preflight"):
+        target = check_target(repo, previous)
+    with stage("history_preflight"):
+        if previous is None:
+            # Never silently rebuild a deleted history, even in preview.
+            scope.require(not git_store.git(repo, "log", "--first-parent", "--full-history",
+                                            "--no-renames", "-1", "--format=%H", base,
+                                            "--", TARGET).strip())
+            scope.require(mode != "refresh")
+            prior = history.empty()
+        else:
+            scope.require(mode != "bootstrap")
+            prior = git_store.decode(previous)
+            history.validate(prior)
+    with stage("research_and_archive_scan"):
+        report = research.reconcile(git_store.decode(source), today=today,
+                                    archive=Path(archive), expected_sha=expected_sha)
+    with stage("history_transition"):
+        updated = history.incorporate(prior, report, today=today,
+                                      input_sha=hashlib.sha256(source).hexdigest())
+        payload = git_store.encode(updated)
+        scope.require(len(payload) <= MAX_BYTES)
+        changed = previous is None or updated != prior
+    with stage("checkout_recheck"):
+        # Recheck the checkout after the long scan before writing anything.
+        check_checkout(repo, base)
+        check_target(repo, previous)
     if mode != "preview" and changed:
-        write_atomic(target, payload)
+        with stage("atomic_local_write"):
+            write_atomic(target, payload)
     return {"mode": mode, "candidatePairs": report["candidatePairs"],
             "rowsScanned": report["rowsScanned"],
             "matchedPairsCount": len(report["matchedPairs"]),
@@ -141,8 +166,12 @@ def main():
     try:
         report = run(args.repo, args.main_sha, args.archive, args.sha256,
                      today=dt.datetime.now(dt.timezone.utc).date(), mode=args.mode)
-    except (OSError, ValueError, TypeError, KeyError, RuntimeError):
-        raise SystemExit("Private match storage refused; no report published") from None
+    except StorageRefused as exc:
+        # The exception text is a fixed stage created by this module.
+        raise SystemExit("Private match storage refused: " + str(exc)) from None
+    except (OSError, ValueError, TypeError, KeyError, RuntimeError,
+            subprocess.SubprocessError, RecursionError):
+        raise SystemExit("Private match storage refused: invalid_invocation") from None
     print(json.dumps(report, sort_keys=True))
 
 
