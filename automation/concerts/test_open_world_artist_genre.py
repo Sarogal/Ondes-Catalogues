@@ -143,6 +143,38 @@ class OpenWorldArtistGenreTests(unittest.TestCase):
         self.assertEqual(calls, ["https://duplicate.example.org/"])
         self.assertEqual(later["selectedGenreBlockedArtistDates"], 1)
 
+    def test_genre_blocked_coverage_distinguishes_sources_dates_and_recent_hints(self):
+        reg = registry()
+        reg["items"]["key"]["candidate"]["reviewBucket"] = "genre_unknown"
+        duplicate = copy.deepcopy(reg["items"]["key"])
+        reg["items"]["duplicate"] = duplicate
+        later = copy.deepcopy(duplicate)
+        later["candidate"]["date"] = "2027-02-11"
+        reg["items"]["later"] = later
+        missing = copy.deepcopy(duplicate)
+        missing["candidate"].update(officialArtistNames=["Other Act"],
+                                    leadArtist="Other Act", artistWebsiteHints=[])
+        reg["items"]["missing"] = missing
+        expired = copy.deepcopy(missing)
+        expired["candidate"].update(officialArtistNames=["Expired Act"],
+                                    leadArtist="Expired Act", date="2026-01-01")
+        reg["items"]["expired"] = expired
+        out = research.build(reg, DAY, fetch=lambda *_: PROFILE)
+        self.assertEqual(out["genreBlockedResearchCoverage"], {
+            "artistNames": 2, "artistNamesWithSource": 1,
+            "artistNamesWithoutSource": 1, "artistNamesWithRecentHint": 1,
+            "artistNamesSelected": 1, "artistDates": 3,
+            "artistDatesWithSource": 2, "artistDatesWithRecentHint": 2,
+            "artistDatesSelected": 2})
+        again = research.build(reg, DAY, prior=out,
+                               fetch=lambda *_: self.fail("Profile in cooldown"))
+        coverage = again["genreBlockedResearchCoverage"]
+        self.assertEqual(coverage["artistDatesWithRecentHint"], 2)
+        self.assertEqual(coverage["artistDatesSelected"], 0)
+        self.assertEqual(coverage["artistNamesWithoutSource"], 1)
+        self.assertFalse(again["publicationAllowed"])
+        self.assertEqual(again["approvalsProposed"], 0)
+
     def test_profile_priority_preserves_oldest_and_unvisited_first(self):
         sources = [{"name": "Tour", "identityKey": "tour",
                     "url": "https://tour.example.org/"},
