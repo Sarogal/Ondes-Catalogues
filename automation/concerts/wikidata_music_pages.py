@@ -17,6 +17,7 @@ from email.utils import parsedate_to_datetime
 import json
 import os
 import re
+import sys
 import tempfile
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -29,7 +30,16 @@ SCHEMA = "grossesondes.music.wikidata-page.v1"
 ENDPOINT = "https://query-next.wikidata.org/sparql"
 BACKEND_TIMEOUT = "20s"
 USER_AGENT = "GrossesOndes-MusicResearch/1.0 (https://grosses-ondes.fr/)"
+# Resolve the shared reviewed taxonomy from this checkout, including when
+# the collector is invoked as a standalone script from another directory.
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from scripts.music_international_genre_taxonomy import GENRES as REVIEWED_GENRES
+
+# Preserve the original three positions and labels for existing checkpoints.
 GENRES = {"Q38848": "heavy metal music", "Q83270": "hard rock", "Q3071": "punk rock"}
+GENRES.update({qid: label for qid, label in REVIEWED_GENRES.items() if qid not in GENRES})
 MAX_ARTISTS = 100
 MAX_ROWS = 5_000
 MAX_BYTES = 2_000_000

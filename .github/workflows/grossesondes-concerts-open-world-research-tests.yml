@@ -8,6 +8,10 @@ on:
       - 'automation/concerts/open_world_visible_cards.py'
       - 'automation/concerts/open_world_artist_genre.py'
       - 'automation/concerts/wikidata_music_cycle.py'
+      - 'automation/concerts/wikidata_music_pages.py'
+      - 'automation/concerts/test_wikidata_music_cycle.py'
+      - 'automation/concerts/test_wikidata_music_pages.py'
+      - 'scripts/music_international_genre_taxonomy.py'
       - 'automation/concerts/test_music_batch_tour_handoff.py'
       - 'automation/concerts/test_music_international_tour_pilot.py'
       - 'tests/test_concerts_open_world_frontier.py'
@@ -21,6 +25,10 @@ on:
       - 'automation/concerts/open_world_visible_cards.py'
       - 'automation/concerts/open_world_artist_genre.py'
       - 'automation/concerts/wikidata_music_cycle.py'
+      - 'automation/concerts/wikidata_music_pages.py'
+      - 'automation/concerts/test_wikidata_music_cycle.py'
+      - 'automation/concerts/test_wikidata_music_pages.py'
+      - 'scripts/music_international_genre_taxonomy.py'
       - 'automation/concerts/test_music_batch_tour_handoff.py'
       - 'automation/concerts/test_music_international_tour_pilot.py'
       - 'tests/test_concerts_open_world_frontier.py'
@@ -46,3 +54,6 @@ jobs:
       - name: Validate music encyclopedia tour handoff and bounded international pilot
         working-directory: automation/concerts
         run: python -m unittest -v test_music_batch_tour_handoff test_music_international_tour_pilot
+      - name: Validate expanded discovery and old checkpoint compatibility
+        working-directory: automation/concerts
+        run: python -m unittest -v test_wikidata_music_pages test_wikidata_music_cycle

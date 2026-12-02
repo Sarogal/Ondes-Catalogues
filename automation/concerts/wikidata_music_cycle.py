@@ -19,7 +19,10 @@ from zoneinfo import ZoneInfo
 SCHEMA = "grossesondes.music.wikidata-cycle.v1"
 PAGE_SCHEMA = "grossesondes.music.wikidata-page.v1"
 RESEARCH_SCHEMA = "grossesondes.music.festival-wikidata-research.v1"
-GENRES = ("Q38848", "Q83270", "Q3071")
+from wikidata_music_pages import GENRES as PAGE_GENRES
+
+# Append-only order: old nextGenreIndex and page checkpoints retain meaning.
+GENRES = tuple(PAGE_GENRES)
 MIN_INTERVAL = dt.timedelta(hours=1)
 FAILURE_INTERVAL = dt.timedelta(hours=2)
 MAX_PAGE_ARTISTS = 100

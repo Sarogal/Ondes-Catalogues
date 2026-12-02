@@ -35,7 +35,7 @@ def seed(e, f, today, *, prior=None, wikidata=None):
 
 def page(genre, today, *, previous=None, limit=100, complete=False, qid=None):
     cursor = previous["nextCursor"] if previous else ""
-    qid = qid or {"Q38848": "Q1", "Q83270": "Q2", "Q3071": "Q3"}[genre]
+    qid = qid or {"Q38848": "Q1", "Q83270": "Q2", "Q3071": "Q3"}.get(genre, genre)
     return {"schema": m.PAGE_SCHEMA, "genreQid": genre, "complete": complete,
             "publicationAllowed": False, "approvalsProposed": 0,
             "previousCursor": cursor, "nextCursor": qid, "artistCount": 1,
@@ -108,25 +108,46 @@ class MusicCycleTests(unittest.TestCase):
             seen.append((genre, kwargs["previous"]))
             return page(genre, today, **kwargs, complete=True)
         s = None
-        for i in range(3):
+        for i in range(len(m.GENRES)):
             s = step(NOW + dt.timedelta(hours=i), prior=s, collect=collect)
         self.assertEqual([x[0] for x in seen], list(m.GENRES))
-        final = step(NOW + dt.timedelta(hours=4), prior=s, collect=collect)
+        final = step(NOW + dt.timedelta(hours=len(m.GENRES)), prior=s, collect=collect)
         self.assertEqual(final["lastOutcome"], "initial_genre_scan_complete")
-        self.assertEqual(len(seen), 3)
-        self.assertEqual(final["successfulPages"], 3)
+        self.assertEqual(len(seen), len(m.GENRES))
+        self.assertEqual(final["successfulPages"], len(m.GENRES))
 
     def test_incomplete_genre_resumes_after_other_genres(self):
         s = None
         for i in range(3):
             s = step(NOW + dt.timedelta(hours=i), prior=s)
+        # Finish the additional genres once; the legacy first page remains.
+        for i in range(3, len(m.GENRES)):
+            s = step(NOW + dt.timedelta(hours=i), prior=s,
+                     collect=lambda *args, **kwargs: page(*args, **kwargs, complete=True))
+        before = set(s["research"]["wikidataCandidates"])
         def collect(genre, today, **kwargs):
             self.assertEqual(genre, "Q38848")
             self.assertEqual(kwargs["previous"]["nextCursor"], "Q1")
             return page(genre, today, **kwargs, qid="Q4")
-        resumed = step(NOW + dt.timedelta(hours=3), prior=s, collect=collect)
+        resumed = step(NOW + dt.timedelta(hours=len(m.GENRES)), prior=s, collect=collect)
         self.assertEqual(resumed["pages"]["Q38848"]["nextCursor"], "Q4")
-        self.assertEqual(set(resumed["research"]["wikidataCandidates"]), {"Q1", "Q2", "Q3", "Q4"})
+        self.assertEqual(set(resumed["research"]["wikidataCandidates"]), before | {"Q4"})
+
+    def test_legacy_completed_checkpoint_can_expand_without_reset(self):
+        s = None
+        for i in range(3):
+            s = step(NOW + dt.timedelta(hours=i), prior=s,
+                     collect=lambda *args, **kwargs: page(*args, **kwargs, complete=True))
+        # Simulate the old three-genre scheduler wrapping to index zero.
+        s["nextGenreIndex"] = 0
+        prior = json.loads(json.dumps(s))
+        resumed = step(NOW + dt.timedelta(hours=3), prior=prior)
+        self.assertIn(m.GENRES[3], resumed["pages"])
+        for key in m.GENRES[:3]:
+            self.assertEqual(resumed["pages"][key], prior["pages"][key])
+        self.assertTrue(set(prior["research"]["wikidataCandidates"]) <=
+                        set(resumed["research"]["wikidataCandidates"]))
+        self.assertEqual(resumed["successfulPages"], 4)
 
     def test_failed_or_partial_ingestion_cannot_advance_state(self):
         first = step()

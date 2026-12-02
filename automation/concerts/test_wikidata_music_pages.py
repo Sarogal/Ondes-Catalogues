@@ -26,6 +26,16 @@ def result(*rows):
 
 
 class WikiMusicPageTests(unittest.TestCase):
+    def test_all_reviewed_genres_use_exact_ids_and_preserve_legacy_labels(self):
+        from scripts.music_international_genre_taxonomy import GENRES as reviewed
+        self.assertEqual(set(m.GENRES), set(reviewed))
+        self.assertEqual(list(m.GENRES)[:3], ["Q38848", "Q83270", "Q3071"])
+        self.assertEqual(m.GENRES["Q38848"], "heavy metal music")
+        for genre in reviewed:
+            query = m.query(genre)
+            self.assertIn("wdt:P136 wd:" + genre + " ;", query)
+            self.assertNotIn("P279*", query)
+
     def test_bounded_entity_page_before_optional_claims(self):
         q = m.query(GENRE, "Q123", 10)
         self.assertIn("SELECT DISTINCT ?item", q)
