@@ -188,7 +188,78 @@ def build(catalogue, manifest, today, *, official=None, unverified=None, prior=N
         title = knowledge.words(event.get("title"))
         if title and aliases.get(title) == aid and title not in collisions:
             solo_admissions[aid].add(eid)
+    # Retain traceable observations, not the previous report's decision.
+    # Historical records are private evidence for future independent review;
+    # neither a receipt nor an old 'accepted' flag is Publisher authorization.
+    solo_receipts = defaultdict(dict)
+    for event in catalogue["events"]:
+        if not isinstance(event, dict):
+            continue
+        eid, ids = event.get("id"), event.get("artistIds")
+        if (not isinstance(eid, str) or not isinstance(ids, list)
+                or len(ids) != 1 or not isinstance(ids[0], str)
+                or eid not in solo_admissions.get(ids[0], set())):
+            continue
+        aid = ids[0]
+        solo_receipts[aid][eid] = {
+            "eventId": eid, "artistId": aid, "artistName": records[aid]["name"],
+            "eventTitle": event["title"], "eventGenres": labels(event["genres"]),
+            "firstObserved": today.isoformat(),
+            "evidenceKind": "confirmed_published_solo_bill",
+            "publicationAllowed": False,
+        }
     for aid, row in records.items():
+        previous = old.get(aid)
+        if (row["status"] == "retired" or not isinstance(previous, dict)
+                or previous.get("artistId") != aid
+                or previous.get("name") != row["name"]):
+            continue
+        history = previous.get("editorialAdmissionHistory", [])
+        if not isinstance(history, list) or len(history) > MAX_RECORDS:
+            continue
+        # A conflicting current identity, including an alias on another
+        # artist, invalidates the historical match.
+        name = knowledge.words(row["name"])
+        if not name or name in collisions or (
+                name in aliases and aliases[name] != aid):
+            continue
+        for receipt in history:
+            if not isinstance(receipt, dict):
+                continue
+            eid = receipt.get("eventId")
+            observed = day(receipt.get("firstObserved"), today)
+            if (not isinstance(eid, str) or not 1 <= len(eid) <= 160
+                    or eid in excluded_events or observed is None
+                    or receipt.get("artistId") != aid
+                    or receipt.get("artistName") != row["name"]
+                    or receipt.get("evidenceKind") != "confirmed_published_solo_bill"
+                    or receipt.get("publicationAllowed") is not False
+                    or not valid_name(receipt.get("eventTitle"))
+                    or not labels(receipt.get("eventGenres"))
+                    or knowledge.words(receipt["eventTitle"]) not in {
+                        knowledge.words(n) for n in [row["name"], *row["aliases"]]
+                    }):
+                continue
+            live = solo_receipts[aid].get(eid)
+            if live is not None:
+                live["firstObserved"] = min(live["firstObserved"], observed.isoformat())
+            elif eid not in event_ids:
+                # The event disappeared from the active catalogue. Keep its
+                # history, but do not use prior JSON as a publication proof.
+                solo_receipts[aid][eid] = {
+                    "eventId": eid, "artistId": aid, "artistName": row["name"],
+                    "eventTitle": receipt["eventTitle"],
+                    "eventGenres": labels(receipt["eventGenres"]),
+                    "firstObserved": observed.isoformat(),
+                    "evidenceKind": "confirmed_published_solo_bill",
+                    "publicationAllowed": False,
+                }
+        # If an event ID still exists but no longer qualifies, do not retain
+        # its old observation; corrections and exclusions take precedence.
+    for aid, row in records.items():
+        row["editorialAdmissionHistory"] = [
+            receipt for _, receipt in sorted(solo_receipts[aid].items())
+        ]
         name = knowledge.words(row["name"])
         unambiguous = (aid in current and bool(name)
                        and aliases.get(name) == aid and name not in collisions)
@@ -202,6 +273,8 @@ def build(catalogue, manifest, today, *, official=None, unverified=None, prior=N
                        else "inactive"),
             "basis": basis,
             "publishedSoloEventIds": sorted(solo_admissions[aid]) if unambiguous else [],
+            "historicalSoloEventIds": sorted(set(solo_receipts[aid]) - solo_admissions[aid]),
+            "historicalAdmissionRequiresIndependentReview": bool(set(solo_receipts[aid]) - solo_admissions[aid]),
             "scope": "artist_music_only",
             "eventPublicationAllowed": False,
         }
@@ -236,6 +309,7 @@ def build(catalogue, manifest, today, *, official=None, unverified=None, prior=N
                        "retiredIdentities": sum(v["status"] == "retired" for v in records.values()),
                        "withVerifiedIndividualGenres": sum(bool(v["individualGenreEvidence"]) for v in records.values()),
                        "editoriallyAcceptedArtists": sum(v["editorialEligibility"]["status"] == "accepted" for v in records.values()),
+                       "artistsWithAdmissionHistory": sum(bool(v["editorialAdmissionHistory"]) for v in records.values()),
                        "withSingleArtistEventGenreHints": sum(bool(v["singleArtistEventGenreHints"]) for v in records.values()),
                        "withRegisteredArtistSources": sum(bool(v["officialSourceUrls"]) for v in records.values()),
                        "unresolvedProfiles": len(unresolved)},
