@@ -41,7 +41,9 @@ class BatchGenreScreenTests(unittest.TestCase):
     def test_exact_cross_source_genre_alias_and_no_authority(self):
         result = self.run_screen([self.mb()], [self.lead()])
         self.assertEqual(result["privateCandidates"], [
-            {"wikidataId": "Q15920", "musicbrainzId": M, "genreQidHints": ["Q38848"]}])
+            {"wikidataId": "Q15920", "musicbrainzId": M, "genreQidHints": ["Q38848"], "genreConfidence": "shared_genre",
+             "genreEvidenceBySource": {"wikidata:P136": ["Q38848"],
+                                       "musicbrainz:genre-associations": ["Q38848"]}}])
         self.assertEqual(result["outcomes"]["shared_genre"], 1)
         self.assertFalse(result["genreAuthenticated"])
         self.assertFalse(result["identityAuthenticated"])
@@ -50,16 +52,29 @@ class BatchGenreScreenTests(unittest.TestCase):
         self.assertNotIn(M, json.dumps(screen.metrics(result)))
         self.assertNotIn("privateCandidates", screen.metrics(result))
 
-    def test_different_genres_in_scope_are_not_agreement(self):
+    def test_different_genres_in_scope_are_compatible(self):
         result = self.run_screen([self.mb(genres=[{"name":"punk rock","count":2}])],
                                  [self.lead()])
-        self.assertEqual(result["outcomes"]["no_shared_genre"], 1)
+        self.assertEqual(result["outcomes"]["compatible_genres"], 1)
+        self.assertEqual(result["privateCandidates"][0]["genreQidHints"], ["Q3071","Q38848"])
 
-    def test_tags_do_not_supply_missing_genres(self):
-        result = self.run_screen([self.mb(genres=[], tags=[{"name":"heavy metal","count":3}])],
+    def test_missing_genre_one_source_is_enough_for_screening(self):
+        result = self.run_screen([self.mb(genres=[], tags=[{"name":"punk rock","count":3}])],
                                  [self.lead()])
-        self.assertEqual(result["outcomes"]["missing_genres"], 1)
+        self.assertEqual(result["outcomes"]["wikidata_only"], 1)
+        self.assertEqual(result["privateCandidates"][0]["genreQidHints"], ["Q38848"])
+        result = self.run_screen([self.mb()], [self.lead(genreHints=[])])
+        self.assertEqual(result["outcomes"]["musicbrainz_only"], 1)
+        result = self.run_screen([self.mb(genres=[], tags=[{"name":"heavy metal","count":3}])],
+                                 [self.lead(genreHints=[])])
+        self.assertEqual(result["outcomes"]["no_supported_genre"], 1)
         self.assertEqual(result["privateCandidates"], [])
+
+    def test_explicit_other_genre_stays_in_review(self):
+        result = self.run_screen([self.mb(genres=[{"name":"jazz","count":1}])],
+                                 [self.lead()])
+        self.assertEqual(result["outcomes"]["other_genre_review"], 1)
+        self.assertFalse(result["privateCandidates"])
 
     def test_negative_or_invalid_genre_and_electronic_conflict(self):
         for genres, reason in (([{"name":"heavy metal","count":0}], "invalid_genres"),

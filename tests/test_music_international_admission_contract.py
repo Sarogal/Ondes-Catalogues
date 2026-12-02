@@ -75,8 +75,23 @@ class InternationalAdmissionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify(expected_qid="Q9")
 
-    def test_genre_agreement_is_required(self):
-        for genres in ([], [{"name": "Jazz", "count": 5}],
+    def test_single_source_and_different_supported_genres(self):
+        for genres, level in (([], "wikidata_only"),
+                              ([{"name":"death metal","count":2}], "compatible_genres")):
+            result = verify(WD, dict(MB, genres=genres))
+            self.assertEqual(result["genreConfidence"], level)
+            self.assertIn("Q38848", result["genreQids"])
+        wd = copy.deepcopy(WD)
+        wd["claims"].pop("P136")
+        result = verify(wd, MB)
+        self.assertEqual(result["genreConfidence"], "musicbrainz_only")
+        self.assertEqual(set(result["genreEvidenceLicenses"]), {"musicbrainz:genre-associations"})
+        result = verify(WD, dict(MB, genres=[]))
+        self.assertEqual(set(result["genreEvidenceLicenses"]), {"wikidata:P136"})
+        self.assertEqual(result["genreEvidenceBySource"], {"wikidata:P136": ["Q38848"]})
+
+    def test_conflict_invalid_or_no_supported_genre_remain_unconfirmed(self):
+        for genres in ([{"name": "Jazz", "count": 5}],
                        [{"name": "heavy metal", "count": 0}],
                        [{"name": "heavy metal", "count": 1}, {"name": "hardcore techno", "count": 1}]):
             with self.subTest(genres=genres):
@@ -84,8 +99,9 @@ class InternationalAdmissionTests(unittest.TestCase):
                     verify(WD, dict(MB, genres=genres))
         wd = copy.deepcopy(WD)
         wd["claims"]["P136"] = [item("P136", "Q38848", rank="deprecated")]
+        self.assertEqual(verify(wd, MB)["genreConfidence"], "musicbrainz_only")
         with self.assertRaises(ValueError):
-            verify(wd)
+            verify(wd, dict(MB, genres=[]))
         with self.assertRaises(ValueError):
             verify(genre_attested=lambda labels: False)
 

@@ -56,7 +56,22 @@ def validate(state):
                       and row.get("status") == "accepted"
                       and row.get("eventPublicationAllowed") is False)
         # Legacy records lack provenance; never infer commercial clearance.
-        if "genreEvidenceLicenses" in row or "commercialReuseCleared" in row:
+        if "genreEvidenceBySource" in row or "genreConfidence" in row:
+            sources = row.get("genreEvidenceBySource")
+            scope.require(isinstance(sources, dict) and bool(sources)
+                          and set(sources).issubset(contract.GENRE_EVIDENCE_LICENSES)
+                          and row.get("genreEvidenceLicenses") == {
+                              k: contract.GENRE_EVIDENCE_LICENSES[k] for k in sources}
+                          and row.get("commercialReuseCleared") is False)
+            wd = identifiers(sources.get("wikidata:P136", []), contract.qid)
+            mb = identifiers(sources.get("musicbrainz:genre-associations", []), contract.qid)
+            scope.require(all(sources.values()) and (wd | mb).issubset(contract.GENRES))
+            level, combined = contract.genre_decision(wd, mb, wd_present=bool(wd),
+                                                       mb_present=bool(mb))
+            scope.require(level in contract.QUALIFIED_LEVELS
+                          and row.get("genreConfidence") == level
+                          and row.get("genreQids") == combined)
+        elif "genreEvidenceLicenses" in row or "commercialReuseCleared" in row:
             scope.require(row.get("genreEvidenceLicenses") == contract.GENRE_EVIDENCE_LICENSES
                           and row.get("commercialReuseCleared") is False)
         genres = identifiers(row.get("genreQids"), contract.qid)

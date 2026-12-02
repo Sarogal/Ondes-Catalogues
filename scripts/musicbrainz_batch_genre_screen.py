@@ -7,7 +7,6 @@ as genre evidence. Keep candidate rows private and export only aggregates.
 """
 from collections import Counter
 import datetime as dt
-import re
 
 from scripts import concert_artist_scope_contract as scope
 from scripts import music_international_admission_contract as contract
@@ -15,12 +14,6 @@ from scripts import music_international_genre_taxonomy as taxonomy
 from scripts import musicbrainz_artist_dump as dump
 from scripts import musicbrainz_wikidata_research_batch as research
 from scripts import musicbrainz_current_match_hints as current
-
-ELECTRONIC = re.compile(
-    r"\b(techno|gabber|hardstyle|hardtek|frenchcore|hardcore dance|"
-    r"electronic dance|hardcore electro|electro hardcore|electronic hardcore|"
-    r"hardcore electronic|hardcore edm)\b")
-
 
 def normalized_hints(values):
     scope.require(isinstance(values, list) and len(values) <= 100
@@ -39,7 +32,7 @@ def archive_genres(row):
                for v in values):
         return "invalid_genres", frozenset()
     labels = frozenset(scope.exact(v["name"]) for v in values)
-    if any(ELECTRONIC.search(taxonomy.label_key(v)) for v in labels):
+    if contract.electronic_conflict(labels):
         return "electronic_conflict", frozenset()
     return "available", labels
 
@@ -74,26 +67,35 @@ def screen(checkpoint, *, today, archive, expected_sha):
             counters["name_mismatch"] += 1
             continue
         reason, mb_genres = observations[mid]
-        if reason != "available":
+        if reason in ("invalid_genres", "electronic_conflict"):
             counters[reason] += 1
             continue
-        shared = sorted(q for q, label in taxonomy.GENRES.items()
-                        if taxonomy.matches(label, wd_genres)
-                        and taxonomy.matches(label, mb_genres))
-        if not shared:
-            counters["no_shared_genre"] += 1
+        if contract.electronic_conflict(wd_genres):
+            counters["electronic_conflict"] += 1
             continue
-        counters["shared_genre"] += 1
-        candidates.append({"wikidataId": qid, "musicbrainzId": mid,
-                           "genreQidHints": shared})
+        wd = {q for q, label in taxonomy.GENRES.items() if taxonomy.matches(label, wd_genres)}
+        mb = {q for q, label in taxonomy.GENRES.items() if taxonomy.matches(label, mb_genres)}
+        level, supported = contract.genre_decision(wd, mb, wd_present=bool(wd_genres),
+                                                   mb_present=bool(mb_genres))
+        counters[level] += 1
+        if level in contract.QUALIFIED_LEVELS:
+            sources = {}
+            if wd:
+                sources["wikidata:P136"] = sorted(wd)
+            if mb:
+                sources["musicbrainz:genre-associations"] = sorted(mb)
+            candidates.append({"wikidataId": qid, "musicbrainzId": mid,
+                               "genreQidHints": supported, "genreConfidence": level,
+                               "genreEvidenceBySource": sources})
     scope.require(sum(counters.values()) == matched)
-    return {"schema": "grossesondes.music.private-genre-screen.v1",
+    return {"schema": "grossesondes.music.private-genre-screen.v2",
             "sourceSha256": result["sourceSha256"], "observedOn": today.isoformat(),
             "researchAsOf": as_of.isoformat(), "rowsScanned": result["rowsScanned"],
             "candidatePairs": len(pairs), "matchedPairsCount": matched,
             "outcomes": {k: counters[k] for k in (
-                "name_mismatch", "missing_genres", "invalid_genres",
-                "electronic_conflict", "no_shared_genre", "shared_genre")},
+                "name_mismatch", "invalid_genres", "electronic_conflict",
+                "no_supported_genre", "other_genre_review", "shared_genre",
+                "compatible_genres", "wikidata_only", "musicbrainz_only")},
             "privateCandidates": sorted(candidates, key=lambda x: (
                 x["wikidataId"], x["musicbrainzId"])),
             "genreEvidenceLicenses": dict(contract.GENRE_EVIDENCE_LICENSES),
