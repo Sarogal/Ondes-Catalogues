@@ -27,8 +27,12 @@ class DumpTests(unittest.TestCase):
         self.addCleanup(self.folder.cleanup)
         self.path = Path(self.folder.name) / "artist.tar.xz"
 
-    def archive(self, rows, member="mbdump/artist"):
+    def archive(self, rows, member="mbdump/artist", final_lf=True, truncate=False):
         payload = b"".join(json.dumps(row).encode() + b"\n" for row in rows)
+        if not final_lf:
+            payload = payload.rstrip(b"\n")
+        if truncate:
+            payload = payload[:-1]
         with tarfile.open(self.path, "w:xz") as tar:
             info = tarfile.TarInfo(member)
             info.size = len(payload)
@@ -60,6 +64,18 @@ class DumpTests(unittest.TestCase):
         self.assertFalse(result["genreAuthenticated"])
         self.assertFalse(result["eventPublicationAllowed"])
         self.assertNotIn("private-tag", json.dumps(result))
+
+    def test_complete_final_record_without_lf(self):
+        sha = self.archive([artist(N, "Q99"), artist()], final_lf=False)
+        result = dump.scan(self.path, {M}, sha)
+        self.assertEqual(result["targetsFound"], 1)
+        self.assertTrue(result["finalRecordWithoutNewline"])
+        self.assertEqual(len(result["identities"]), 1)
+
+    def test_truncated_last_json_remains_rejected(self):
+        sha = self.archive([artist()], final_lf=False, truncate=True)
+        with self.assertRaisesRegex(ValueError, "Invalid artist JSON at row 1"):
+            dump.scan(self.path, {M}, sha)
 
     def test_checksum_and_wrong_member_refused(self):
         sha = self.archive([artist()])
