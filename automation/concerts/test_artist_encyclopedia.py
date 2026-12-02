@@ -17,7 +17,7 @@ CAT = {"schemaVersion": 1, "artists": [
     {"id": "one", "name": "First Band", "aliases": ["First"]},
     {"id": "two", "name": "Second Band", "aliases": []}],
     "events": [{"artistIds": ["one", "two"], "genres": ["Death Metal"], "status": "confirmed"},
-               {"artistIds": ["two"], "genres": ["Punk"], "status": "confirmed"}]}
+               {"id": "solo-two", "title": "Second Band", "artistIds": ["two"], "genres": ["Punk"], "status": "confirmed"}]}
 MANIFEST = {"schema": preflight.SOURCE_SCHEMA, "sources": [
     {"artistId": "one", "url": URL, "sourceRole": "artist_official", "enabled": True}]}
 OFFICIAL = {"schema": preflight.SCHEMA, "publicationAllowed": False,
@@ -40,6 +40,55 @@ class EncyclopediaTests(unittest.TestCase):
         self.assertEqual(second["singleArtistEventGenreHints"], ["Punk"])
         self.assertFalse(report["publicationAllowed"])
         self.assertEqual((CAT, MANIFEST, OFFICIAL), before)
+
+    def test_editorial_eligibility_distinguishes_individual_and_solo_bill_proof(self):
+        report = encyclopedia.build(CAT, MANIFEST, DAY, official=OFFICIAL)
+        first = report["artists"]["one"]["editorialEligibility"]
+        second = report["artists"]["two"]["editorialEligibility"]
+        self.assertEqual(first["basis"], ["verified_individual_genre"])
+        self.assertEqual(second["basis"], ["confirmed_published_solo_bill"])
+        self.assertEqual(second["publishedSoloEventIds"], ["solo-two"])
+        self.assertEqual(report["counts"]["editoriallyAcceptedArtists"], 2)
+        for row in (first, second):
+            self.assertEqual(row["status"], "accepted")
+            self.assertEqual(row["scope"], "artist_music_only")
+            self.assertFalse(row["eventPublicationAllowed"])
+        self.assertFalse(report["publicationAllowed"])
+        self.assertEqual(report["artists"]["two"]["individualGenreEvidence"], [])
+
+    def test_editorial_eligibility_never_infers_from_mixed_bill_or_ambiguous_evidence(self):
+        cat = copy.deepcopy(CAT)
+        cat["events"] = [{"id": "mixed", "title": "First Band + Second Band",
+                          "artistIds": ["one", "two"], "genres": ["Punk"],
+                          "status": "confirmed"}]
+        for extra in (
+            {"id": "unconfirmed", "title": "Second Band", "artistIds": ["two"],
+             "genres": ["Punk"], "status": "announced"},
+            {"id": "electronic", "title": "Second Band", "artistIds": ["two"],
+             "genres": ["Hardcore Techno"], "status": "confirmed"},
+            {"id": "wrong-title", "title": "First Band", "artistIds": ["two"],
+             "genres": ["Punk"], "status": "confirmed"},
+            {"id": "excluded", "title": "Second Band", "artistIds": ["two"],
+             "genres": ["Punk"], "status": "confirmed"},
+        ):
+            cat["events"].append(extra)
+        cat["editorialExclusions"] = [{"eventId": "excluded"}]
+        report = encyclopedia.build(cat, MANIFEST, DAY)
+        self.assertEqual(report["counts"]["editoriallyAcceptedArtists"], 0)
+        cat["events"] = copy.deepcopy(CAT["events"])
+        cat["artists"].append({"id": "three", "name": "Second Band", "aliases": []})
+        report = encyclopedia.build(cat, MANIFEST, DAY)
+        self.assertEqual(report["counts"]["editoriallyAcceptedArtists"], 0)
+
+    def test_editorial_eligibility_does_not_reactivate_retired_artist_from_prior_report(self):
+        old = encyclopedia.build(CAT, MANIFEST, DAY, official=OFFICIAL)
+        cat = {"schemaVersion": 1, "artists": [CAT["artists"][0]],
+               "events": [], "retiredArtistIds": ["two"]}
+        report = encyclopedia.build(cat, MANIFEST, DAY, prior=old)
+        self.assertEqual(report["artists"]["two"]["editorialEligibility"]["status"],
+                         "inactive")
+        self.assertEqual(report["artists"]["two"]["editorialEligibility"]["basis"], [])
+        self.assertEqual(report["counts"]["editoriallyAcceptedArtists"], 0)
 
     def test_archive_survives_without_events_and_retirement_removes_active_proof(self):
         old = encyclopedia.build(CAT, MANIFEST, DAY, official=OFFICIAL)

@@ -157,6 +157,54 @@ def build(catalogue, manifest, today, *, official=None, unverified=None, prior=N
         row = records[aid]
         row["officialSourceUrls"] = sorted(set(row["officialSourceUrls"]))
         row["singleArtistEventGenreHints"] = sorted(hints[aid], key=lambda v: (v.casefold(), v))
+    # Editorial admission of a canonical artist is not an event approval.
+    # A previous confirmed, explicitly relevant solo bill establishes scope
+    # membership, not a claim that every event genre is the artist's genre.
+    # Never infer membership for supporting artists from a mixed lineup.
+    exclusions = catalogue.get("editorialExclusions", [])
+    if not isinstance(exclusions, list) or not all(
+            isinstance(row, dict) and isinstance(row.get("eventId"), str)
+            for row in exclusions):
+        raise ValueError("invalid editorial exclusions")
+    excluded_events = {row["eventId"] for row in exclusions}
+    event_ids = defaultdict(int)
+    for event in catalogue["events"]:
+        if isinstance(event, dict) and isinstance(event.get("id"), str):
+            event_ids[event["id"]] += 1
+    solo_admissions = defaultdict(set)
+    for event in catalogue["events"]:
+        if not isinstance(event, dict) or event.get("status") != "confirmed":
+            continue
+        eid, ids = event.get("id"), event.get("artistIds")
+        if (not isinstance(eid, str) or not eid or len(eid) > 160
+                or event_ids[eid] != 1 or eid in excluded_events
+                or not isinstance(ids, list) or len(ids) != 1
+                or not isinstance(ids[0], str) or ids[0] not in current
+                or not labels(event.get("genres"))):
+            continue
+        aid = ids[0]
+        # The published artist ID AND named bill must agree. Alias collisions
+        # and a title naming an unrelated artist cannot establish membership.
+        title = knowledge.words(event.get("title"))
+        if title and aliases.get(title) == aid and title not in collisions:
+            solo_admissions[aid].add(eid)
+    for aid, row in records.items():
+        name = knowledge.words(row["name"])
+        unambiguous = (aid in current and bool(name)
+                       and aliases.get(name) == aid and name not in collisions)
+        basis = []
+        if unambiguous and any(item["genres"] for item in row["individualGenreEvidence"]):
+            basis.append("verified_individual_genre")
+        if unambiguous and solo_admissions.get(aid):
+            basis.append("confirmed_published_solo_bill")
+        row["editorialEligibility"] = {
+            "status": ("accepted" if basis else "pending" if aid in current
+                       else "inactive"),
+            "basis": basis,
+            "publishedSoloEventIds": sorted(solo_admissions[aid]) if unambiguous else [],
+            "scope": "artist_music_only",
+            "eventPublicationAllowed": False,
+        }
     unresolved = {}
     if (isinstance(unverified, dict) and unverified.get("schema") == open_world.SCHEMA
             and unverified.get("publicationAllowed") is False
@@ -187,6 +235,7 @@ def build(catalogue, manifest, today, *, official=None, unverified=None, prior=N
                        "archivedIdentities": sum(v["status"] == "archived" for v in records.values()),
                        "retiredIdentities": sum(v["status"] == "retired" for v in records.values()),
                        "withVerifiedIndividualGenres": sum(bool(v["individualGenreEvidence"]) for v in records.values()),
+                       "editoriallyAcceptedArtists": sum(v["editorialEligibility"]["status"] == "accepted" for v in records.values()),
                        "withSingleArtistEventGenreHints": sum(bool(v["singleArtistEventGenreHints"]) for v in records.values()),
                        "withRegisteredArtistSources": sum(bool(v["officialSourceUrls"]) for v in records.values()),
                        "unresolvedProfiles": len(unresolved)},
