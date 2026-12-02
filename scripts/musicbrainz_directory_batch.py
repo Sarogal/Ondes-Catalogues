@@ -7,13 +7,28 @@ official signed manifest. No network, private names, or private IDs in output.
 from scripts import concert_artist_scope_contract as scope
 from scripts import music_international_directory_intake as intake
 from scripts import musicbrainz_artist_dump as dump
+from scripts import music_international_admission_contract as contract
 
 SCHEMA = "grossesondes.music.musicbrainz-directory-batch.v1"
 
 
 def reconcile(index, *, today, archive, expected_sha):
-    candidates = intake.hints(index, today=today)
-    expected = {row["musicbrainzId"]: row["wikidataId"] for row in candidates}
+    return reconcile_pairs(intake.hints(index, today=today), archive=archive,
+                           expected_sha=expected_sha)
+
+
+def reconcile_pairs(candidates, *, archive, expected_sha):
+    """Cross-check bounded, one-to-one public ID hints; never admit artists."""
+    scope.require(isinstance(candidates, list) and len(candidates) <= dump.MAX_TARGETS)
+    expected = {}
+    qids = set()
+    for row in candidates:
+        scope.require(isinstance(row, dict))
+        mid, qid = row.get("musicbrainzId"), row.get("wikidataId")
+        scope.require(contract.mbid(mid) and contract.qid(qid)
+                      and mid not in expected and qid not in qids)
+        expected[mid] = qid
+        qids.add(qid)
     # Refuse oversize input rather than silently dropping a suffix or
     # repeatedly downloading the same archive for overlapping slices.
     scope.require(len(expected) == len(candidates) <= dump.MAX_TARGETS)
