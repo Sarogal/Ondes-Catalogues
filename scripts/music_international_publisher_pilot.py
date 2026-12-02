@@ -1,0 +1,128 @@
+"""Manual, bounded Publisher pilot for one international artist pair.
+
+Reserve and commit before any directory request. Complete only in the same
+serialized job, from the exact committed reservation. A crashed reservation
+must be abandoned after its cooldown; it is never replayed automatically.
+Neither historical state nor event catalogues are changed.
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import time
+
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts import concert_artist_scope_contract as scope
+from scripts import music_publisher_registry_git as git_store
+from scripts import music_publisher_registry_bootstrap as bootstrap
+from scripts import music_international_admission_scheduler as scheduler
+from scripts.concerts_cloud_sync import generic_publisher_genre_attested
+
+STATE_PATH = "automation/music/international-admissions.json"
+
+
+def load(repo, base):
+    git_store.pinned_main(repo, base)
+    bootstrap.require_clean(repo)
+    row = git_store.git(repo, "ls-tree", "-z", base, "--", STATE_PATH)
+    if not row:
+        # Deleted state is not a new installation.
+        scope.require(not git_store.git(repo, "log", "--first-parent", "-1",
+                                      "--format=%H", base, "--", STATE_PATH).strip())
+        return scheduler.empty()
+    scope.require(row.endswith(b"\x00") and row.count(b"\x00") == 1)
+    meta, name = row[:-1].split(b"\t", 1)
+    mode, kind, oid = meta.decode("ascii").split()
+    scope.require(mode == "100644" and kind == "blob" and name.decode() == STATE_PATH)
+    state = git_store.read_blob(repo, oid)
+    scheduler.validate(state)
+    return state
+
+
+def write(repo, base, state):
+    scheduler.validate(state)
+    git_store.pinned_main(repo, base)
+    bootstrap.require_clean(repo)
+    target = Path(repo).resolve() / STATE_PATH
+    for directory in (target.parent.parent, target.parent):
+        scope.require(not directory.is_symlink())
+        if directory.exists():
+            scope.require(directory.is_dir())
+    scope.require(not target.is_symlink() and (not target.exists() or target.is_file()))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("wb", dir=target.parent, delete=False) as handle:
+        temp = Path(handle.name)
+        try:
+            handle.write(git_store.encode(state))
+            handle.flush()
+            os.fsync(handle.fileno())
+            os.chmod(temp, 0o644)
+            os.replace(temp, target)
+        finally:
+            temp.unlink(missing_ok=True)
+
+
+def reserve(repo, base, qid, mbid, *, now):
+    key = scheduler.pair_key(qid, mbid)
+    state = load(repo, base)
+    if state["reservation"] is not None:
+        # A previous interrupted job never authorizes fresh I/O. Only recover
+        # expired reservations and persist the service hold, then stop.
+        old = state["reservation"]["key"]
+        if now >= state["attempts"][old]["retryAt"]:
+            write(repo, base, scheduler.abandon(state, now=now))
+            return {"status": "recovered", "reserved": False}
+        return {"status": "previous_reservation_held", "reserved": False}
+    updated, ticket = scheduler.reserve(state, [{"wikidataId": qid,
+                                                "musicbrainzId": mbid}], now=now)
+    if ticket is None:
+        return {"status": "not_due_or_already_known", "reserved": False}
+    scope.require(ticket["key"] == key)
+    write(repo, base, updated)
+    return {"status": "reserved", "reserved": True, "reservedAt": ticket["reservedAt"]}
+
+
+def finish(repo, base, qid, mbid, *, reserved_at, now, transport=None):
+    state = load(repo, base)
+    ticket = {"key": scheduler.pair_key(qid, mbid), "reservedAt": reserved_at}
+    scope.require(state["reservation"] == ticket
+                  and reserved_at <= now < reserved_at + scheduler.SERVICE_COOLDOWN)
+    # The orchestrator must already have pushed the exact base containing the
+    # reservation and must hold the shared publication lock during network I/O.
+    updated = scheduler.complete(state, ticket, now=now,
+                                 genre_attested=generic_publisher_genre_attested,
+                                 transport=transport)
+    write(repo, base, updated)
+    return {"status": updated["attempts"][ticket["key"]]["status"],
+            "admittedArtists": len(updated["admissions"]["artists"]),
+            "nextAllowedAt": updated["nextAllowedAt"],
+            "eventPublicationAllowed": False}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo", type=Path, required=True)
+    parser.add_argument("--main-sha", required=True)
+    parser.add_argument("--phase", choices=("reserve", "complete"), required=True)
+    parser.add_argument("--qid", required=True)
+    parser.add_argument("--mbid", required=True)
+    parser.add_argument("--reserved-at", type=int)
+    args = parser.parse_args()
+    now = int(time.time())
+    if args.phase == "reserve":
+        report = reserve(args.repo, args.main_sha, args.qid, args.mbid, now=now)
+    else:
+        scope.require(args.reserved_at is not None)
+        report = finish(args.repo, args.main_sha, args.qid, args.mbid,
+                        reserved_at=args.reserved_at, now=now)
+    print(json.dumps(report, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

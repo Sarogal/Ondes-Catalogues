@@ -1,0 +1,100 @@
+name: Grosses Ondes — pilote international des admissions musicales
+
+on:
+  workflow_dispatch:
+    inputs:
+      wikidata_id:
+        description: Identifiant Wikidata public (Q...)
+        required: true
+        type: string
+      musicbrainz_id:
+        description: Identifiant MusicBrainz public (UUID artiste)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ondes-cloud-publication
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  pilot:
+    if: ${{ github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      QID: ${{ inputs.wikidata_id }}
+      MBID: ${{ inputs.musicbrainz_id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Vérifier les contrats et réserver une seule paire
+        shell: bash
+        run: |
+          set -euo pipefail
+          STATE=automation/music/international-admissions.json
+          python -m unittest discover -s tests -p 'test_music_international_admission*.py' -v
+          test -z "$(git status --porcelain --untracked-files=all)"
+          BASE="$(git rev-parse HEAD)"
+          python scripts/music_international_publisher_pilot.py --repo . --main-sha "$BASE" --phase reserve --qid "$QID" --mbid "$MBID" > "$RUNNER_TEMP/reservation.json"
+          python - "$RUNNER_TEMP/reservation.json" <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, sys
+          print("Réservation : " + json.load(open(sys.argv[1]))["status"])
+          PY
+          if [ -z "$(git status --porcelain --untracked-files=all)" ]; then
+            exit 0
+          fi
+          git add -- "$STATE"
+          test "$(git diff --cached --name-only)" = "$STATE"
+          git diff --quiet
+          test -z "$(git ls-files --others --exclude-standard)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "data(music): réserver ou récupérer une vérification internationale"
+          git fetch --no-tags origin main
+          test "$(git rev-parse FETCH_HEAD)" = "$BASE"
+          git push origin HEAD:refs/heads/main
+          # Never request the APIs unless the reservation is durably on main.
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          test "$(git rev-parse refs/remotes/origin/main)" = "$(git rev-parse HEAD)"
+          RESERVED_AT="$(python -c 'import json,sys; print(json.load(open(sys.argv[1])).get("reservedAt", ""))' "$RUNNER_TEMP/reservation.json")"
+          if [ -n "$RESERVED_AT" ]; then
+            echo "RESERVED_AT=$RESERVED_AT" >> "$GITHUB_ENV"
+            echo "RESERVED_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          fi
+      - name: Vérifier indépendamment les deux annuaires et conserver le résultat
+        if: ${{ env.RESERVED_AT != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          STATE=automation/music/international-admissions.json
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          test "$(git rev-parse refs/remotes/origin/main)" = "$RESERVED_SHA"
+          test "$(git rev-parse HEAD)" = "$RESERVED_SHA"
+          python scripts/music_international_publisher_pilot.py --repo . --main-sha "$RESERVED_SHA" --phase complete --qid "$QID" --mbid "$MBID" --reserved-at "$RESERVED_AT" > "$RUNNER_TEMP/result.json"
+          git add -- "$STATE"
+          test "$(git diff --cached --name-only)" = "$STATE"
+          git diff --quiet
+          test -z "$(git ls-files --others --exclude-standard)"
+          git commit -m "data(music): conserver le résultat international indépendant"
+          git fetch --no-tags origin main
+          test "$(git rev-parse FETCH_HEAD)" = "$RESERVED_SHA"
+          git push origin HEAD:refs/heads/main
+          python - "$RUNNER_TEMP/result.json" <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, sys
+          data = json.load(open(sys.argv[1]))
+          print("### Résultat enregistré")
+          for key, value in data.items():
+              print(f"- {key}: {value}")
+          PY
