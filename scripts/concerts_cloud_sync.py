@@ -1702,6 +1702,34 @@ def norm(value):
     return " ".join(re.findall(r"[a-z0-9]+", value.encode("ascii", "ignore").decode()))
 
 
+# Keep this publisher check independent of the intake triage implementation.
+# A regression test compares the explicit genre vocabulary of both gates.
+GENERIC_PUBLISHER_GENRES = (
+    "metal", "metalcore", "punk", "hardcore", "deathcore", "thrash",
+    "grindcore", "sludge", "stoner", "shoegaze", "grunge",
+    "blackgaze", "screamo", "mathcore", "post rock", "noise rock",
+    "psychedelic rock", "hard rock", "garage rock", "psych rock",
+    "heavy rock", "electro rock", "math rock", "powerviolence",
+    "skramz", "d beat",
+)
+GENERIC_ELECTRONIC_HOMONYMS = re.compile(
+    r"(?<!\w)(?:hardcore techno|techno hardcore|hardcore electro|"
+    r"hardcore electronic|electronic hardcore|hardcore edm|"
+    r"gabber hardcore|hardcore gabber|hardtek|frenchcore|gabber)(?!\w)"
+)
+
+
+def generic_publisher_genre_attested(labels):
+    """Require one individual explicit, non-electronic official genre label."""
+    return isinstance(labels, list) and any(
+        isinstance(label, str)
+        and not GENERIC_ELECTRONIC_HOMONYMS.search(norm(label))
+        and any(re.search(r"(?<!\w)" + re.escape(tag) + r"(?!\w)", norm(label))
+                for tag in GENERIC_PUBLISHER_GENRES)
+        for label in labels
+    )
+
+
 def read_approvals(token):
     require(bool(token), "Jeton privé de lecture absent")
     req = Request(APPROVAL_URL, headers={
@@ -4697,14 +4725,7 @@ def validate_approval(approval, venues, known_artist_ids, today):
         require(isinstance(genres, list) and len(genres) >= 1
                 and all(isinstance(g, str) and 2 <= len(g.strip()) <= 80
                         for g in genres)
-                and any(re.search(
-                    r"(?<!\w)" + re.escape(tag) + r"(?!\w)",
-                    norm(" ".join(genres)))
-                    for tag in ("metal", "metalcore", "punk", "hardcore", "deathcore",
-                                "grindcore", "sludge", "stoner", "shoegaze",
-                                "grunge", "blackgaze", "screamo", "mathcore",
-                                "post rock", "noise rock", "psychedelic rock",
-                                "hard rock", "garage rock", "psych rock")),
+                and generic_publisher_genre_attested(genres),
                 "Générique : genre musical précis non attesté")
         # The only unnamed trailing guest is not an identity. It cannot
         # affect the canonical title or IDs even if the venue lists a guest.
