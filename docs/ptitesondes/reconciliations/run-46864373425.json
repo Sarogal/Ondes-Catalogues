@@ -1,0 +1,33 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-02",
+  "slot": 1,
+  "source_series_checked": 30,
+  "total_source_series": 304,
+  "before_count": 1326,
+  "after_count": 1328,
+  "source_summary": {
+    "official_new_session_admitted": 1,
+    "official_new_session_held": 5,
+    "official_unchanged": 29
+  },
+  "catalogue_before_sha256": "b109930d6a1e47f25641a6418f24725bad2f9b5c7b97c70837c38ed58b5e0c1a",
+  "catalogue_after_sha256": "8e14b3060c99f7ca2ea35477cc3720d3185619a3675481cbe894572f05f40a08",
+  "operations": [
+    {
+      "id": "openagenda-80199281-2026-12-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-celle-saint-cloud/events/80199281_sur-la-route-des-saisons-au-coeur-du-climat-et-du-vivant",
+      "new_event_sha256": "d5600552a42c1df2170c97b1b66ef8c767d251b91897f5a32a2c64fea1af7916"
+    },
+    {
+      "id": "openagenda-80199281-2026-12-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-celle-saint-cloud/events/80199281_sur-la-route-des-saisons-au-coeur-du-climat-et-du-vivant",
+      "new_event_sha256": "437997ccb76c0c703a5ffc848656c746f4cf5859602c7e29497b7c1589e6f870"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}

@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-02T09:02:00+01:00",
+  "updated_at": "2026-12-02T11:45:59+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -27219,6 +27219,46 @@
       "geo_precision": "venue",
       "lat": 48.829008,
       "lng": 2.266894
+    },
+    {
+      "id": "openagenda-80199281-2026-12-06",
+      "title": "Sur la Route des Saisons, au cœur du climat et du vivant",
+      "category": "concert",
+      "category_label": "Concert",
+      "date_start": "2026-12-06",
+      "date_end": "2026-12-06",
+      "time": "15:00",
+      "city": "La Celle-Saint-Cloud",
+      "department": "Yvelines",
+      "region": "Île-de-France",
+      "venue": "Salons d’exposition de l’Hôtel de Ville",
+      "source_url": "https://openagenda.com/la-celle-saint-cloud/events/80199281_sur-la-route-des-saisons-au-coeur-du-climat-et-du-vivant",
+      "source_label": "Ville de La Celle Saint-Cloud — Licence Ouverte 2.0 — données mises à jour le 30/09/2026",
+      "verified_at": "2026-12-02",
+      "geo_verified_at": "2026-12-02",
+      "geo_precision": "venue",
+      "lat": 48.84875,
+      "lng": 2.136784
+    },
+    {
+      "id": "openagenda-80199281-2026-12-10",
+      "title": "Sur la Route des Saisons, au cœur du climat et du vivant",
+      "category": "concert",
+      "category_label": "Concert",
+      "date_start": "2026-12-10",
+      "date_end": "2026-12-10",
+      "time": "15:00",
+      "city": "La Celle-Saint-Cloud",
+      "department": "Yvelines",
+      "region": "Île-de-France",
+      "venue": "Salons d’exposition de l’Hôtel de Ville",
+      "source_url": "https://openagenda.com/la-celle-saint-cloud/events/80199281_sur-la-route-des-saisons-au-coeur-du-climat-et-du-vivant",
+      "source_label": "Ville de La Celle Saint-Cloud — Licence Ouverte 2.0 — données mises à jour le 30/09/2026",
+      "verified_at": "2026-12-02",
+      "geo_verified_at": "2026-12-02",
+      "geo_precision": "venue",
+      "lat": 48.84875,
+      "lng": 2.136784
     }
   ]
 }
