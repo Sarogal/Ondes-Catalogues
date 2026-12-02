@@ -77,6 +77,8 @@ class InternationalPilotTests(unittest.TestCase):
         result = pilot.finish(self.root, reserved, Q, M, reserved_at=NOW,
                               now=NOW+1, transport=transport)
         self.assertEqual(result["status"], "held")
+        self.assertEqual(result["heldSource"], "musicbrainz")
+        self.assertEqual(result["heldReason"], "http_429")
         self.assertEqual(result["nextAllowedAt"], NOW+7201)
         sha = self.commit()
         self.assertFalse(pilot.reserve(self.root, sha, Q, M, now=NOW+7200)["reserved"])

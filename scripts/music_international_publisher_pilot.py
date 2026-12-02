@@ -99,10 +99,15 @@ def finish(repo, base, qid, mbid, *, reserved_at, now, transport=None):
                                  genre_attested=generic_publisher_genre_attested,
                                  transport=transport)
     write(repo, base, updated)
-    return {"status": updated["attempts"][ticket["key"]]["status"],
-            "admittedArtists": len(updated["admissions"]["artists"]),
-            "nextAllowedAt": updated["nextAllowedAt"],
-            "eventPublicationAllowed": False}
+    attempt = updated["attempts"][ticket["key"]]
+    report = {"status": attempt["status"],
+              "admittedArtists": len(updated["admissions"]["artists"]),
+              "nextAllowedAt": updated["nextAllowedAt"],
+              "eventPublicationAllowed": False}
+    if "diagnostic" in attempt:
+        report["heldSource"] = attempt["diagnostic"]["source"]
+        report["heldReason"] = attempt["diagnostic"]["reason"]
+    return report
 
 
 def main():
