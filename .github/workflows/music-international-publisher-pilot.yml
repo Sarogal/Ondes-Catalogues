@@ -3,13 +3,19 @@ name: Grosses Ondes — pilote international des admissions musicales
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        description: Sélection manuelle ou depuis l'index privé
+        type: choice
+        options: [manual, directory]
+        default: manual
+        required: true
       wikidata_id:
         description: Identifiant Wikidata public (Q...)
-        required: true
+        required: false
         type: string
       musicbrainz_id:
         description: Identifiant MusicBrainz public (UUID artiste)
-        required: true
+        required: false
         type: string
 
 permissions:
@@ -29,6 +35,7 @@ jobs:
       contents: write
     env:
       PYTHONDONTWRITEBYTECODE: '1'
+      MODE: ${{ inputs.mode }}
       QID: ${{ inputs.wikidata_id }}
       MBID: ${{ inputs.musicbrainz_id }}
     steps:
@@ -40,6 +47,8 @@ jobs:
         with:
           python-version: '3.12'
       - name: Vérifier les contrats et réserver une seule paire
+        env:
+          GROSSES_ONDES_INTAKE_READ_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
@@ -47,7 +56,14 @@ jobs:
           python -m unittest discover -s tests -p 'test_music_international_admission*.py' -v
           test -z "$(git status --porcelain --untracked-files=all)"
           BASE="$(git rev-parse HEAD)"
-          python scripts/music_international_publisher_pilot.py --repo . --main-sha "$BASE" --phase reserve --qid "$QID" --mbid "$MBID" > "$RUNNER_TEMP/reservation.json"
+          if [ "$MODE" = directory ]; then
+            test -z "$QID$MBID"
+            python scripts/music_international_publisher_pilot.py --repo . --main-sha "$BASE" --phase reserve --directory > "$RUNNER_TEMP/reservation.json"
+          else
+            test "$MODE" = manual
+            python scripts/music_international_publisher_pilot.py --repo . --main-sha "$BASE" --phase reserve --qid "$QID" --mbid "$MBID" > "$RUNNER_TEMP/reservation.json"
+          fi
+          unset GROSSES_ONDES_INTAKE_READ_TOKEN
           python - "$RUNNER_TEMP/reservation.json" <<'PY' >> "$GITHUB_STEP_SUMMARY"
           import json, sys
           print("Réservation : " + json.load(open(sys.argv[1]))["status"])
@@ -70,6 +86,14 @@ jobs:
           test "$(git rev-parse refs/remotes/origin/main)" = "$(git rev-parse HEAD)"
           RESERVED_AT="$(python -c 'import json,sys; print(json.load(open(sys.argv[1])).get("reservedAt", ""))' "$RUNNER_TEMP/reservation.json")"
           if [ -n "$RESERVED_AT" ]; then
+            python - "$RUNNER_TEMP/reservation.json" <<'PY' >> "$GITHUB_ENV"
+          import json, re, sys, uuid
+          data = json.load(open(sys.argv[1]))
+          q, m = data["wikidataId"], data["musicbrainzId"]
+          assert re.fullmatch(r"Q[1-9][0-9]{0,15}", q) and str(uuid.UUID(m)) == m
+          print("RESERVED_QID=" + q)
+          print("RESERVED_MBID=" + m)
+          PY
             echo "RESERVED_AT=$RESERVED_AT" >> "$GITHUB_ENV"
             echo "RESERVED_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
           fi
@@ -82,7 +106,7 @@ jobs:
           git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
           test "$(git rev-parse refs/remotes/origin/main)" = "$RESERVED_SHA"
           test "$(git rev-parse HEAD)" = "$RESERVED_SHA"
-          python scripts/music_international_publisher_pilot.py --repo . --main-sha "$RESERVED_SHA" --phase complete --qid "$QID" --mbid "$MBID" --reserved-at "$RESERVED_AT" > "$RUNNER_TEMP/result.json"
+          python scripts/music_international_publisher_pilot.py --repo . --main-sha "$RESERVED_SHA" --phase complete --qid "$RESERVED_QID" --mbid "$RESERVED_MBID" --reserved-at "$RESERVED_AT" > "$RUNNER_TEMP/result.json"
           git add -- "$STATE"
           test "$(git diff --cached --name-only)" = "$STATE"
           git diff --quiet

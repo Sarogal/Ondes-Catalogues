@@ -6,6 +6,9 @@ the only source of admission evidence. No private artist IDs or labels are
 returned. Malformed or ambiguous buckets cannot supply candidate pairs.
 """
 import datetime as dt
+import json
+from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
+from urllib.error import URLError
 from collections import defaultdict
 
 from scripts import concert_artist_scope_contract as scope
@@ -62,3 +65,40 @@ def hints(index, *, today):
             pairs.add((q, m))
     return [{"wikidataId": q, "musicbrainzId": m, "blockedDates": 0}
             for q, m in sorted(pairs)]
+
+INDEX_URL = ("https://api.github.com/repos/Sarogal/GrossesOndes/contents/"
+             "automation/concerts/intake/music-existing-directory-index.json?ref=main")
+MAX_INDEX_BYTES = 16_000_000
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def read_private_index(token, *, opener=None):
+    """Read one fixed private GitHub object; no token or raw data is logged."""
+    scope.require(isinstance(token, str) and 1 <= len(token) <= 1024
+                  and token.isascii() and all(32 < ord(c) < 127 for c in token))
+    opener = opener if opener is not None else build_opener(ProxyHandler({}), NoRedirect())
+    req = Request(INDEX_URL, headers={
+        "Authorization": "Bearer " + token,
+        "Accept": "application/vnd.github.raw+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "Accept-Encoding": "identity",
+        "User-Agent": "GrossesOndes-MusicIntake/1.0"})
+    try:
+        with opener.open(req, timeout=20) as response:
+            scope.require(response.status == 200 and response.geturl() == INDEX_URL)
+            scope.require((response.headers.get("Content-Encoding") or "identity").lower() == "identity")
+            raw = response.read(MAX_INDEX_BYTES + 1)
+        scope.require(0 < len(raw) <= MAX_INDEX_BYTES)
+        def unique(pairs):
+            obj = {}
+            for key, value in pairs:
+                scope.require(key not in obj)
+                obj[key] = value
+            return obj
+        return json.loads(raw.decode("utf-8"), object_pairs_hook=unique)
+    except (URLError, OSError, ValueError, TypeError, RecursionError):
+        raise ValueError("Private directory index unavailable or invalid") from None

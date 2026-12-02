@@ -1,4 +1,7 @@
 import copy
+import io
+import json
+from urllib.error import HTTPError
 import datetime as dt
 import unittest
 
@@ -43,6 +46,28 @@ class DirectoryIntakeTests(unittest.TestCase):
         data = index({"example": bucket("example")})
         data["nameBuckets"]["example"]["identifierConflictOrAlias"] = True
         self.assertEqual(intake.hints(data, today=TODAY), [])
+
+    def test_fixed_private_fetch_and_no_redirect_or_token_leak(self):
+        class Response(io.BytesIO):
+            status = 200
+            headers = {}
+            def geturl(self):
+                return intake.INDEX_URL
+        class Opener:
+            def open(self, request, timeout):
+                self.request = request
+                return Response(json.dumps(index({"example": bucket("example")})).encode())
+        opener = Opener()
+        result = intake.read_private_index("fixture-token", opener=opener)
+        self.assertEqual(len(intake.hints(result, today=TODAY)), 1)
+        self.assertEqual(opener.request.full_url, intake.INDEX_URL)
+        self.assertEqual(opener.request.get_header("Authorization"), "Bearer fixture-token")
+        self.assertIsNone(intake.NoRedirect().redirect_request(None, None, 302, "", {}, "https://other.invalid"))
+        class Denied:
+            def open(self, request, timeout):
+                raise HTTPError(request.full_url, 403, "fixture-token", {}, None)
+        with self.assertRaisesRegex(ValueError, "^Private directory index unavailable or invalid$"):
+            intake.read_private_index("fixture-token", opener=Denied())
 
     def test_future_and_claimed_authority_rejected(self):
         data = index({"example": bucket("example")})
