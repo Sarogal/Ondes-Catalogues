@@ -90,6 +90,55 @@ class EncyclopediaTests(unittest.TestCase):
         self.assertEqual(report["artists"]["two"]["editorialEligibility"]["basis"], [])
         self.assertEqual(report["counts"]["editoriallyAcceptedArtists"], 0)
 
+    def test_admission_history_survives_rotation_without_granting_publication_authority(self):
+        old = encyclopedia.build(CAT, MANIFEST, DAY)
+        self.assertEqual(old["artists"]["two"]["editorialEligibility"]["status"], "accepted")
+        cat = dict(CAT, events=[])
+        next_day = DAY + dt.timedelta(days=1)
+        report = encyclopedia.build(cat, MANIFEST, next_day, prior=old)
+        row = report["artists"]["two"]
+        self.assertEqual(row["editorialAdmissionHistory"][0]["eventId"], "solo-two")
+        self.assertEqual(row["editorialAdmissionHistory"][0]["firstObserved"], DAY.isoformat())
+        self.assertEqual(row["editorialEligibility"]["historicalSoloEventIds"], ["solo-two"])
+        self.assertTrue(row["editorialEligibility"]["historicalAdmissionRequiresIndependentReview"])
+        self.assertEqual(row["editorialEligibility"]["status"], "pending")
+        self.assertFalse(row["editorialEligibility"]["eventPublicationAllowed"])
+        self.assertEqual(report["counts"]["artistsWithAdmissionHistory"], 1)
+        self.assertFalse(report["publicationAllowed"])
+
+    def test_admission_history_respects_correction_exclusion_retirement_and_identity_changes(self):
+        old = encyclopedia.build(CAT, MANIFEST, DAY)
+        for scenario in ("correction", "exclusion", "retirement", "rename", "collision"):
+            with self.subTest(scenario=scenario):
+                cat = copy.deepcopy(CAT)
+                if scenario == "correction":
+                    cat["events"][1]["genres"] = ["Jazz"]
+                elif scenario == "exclusion":
+                    cat["events"] = []
+                    cat["editorialExclusions"] = [{"eventId": "solo-two"}]
+                elif scenario == "retirement":
+                    cat["events"] = []
+                    cat["artists"] = cat["artists"][:1]
+                    cat["retiredArtistIds"] = ["two"]
+                elif scenario == "rename":
+                    cat["events"] = []
+                    cat["artists"][1]["name"] = "Different Band"
+                else:
+                    cat["events"] = []
+                    cat["artists"].append({"id": "three", "name": "Second Band", "aliases": []})
+                report = encyclopedia.build(cat, MANIFEST, DAY + dt.timedelta(days=1), prior=old)
+                row = report["artists"]["two"]
+                self.assertEqual(row["editorialAdmissionHistory"], [])
+                self.assertNotEqual(row["editorialEligibility"]["status"], "accepted")
+
+    def test_old_eligibility_flag_alone_does_not_create_admission_history(self):
+        old = encyclopedia.build(CAT, MANIFEST, DAY)
+        old["artists"]["two"].pop("editorialAdmissionHistory")
+        report = encyclopedia.build(dict(CAT, events=[]), MANIFEST,
+                                    DAY + dt.timedelta(days=1), prior=old)
+        self.assertEqual(report["artists"]["two"]["editorialAdmissionHistory"], [])
+        self.assertEqual(report["artists"]["two"]["editorialEligibility"]["status"], "pending")
+
     def test_archive_survives_without_events_and_retirement_removes_active_proof(self):
         old = encyclopedia.build(CAT, MANIFEST, DAY, official=OFFICIAL)
         day = DAY + dt.timedelta(days=1)
