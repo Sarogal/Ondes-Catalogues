@@ -1,0 +1,43 @@
+name: Grosses Ondes — répétition historique des admissions musicales
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/music_publisher_registry_git.py'
+      - 'scripts/music_publisher_registry_history_audit.py'
+      - 'scripts/music_publisher_admission_registry.py'
+      - '.github/workflows/music-publisher-history-audit.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Rejouer le catalogue public sur main sans écriture
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
+          MAIN_SHA="$(git rev-parse refs/remotes/origin/main)"
+          git worktree add --detach "$RUNNER_TEMP/music-main" "$MAIN_SHA"
+          python scripts/music_publisher_registry_history_audit.py --repo "$RUNNER_TEMP/music-main" --main-sha "$MAIN_SHA" | tee "$RUNNER_TEMP/music-audit.json"
+          python - "$RUNNER_TEMP/music-audit.json" <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, sys
+          with open(sys.argv[1], encoding="utf-8") as handle:
+              data = json.load(handle)
+          print("### Admissions musicales — diagnostic public, lecture seule")
+          print("| Indicateur | Valeur |")
+          print("|---|---:|")
+          for key, value in data.items():
+              print(f"| {key} | {value} |")
+          PY
