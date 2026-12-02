@@ -7,6 +7,8 @@ on:
       - 'scripts/music_publisher_registry_history_audit.py'
       - 'scripts/music_publisher_admission_registry.py'
       - '.github/workflows/music-publisher-history-audit.yml'
+      - '.github/workflows/music-publisher-registry-bootstrap.yml'
+      - 'scripts/music_publisher_registry_bootstrap.py'
 
 permissions:
   contents: read
@@ -15,6 +17,8 @@ jobs:
   audit:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@v7
         with:
@@ -41,3 +45,31 @@ jobs:
           for key, value in data.items():
               print(f"| {key} | {value} |")
           PY
+      - name: Répéter une écriture locale isolée, sans push
+        shell: bash
+        run: |
+          set -euo pipefail
+          MAIN_SHA="$(git rev-parse refs/remotes/origin/main)"
+          REPO="$RUNNER_TEMP/music-main"
+          test -z "$(git -C "$REPO" status --porcelain --untracked-files=all)"
+          MODE=bootstrap
+          if git -C "$REPO" cat-file -e "$MAIN_SHA:automation/music/publisher-admissions.json" 2>/dev/null; then
+            MODE=refresh
+          fi
+          python -m unittest discover -s tests -p 'test_music_publisher_registry_git.py' -v
+          test -z "$(git status --porcelain --untracked-files=all)"
+          python scripts/music_publisher_registry_bootstrap.py --repo "$REPO" --main-sha "$MAIN_SHA" --mode "$MODE" | tee "$RUNNER_TEMP/music-write-rehearsal.json"
+          python - "$RUNNER_TEMP/music-write-rehearsal.json" "$REPO" <<'PY'
+          import json, pathlib, sys
+          report = json.loads(pathlib.Path(sys.argv[1]).read_text())
+          assert report["eventPublicationAllowed"] is False
+          assert report["registryWritten"] == report["registryChanged"]
+          assert (pathlib.Path(sys.argv[2]) / "automation/music/publisher-admissions.json").is_file()
+          PY
+          if [ -n "$(git -C "$REPO" status --porcelain --untracked-files=all)" ]; then
+            git -C "$REPO" add -- automation/music/publisher-admissions.json
+            test "$(git -C "$REPO" diff --cached --name-only)" = automation/music/publisher-admissions.json
+            git -C "$REPO" diff --quiet
+            test -z "$(git -C "$REPO" ls-files --others --exclude-standard)"
+          fi
+          echo "Répétition locale réussie : aucun push, aucun catalogue modifié."

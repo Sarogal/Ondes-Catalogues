@@ -11,6 +11,8 @@ from pathlib import Path
 import sys
 import tempfile
 
+# Direct CLI execution must not dirty its own trusted checkout.
+sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -43,13 +45,17 @@ def write_state(repo, payload):
             temp.unlink(missing_ok=True)
 
 
+def require_clean(repo):
+    if storage.git(repo, "status", "--porcelain", "--untracked-files=all").strip():
+        raise ValueError("Registry write refused: Git working tree is not clean")
+
+
 def run(repo, expected_main, mode):
     scope.require(mode in ("preview", "bootstrap", "refresh"))
     repo = Path(repo)
     base = storage.pinned_main(repo, expected_main)
     if mode != "preview":
-        scope.require(not storage.git(repo, "status", "--porcelain",
-                                      "--untracked-files=all").strip())
+        require_clean(repo)
     previous = storage.blob_at(repo, base, storage.STATE_PATH)
     if mode == "bootstrap":
         scope.require(previous is None)
