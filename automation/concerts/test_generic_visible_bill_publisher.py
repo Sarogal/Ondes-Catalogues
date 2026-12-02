@@ -82,6 +82,36 @@ class VisibleBillPublisherEndToEndTests(unittest.TestCase):
                                  ["Death Metal"])
                 self.assertEqual(app["event"]["time"], None)
 
+    def test_explicit_metalcore_labels_survive_independent_publisher(self):
+        for label in ("Metalcore", "Metalcore progressif"):
+            with self.subTest(label=label):
+                candidate, page, cat = make(
+                    names=("ACT ONE", "ACT TWO", "ACT THREE", "ACT FOUR"),
+                    genre=label)
+                self.assertEqual(candidate["reviewBucket"], "genre_tag_review")
+                app = official_recheck.verify(candidate, page, cat, TODAY)
+                self.assertEqual(app["officialEvidence"][0]["officialGenreLabels"],
+                                 [label])
+                event, new = publisher(app, cat)
+                self.assertEqual(event["genres"], [label])
+                self.assertEqual(len(event["artistIds"]), 4)
+                self.assertEqual(len(new), 4)
+
+    def test_metalcore_substrings_and_unproven_label_remain_rejected(self):
+        candidate, page, cat = make(genre="Metalcore")
+        app = official_recheck.verify(candidate, page, cat, TODAY)
+        for label in ("notmetalcore", "metalcorelike", "Jazz", "Rock"):
+            with self.subTest(label=label):
+                forged = copy.deepcopy(app)
+                forged["event"]["genres"] = [label]
+                forged["officialEvidence"][0]["officialGenreLabels"] = [label]
+                with self.assertRaisesRegex(ValueError, "genre musical"):
+                    publisher(forged, cat)
+        forged = copy.deepcopy(app)
+        forged["event"]["genres"] = ["Metalcore progressif"]
+        with self.assertRaises(ValueError):
+            publisher(forged, cat)
+
     def test_multiple_unrelated_future_shows_can_publish_without_show_specific_patch(self):
         reference = json.loads(
             (ROOT / "docs/grossesondes/concerts-reference.json").read_text(
