@@ -112,6 +112,47 @@ class VisibleBillPublisherEndToEndTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             publisher(forged, cat)
 
+    def test_generic_publisher_keeps_every_explicit_review_genre_in_scope(self):
+        from concerts_cloud_sync import generic_publisher_genre_attested
+        from generic_music_event import independently_relevant_genre
+        for label in triage.POSITIVE_GENRES:
+            with self.subTest(label=label):
+                self.assertTrue(independently_relevant_genre([label]))
+                self.assertTrue(generic_publisher_genre_attested([label]))
+
+    def test_seven_missing_genres_are_independently_rechecked_and_published(self):
+        for label in ("Thrash", "Heavy Rock", "Electro Rock", "Math Rock",
+                      "Powerviolence", "Skramz", "D-Beat"):
+            with self.subTest(label=label):
+                candidate, page, cat = make(genre=label)
+                app = official_recheck.verify(candidate, page, cat, TODAY)
+                self.assertEqual(app["officialEvidence"][0]["officialGenreLabels"],
+                                 [label])
+                event, new = publisher(app, cat)
+                self.assertEqual(event["genres"], [label])
+                self.assertEqual(len(new), 2)
+
+    def test_publisher_does_not_infer_genre_from_electronic_homonyms_or_split_tags(self):
+        from concerts_cloud_sync import generic_publisher_genre_attested
+        for label in ("Hardcore Techno", "Techno Hardcore", "Hardcore Electro",
+                      "Electronic Hardcore", "Hardcore Electronic", "Hardcore EDM",
+                      "Gabber Hardcore", "Hardcore Gabber", "Hardtek", "Frenchcore",
+                      "Gabber", "Hardcore Techno Experimental", "Rock", "Jazz"):
+            with self.subTest(label=label):
+                self.assertFalse(generic_publisher_genre_attested([label]))
+                self.assertTrue(generic_publisher_genre_attested([label, "Metalcore"]))
+        self.assertFalse(generic_publisher_genre_attested(["Hard", "Rock"]))
+        self.assertFalse(generic_publisher_genre_attested(["Death", "Metalcorelike"]))
+        self.assertTrue(generic_publisher_genre_attested(["Hardcore", "Techno Hardcore"]))
+        candidate, page, cat = make()
+        app = official_recheck.verify(candidate, page, cat, TODAY)
+        for label in ("Hardcore Techno", "Techno Hardcore", "Gabber Hardcore"):
+            forged = copy.deepcopy(app)
+            forged["event"]["genres"] = [label]
+            forged["officialEvidence"][0]["officialGenreLabels"] = [label]
+            with self.assertRaisesRegex(ValueError, "genre musical"):
+                publisher(forged, cat)
+
     def test_multiple_unrelated_future_shows_can_publish_without_show_specific_patch(self):
         reference = json.loads(
             (ROOT / "docs/grossesondes/concerts-reference.json").read_text(
