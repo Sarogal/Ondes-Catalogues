@@ -139,7 +139,14 @@ def advance(previous, published, *, genre_attested):
 def verify(registry, current, *, artist_id, source_event_id, proposed_event_id,
            official_artist_names, genre_attested):
     """Recheck a stored receipt against current independently validated state."""
-    unpack(registry)
+    _, stored_events, _, _ = unpack(registry)
+    scope.require(isinstance(current, dict) and source_event_id in stored_events)
+    live_events = indexed(current.get("events"))
+    if source_event_id in live_events:
+        # A stale stored receipt must not survive even a correction to another
+        # in-scope genre. The next refresh will persist its revocation.
+        scope.require(receipt(live_events[source_event_id]) ==
+                      receipt(stored_events[source_event_id]))
     return scope.verify_archived_artist_admission(
         current, registry["snapshot"], artist_id=artist_id,
         source_event_id=source_event_id, proposed_event_id=proposed_event_id,

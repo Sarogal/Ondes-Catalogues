@@ -95,6 +95,16 @@ class DurableRegistryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify(state, proposed_event_id="old")
 
+    def test_stale_receipt_rejects_even_in_scope_genre_correction(self):
+        state = advance(registry.empty(), CAT)
+        current = copy.deepcopy(CAT)
+        current["events"][0]["genres"] = ["Black Metal"]
+        with self.assertRaises(ValueError):
+            verify(state, current)
+        current["events"][0]["genres"] = ["Death Metal"]
+        current["events"][0]["date"] = "2027-01-01"
+        self.assertFalse(verify(state, current)["eventPublicationAllowed"])
+
     def test_deterministic_nonmutating_and_duplicate_ids_rejected(self):
         current = copy.deepcopy(CAT)
         previous = registry.empty()
