@@ -1,6 +1,9 @@
 name: Grosses Ondes — pilote international des admissions musicales
 
 on:
+  schedule:
+    # Conservative pilot: two slots per UTC day, one pair at most each.
+    - cron: '43 5,17 * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -28,14 +31,14 @@ concurrency:
 
 jobs:
   pilot:
-    if: ${{ github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' }}
+    if: ${{ github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && vars.GROSSES_ONDES_MUSIC_INTERNATIONAL_AUTO_ENABLED == 'enabled')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions:
       contents: write
     env:
       PYTHONDONTWRITEBYTECODE: '1'
-      MODE: ${{ inputs.mode }}
+      MODE: ${{ github.event_name == 'schedule' && 'scheduled' || inputs.mode }}
       QID: ${{ inputs.wikidata_id }}
       MBID: ${{ inputs.musicbrainz_id }}
     steps:
@@ -46,17 +49,24 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - name: Vérifier les contrats et réserver une seule paire
+      - name: Vérifier les contrats sans secret privé
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -p 'test_music_international_admission*.py' -v
+          test -z "$(git status --porcelain --untracked-files=all)"
+      - name: Réserver une seule paire
         env:
           GROSSES_ONDES_INTAKE_READ_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
           STATE=automation/music/international-admissions.json
-          python -m unittest discover -s tests -p 'test_music_international_admission*.py' -v
-          test -z "$(git status --porcelain --untracked-files=all)"
           BASE="$(git rev-parse HEAD)"
-          if [ "$MODE" = directory ]; then
+          if [ "$MODE" = scheduled ]; then
+            test -z "$QID$MBID"
+            python scripts/music_international_publisher_pilot.py --repo . --main-sha "$BASE" --phase reserve --directory --scheduled > "$RUNNER_TEMP/reservation.json"
+          elif [ "$MODE" = directory ]; then
             test -z "$QID$MBID"
             python scripts/music_international_publisher_pilot.py --repo . --main-sha "$BASE" --phase reserve --directory > "$RUNNER_TEMP/reservation.json"
           else

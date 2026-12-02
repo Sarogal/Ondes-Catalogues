@@ -115,6 +115,24 @@ def finish(repo, base, qid, mbid, *, reserved_at, now, transport=None):
     return report
 
 
+def reserve_directory(repo, base, *, now, scheduled=False, read_index=None):
+    state = load(repo, base)
+    scope.require(type(scheduled) is bool)
+    # A scheduled run is deliberately disabled in the absence of an accepted
+    # international artist. The explicit variable is a second workflow gate.
+    if scheduled and not state["admissions"]["artists"]:
+        return {"status": "pilot_not_qualified", "reserved": False}
+    if (state["reservation"] is not None
+            or now < state["nextAllowedAt"]
+            or (state["day"] == scheduler.day_for(now).isoformat()
+                and state["dailyAttempts"] >= scheduler.DAILY_LIMIT)):
+        return reserve_hints(repo, base, [], now=now)
+    reader = read_index if read_index is not None else intake.read_private_index
+    index = reader(os.environ.get("GROSSES_ONDES_INTAKE_READ_TOKEN", ""))
+    return reserve_hints(repo, base, intake.hints(index, today=scheduler.day_for(now)),
+                         now=now)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, required=True)
@@ -123,24 +141,16 @@ def main():
     parser.add_argument("--qid")
     parser.add_argument("--mbid")
     parser.add_argument("--directory", action="store_true")
+    parser.add_argument("--scheduled", action="store_true")
     parser.add_argument("--reserved-at", type=int)
     args = parser.parse_args()
     now = int(time.time())
+    scope.require(not args.scheduled or (args.directory and args.phase == "reserve"))
     if args.phase == "reserve":
         if args.directory:
             scope.require(args.qid is None and args.mbid is None)
-            state = load(args.repo, args.main_sha)
-            # Do not fetch the private index just to discover that the global
-            # service hold or daily quota is still active.
-            if (state["reservation"] is not None
-                    or now < state["nextAllowedAt"]
-                    or (state["day"] == scheduler.day_for(now).isoformat()
-                        and state["dailyAttempts"] >= scheduler.DAILY_LIMIT)):
-                report = reserve_hints(args.repo, args.main_sha, [], now=now)
-            else:
-                index = intake.read_private_index(os.environ.get("GROSSES_ONDES_INTAKE_READ_TOKEN", ""))
-                report = reserve_hints(args.repo, args.main_sha,
-                                       intake.hints(index, today=scheduler.day_for(now)), now=now)
+            report = reserve_directory(args.repo, args.main_sha, now=now,
+                                       scheduled=args.scheduled)
         else:
             report = reserve(args.repo, args.main_sha, args.qid, args.mbid, now=now)
     else:

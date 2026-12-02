@@ -1,6 +1,9 @@
 name: Grosses Ondes — initialisation du registre musical
 
 on:
+  schedule:
+    # UTC, independent of international directories and their holds.
+    - cron: '47 4 * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -33,13 +36,13 @@ jobs:
         with:
           ref: refs/heads/main
           fetch-depth: 0
-          persist-credentials: ${{ inputs.mode != 'preview' }}
+          persist-credentials: ${{ github.event_name == 'schedule' || inputs.mode != 'preview' }}
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Vérifier et préparer le registre
         env:
-          MODE: ${{ inputs.mode }}
+          MODE: ${{ github.event_name == 'schedule' && 'refresh' || inputs.mode }}
         shell: bash
         run: |
           set -euo pipefail
@@ -60,7 +63,7 @@ jobs:
               print(f"| {key} | {value} |")
           PY
       - name: Enregistrer uniquement le registre si autorisé
-        if: ${{ inputs.mode == 'bootstrap' || inputs.mode == 'refresh' }}
+        if: ${{ github.event_name == 'schedule' || inputs.mode == 'bootstrap' || inputs.mode == 'refresh' }}
         shell: bash
         run: |
           set -euo pipefail

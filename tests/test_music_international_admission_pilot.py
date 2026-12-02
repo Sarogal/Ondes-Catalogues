@@ -83,6 +83,25 @@ class InternationalPilotTests(unittest.TestCase):
         sha = self.commit()
         self.assertFalse(pilot.reserve(self.root, sha, Q, M, now=NOW+7200)["reserved"])
 
+    def test_scheduled_directory_requires_qualified_pilot_and_respects_hold(self):
+        def forbidden(token):
+            self.fail("Private directory must not be read before the gate")
+        result = pilot.reserve_directory(self.root, self.base, now=NOW,
+                                         scheduled=True, read_index=forbidden)
+        self.assertEqual(result["status"], "pilot_not_qualified")
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        pilot.reserve(self.root, self.base, Q, M, now=NOW)
+        sha = self.commit()
+        result = pilot.reserve_directory(self.root, sha, now=NOW+1,
+                                         read_index=forbidden)
+        self.assertEqual(result["status"], "previous_reservation_held")
+        pilot.finish(self.root, sha, Q, M, reserved_at=NOW, now=NOW+2,
+                     transport=Transport())
+        sha = self.commit()
+        result = pilot.reserve_directory(self.root, sha, now=NOW+3,
+                                         scheduled=True, read_index=forbidden)
+        self.assertFalse(result["reserved"])
+
     def test_crash_recovery_and_deleted_state_refuse_automatic_rebootstrap(self):
         pilot.reserve(self.root, self.base, Q, M, now=NOW)
         sha = self.commit()
