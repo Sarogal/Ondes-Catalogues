@@ -44,14 +44,13 @@ jobs:
           umask 077
           mkdir "$RUNNER_TEMP/music-common-archive" "$RUNNER_TEMP/music-common-keyring"
           cd "$RUNNER_TEMP/music-common-archive"
-          BASE=https://ftp.musicbrainz.org/pub/musicbrainz/data/json-dumps/20261128-001001
-          curl --fail --silent --show-error --proto '=https' --max-time 60 --max-filesize 100000 "$BASE/SHA256SUMS" -o SHA256SUMS
-          curl --fail --silent --show-error --proto '=https' --max-time 60 --max-filesize 100000 "$BASE/SHA256SUMS.asc" -o SHA256SUMS.asc
+          python "$GITHUB_WORKSPACE/publisher/scripts/musicbrainz_official_download.py" --folder . --file SHA256SUMS
+          python "$GITHUB_WORKSPACE/publisher/scripts/musicbrainz_official_download.py" --folder . --file SHA256SUMS.asc
           export GNUPGHOME="$RUNNER_TEMP/music-common-keyring"
           timeout 90 gpg --batch --no-tty --keyserver hkps://keyserver.ubuntu.com --recv-keys D5E63B4BDCCE195642948684B8FC2375C777580F
           gpg --batch --no-tty --no-auto-key-retrieve --status-fd 1 --verify SHA256SUMS.asc SHA256SUMS > signature.status
           python "$GITHUB_WORKSPACE/publisher/scripts/musicbrainz_artist_dump.py" manifest --manifest SHA256SUMS --signature-status signature.status > artist.sha256
-          curl --fail --silent --show-error --proto '=https' --max-time 1800 --max-filesize 5368709120 "$BASE/artist.tar.xz" -o artist.tar.xz
+          python "$GITHUB_WORKSPACE/publisher/scripts/musicbrainz_official_download.py" --folder . --file artist.tar.xz
       - uses: actions/checkout@v4
         with:
           repository: Sarogal/GrossesOndes
