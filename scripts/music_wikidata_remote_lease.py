@@ -105,13 +105,14 @@ class Lease:
             scope.require(previous is not None)
             payload = discovery_checkpoint(previous, result)
             scope.require(type(payload) is bytes and 0 < len(payload) <= match.MAX_BYTES)
-            scope.require(payload != previous)
             target = self._repo / match.SOURCE
             for part in reversed(target.parents):
                 if part != self._repo and self._repo in part.parents:
                     scope.require(part.is_dir() and not part.is_symlink())
             scope.require(target.is_file() and not target.is_symlink()
                           and target.read_bytes() == previous)
+            if payload == previous:
+                payload = None
         storage.finish(self._repo, self._base, self._ticket,
                        now=clock(), retry_after=retry_after)
         if payload is not None:
