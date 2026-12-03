@@ -49,6 +49,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           sparse-checkout: |
+            automation/concerts/intake/music-encyclopedia-research.json
             automation/concerts/intake/musicbrainz-batch-pilot.json
             automation/concerts/intake/music-wikidata-shared-gate.json
             automation/concerts/intake/music-single-source-admissions.json
@@ -75,6 +76,7 @@ jobs:
           if ! python scripts/music_pilot_memory_bootstrap.py \
              --repo ../confidential --base "$BASE" --mode "$MODE" \
              > "$RUNNER_TEMP/memory-bootstrap.json" 2>"$RUNNER_TEMP/memory-bootstrap-error.log"; then
+            grep -xE 'Private pilot bootstrap refused at bootstrap_(checkout|batch_memory|shared_memory|single_memory)' "$RUNNER_TEMP/memory-bootstrap-error.log" || true
             echo "::error::Initialisation refusée ; aucun commit."
             exit 1
           fi
