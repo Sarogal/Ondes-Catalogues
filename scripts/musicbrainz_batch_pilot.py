@@ -122,7 +122,8 @@ def execute(state, ticket, *, now, archive, archive_date, expected_sha, genre_at
     # Authenticate the actual downloaded bytes before spending the external
     # request. The signed manifest and date remain caller trust boundaries.
     scope.require(isinstance(archive, (str, Path)))
-    scope.require(dump.digest(Path(archive)) == expected_sha)
+    archive = Path(archive)
+    scope.require(dump.digest(archive) == expected_sha)
     pairs = [dict(zip(("wikidataId", "musicbrainzId"), scheduler.split_key(k)))
              for k in ticket["keys"]]
     result = copy.deepcopy(state)
