@@ -1,0 +1,116 @@
+"""Private name research validation and atomic transaction integration."""
+import copy
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+
+from scripts import music_wikidata_protected_names as names
+import test_music_wikidata_remote_lease as remote_fixtures
+import test_musicbrainz_match_storage as fixtures
+
+NOW = remote_fixtures.NOW
+
+
+def prior():
+    return {"schema": names.audit.NAME_SCHEMA, "publicationAllowed": False,
+            "approvalsProposed": 0, "asOf": "2026-12-03", "namesChecked": 0,
+            "entries": {"fixture": {"identityVerified": False, "publicationAllowed": False}},
+            "serviceFailureKind": None, "serviceRetryAfterKey": None,
+            "serviceNotBefore": 0, "serviceHoldObservedAt": 0}
+
+
+def result():
+    state = prior()
+    state.update(namesChecked=1, serviceFailureKind="maxlag",
+                 serviceRetryAfterKey="fixture", serviceNotBefore=NOW+7200,
+                 serviceHoldObservedAt=NOW)
+    return state
+
+
+class ProtectedNamesTests(unittest.TestCase):
+    def validate(self, new, old=None):
+        return names.validate_checkpoint(names.git_store.encode(prior() if old is None else old),
+                     names.git_store.encode(new), now=NOW+1, reserved_at=NOW)
+
+    def test_service_hold_preserved(self):
+        self.assertEqual(self.validate(result()), 7199)
+
+    def test_entry_removal_or_unearned_authority_refused(self):
+        bad = result()
+        bad["entries"] = {}
+        with self.assertRaises(ValueError):
+            self.validate(bad)
+        bad = result()
+        bad["entries"]["fixture"]["identityVerified"] = True
+        with self.assertRaises(ValueError):
+            self.validate(bad)
+
+    def test_no_check_cannot_clear_hold_or_change_memory(self):
+        old = result()
+        bad = prior()
+        with self.assertRaises(ValueError):
+            self.validate(bad, old)
+        bad = prior()
+        bad["entries"]["new"] = {"identityVerified": False, "publicationAllowed": False}
+        with self.assertRaises(ValueError):
+            self.validate(bad)
+
+    def test_active_hold_and_over_budget_refused(self):
+        with self.assertRaises(ValueError):
+            self.validate(result(), result())
+        bad = result()
+        bad["namesChecked"] = 25
+        with self.assertRaises(ValueError):
+            self.validate(bad)
+
+    def test_actual_adapter_commits_checkpoint_with_release(self):
+        fixture = remote_fixtures.RemoteLeaseTests()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        private = fixture.repo
+        (private / names.match.NAME_RESEARCH).write_bytes(names.git_store.encode(prior()))
+        (private / names.match.INTAKE_REGISTRY).write_bytes(
+            names.git_store.encode({"schema": "grossesondes.concert.intake.v1"}))
+        fixture.git(private, "add", "-A")
+        fixture.git(private, "commit", "-m", "name input")
+        fixture.git(private, "push", "origin", "main")
+        fixture.base = names.remote.remote_head(private)
+        receipt = names.remote.acquire(private, fixture.base, "name_research",
+                                       now=NOW, external_hold_until=0)
+        reserved = names.remote.remote_head(private)
+        public = fixtures.MatchStorageTests()
+        public.setUp()
+        self.addCleanup(public.doCleanups)
+        public.git("remote", "set-url", "origin",
+                   "https://github.com/Sarogal/Ondes-Catalogues.git")
+        original = names.remote.remote_head
+        def head(repo):
+            return public.base if repo == public.repo else original(repo)
+        def fake_process(argv, *, cwd, output, timeout, env):
+            self.assertEqual(timeout, 180)
+            self.assertEqual(set(env), {"PATH", "HOME", "LC_ALL", "PYTHONDONTWRITEBYTECODE"})
+            path = Path(argv[argv.index("--out")+1])
+            self.assertNotEqual(path, private / names.match.NAME_RESEARCH)
+            self.assertEqual(path.read_bytes(), names.git_store.encode(prior()))
+            path.write_bytes(names.git_store.encode(result()))
+        with patch.object(names.remote, "remote_head", side_effect=head), \
+                patch.object(names.bounded, "run", side_effect=fake_process):
+            report = names.execute(receipt, public.repo, public.base, clock=lambda: NOW+1)
+        self.assertEqual(report, {"namesChecked": 1, "serviceHeld": True,
+                                  "eventPublicationAllowed": False})
+        final = names.remote.remote_head(private)
+        self.assertEqual(set(fixture.git(private, "diff", "--name-only", reserved, final)
+                             .decode().splitlines()),
+                         {names.match.NAME_RESEARCH, names.remote.storage.TARGET})
+        state, _ = names.remote.storage.load(private, final)
+        self.assertIsNone(state["reservation"])
+        self.assertEqual(state["nextAllowedAt"], NOW+7200)
+
+    def test_wrong_lane_refuses_named_checkpoint_before_callback(self):
+        fixture = remote_fixtures.RemoteLeaseTests()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        receipt = fixture.acquire()
+        with self.assertRaises(ValueError):
+            receipt.execute(lambda: self.fail("unexpected callback"),
+                            clock=lambda: NOW+1, name_checkpoint=lambda old, new: new)
