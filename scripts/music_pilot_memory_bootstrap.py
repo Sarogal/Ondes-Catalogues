@@ -65,9 +65,14 @@ def single_load(repo, base, *, allow_bootstrap=False):
 def run(repo, base, *, mode="preview"):
     scope.require(mode in ("preview", "bootstrap"))
     repo = Path(repo).resolve()
-    batch_state, batch_raw = batch.load(repo, base, allow_bootstrap=True)
-    shared_state, shared_raw = shared.load(repo, base, allow_bootstrap=True)
-    single_state, single_raw = single_load(repo, base, allow_bootstrap=True)
+    with match.stage("bootstrap_checkout"):
+        match.check_checkout(repo, base)
+    with match.stage("bootstrap_batch_memory"):
+        batch_state, batch_raw = batch.load(repo, base, allow_bootstrap=True)
+    with match.stage("bootstrap_shared_memory"):
+        shared_state, shared_raw = shared.load(repo, base, allow_bootstrap=True)
+    with match.stage("bootstrap_single_memory"):
+        single_state, single_raw = single_load(repo, base, allow_bootstrap=True)
     states = (batch_state, shared_state, single_state)
     raws = (batch_raw, shared_raw, single_raw)
     missing = sum(raw is None for raw in raws)
@@ -94,6 +99,8 @@ def main():
     args = parser.parse_args()
     try:
         report = run(args.repo, args.base, mode=args.mode)
+    except match.StorageRefused as exc:
+        raise SystemExit("Private pilot bootstrap refused at " + str(exc)) from None
     except (OSError, ValueError, TypeError, KeyError, RuntimeError,
             subprocess.SubprocessError, RecursionError):
         raise SystemExit("Private pilot bootstrap refused; discard local checkout") from None
