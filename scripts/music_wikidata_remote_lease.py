@@ -23,26 +23,41 @@ def remote_head(repo):
     return parts[0]
 
 
-def commit_transition(repo, base):
-    """Commit exactly one modified gate file; verify remote before and after."""
+def commit_transition(repo, base, *, discovery_payload=None):
+    """Commit gate, optionally its fixed discovery checkpoint, atomically."""
     scope.require(remote_head(repo) == base)
     scope.require(git_store.git(repo, "rev-parse", "HEAD").decode().strip() == base)
+    paths = [storage.TARGET]
+    if discovery_payload is not None:
+        paths.append(match.SOURCE)
+        prior = storage.committed(repo, base)
+        old_gate = git_store.decode(prior)
+        gate.validate(old_gate)
+        scope.require(old_gate["reservation"] is not None
+                      and old_gate["reservation"]["lane"] == "discovery")
+    paths.sort()
+    expected_status = "".join(" M " + p + "\n" for p in paths).encode()
+    expected_diff = "".join("M\t" + p + "\n" for p in paths).encode()
     scope.require(git_store.git(repo, "status", "--porcelain", "--untracked-files=all")
-                  == (" M " + storage.TARGET + "\n").encode())
+                  == expected_status)
     target = repo / storage.TARGET
     scope.require(target.is_file() and not target.is_symlink())
     state = git_store.decode(target.read_bytes())
     gate.validate(state)
-    git_store.git(repo, "add", "--sparse", "--", storage.TARGET)
+    if discovery_payload is not None:
+        scope.require(state["reservation"] is None
+                      and (repo / match.SOURCE).read_bytes() == discovery_payload
+                      and not (repo / match.SOURCE).is_symlink())
+    git_store.git(repo, "add", "--sparse", "--", *paths)
     scope.require(git_store.git(repo, "diff", "--cached", "--name-status")
-                  == ("M\t" + storage.TARGET + "\n").encode())
+                  == expected_diff)
     git_store.git(repo, "commit", "-m", "data(music): transition du verrou Wikidata privé")
     head = git_store.git(repo, "rev-parse", "HEAD").decode().strip()
     scope.require(git_store.SHA.fullmatch(head)
                   and git_store.git(repo, "rev-list", "--parents", "-n", "1", head)
                   .decode().split() == [head, base])
     scope.require(git_store.git(repo, "diff", "--name-status", base, head)
-                  == ("M\t" + storage.TARGET + "\n").encode())
+                  == expected_diff)
     scope.require(remote_head(repo) == base)
     # Normal fast-forward push is the compare-and-swap against competing
     # writers on main. Never rebase a lease or retry a rejected push.
@@ -52,6 +67,8 @@ def commit_transition(repo, base):
     scope.require(remote_head(repo) == head)
     committed, _ = storage.load(repo, head)
     scope.require(committed == state)
+    if discovery_payload is not None:
+        scope.require(match.committed_bytes(repo, head, match.SOURCE) == discovery_payload)
     return head
 
 
@@ -61,14 +78,16 @@ class Lease:
         self._repo, self._base, self._ticket = repo, base, ticket
         self._used = False
 
-    def execute(self, operation, *, clock):
+    def execute(self, operation, *, clock, discovery_checkpoint=None):
         """One callback in the acquiring process; failures leave lease held.
 
         The trusted caller supplies a bounded operation and its retry delay
         (seconds). All network I/O must occur inside this callback. No callback
         may run past the lease deadline. The caller must enforce hard timeouts.
         """
-        scope.require(not self._used and callable(operation) and callable(clock))
+        scope.require(not self._used and callable(operation) and callable(clock)
+                      and (discovery_checkpoint is None or
+                           self._ticket["lane"] == "discovery" and callable(discovery_checkpoint)))
         self._used = True
         now = clock()
         scope.require(self._ticket["reservedAt"] <= now < self._ticket["reservedAt"] + gate.TTL)
@@ -79,9 +98,25 @@ class Lease:
         now = clock()
         scope.require(self._ticket["reservedAt"] <= now < self._ticket["reservedAt"] + gate.TTL)
         result, retry_after = operation()
+        payload = None
+        if discovery_checkpoint is not None:
+            scope.require(self._ticket["lane"] == "discovery" and callable(discovery_checkpoint))
+            previous = match.committed_bytes(self._repo, self._base, match.SOURCE)
+            scope.require(previous is not None)
+            payload = discovery_checkpoint(previous, result)
+            scope.require(type(payload) is bytes and 0 < len(payload) <= match.MAX_BYTES)
+            scope.require(payload != previous)
+            target = self._repo / match.SOURCE
+            for part in reversed(target.parents):
+                if part != self._repo and self._repo in part.parents:
+                    scope.require(part.is_dir() and not part.is_symlink())
+            scope.require(target.is_file() and not target.is_symlink()
+                          and target.read_bytes() == previous)
         storage.finish(self._repo, self._base, self._ticket,
                        now=clock(), retry_after=retry_after)
-        commit_transition(self._repo, self._base)
+        if payload is not None:
+            match.write_atomic(target, payload)
+        commit_transition(self._repo, self._base, discovery_payload=payload)
         return result
 
 
