@@ -1,4 +1,5 @@
 """No-network independent directory and generic discovery integration."""
+import datetime as dt
 import unittest
 from unittest import mock
 from urllib.error import HTTPError
@@ -67,7 +68,8 @@ class WikidataResearchTests(unittest.TestCase):
         self.assertEqual(set(result["entries"]), {"act a", "act b"})
         self.assertEqual(result["serviceRetryAfterKey"], "act b")
         recovered = wd.build(reg, DAY, prior=result,
-                                request=lambda *a: {"search": []})
+                                request=lambda *a: {"search": []},
+                                clock=lambda: result['serviceNotBefore'])
         self.assertEqual(recovered["namesChecked"], 1)
         self.assertEqual(recovered["entries"]["act c"]["status"], "not_found")
         self.assertFalse(recovered["publicationAllowed"])
@@ -166,7 +168,8 @@ class WikidataResearchTests(unittest.TestCase):
         def unavailable(params):
             raise HTTPError("https://example.org", 503, "unavailable", {}, None)
         first = wd.build(reg, DAY, request=unavailable)
-        second = wd.build(reg, DAY, prior=first, request=unavailable)
+        second = wd.build(reg, DAY, prior=first, request=unavailable,
+                          clock=lambda: first['serviceNotBefore'])
         self.assertEqual(first["serviceRetryAfterKey"], "act a")
         self.assertEqual(second["serviceRetryAfterKey"], "act b")
         self.assertEqual(second["entries"], {})
@@ -206,6 +209,52 @@ class WikidataResearchTests(unittest.TestCase):
         for bad in (0, True, 121):
             with self.assertRaises(ValueError):
                 wd.build(reg, DAY, request=empty, max_seconds=bad)
+
+    def test_retry_after_persisted_from_response_and_no_early_request(self):
+        now = 1796280000
+        times = iter((now, now+10))
+        def limited(params):
+            raise HTTPError("https://example.org", 429, "limited",
+                            {"Retry-After": "7200"}, None)
+        first = wd.build(registry(), DAY, request=limited, clock=lambda: next(times))
+        self.assertEqual(first["serviceHoldObservedAt"], now+10)
+        self.assertEqual(first["serviceNotBefore"], now+7210)
+        held = wd.build(registry(), DAY, prior=first,
+                        request=lambda *a: self.fail("early request"),
+                        clock=lambda: now+7209)
+        self.assertEqual(held["namesChecked"], 0)
+        self.assertEqual(held["serviceNotBefore"], first["serviceNotBefore"])
+        self.assertEqual(held["serviceFailureKind"], "http_429")
+        recovered = wd.build(registry(), DAY, prior=held, request=request,
+                             clock=lambda: now+7210)
+        self.assertEqual(recovered["serviceNotBefore"], 0)
+        self.assertIsNone(recovered["serviceFailureKind"])
+
+    def test_legacy_hold_migrated_without_request(self):
+        now = 1796280000
+        prior = {"schema": wd.SCHEMA, "publicationAllowed": False,
+                 "approvalsProposed": 0, "entries": {},
+                 "serviceFailureKind": "maxlag", "serviceRetryAfterKey": "act a"}
+        result = wd.build(registry(), DAY, prior=prior,
+                          request=lambda *a: self.fail("legacy request"),
+                          clock=lambda: now)
+        self.assertEqual(result["serviceNotBefore"], now+3600)
+        self.assertEqual(result["serviceHoldObservedAt"], now)
+        self.assertEqual(result["namesChecked"], 0)
+        self.assertFalse(result["publicationAllowed"])
+
+    def test_http_date_and_invalid_hold(self):
+        from email.utils import format_datetime
+        now = 1796280000
+        date = dt.datetime.fromtimestamp(now+9000, dt.timezone.utc)
+        self.assertEqual(wd.retry_delay(format_datetime(date, usegmt=True), now), 9000)
+        self.assertEqual(wd.retry_delay("invalid", now), 3600)
+        prior = {"schema": wd.SCHEMA, "publicationAllowed": False,
+                 "approvalsProposed": 0, "entries": {},
+                 "serviceFailureKind": "maxlag", "serviceRetryAfterKey": "act a",
+                 "serviceNotBefore": now, "serviceHoldObservedAt": now}
+        with self.assertRaises(ValueError):
+            wd.build(registry(), DAY, prior=prior, clock=lambda: now)
 
 
 if __name__ == "__main__":

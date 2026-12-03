@@ -49,7 +49,16 @@ def assess(discovery, names, reciprocal, batch_state, shared_state, *, now):
     holds = {"discovery": until, "reciprocal_admission": reciprocal["nextAllowedAt"]}
     reservations = ["reciprocal_admission"] if reciprocal["reservation"] is not None else []
     blockers = []
-    if failure is not None:
+    legacy_hold = False
+    if "serviceNotBefore" in names or "serviceHoldObservedAt" in names:
+        name_until = scheduler.timestamp(names.get("serviceNotBefore"))
+        observed = scheduler.timestamp(names.get("serviceHoldObservedAt"))
+        scope.require(observed <= now and name_until >= observed
+                      and ((failure is None and name_until == observed == 0)
+                           or (failure is not None and name_until >= observed + 3600)))
+        holds["name_research"] = name_until
+    elif failure is not None:
+        legacy_hold = True
         blockers.append("name_research_unresolved_legacy_hold")
     if batch_state is None:
         blockers.append("batch_state_not_initialized")
@@ -73,5 +82,5 @@ def assess(discovery, names, reciprocal, batch_state, shared_state, *, now):
         blockers.append(lane + "_reservation")
     return {"schema": "grossesondes.music.wikidata-hold-audit.v1",
             "blockers": sorted(blockers), "nextKnownAllowedAt": max(holds.values()),
-            "legacyNameHoldUnresolved": failure is not None,
+            "legacyNameHoldUnresolved": legacy_hold,
             "networkQualificationAllowed": False, "eventPublicationAllowed": False}

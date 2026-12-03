@@ -9,6 +9,9 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import math
+from email.utils import parsedate_to_datetime
+from urllib.error import HTTPError
 import re
 import time
 from collections import Counter
@@ -27,6 +30,7 @@ MAX_REVIEW_SECONDS = 120  # soft budget between completed name lookups
 MAX_BYTES = 600_000
 SEARCH_LIMIT = 20
 MAX_EXACT_MATCHES = 6
+SERVICE_COOLDOWN = 3600
 # Only explicit non-performer classes can eliminate an exact-name collision.
 # Unknown types, humans without musical claims, and incomplete data stay held.
 NON_PERFORMER_TYPES = frozenset({"Q4167410", "Q11424", "Q482994", "Q7366"})
@@ -34,6 +38,26 @@ NON_PERFORMER_TYPES = frozenset({"Q4167410", "Q11424", "Q482994", "Q7366"})
 
 def valid_id(value):
     return isinstance(value, str) and bool(re.fullmatch(r"Q[1-9][0-9]{0,15}", value))
+
+
+def retry_delay(value, now):
+    """Bounded parsing, with no truncation of a valid server delay."""
+    if isinstance(value, str) and value.isascii() and value.isdigit() and len(value) <= 12:
+        return max(SERVICE_COOLDOWN, int(value))
+    if isinstance(value, str) and len(value) <= 128:
+        try:
+            date = parsedate_to_datetime(value)
+            if date.tzinfo is not None:
+                return max(SERVICE_COOLDOWN, math.ceil(date.timestamp() - now))
+        except (ValueError, TypeError, OverflowError, OSError):
+            pass
+    return SERVICE_COOLDOWN
+
+
+def epoch(value):
+    if type(value) is not int or not 0 <= value <= 253402300799:
+        raise ValueError("Invalid service clock")
+    return value
 
 
 class Client:
@@ -50,6 +74,7 @@ class Client:
                                "Accept-Encoding": "identity"})
         with self.opener.open(req, timeout=8) as response:
             raw = response.read(MAX_BYTES + 1)
+            retry_header = response.headers.get("Retry-After")
         if len(raw) > MAX_BYTES:
             raise mb.OversizedDirectoryResponse("Oversized directory response")
         data = json.loads(raw)
@@ -58,7 +83,9 @@ class Client:
         if "error" in data:
             error = data["error"]
             code = error.get("code") if isinstance(error, dict) else None
-            raise mb.DirectoryServiceError(code if isinstance(code, str) else None)
+            exc = mb.DirectoryServiceError(code if isinstance(code, str) else None)
+            exc.retry_header = retry_header
+            raise exc
         return data
 
 
@@ -153,7 +180,7 @@ def research(name, request):
 
 
 def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
-          max_seconds=MAX_REVIEW_SECONDS):
+          max_seconds=MAX_REVIEW_SECONDS, clock=None):
     if (type(limit) is not int or not 1 <= limit <= MAX_NAMES
             or type(max_seconds) is not int or not 1 <= max_seconds <= MAX_REVIEW_SECONDS):
         raise ValueError("Invalid directory budget")
@@ -165,6 +192,29 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
             or prior.get("approvalsProposed") != 0
             or not isinstance(prior.get("entries"), dict)):
         raise ValueError("Invalid directory memory")
+    clock = clock if clock is not None else lambda: math.ceil(time.time())
+    started_at = epoch(clock())
+    prior_failure = prior.get("serviceFailureKind")
+    prior_cursor = prior.get("serviceRetryAfterKey")
+    if (prior_failure is None) != (prior_cursor is None):
+        raise ValueError("Invalid service hold")
+    if prior_failure is not None and (not isinstance(prior_failure, str) or not prior_failure
+                                      or not isinstance(prior_cursor, str) or not prior_cursor):
+        raise ValueError("Invalid service hold")
+    if "serviceNotBefore" in prior:
+        until = epoch(prior["serviceNotBefore"])
+        observed = epoch(prior.get("serviceHoldObservedAt"))
+        if observed > started_at or until < observed or (prior_failure is None and (until or observed)):
+            raise ValueError("Invalid service hold chronology")
+        if prior_failure is not None and until < observed + SERVICE_COOLDOWN:
+            raise ValueError("Invalid service hold duration")
+    elif prior_failure is not None:
+        # Legacy failure has no trusted expiry. Persist a conservative hold
+        # on first observation and do not make a network request this cycle.
+        observed, until = started_at, epoch(started_at+SERVICE_COOLDOWN)
+    else:
+        observed = until = 0
+    held = started_at < until
     entries = dict(prior["entries"])
     future_dates, genre_blocked_dates = {}, {}
     names = mb.candidate_tasks(registry, today, future_dates=future_dates,
@@ -185,13 +235,14 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
         if row[3] == cursor:
             ordered = ordered[i + 1:] + ordered[:i + 1]
             break
-    request = request if request is not None else Client()
     counters, checked, failure, retry = Counter(), 0, None, None
+    if not held and ordered:
+        request = request if request is not None else Client()
     oversized = 0
     blocked_checked = 0
     deferred = 0
     started = time.monotonic()
-    for _, _, _, key, name in ordered[:limit]:
+    for _, _, _, key, name in (ordered[:limit] if not held else []):
         if time.monotonic() - started >= max_seconds:
             deferred = min(len(ordered), limit) - checked
             break
@@ -207,15 +258,24 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
             oversized += 1
             if oversized >= 2:
                 failure, retry = "oversized_response", key
+                observed = max(started_at, epoch(clock()))
+                until = epoch(observed + SERVICE_COOLDOWN)
                 break
             continue
         except (ValueError, TypeError, AttributeError, KeyError, OSError, TimeoutError) as exc:
             counters["serviceHeld"] += 1
             failure, retry = mb.service_failure_kind(exc), key
+            observed = max(started_at, epoch(clock()))
+            header = exc.headers.get("Retry-After") if isinstance(exc, HTTPError) and exc.headers else getattr(exc, "retry_header", None)
+            until = epoch(observed + retry_delay(header, observed))
             break
         entries[key] = dict(result, artistName=name, checkedAt=today.isoformat(),
                             identityVerified=False, publicationAllowed=False)
         counters[result["status"]] += 1
+    if checked == 0:
+        failure, retry = prior_failure, prior_cursor
+    elif failure is None:
+        observed = until = 0
     return {"schema": SCHEMA, "asOf": today.isoformat(),
             "publicationAllowed": False, "approvalsProposed": 0,
             "eligibleNames": len(names), "dueNames": len(due),
@@ -227,7 +287,8 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
             "reviewDeferredByTimeBudget": deferred,
             "reviewElapsedSeconds": round(time.monotonic() - started, 2),
             "entries": entries, "serviceFailureKind": failure,
-            "serviceRetryAfterKey": retry}
+            "serviceRetryAfterKey": retry, "serviceNotBefore": until,
+            "serviceHoldObservedAt": observed}
 
 
 def main():

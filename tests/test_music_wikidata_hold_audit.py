@@ -66,3 +66,16 @@ class HoldAuditTests(unittest.TestCase):
         self.discovery["notBefore"] = "2026-12-03T11:00:00"
         with self.assertRaises(ValueError):
             self.assess()
+
+    def test_migrated_name_hold_respects_known_deadline(self):
+        self.names.update(serviceFailureKind="maxlag", serviceRetryAfterKey="private-name",
+                          serviceHoldObservedAt=NOW-100, serviceNotBefore=NOW+3500)
+        report = self.assess()
+        self.assertFalse(report["legacyNameHoldUnresolved"])
+        self.assertIn("name_research_cooldown", report["blockers"])
+        self.assertEqual(report["nextKnownAllowedAt"], NOW+3500)
+        self.names.update(serviceHoldObservedAt=NOW-3600, serviceNotBefore=NOW)
+        self.assertEqual(self.assess()["blockers"], [])
+        self.names["serviceNotBefore"] = NOW-1
+        with self.assertRaises(ValueError):
+            self.assess()
