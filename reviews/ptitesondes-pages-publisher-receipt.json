@@ -1,5 +1,5 @@
 {
   "schema": "ptitesondes.publisher_pages_receipt.v1",
-  "before_sha256": "63996db7a774f34373595cbfe22c1fa6973506a6f9eeedf04a50ed8e354bb09f",
-  "after_sha256": "22e9650c400d3f11dc02f3f9782e9ec4c1cdc3ff033808da22e32c272087279c"
+  "before_sha256": "22e9650c400d3f11dc02f3f9782e9ec4c1cdc3ff033808da22e32c272087279c",
+  "after_sha256": "ac93f49064247be01c92368323105359e1b40db2fdb56bd53d9dfef9891246d3"
 }
