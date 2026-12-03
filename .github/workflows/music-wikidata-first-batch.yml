@@ -58,26 +58,6 @@ jobs:
               fi
             done
           done
-      - name: Télécharger le manifeste et l'archive officiels datés
-        shell: bash
-        run: |
-          set -euo pipefail
-          umask 077
-          mkdir "$RUNNER_TEMP/music-common-archive" "$RUNNER_TEMP/music-common-keyring"
-          cd "$RUNNER_TEMP/music-common-archive"
-          python "$GITHUB_WORKSPACE/publisher/scripts/musicbrainz_official_download.py" --folder . --file SHA256SUMS
-          python "$GITHUB_WORKSPACE/publisher/scripts/musicbrainz_official_download.py" --folder . --file SHA256SUMS.asc
-          export GNUPGHOME="$RUNNER_TEMP/music-common-keyring"
-          timeout 90 gpg --batch --no-tty --keyserver hkps://keyserver.ubuntu.com --recv-keys D5E63B4BDCCE195642948684B8FC2375C777580F
-          gpg --batch --no-tty --no-auto-key-retrieve --status-fd 1 --verify SHA256SUMS.asc SHA256SUMS > signature.status
-          python "$GITHUB_WORKSPACE/publisher/scripts/musicbrainz_artist_dump.py" manifest --manifest SHA256SUMS --signature-status signature.status > artist.sha256
-          echo "Manifeste officiel : signature GPG et empreinte de la clé validées." >> "$GITHUB_STEP_SUMMARY"
-      - name: Télécharger les octets de l’archive signée
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/music-common-archive"
-          python "$GITHUB_WORKSPACE/publisher/scripts/musicbrainz_official_download.py" --folder . --file artist.tar.xz
       - uses: actions/checkout@v4
         with:
           repository: Sarogal/GrossesOndes
@@ -97,7 +77,70 @@ jobs:
             automation/concerts/intake/artist-encyclopedia.json
             automation/concerts/intake/registry.json
           sparse-checkout-cone-mode: false
+      - name: Vérifier les temporisations avant le téléchargement
+        id: readiness
+        working-directory: publisher
+        env:
+          INTAKE_READ_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$INTAKE_READ_TOKEN"
+          HEADER="$(printf 'x-access-token:%s' "$INTAKE_READ_TOKEN" | base64 -w0)"
+          echo "::add-mask::$HEADER"
+          unset INTAKE_READ_TOKEN
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0='http.https://github.com/Sarogal/GrossesOndes.extraheader'
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $HEADER"
+          export GIT_TERMINAL_PROMPT=0
+          if ! python - "$(git rev-parse HEAD)" "$(git -C ../confidential rev-parse HEAD)" > "$RUNNER_TEMP/first-batch-readiness.json" 2>"$RUNNER_TEMP/first-batch-error.log" <<'PY'
+          import json, sys, time
+          from scripts import music_wikidata_first_batch_controller as controller
+          print(json.dumps(controller.download_readiness(
+              ".", sys.argv[1], "../confidential", sys.argv[2], now=int(time.time()))))
+          PY
+          then
+            echo "::error::Précontrôle refusé ; aucun téléchargement ni réservation."
+            exit 1
+          fi
+          python - "$RUNNER_TEMP/first-batch-readiness.json" <<'PY'
+          import json, os, sys
+          r = json.load(open(sys.argv[1]))
+          assert type(r["downloadReady"]) is bool
+          assert type(r["candidateCount"]) is int and 0 <= r["candidateCount"] <= 20
+          assert type(r["nextKnownAllowedAt"]) is int and r["nextKnownAllowedAt"] >= 0
+          assert r["reservationWritten"] is False and r["eventPublicationAllowed"] is False
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              print("ready="+str(r["downloadReady"]).lower(), file=f)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              print("### Précontrôle du lot privé (avant téléchargement)", file=f)
+              for key in ("downloadReady","candidateCount","nextKnownAllowedAt"):
+                  print(f"- {key}: {r[key]}", file=f)
+          PY
+      - name: Télécharger le manifeste et l'archive officiels datés
+        if: steps.readiness.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir "$RUNNER_TEMP/music-common-archive" "$RUNNER_TEMP/music-common-keyring"
+          cd "$RUNNER_TEMP/music-common-archive"
+          python "$GITHUB_WORKSPACE/publisher/scripts/musicbrainz_official_download.py" --folder . --file SHA256SUMS
+          python "$GITHUB_WORKSPACE/publisher/scripts/musicbrainz_official_download.py" --folder . --file SHA256SUMS.asc
+          export GNUPGHOME="$RUNNER_TEMP/music-common-keyring"
+          timeout 90 gpg --batch --no-tty --keyserver hkps://keyserver.ubuntu.com --recv-keys D5E63B4BDCCE195642948684B8FC2375C777580F
+          gpg --batch --no-tty --no-auto-key-retrieve --status-fd 1 --verify SHA256SUMS.asc SHA256SUMS > signature.status
+          python "$GITHUB_WORKSPACE/publisher/scripts/musicbrainz_artist_dump.py" manifest --manifest SHA256SUMS --signature-status signature.status > artist.sha256
+          echo "Manifeste officiel : signature GPG et empreinte de la clé validées." >> "$GITHUB_STEP_SUMMARY"
+      - name: Télécharger les octets de l’archive signée
+        if: steps.readiness.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/music-common-archive"
+          python "$GITHUB_WORKSPACE/publisher/scripts/musicbrainz_official_download.py" --folder . --file artist.tar.xz
       - name: Réserver et qualifier dans le même processus (privé uniquement)
+        if: steps.readiness.outputs.ready == 'true'
         working-directory: publisher
         env:
           INTAKE_PUSH_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_WRITE_TOKEN }}
@@ -156,4 +199,4 @@ jobs:
         if: always()
         run: |
           rm -rf "$RUNNER_TEMP/music-common-archive" "$RUNNER_TEMP/music-common-keyring"
-          rm -f "$RUNNER_TEMP/first-batch.json" "$RUNNER_TEMP/first-batch-error.log"
+          rm -f "$RUNNER_TEMP/first-batch.json" "$RUNNER_TEMP/first-batch-error.log" "$RUNNER_TEMP/first-batch-readiness.json"

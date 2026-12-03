@@ -14,6 +14,26 @@ from scripts import music_wikidata_common_preview as preview
 from scripts import music_wikidata_protected_batch as batch
 
 
+def download_readiness(public_repo, public_base, private_repo, private_base, *, now):
+    """Read-only early gate; a positive result is NOT network authorization.
+
+    Reauthenticate all inputs and replan after download, before reservation.
+    """
+    report = preview.run(public_repo, public_base, private_repo, private_base, now=now)
+    scope.require(report["archiveAuthenticated"] is False
+                  and report["reservationWritten"] is False
+                  and report["networkQualificationAllowed"] is False
+                  and report["eventPublicationAllowed"] is False)
+    count, until = report["candidateCount"], report["nextKnownAllowedAt"]
+    scope.require(type(count) is int and 0 <= count <= 20
+                  and type(until) is int and until >= 0)
+    ready = bool(count and not report["blockers"] and not report["recovery"]
+                 and now >= until)
+    return {"downloadReady": ready, "candidateCount": count,
+            "nextKnownAllowedAt": until, "reservationWritten": False,
+            "eventPublicationAllowed": False}
+
+
 def run(public_repo, public_base, private_repo, private_base, *,
         archive_dir, keyring, clock):
     """Authenticate, select, reserve remotely and complete in one process.
