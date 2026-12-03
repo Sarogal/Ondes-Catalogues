@@ -1,9 +1,9 @@
 """Read-only rehearsal of a private batch, with aggregate output only.
 
 No archive download, no external artist API, no reservation, no admission.
-The snapshot digest is a hint, NOT a freshly authenticated archive. There is
-not yet an authenticated deployment of the single-source admission registry;
-this rehearsal assumes it empty and cannot authorize a real batch.
+The snapshot digest is a hint, NOT a freshly authenticated archive. The
+single-source register must be loaded from the pinned private commit.
+A successful rehearsal never authorizes a real batch.
 """
 import argparse
 import datetime as dt
@@ -21,7 +21,7 @@ if str(ROOT) not in sys.path:
 from scripts import concert_artist_scope_contract as scope
 from scripts import music_publisher_registry_git as git_store
 from scripts import music_international_publisher_pilot as publisher
-from scripts import music_private_single_source_registry as single
+from scripts import music_pilot_memory_bootstrap as memories
 from scripts import musicbrainz_match_storage as match
 from scripts import musicbrainz_genre_screen_snapshot as snapshot
 from scripts import musicbrainz_batch_pilot_storage as storage
@@ -82,7 +82,9 @@ def run(public_repo, public_base, private_repo, private_base, *, now):
                       for b in blockers)
     # This additional observation is not a two-way service budget or a lock.
     # During a discovery cooldown, report no eligible request.
-    report = storage.reserve(private_repo, private_base, reciprocal, single.empty(),
+    single_state, single_raw = memories.single_load(private_repo, private_base)
+    scope.require(single_raw is not None)
+    report = storage.reserve(private_repo, private_base, reciprocal, single_state,
                              now=now, expected_sha=memory["report"]["sourceSha256"],
                              preview=True, allow_bootstrap=True)
     if (held or active_hold) and report["status"] == "reserved":
@@ -99,7 +101,7 @@ def run(public_repo, public_base, private_repo, private_base, *, now):
             "networkHoldBlockers": blockers,
             "nextKnownAllowedAt": assessment["nextKnownAllowedAt"],
             "legacyNameHoldUnresolved": assessment["legacyNameHoldUnresolved"],
-            "singleSourceRegistryAuthenticated": False,
+            "singleSourceRegistryLoaded": True,
             "archiveAuthenticated": False, "reservationWritten": False,
             "networkQualificationAllowed": False, "eventPublicationAllowed": False}
 
