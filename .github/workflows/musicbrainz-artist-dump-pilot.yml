@@ -28,6 +28,8 @@ on:
       - 'tests/test_musicbrainz_batch_selection.py'
       - 'scripts/musicbrainz_batch_pilot.py'
       - 'tests/test_musicbrainz_batch_pilot.py'
+      - 'scripts/musicbrainz_batch_pilot_storage.py'
+      - 'tests/test_musicbrainz_batch_pilot_storage.py'
       - '.github/workflows/musicbrainz-artist-dump-pilot.yml'
   workflow_dispatch:
     inputs:
