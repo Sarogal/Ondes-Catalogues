@@ -31,7 +31,7 @@ concurrency:
 
 jobs:
   pilot:
-    if: ${{ github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && vars.GROSSES_ONDES_MUSIC_INTERNATIONAL_AUTO_ENABLED == 'enabled')) }}
+    if: ${{ github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' && vars.GROSSES_ONDES_MUSIC_COMMON_MODE != 'manual-pilot' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && vars.GROSSES_ONDES_MUSIC_INTERNATIONAL_AUTO_ENABLED == 'enabled')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions:
