@@ -49,6 +49,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           sparse-checkout: |
+            automation/concerts/intake/music-encyclopedia-research.json
             automation/concerts/intake/musicbrainz-batch-pilot.json
             automation/concerts/intake/music-wikidata-shared-gate.json
             automation/concerts/intake/music-single-source-admissions.json
