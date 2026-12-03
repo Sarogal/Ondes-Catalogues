@@ -21,6 +21,12 @@ class BatchPreviewTests(unittest.TestCase):
         state = json.loads(private.source.read_text())
         state.update(notBefore=None, lastAttempt=None)
         private.source.write_text(json.dumps(state), encoding="utf-8")
+        self.names = private.repo / preview.match.NAME_RESEARCH
+        self.names.write_text(json.dumps({
+            "schema": preview.audit.NAME_SCHEMA, "publicationAllowed": False,
+            "approvalsProposed": 0, "asOf": "2026-12-02",
+            "serviceFailureKind": None, "serviceRetryAfterKey": None
+        }), encoding="utf-8")
         private.base = private.commit()
         self.public = git_fixtures.MatchStorageTests()
         self.public.setUp()
@@ -45,6 +51,8 @@ class BatchPreviewTests(unittest.TestCase):
             network.assert_not_called()
         self.assertEqual(report["status"], "would_reserved")
         self.assertEqual(report["candidateCount"], 2)
+        self.assertEqual(report["networkHoldBlockers"],
+                         ["batch_state_not_initialized", "shared_gate_not_initialized"])
         self.assertFalse(report["archiveAuthenticated"])
         self.assertFalse(report["singleSourceRegistryAuthenticated"])
         self.assertFalse(report["networkQualificationAllowed"])
@@ -84,3 +92,28 @@ class BatchPreviewTests(unittest.TestCase):
         for state in ({}, {"lastAttempt": None, "notBefore": "2026-12-03T00:00:00"}):
             with self.assertRaises(ValueError):
                 preview.discovery_held(state, now=NOW)
+
+    def test_legacy_name_hold_blocks_batch_without_leaking_identity(self):
+        names = json.loads(self.names.read_text())
+        names.update(serviceFailureKind="maxlag", serviceRetryAfterKey="private-name")
+        self.names.write_text(json.dumps(names), encoding="utf-8")
+        self.private.git.base = self.private.git.commit()
+        result = self.run_preview()
+        self.assertEqual(result["candidateCount"], 0)
+        self.assertTrue(result["legacyNameHoldUnresolved"])
+        self.assertIn("name_research_unresolved_legacy_hold", result["networkHoldBlockers"])
+        self.assertNotIn("private-name", str(result))
+
+    def test_shared_committed_hold_blocks_batch(self):
+        private = self.private.git
+        preview.shared.bootstrap(private.repo, private.base)
+        private.base = private.commit()
+        preview.shared.reserve(private.repo, private.base, "discovery",
+                               now=NOW, external_hold_until=0, preview=False)
+        private.base = private.commit()
+        result = self.run_preview()
+        self.assertEqual(result["candidateCount"], 0)
+        self.assertIn("shared_gate_reservation", result["networkHoldBlockers"])
+        self.assertIn("shared_gate_cooldown", result["networkHoldBlockers"])
+        self.assertNotIn("shared_gate_not_initialized", result["networkHoldBlockers"])
+        self.assertFalse(result["networkQualificationAllowed"])
