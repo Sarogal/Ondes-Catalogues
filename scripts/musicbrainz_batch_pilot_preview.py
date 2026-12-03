@@ -6,6 +6,7 @@ not yet an authenticated deployment of the single-source admission registry;
 this rehearsal assumes it empty and cannot authorize a real batch.
 """
 import argparse
+import datetime as dt
 import json
 from pathlib import Path
 import subprocess
@@ -26,6 +27,29 @@ from scripts import musicbrainz_genre_screen_snapshot as snapshot
 from scripts import musicbrainz_batch_pilot_storage as storage
 
 
+def discovery_held(checkpoint, *, now):
+    """Observe the private discovery cooldown, never claim a shared lock.
+
+    Missing or malformed metadata refuses the preview rather than guessing
+    that another consumer has no service hold.
+    """
+    scope.require(isinstance(checkpoint, dict)
+                  and "notBefore" in checkpoint and "lastAttempt" in checkpoint)
+    current = dt.datetime.fromtimestamp(now, dt.timezone.utc)
+    def parse(value):
+        if value is None:
+            return None
+        scope.require(isinstance(value, str))
+        parsed = dt.datetime.fromisoformat(value)
+        scope.require(parsed.tzinfo is not None)
+        return parsed
+    attempted = parse(checkpoint["lastAttempt"])
+    until = parse(checkpoint["notBefore"])
+    scope.require(attempted is None or attempted <= current)
+    scope.require(attempted is None or until is not None and until >= attempted)
+    return until is not None and current < until
+
+
 def run(public_repo, public_base, private_repo, private_base, *, now):
     public_repo, private_repo = Path(public_repo).resolve(), Path(private_repo).resolve()
     scope.require(public_repo != private_repo)
@@ -38,9 +62,16 @@ def run(public_repo, public_base, private_repo, private_base, *, now):
     scope.require(raw is not None)
     memory = git_store.decode(raw)
     snapshot.validate(memory)
+    checkpoint_raw = match.committed_bytes(private_repo, private_base, match.SOURCE)
+    scope.require(checkpoint_raw is not None)
+    held = discovery_held(git_store.decode(checkpoint_raw), now=now)
+    # This additional observation is not a two-way service budget or a lock.
+    # During a discovery cooldown, report no eligible request.
     report = storage.reserve(private_repo, private_base, reciprocal, single.empty(),
                              now=now, expected_sha=memory["report"]["sourceSha256"],
                              preview=True, allow_bootstrap=True)
+    if held and report["status"] == "reserved":
+        report = {"status": "not_due", "reservedCount": 0}
     match.check_checkout(private_repo, private_base)
     git_store.pinned_main(public_repo, public_base)
     status = report["status"]
@@ -49,6 +80,7 @@ def run(public_repo, public_base, private_repo, private_base, *, now):
                   and type(count) is int and 0 <= count <= 20)
     return {"status": "would_" + status, "candidateCount": count,
             "screenedCandidates": len(memory["report"]["privateCandidates"]),
+            "discoveryCooldownActive": held,
             "singleSourceRegistryAuthenticated": False,
             "archiveAuthenticated": False, "reservationWritten": False,
             "networkQualificationAllowed": False, "eventPublicationAllowed": False}
