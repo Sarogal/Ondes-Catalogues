@@ -1,0 +1,159 @@
+name: Grosses Ondes — premier lot musical privé protégé
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Autorisation explicite du lot privé (20 artistes maximum)
+        type: choice
+        options: [no-operation, qualify-20-private]
+        default: no-operation
+        required: true
+permissions:
+  contents: read
+  actions: read
+# Order: private intake first, Publisher second. No scheduled activation.
+# The intake does not acquire the Publisher lock; avoid reverse acquisition.
+concurrency:
+  group: grossesondes-concerts-public-private-intake
+  queue: max
+  cancel-in-progress: false
+jobs:
+  qualify:
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' && inputs.confirmation == 'qualify-20-private' && vars.GROSSES_ONDES_MUSIC_COMMON_MODE == 'manual-pilot'
+    concurrency:
+      group: ondes-cloud-publication
+      queue: max
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: false
+          path: publisher
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Tests hors ligne
+        working-directory: publisher
+        run: |
+          python -m unittest discover -s tests -p 'test_music_wikidata*.py' -v
+          python -m unittest discover -s tests -p 'test_musicbrainz*.py' -v
+      - name: Vérifier l'absence d'anciens cycles Wikidata en attente
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for workflow in grossesondes-concerts-private-intake-on-public-runners.yml music-international-publisher-pilot.yml; do
+            for status in queued in_progress waiting pending requested; do
+              count="$(gh api --method GET "repos/Sarogal/Ondes-Catalogues/actions/workflows/$workflow/runs" -f status="$status" -F per_page=1 --jq '.total_count')"
+              if [[ "$count" != '0' ]]; then
+                echo "::error::Cycle historique actif ou en attente ; pilote refusé."
+                exit 1
+              fi
+            done
+          done
+      - name: Télécharger le manifeste et l'archive officiels datés
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir "$RUNNER_TEMP/music-common-archive" "$RUNNER_TEMP/music-common-keyring"
+          cd "$RUNNER_TEMP/music-common-archive"
+          python "$GITHUB_WORKSPACE/publisher/scripts/musicbrainz_official_download.py" --folder . --file SHA256SUMS
+          python "$GITHUB_WORKSPACE/publisher/scripts/musicbrainz_official_download.py" --folder . --file SHA256SUMS.asc
+          export GNUPGHOME="$RUNNER_TEMP/music-common-keyring"
+          timeout 90 gpg --batch --no-tty --keyserver hkps://keyserver.ubuntu.com --recv-keys D5E63B4BDCCE195642948684B8FC2375C777580F
+          gpg --batch --no-tty --no-auto-key-retrieve --status-fd 1 --verify SHA256SUMS.asc SHA256SUMS > signature.status
+          python "$GITHUB_WORKSPACE/publisher/scripts/musicbrainz_artist_dump.py" manifest --manifest SHA256SUMS --signature-status signature.status > artist.sha256
+          echo "Manifeste officiel : signature GPG et empreinte de la clé validées." >> "$GITHUB_STEP_SUMMARY"
+      - name: Télécharger les octets de l’archive signée
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/music-common-archive"
+          python "$GITHUB_WORKSPACE/publisher/scripts/musicbrainz_official_download.py" --folder . --file artist.tar.xz
+      - uses: actions/checkout@v4
+        with:
+          repository: Sarogal/GrossesOndes
+          ref: main
+          path: confidential
+          token: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout: |
+            automation/concerts/intake/music-encyclopedia-research.json
+            automation/concerts/intake/wikidata-research.json
+            automation/concerts/intake/musicbrainz-match-history.json
+            automation/concerts/intake/musicbrainz-genre-screen.json
+            automation/concerts/intake/musicbrainz-batch-pilot.json
+            automation/concerts/intake/music-wikidata-shared-gate.json
+            automation/concerts/intake/music-single-source-admissions.json
+            automation/concerts/intake/artist-encyclopedia.json
+            automation/concerts/intake/registry.json
+          sparse-checkout-cone-mode: false
+      - name: Réserver et qualifier dans le même processus (privé uniquement)
+        working-directory: publisher
+        env:
+          INTAKE_PUSH_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_WRITE_TOKEN }}
+          MUSIC_COMMON_MODE: ${{ vars.GROSSES_ONDES_MUSIC_COMMON_MODE }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$MUSIC_COMMON_MODE" = 'manual-pilot'
+          test -n "$INTAKE_PUSH_TOKEN"
+          test "$(git -C ../confidential remote get-url origin)" = 'https://github.com/Sarogal/GrossesOndes'
+          HEADER="$(printf 'x-access-token:%s' "$INTAKE_PUSH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$HEADER"
+          unset INTAKE_PUSH_TOKEN
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0='http.https://github.com/Sarogal/GrossesOndes.extraheader'
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $HEADER"
+          export GIT_TERMINAL_PROMPT=0
+          git -C ../confidential config user.name 'github-actions[bot]'
+          git -C ../confidential config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if ! python - "$(git rev-parse HEAD)" "$(git -C ../confidential rev-parse HEAD)" > "$RUNNER_TEMP/first-batch.json" 2>"$RUNNER_TEMP/first-batch-error.log" <<'PY'
+          import json, os, sys, time
+          from pathlib import Path
+          from scripts import music_wikidata_first_batch_controller as controller
+          root = Path(os.environ["RUNNER_TEMP"])
+          result = controller.run(
+              ".", sys.argv[1], "../confidential", sys.argv[2],
+              archive_dir=root/"music-common-archive",
+              keyring=root/"music-common-keyring",
+              clock=lambda: int(time.time()))
+          print(json.dumps(result))
+          PY
+          then
+            echo "::error::Pilote interrompu ou refusé ; ne pas rejouer un ticket. Vérifier les mémoires privées avant toute relance."
+            exit 1
+          fi
+          python - "$RUNNER_TEMP/first-batch.json" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, sys
+          r = json.load(open(sys.argv[1]))
+          assert set(r) == {"status","candidateCount","qualifiedProofCount","reservationWritten","eventPublicationAllowed"}
+          assert r["status"] in ("held","completed","not_due")
+          assert type(r["candidateCount"]) is int and type(r["qualifiedProofCount"]) is int
+          assert 0 <= r["qualifiedProofCount"] <= r["candidateCount"] <= 20
+          assert r["reservationWritten"] is (r["status"] != "not_due")
+          assert r["eventPublicationAllowed"] is False
+          if r["status"] == "not_due":
+              assert r["candidateCount"] == 0
+          else:
+              assert r["candidateCount"] > 0
+          if r["status"] != "completed":
+              assert r["qualifiedProofCount"] == 0
+          print("### Premier lot musical — preuves privées uniquement")
+          for key in ("status","candidateCount","qualifiedProofCount","reservationWritten","eventPublicationAllowed"):
+              print(f"- {key}: {r[key]}")
+          PY
+      - name: Nettoyage
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/music-common-archive" "$RUNNER_TEMP/music-common-keyring"
+          rm -f "$RUNNER_TEMP/first-batch.json" "$RUNNER_TEMP/first-batch-error.log"
