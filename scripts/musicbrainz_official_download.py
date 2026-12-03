@@ -6,6 +6,7 @@ change the dated snapshot, accept redirects or retry a TLS trust failure.
 """
 import argparse
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -27,9 +28,12 @@ TRANSPORT_ERRORS = {5, 6, 7, 18, 28, 52, 55, 56}
 HTTP_FALLBACK = {"404", "408", "429", "500", "502", "503", "504"}
 
 
-def download(folder, name, *, run=None):
+def download(folder, name, *, run=None, observe=None):
     """At most one bounded transfer per reviewed host; no partial output."""
-    scope.require(name in FILES)
+    scope.require(name in FILES and (observe is None or callable(observe)))
+    def record(host, code, status):
+        if observe is not None:
+            observe({"file": name, "host": host, "curlCode": code, "httpStatus": status})
     folder = Path(folder).resolve()
     scope.require(folder.is_dir())
     target = folder / name
@@ -50,8 +54,12 @@ def download(folder, name, *, run=None):
                 result = run(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                              stderr=subprocess.PIPE, timeout=seconds+5, check=False)
             except subprocess.TimeoutExpired:
+                record(host, 28, "000")
                 continue
-            status = result.stdout.decode("ascii").strip()
+            status = result.stdout.decode("ascii", errors="replace").strip()
+            status = status if re.fullmatch(r"[0-9]{3}", status) else "invalid"
+            scope.require(type(result.returncode) is int and -255 <= result.returncode <= 255)
+            record(host, result.returncode, status)
             if result.returncode == 0:
                 scope.require(status == "200" and temp.is_file() and not temp.is_symlink()
                               and 0 < temp.stat().st_size <= maximum)
@@ -71,7 +79,9 @@ def main():
     parser.add_argument("--file", required=True, choices=tuple(FILES))
     args = parser.parse_args()
     try:
-        host = download(args.folder, args.file)
+        host = download(args.folder, args.file, observe=lambda row: print(
+            f"MusicBrainz: {row['file']} {row['host']} curl={row['curlCode']} HTTP={row['httpStatus']}",
+            flush=True))
     except (OSError, ValueError, UnicodeError, subprocess.SubprocessError):
         raise SystemExit("MusicBrainz download refused; no complete file accepted") from None
     print(f"MusicBrainz: {args.file} downloaded from {host}; signature/hash not yet verified")

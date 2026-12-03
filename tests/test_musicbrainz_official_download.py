@@ -69,3 +69,21 @@ class OfficialDownloadTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             download.download(self.root, "../foreign", run=self.transport([]))
         self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_diagnostics_report_each_host_and_status_only(self):
+        rows = []
+        with self.assertRaises(ValueError):
+            download.download(self.root, "SHA256SUMS",
+                run=self.transport([(7,"000",b"x"),(22,"503",b"y")]), observe=rows.append)
+        self.assertEqual(rows, [
+            {"file":"SHA256SUMS", "host":download.HOSTS[0], "curlCode":7,"httpStatus":"000"},
+            {"file":"SHA256SUMS", "host":download.HOSTS[1], "curlCode":22,"httpStatus":"503"}])
+
+    def test_untrusted_diagnostic_output_is_not_emitted(self):
+        rows = []
+        with self.assertRaises(ValueError):
+            download.download(self.root, "SHA256SUMS",
+                run=self.transport([(0,"unexpected response\nprivate",b"x")]),
+                observe=rows.append)
+        self.assertEqual(rows[0]["httpStatus"],"invalid")
+        self.assertEqual(len(rows),1)
