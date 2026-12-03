@@ -39,3 +39,12 @@ class FirstBatchWorkflowTests(unittest.TestCase):
         self.assertIn('assert r["eventPublicationAllowed"] is False',self.text)
         self.assertIn('<= r["candidateCount"] <= 20',self.text)
         self.assertIn('rm -f "$RUNNER_TEMP/first-batch.json" "$RUNNER_TEMP/first-batch-error.log"',self.text)
+
+    def test_precheck_before_archive_and_write_token(self):
+        start = self.text.index("Vérifier les temporisations avant le téléchargement")
+        self.assertLess(self.text.index("repository: Sarogal/GrossesOndes"),start)
+        self.assertLess(start,self.text.index("Télécharger le manifeste"))
+        self.assertEqual(self.text.count("if: steps.readiness.outputs.ready == 'true'"),3)
+        self.assertIn("controller.download_readiness(",self.text)
+        self.assertIn('print("ready=" + str(r["downloadReady"]).lower(), file=out)',self.text)
+        self.assertIn("nextKnownAllowedUTC",self.text)
