@@ -7,6 +7,7 @@ publication. A previous interrupted reservation is recovered, never replayed.
 """
 import copy
 import datetime as dt
+from pathlib import Path
 
 from scripts import concert_artist_scope_contract as scope
 from scripts import music_international_admission_scheduler as scheduler
@@ -14,6 +15,7 @@ from scripts import music_international_admission_client as client
 from scripts import musicbrainz_batch_selection as selection
 from scripts import musicbrainz_batch_qualification as batch
 from scripts import musicbrainz_match_history as history
+from scripts import musicbrainz_artist_dump as dump
 
 SCHEMA = "grossesondes.music.private-batch-pilot.v1"
 MAX_ATTEMPTS = 50000
@@ -117,6 +119,10 @@ def execute(state, ticket, *, now, archive, archive_date, expected_sha, genre_at
                   and type(archive_date) is dt.date
                   and dt.timedelta(0) <= scheduler.day_for(now)-archive_date <= batch.MAX_ARCHIVE_AGE
                   and callable(genre_attested))
+    # Authenticate the actual downloaded bytes before spending the external
+    # request. The signed manifest and date remain caller trust boundaries.
+    scope.require(isinstance(archive, (str, Path)))
+    scope.require(dump.digest(Path(archive)) == expected_sha)
     pairs = [dict(zip(("wikidataId", "musicbrainzId"), scheduler.split_key(k)))
              for k in ticket["keys"]]
     result = copy.deepcopy(state)
