@@ -1,0 +1,115 @@
+"""Protected adapter for the existing private Wikidata name directory.
+
+Not activated by a workflow. The trusted orchestrator must first acquire
+the shared lease, then call this adapter in the same process. Only committed
+registry and directory inputs are copied to the credential-free subprocess.
+"""
+import datetime as dt
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+from scripts import concert_artist_scope_contract as scope
+from scripts import music_publisher_registry_git as git_store
+from scripts import musicbrainz_match_storage as match
+from scripts import music_wikidata_hold_audit as audit
+from scripts import music_wikidata_remote_lease as remote
+from scripts import music_wikidata_bounded_process as bounded
+from scripts import music_wikidata_lane_preflight as preflight
+
+MAX_NAMES = 24
+
+
+def validate_checkpoint(previous, payload, *, now, reserved_at):
+    scope.require(type(payload) is bytes and 0 < len(payload) <= match.MAX_BYTES)
+    old, new = git_store.decode(previous), git_store.decode(payload)
+    for state in (old, new):
+        scope.require(state["schema"] == audit.NAME_SCHEMA
+                      and state["publicationAllowed"] is False
+                      and type(state["approvalsProposed"]) is int
+                      and state["approvalsProposed"] == 0
+                      and isinstance(state["entries"], dict))
+        for key, entry in state["entries"].items():
+            scope.require(isinstance(key, str) and bool(key)
+                          and entry["identityVerified"] is False
+                          and entry["publicationAllowed"] is False)
+    scope.require(set(old["entries"]) <= set(new["entries"]))
+    checked = new["namesChecked"]
+    scope.require(type(checked) is int and 0 <= checked <= MAX_NAMES)
+    changed = {k for k, v in new["entries"].items() if old["entries"].get(k) != v}
+    scope.require(len(changed) <= checked)
+    day = dt.date.fromisoformat(new["asOf"])
+    scope.require(new["asOf"] == day.isoformat()
+                  and dt.date.fromisoformat(old["asOf"]) <= day
+                  <= dt.datetime.fromtimestamp(now, dt.timezone.utc).date()+dt.timedelta(days=1))
+    failure, cursor = new["serviceFailureKind"], new["serviceRetryAfterKey"]
+    until = audit.scheduler.timestamp(new["serviceNotBefore"])
+    observed = audit.scheduler.timestamp(new["serviceHoldObservedAt"])
+    old_until = audit.scheduler.timestamp(old.get("serviceNotBefore", 0))
+    old_observed = audit.scheduler.timestamp(old.get("serviceHoldObservedAt", 0))
+    scope.require(observed <= now + 1 and until >= observed)
+    if failure is None:
+        scope.require(cursor is None and observed == until == 0)
+    else:
+        scope.require(isinstance(failure, str) and bool(failure)
+                      and isinstance(cursor, str) and bool(cursor)
+                      and until >= observed+3600)
+    if checked == 0:
+        scope.require(new["entries"] == old["entries"]
+                      and failure == old["serviceFailureKind"]
+                      and cursor == old["serviceRetryAfterKey"])
+        if old.get("serviceNotBefore") is not None:
+            scope.require(until == old_until and observed == old_observed)
+        elif failure is not None:
+            scope.require(reserved_at <= observed <= now+1)
+    else:
+        scope.require(reserved_at >= old_until)
+        if failure is not None:
+            scope.require(reserved_at <= observed <= now+1)
+    return max(0, until-now)
+
+
+def execute(receipt, public_repo, public_base, *, clock):
+    scope.require(receipt._ticket["lane"] == "name_research")
+    public_repo = Path(public_repo).resolve()
+    private_repo, base = receipt._repo, receipt._base
+    scope.require(public_repo != private_repo
+                  and git_store.git(public_repo, "remote", "get-url", "origin")
+                  .decode().strip() in preflight.PUBLIC_ORIGINS)
+    preflight.publisher.load(public_repo, public_base)
+    scope.require(remote.remote_head(public_repo) == public_base)
+    match.check_checkout(private_repo, base)
+    previous = match.committed_bytes(private_repo, base, match.NAME_RESEARCH)
+    registry = match.committed_bytes(private_repo, base, match.INTAKE_REGISTRY)
+    scope.require(previous is not None and registry is not None)
+    scope.require(git_store.decode(registry)["schema"] == "grossesondes.concert.intake.v1")
+    with tempfile.TemporaryDirectory(prefix="music-name-") as folder:
+        root = Path(folder)
+        (root / "registry.json").write_bytes(registry)
+        (root / "names.json").write_bytes(previous)
+        script = public_repo / "automation/concerts/open_world_wikidata.py"
+        argv = [sys.executable, str(script), "--registry", str(root / "registry.json"),
+                "--out", str(root / "names.json")]
+        env = {"PATH": os.defpath, "HOME": str(root), "LC_ALL": "C.UTF-8",
+               "PYTHONDONTWRITEBYTECODE": "1"}
+        def read_result():
+            path = root / "names.json"
+            scope.require(path.is_file() and not path.is_symlink()
+                          and 0 < path.stat().st_size <= match.MAX_BYTES)
+            payload = path.read_bytes()
+            return payload, validate_checkpoint(previous, payload, now=clock(),
+                                               reserved_at=receipt._ticket["reservedAt"])
+        def checkpoint(prior, result):
+            scope.require(prior == previous)
+            validate_checkpoint(prior, result, now=clock(),
+                                reserved_at=receipt._ticket["reservedAt"])
+            return result
+        with tempfile.TemporaryFile(dir=root) as output:
+            result = bounded.operation(receipt, "name_research", argv, cwd=public_repo,
+                                       output=output, clock=clock, read_result=read_result,
+                                       name_checkpoint=checkpoint, env=env)
+    state = git_store.decode(result)
+    return {"namesChecked": state["namesChecked"],
+            "serviceHeld": state["serviceFailureKind"] is not None,
+            "eventPublicationAllowed": False}
