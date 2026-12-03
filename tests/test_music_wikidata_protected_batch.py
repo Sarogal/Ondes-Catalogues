@@ -83,11 +83,19 @@ class ProtectedBatchTests(unittest.TestCase):
                 state["attempts"][key] = {"status": "held", "retryAt": NOW+7200}
             state.update(reservation=None, nextAllowedAt=NOW+7200)
             target.write_bytes(batch.git_store.encode(updated))
+            output.write(b"hold_reason=http_429\n")
+        observed = []
+        def observe(reason):
+            final_head = batch.remote.remote_head(self.repo)
+            self.assertNotEqual(final_head, reserved)
+            self.assertIsNone(batch.shared.load(self.repo, final_head)[0]["reservation"])
+            observed.append(reason)
         with patch.object(batch.bounded, "run", side_effect=fake_process) as run:
-            report = receipt.execute(clock=lambda: NOW+1)
+            report = receipt.execute(clock=lambda: NOW+1, observe_hold=observe)
             with self.assertRaises(ValueError):
                 receipt.execute(clock=lambda: NOW+2)
             self.assertEqual(run.call_count, 1)
+        self.assertEqual(observed, ["http_429"])
         self.assertEqual(report, {"status": "held", "candidateCount": 2,
                                  "qualifiedProofCount": 0, "eventPublicationAllowed": False})
         final = batch.remote.remote_head(self.repo)
@@ -149,3 +157,23 @@ class ProtectedBatchTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 receipt.execute(clock=lambda: NOW+3601)
             run.assert_not_called()
+
+    def test_untrusted_worker_output_never_exposed(self):
+        receipt = self.acquire()
+        observed = []
+        def fake_process(argv, *, cwd, output, timeout, env):
+            source = Path(argv[argv.index("--reserved")+1])
+            target = Path(argv[argv.index("--result")+1])
+            updated = batch.git_store.decode(source.read_bytes())
+            state = updated["pilot"]
+            ticket = state["reservation"]
+            for key in ticket["keys"]:
+                state["attempts"][key] = {"status":"held","retryAt":NOW+7200}
+            state.update(reservation=None,nextAllowedAt=NOW+7200)
+            target.write_bytes(batch.git_store.encode(updated))
+            output.write(b"hold_reason=http_429\nconfidential unexpected text")
+        with patch.object(batch.bounded,"run",side_effect=fake_process):
+            report = receipt.execute(clock=lambda: NOW+1, observe_hold=observed.append)
+        self.assertEqual(report["status"],"held")
+        self.assertEqual(observed,["diagnostic_unavailable"])
+        self.assertIsNone(batch.shared.load(self.repo,batch.remote.remote_head(self.repo))[0]["reservation"])

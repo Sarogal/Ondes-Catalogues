@@ -39,7 +39,7 @@ def download_readiness(public_repo, public_base, private_repo, private_base, *, 
 
 
 def run(public_repo, public_base, private_repo, private_base, *,
-        archive_dir, keyring, clock):
+        archive_dir, keyring, clock, observe_hold=None):
     """Authenticate, select, reserve remotely and complete in one process.
 
     Do not execute another lane or recover an old reservation on a failed
@@ -73,7 +73,7 @@ def run(public_repo, public_base, private_repo, private_base, *,
         return {"status": "not_due", "candidateCount": 0,
                 "qualifiedProofCount": 0, "reservationWritten": False,
                 "eventPublicationAllowed": False}
-    result = receipt.execute(clock=clock)
+    result = receipt.execute(clock=clock, observe_hold=observe_hold)
     scope.require(result["status"] in ("held", "completed")
                   and type(result["candidateCount"]) is int
                   and type(result["qualifiedProofCount"]) is int

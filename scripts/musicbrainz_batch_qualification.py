@@ -19,6 +19,18 @@ MAX_REQUEST_IDS = 20
 MAX_QUALIFY = 1000
 MAX_ARCHIVE_AGE = dt.timedelta(days=7)
 
+# Fixed labels only: never emit an API response, request URL or artist identifier.
+HOLD_REASONS = frozenset(("api_maxlag", "api_ratelimited", "api_error", "api_warning",
+    "invalid_response", "unexpected_response", "unsupported_encoding",
+    "unexpected_media_type", "network_unavailable", "other_service_hold",
+    "diagnostic_unavailable", "http_400", "http_403", "http_404", "http_408",
+    "http_429", "http_500", "http_502", "http_503", "http_504"))
+
+
+def hold_reason(exc):
+    return exc.status if (exc.source == "wikidata" and
+                          isinstance(exc.status, str) and exc.status in HOLD_REASONS) else "other_service_hold"
+
 
 class WikidataBatchClient(client.Client):
     """Fixed-origin read-only client, sharing the existing transport guards."""
@@ -34,7 +46,14 @@ class WikidataBatchClient(client.Client):
             "props": "labels|claims", "languages": "en|fr",
             "format": "json", "maxlag": "5"})
         data = self._read(url, "wikidata")
-        if "error" in data or data.get("warnings") or type(data.get("success")) is not int or data["success"] != 1:
+        if "error" in data:
+            error = data["error"]
+            code = error.get("code") if isinstance(error, dict) else None
+            reason = {"maxlag": "api_maxlag", "ratelimited": "api_ratelimited"}.get(code, "api_error") if isinstance(code, str) else "api_error"
+            raise client.ServiceHeld("wikidata", reason)
+        if data.get("warnings"):
+            raise client.ServiceHeld("wikidata", "api_warning")
+        if type(data.get("success")) is not int or data["success"] != 1:
             raise client.ServiceHeld("wikidata", "invalid_response")
         entities = data.get("entities")
         if (not isinstance(entities, dict) or set(entities) != set(qids)

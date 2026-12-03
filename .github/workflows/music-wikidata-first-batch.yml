@@ -169,11 +169,14 @@ jobs:
           from pathlib import Path
           from scripts import music_wikidata_first_batch_controller as controller
           root = Path(os.environ["RUNNER_TEMP"])
+          hold = []
           result = controller.run(
               ".", sys.argv[1], "../confidential", sys.argv[2],
               archive_dir=root/"music-common-archive",
               keyring=root/"music-common-keyring",
-              clock=lambda: int(time.time()))
+              clock=lambda: int(time.time()), observe_hold=hold.append)
+          assert len(hold) == int(result["status"] == "held")
+          result["holdReason"] = hold[0] if hold else None
           print(json.dumps(result))
           PY
           then
@@ -183,8 +186,10 @@ jobs:
           python - "$RUNNER_TEMP/first-batch.json" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
           import json, sys
           r = json.load(open(sys.argv[1]))
-          assert set(r) == {"status","candidateCount","qualifiedProofCount","reservationWritten","eventPublicationAllowed"}
+          from scripts.musicbrainz_batch_qualification import HOLD_REASONS
+          assert set(r) == {"status","candidateCount","qualifiedProofCount","reservationWritten","eventPublicationAllowed","holdReason"}
           assert r["status"] in ("held","completed","not_due")
+          assert (isinstance(r["holdReason"],str) and r["holdReason"] in HOLD_REASONS) if r["status"] == "held" else r["holdReason"] is None
           assert type(r["candidateCount"]) is int and type(r["qualifiedProofCount"]) is int
           assert 0 <= r["qualifiedProofCount"] <= r["candidateCount"] <= 20
           assert r["reservationWritten"] is (r["status"] != "not_due")
@@ -196,7 +201,7 @@ jobs:
           if r["status"] != "completed":
               assert r["qualifiedProofCount"] == 0
           print("### Premier lot musical — preuves privées uniquement")
-          for key in ("status","candidateCount","qualifiedProofCount","reservationWritten","eventPublicationAllowed"):
+          for key in ("status","candidateCount","qualifiedProofCount","reservationWritten","eventPublicationAllowed","holdReason"):
               print(f"- {key}: {r[key]}")
           PY
       - name: Nettoyage
