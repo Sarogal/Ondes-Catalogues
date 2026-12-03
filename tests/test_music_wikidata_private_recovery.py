@@ -58,7 +58,10 @@ class PrivateRecoveryTests(unittest.TestCase):
     def test_expired_regular_lease_recovers_only_shared_memory(self):
         receipt = recovery.remote.acquire(self.f.repo,self.base,"discovery",
                                            now=NOW,external_hold_until=0)
-        self.base = receipt.base
+        self.assertIsNotNone(receipt)
+        head = recovery.remote.remote_head(self.f.repo)
+        self.assertNotEqual(head,self.base)
+        self.base = head
         report = self.execute(NOW+3600,False)
         self.assertEqual(report["recovery"],"shared_only")
         self.assertTrue(report["reservationCleared"])
@@ -69,6 +72,9 @@ class PrivateRecoveryTests(unittest.TestCase):
     def test_orphan_batch_lease_is_never_cleared(self):
         receipt = recovery.remote.acquire(self.f.repo,self.base,"batch_qualification",
                                            now=NOW,external_hold_until=0)
-        self.base = receipt.base
+        self.assertIsNotNone(receipt)
+        head = recovery.remote.remote_head(self.f.repo)
+        self.assertNotEqual(head,self.base)
+        self.base = head
         self.assertEqual(self.execute(NOW+3600,False)["status"],"held")
         self.assertEqual(recovery.remote.remote_head(self.f.repo),self.base)
