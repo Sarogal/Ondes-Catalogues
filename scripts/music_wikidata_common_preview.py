@@ -66,11 +66,7 @@ def verified_archive(folder, keyring, *, now):
 
 def reciprocal_hints(history, discovery, single, *, today):
     """Do not automatically merge or revive private single-source bindings."""
-    memories.single.validate(single)
-    bound = set(single["artists"]) | set(single["revoked"])
-    return [row for row in hints.hints(history, discovery, today=today)
-            if memories.single.identity("wikidata", row["wikidataId"]) not in bound
-            and memories.single.identity("musicbrainz", row["musicbrainzId"]) not in bound]
+    return handoff.current_hints(history, discovery, single, today=today)
 
 
 def run(public_repo, public_base, private_repo, private_base, *, now, archive_sha=None):
