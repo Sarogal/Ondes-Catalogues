@@ -104,3 +104,14 @@ class ProtectedReciprocalTests(unittest.TestCase):
         updated["admissions"]["revokedWikidataIds"] = [Q]
         with self.assertRaises(ValueError):
             protected.validate_result(state, updated, ticket)
+
+    def test_expiry_before_network_preserves_public_reservation(self):
+        times = iter((NOW+1, NOW+1, NOW+1, NOW+protected.gate.TTL))
+        with patch.object(protected.bounded, "run") as run:
+            with self.assertRaises(ValueError):
+                protected.execute(self.receipt, self.public, self.base, HINTS,
+                                  clock=lambda: next(times))
+            run.assert_not_called()
+        final = protected.publisher.load(self.public, protected.remote.remote_head(self.public))
+        self.assertIsNotNone(final["reservation"])
+        self.assertEqual(protected.remote.remote_head(self.private.repo), self.private_reserved)
