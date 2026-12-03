@@ -17,12 +17,13 @@ REGULAR = ("discovery", "name_research", "reciprocal_admission")
 
 
 def plan(report, state, batch_state, reciprocal_state, readiness, *,
-         now, archive_authenticated, scheduled=True):
+         now, archive_authenticated, scheduled=True, qualified_bootstrap=False):
     gate.validate(state)
     batch.validate(batch_state)
     reciprocal.validate(reciprocal_state)
     now = gate.clock.timestamp(now)
     scope.require(type(archive_authenticated) is bool and type(scheduled) is bool
+                  and type(qualified_bootstrap) is bool
                   and isinstance(readiness, dict) and set(readiness) == gate.LANES
                   and all(type(v) is bool for v in readiness.values()))
     observed = preflight.decision(report, "discovery", now=now)
@@ -64,7 +65,7 @@ def plan(report, state, batch_state, reciprocal_state, readiness, *,
         and not (state["day"] == day and state["batchOperations"] >= gate.BATCH_DAILY_LIMIT)
         and not (batch_state["day"] == day and batch_state["dailyRequests"] >= batch.DAILY_LIMIT))
     ready["reciprocal_admission"] &= (
-        (not scheduled or bool(reciprocal_state["admissions"]["artists"]))
+        (not scheduled or bool(reciprocal_state["admissions"]["artists"]) or qualified_bootstrap)
         and not (reciprocal_state["day"] == day
                  and reciprocal_state["dailyAttempts"] >= reciprocal.DAILY_LIMIT))
     offset = dt.datetime.fromtimestamp(now, dt.timezone.utc).hour % len(REGULAR)
