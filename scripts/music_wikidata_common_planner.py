@@ -1,0 +1,73 @@
+"""Read-only common lane planning. Never creates a reservation or runs I/O.
+
+Readiness flags are evidence supplied by a trusted orchestrator, not
+workflow inputs. A batch needs independently authenticated archive bytes.
+Reserve one daily batch opportunity when it is actually ready; alternate
+the other lanes by UTC hour as a preference, not a fairness guarantee.
+"""
+import datetime as dt
+
+from scripts import concert_artist_scope_contract as scope
+from scripts import music_wikidata_shared_gate as gate
+from scripts import music_wikidata_lane_preflight as preflight
+from scripts import musicbrainz_batch_pilot as batch
+from scripts import music_international_admission_scheduler as reciprocal
+
+REGULAR = ("discovery", "name_research", "reciprocal_admission")
+
+
+def plan(report, state, batch_state, reciprocal_state, readiness, *,
+         now, archive_authenticated, scheduled=True):
+    gate.validate(state)
+    batch.validate(batch_state)
+    reciprocal.validate(reciprocal_state)
+    now = gate.clock.timestamp(now)
+    scope.require(type(archive_authenticated) is bool and type(scheduled) is bool
+                  and isinstance(readiness, dict) and set(readiness) == gate.LANES
+                  and all(type(v) is bool for v in readiness.values()))
+    observed = preflight.decision(report, "discovery", now=now)
+    day = gate.clock.day_for(now).isoformat()
+    scope.require(now >= state["lastTransitionAt"]
+                  and all(s["day"] is None or s["day"] <= day
+                          for s in (state, batch_state, reciprocal_state)))
+    output = {"status": "held", "lane": None, "recovery": None,
+              "nextKnownAllowedAt": max(report["nextKnownAllowedAt"],
+                  state["nextAllowedAt"], batch_state["nextAllowedAt"],
+                  reciprocal_state["nextAllowedAt"]),
+              "networkQualificationAllowed": False, "eventPublicationAllowed": False}
+    lease = state["reservation"]
+    bt = batch_state["reservation"]
+    rt = reciprocal_state["reservation"]
+    if bt is not None:
+        # Never recover half of a paired batch reservation.
+        if (lease is not None and lease["lane"] == "batch_qualification"
+                and lease["reservedAt"] == bt["reservedAt"] and rt is None
+                and now >= bt["reservedAt"]+max(gate.TTL,batch.RESERVATION_TTL)):
+            output.update(status="recovery_only", recovery="batch_pair")
+        return output
+    if rt is not None:
+        if (lease is not None and lease["lane"] != "reciprocal_admission"):
+            return output
+        if (now >= reciprocal_state["attempts"][rt["key"]]["retryAt"]
+                and (lease is None or now >= lease["reservedAt"]+gate.TTL)):
+            output.update(status="recovery_only", recovery="reciprocal_pair")
+        return output
+    if lease is not None:
+        if lease["lane"] != "batch_qualification" and now >= lease["reservedAt"]+gate.TTL:
+            output.update(status="recovery_only", recovery="shared_only")
+        return output
+    if observed["status"] != "would_acquire" or now < output["nextKnownAllowedAt"]:
+        return output
+    ready = dict(readiness)
+    ready["batch_qualification"] &= (archive_authenticated
+        and not (state["day"] == day and state["batchOperations"] >= gate.BATCH_DAILY_LIMIT)
+        and not (batch_state["day"] == day and batch_state["dailyRequests"] >= batch.DAILY_LIMIT))
+    ready["reciprocal_admission"] &= (
+        (not scheduled or bool(reciprocal_state["admissions"]["artists"]))
+        and not (reciprocal_state["day"] == day
+                 and reciprocal_state["dailyAttempts"] >= reciprocal.DAILY_LIMIT))
+    offset = dt.datetime.fromtimestamp(now, dt.timezone.utc).hour % len(REGULAR)
+    order = ("batch_qualification",) + REGULAR[offset:] + REGULAR[:offset]
+    selected = next((lane for lane in order if ready[lane]), None)
+    output.update(status="would_select" if selected else "not_due", lane=selected)
+    return output
