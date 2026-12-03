@@ -9,7 +9,9 @@ from scripts import musicbrainz_match_storage as match
 from scripts import music_international_admission_client as client
 from scripts import music_international_admission_contract as contract
 from scripts.concerts_cloud_sync import generic_publisher_genre_attested as genre
-from test_music_international_admission_contract import WD, MB, Q, M
+from test_music_international_admission_contract import WD, MB, external
+from test_musicbrainz_artist_dump import M
+from test_musicbrainz_batch_selection import Q
 import test_musicbrainz_match_storage as git_fixtures
 import test_musicbrainz_batch_selection as selection_fixtures
 
@@ -84,7 +86,12 @@ class BatchPilotStorageTests(unittest.TestCase):
 
     def test_proof_and_qualified_state_written_together(self):
         ticket = self.commit_reservation()
-        proof = contract.verify(WD, MB, expected_qid=Q, expected_mbid=M, genre_attested=genre)
+        wd, mb = copy.deepcopy((WD, MB))
+        wd['id'] = Q
+        wd['claims']['P434'] = [external(M)]
+        mb['id'] = M
+        mb['relations'][0]['url']['resource'] = contract.WIKIDATA + Q
+        proof = contract.verify(wd, mb, expected_qid=Q, expected_mbid=M, genre_attested=genre)
         self.assertIn(store.pilot.scheduler.pair_key(Q,M), ticket["keys"])
         report = {"schema": store.REPORT_SCHEMA, "sourceSha256": self.selection.sha,
                   "archiveDate": DAY.isoformat(), "observedOn": DAY.isoformat(),
