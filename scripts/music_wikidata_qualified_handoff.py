@@ -1,0 +1,78 @@
+"""Private qualified batch -> independent Publisher review scheduling.
+
+A qualified proof is only a priority hint. No proof contents, genres or
+names are copied to the Publisher; the existing reciprocal reviewer must
+fetch raw source data again and authorize the artist independently.
+"""
+import datetime as dt
+
+from scripts import concert_artist_scope_contract as scope
+from scripts import musicbrainz_batch_pilot_storage as store
+from scripts import musicbrainz_current_match_hints as matches
+from scripts import musicbrainz_match_storage as match
+from scripts import music_pilot_memory_bootstrap as memories
+from scripts import music_publisher_registry_git as git_store
+from scripts import music_international_admission_scheduler as scheduler
+
+
+def current_hints(history, discovery, single, *, today):
+    memories.single.validate(single)
+    bound = set(single["artists"]) | set(single["revoked"])
+    return [row for row in matches.hints(history, discovery, today=today)
+            if memories.single.identity("wikidata", row["wikidataId"]) not in bound
+            and memories.single.identity("musicbrainz", row["musicbrainzId"]) not in bound]
+
+
+def qualified_keys(envelope, *, today):
+    store.validate(envelope)
+    scope.require(type(today) is dt.date)
+    keys = set()
+    for day, report in envelope["reports"].items():
+        observed = dt.date.fromisoformat(day)
+        archive = dt.date.fromisoformat(report["archiveDate"])
+        scope.require(archive <= observed <= today)
+        if (today-archive).days > 7:
+            continue
+        keys.update(scheduler.pair_key(p["wikidataId"],p["musicbrainzId"])
+                    for p in report["privateProofs"])
+    return keys
+
+
+def choose(hints, envelope, state, *, now):
+    """Prefer current, fresh qualified pairs; permit a narrowly gated bootstrap."""
+    scheduler.validate(state)
+    scope.require(isinstance(hints,list) and len(hints)<=scheduler.MAX_HINTS)
+    keys = qualified_keys(envelope,today=scheduler.day_for(now))
+    q_links,m_links = {},{}
+    for row in hints:
+        q,m = row["wikidataId"],row["musicbrainzId"]
+        scheduler.pair_key(q,m)
+        q_links.setdefault(q,set()).add(m)
+        m_links.setdefault(m,set()).add(q)
+    proven = [row for row in hints
+              if scheduler.pair_key(row["wikidataId"],row["musicbrainzId"]) in keys
+              and len(q_links[row["wikidataId"]])==1
+              and len(m_links[row["musicbrainzId"]])==1]
+    # The normal scheduler still enforces all revocations, conflicts,
+    # retry dates, holds and budgets. Never replace those conditions.
+    _,ticket = scheduler.reserve(state,proven,now=now)
+    if ticket is not None:
+        return proven,True
+    if state["admissions"]["artists"]:
+        return hints,False
+    return [],False
+
+
+def committed(repo, base, state, *, now):
+    """Only trusted, committed inputs; used again after acquiring the lease."""
+    envelope,_ = store.load(repo,base)
+    if not envelope["reports"] and not state["admissions"]["artists"]:
+        return [],False
+    def read(path):
+        raw = match.committed_bytes(repo,base,path)
+        scope.require(raw is not None)
+        return git_store.decode(raw)
+    single,_ = memories.single_load(repo,base)
+    hints = current_hints(read(match.TARGET),read(match.SOURCE),single,
+                          today=scheduler.day_for(now))
+    return choose(hints,envelope,state,now=now)
