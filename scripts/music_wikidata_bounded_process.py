@@ -11,6 +11,7 @@ import subprocess
 import time
 
 from scripts import concert_artist_scope_contract as scope
+from scripts import music_wikidata_shared_gate as gate
 
 # Existing lane budgets, with a small allowance for the nominal soft limit
 # on name research. Archive qualification may scan a large authenticated dump.
@@ -56,7 +57,7 @@ def operation(receipt, lane, argv, *, cwd, output, clock, read_result):
     """
     scope.require(lane == receipt._ticket["lane"] and callable(read_result))
     def execute():
-        deadline = receipt._ticket["reservedAt"] + 3600
+        deadline = receipt._ticket["reservedAt"] + gate.TTL
         remaining = deadline - clock()
         seconds = budget(lane, remaining=remaining)
         start = time.monotonic()
