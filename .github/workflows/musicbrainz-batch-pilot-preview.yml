@@ -1,0 +1,88 @@
+name: Grosses Ondes — prévisualisation privée du lot musical
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ondes-cloud-publication
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    if: ${{ github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/heads/main
+          path: publisher
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Tests hors ligne avant accès privé
+        working-directory: publisher
+        run: python -m unittest discover -s tests -p 'test_musicbrainz*.py' -v
+      - uses: actions/checkout@v4
+        with:
+          repository: Sarogal/GrossesOndes
+          ref: main
+          path: confidential
+          token: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout: |
+            automation/concerts/intake/music-encyclopedia-research.json
+            automation/concerts/intake/musicbrainz-genre-screen.json
+            automation/concerts/intake/musicbrainz-batch-pilot.json
+          sparse-checkout-cone-mode: false
+      - name: Mesurer le lot hypothétique (aucune réservation)
+        working-directory: publisher
+        env:
+          INTAKE_READ_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$INTAKE_READ_TOKEN"
+          HEADER="$(printf 'x-access-token:%s' "$INTAKE_READ_TOKEN" | base64 -w0)"
+          echo "::add-mask::$HEADER"
+          unset INTAKE_READ_TOKEN
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0='http.https://github.com/Sarogal/GrossesOndes.extraheader'
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $HEADER"
+          export GIT_TERMINAL_PROMPT=0
+          if ! python scripts/musicbrainz_batch_pilot_preview.py \
+              --public-repo . --public-base "$(git rev-parse HEAD)" \
+              --private-repo ../confidential --private-base "$(git -C ../confidential rev-parse HEAD)" \
+              > "$RUNNER_TEMP/batch-preview.json" 2>"$RUNNER_TEMP/batch-preview-error.log"; then
+            echo "::error::Prévisualisation refusée ; aucune écriture ni qualification."
+            exit 1
+          fi
+          python - "$RUNNER_TEMP/batch-preview.json" <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, sys
+          report = json.load(open(sys.argv[1]))
+          assert report["status"] in ("would_reserved", "would_recovered",
+                                       "would_not_due", "would_previous_reservation_held")
+          print("### Simulation privée — aucune qualification autorisée")
+          print("- statut : " + report["status"])
+          for key in ("candidateCount", "screenedCandidates"):
+              assert type(report[key]) is int and report[key] >= 0
+              print(f"- {key}: {report[key]}")
+          assert report["candidateCount"] <= 20
+          for key in ("singleSourceRegistryAuthenticated", "archiveAuthenticated",
+                      "reservationWritten", "networkQualificationAllowed",
+                      "eventPublicationAllowed"):
+              assert report[key] is False
+              print(f"- {key}: false")
+          PY
+      - name: Nettoyer les diagnostics locaux
+        if: always()
+        run: rm -f "$RUNNER_TEMP/batch-preview.json" "$RUNNER_TEMP/batch-preview-error.log"

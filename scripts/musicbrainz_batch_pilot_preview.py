@@ -1,0 +1,74 @@
+"""Read-only rehearsal of a private batch, with aggregate output only.
+
+No archive download, no external artist API, no reservation, no admission.
+The snapshot digest is a hint, NOT a freshly authenticated archive. There is
+not yet an authenticated deployment of the single-source admission registry;
+this rehearsal assumes it empty and cannot authorize a real batch.
+"""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts import concert_artist_scope_contract as scope
+from scripts import music_publisher_registry_git as git_store
+from scripts import music_international_publisher_pilot as publisher
+from scripts import music_private_single_source_registry as single
+from scripts import musicbrainz_match_storage as match
+from scripts import musicbrainz_genre_screen_snapshot as snapshot
+from scripts import musicbrainz_batch_pilot_storage as storage
+
+
+def run(public_repo, public_base, private_repo, private_base, *, now):
+    public_repo, private_repo = Path(public_repo).resolve(), Path(private_repo).resolve()
+    scope.require(public_repo != private_repo)
+    scope.require(git_store.git(public_repo, "remote", "get-url", "origin").decode().strip()
+                  in ("https://github.com/Sarogal/Ondes-Catalogues",
+                      "https://github.com/Sarogal/Ondes-Catalogues.git"))
+    reciprocal = publisher.load(public_repo, public_base)
+    match.check_checkout(private_repo, private_base)
+    raw = match.committed_bytes(private_repo, private_base, match.GENRE_TARGET)
+    scope.require(raw is not None)
+    memory = git_store.decode(raw)
+    snapshot.validate(memory)
+    report = storage.reserve(private_repo, private_base, reciprocal, single.empty(),
+                             now=now, expected_sha=memory["report"]["sourceSha256"],
+                             preview=True, allow_bootstrap=True)
+    match.check_checkout(private_repo, private_base)
+    git_store.pinned_main(public_repo, public_base)
+    status = report["status"]
+    count = report["reservedCount"]
+    scope.require(status in ("reserved", "recovered", "not_due", "previous_reservation_held")
+                  and type(count) is int and 0 <= count <= 20)
+    return {"status": "would_" + status, "candidateCount": count,
+            "screenedCandidates": len(memory["report"]["privateCandidates"]),
+            "singleSourceRegistryAuthenticated": False,
+            "archiveAuthenticated": False, "reservationWritten": False,
+            "networkQualificationAllowed": False, "eventPublicationAllowed": False}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--public-repo", required=True, type=Path)
+    parser.add_argument("--public-base", required=True)
+    parser.add_argument("--private-repo", required=True, type=Path)
+    parser.add_argument("--private-base", required=True)
+    args = parser.parse_args()
+    try:
+        report = run(args.public_repo, args.public_base, args.private_repo,
+                     args.private_base, now=int(time.time()))
+    except (OSError, ValueError, TypeError, KeyError, RuntimeError,
+            subprocess.SubprocessError, RecursionError):
+        raise SystemExit("Private batch preview refused; no state written") from None
+    print(json.dumps(report, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
