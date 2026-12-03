@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Lecture des mémoires ou contrôle de l'archive officielle
+        description: Lecture des mémoires, manifeste signé seul ou archive officielle
         type: choice
-        options: [memory-only, signed-archive]
+        options: [memory-only, manifest-only, signed-archive]
         default: memory-only
         required: true
 permissions:
@@ -37,7 +37,7 @@ jobs:
           python -m unittest discover -s tests -p 'test_music_wikidata*.py' -v
           python -m unittest discover -s tests -p 'test_musicbrainz*.py' -v
       - name: Télécharger le manifeste et l'archive officiels datés
-        if: inputs.mode == 'signed-archive'
+        if: inputs.mode == 'signed-archive' || inputs.mode == 'manifest-only'
         shell: bash
         run: |
           set -euo pipefail
@@ -50,8 +50,16 @@ jobs:
           timeout 90 gpg --batch --no-tty --keyserver hkps://keyserver.ubuntu.com --recv-keys D5E63B4BDCCE195642948684B8FC2375C777580F
           gpg --batch --no-tty --no-auto-key-retrieve --status-fd 1 --verify SHA256SUMS.asc SHA256SUMS > signature.status
           python "$GITHUB_WORKSPACE/publisher/scripts/musicbrainz_artist_dump.py" manifest --manifest SHA256SUMS --signature-status signature.status > artist.sha256
+          echo "Manifeste officiel : signature GPG et empreinte de la clé validées." >> "$GITHUB_STEP_SUMMARY"
+      - name: Télécharger les octets de l’archive signée
+        if: inputs.mode == 'signed-archive'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/music-common-archive"
           python "$GITHUB_WORKSPACE/publisher/scripts/musicbrainz_official_download.py" --folder . --file artist.tar.xz
       - uses: actions/checkout@v4
+        if: inputs.mode != 'manifest-only'
         with:
           repository: Sarogal/GrossesOndes
           ref: main
@@ -71,6 +79,7 @@ jobs:
             automation/concerts/intake/registry.json
           sparse-checkout-cone-mode: false
       - name: Répétition du planificateur (aucune réservation)
+        if: inputs.mode != 'manifest-only'
         working-directory: publisher
         env:
           INTAKE_READ_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
