@@ -30,6 +30,7 @@ SOURCE = "automation/concerts/intake/music-encyclopedia-research.json"
 TARGET = "automation/concerts/intake/musicbrainz-match-history.json"
 GENRE_TARGET = "automation/concerts/intake/musicbrainz-genre-screen.json"
 NAME_RESEARCH = "automation/concerts/intake/wikidata-research.json"
+ENCYCLOPEDIA = "automation/concerts/intake/artist-encyclopedia.json"
 ORIGINS = {"https://github.com/Sarogal/GrossesOndes",
            "https://github.com/Sarogal/GrossesOndes.git"}
 MAX_BYTES = 48_000_000
@@ -60,7 +61,7 @@ def check_checkout(repo, base):
 
 
 def committed_bytes(repo, base, path):
-    scope.require(path in (SOURCE, TARGET, GENRE_TARGET, NAME_RESEARCH))
+    scope.require(path in (SOURCE, TARGET, GENRE_TARGET, NAME_RESEARCH, ENCYCLOPEDIA))
     row = git_store.git(repo, "ls-tree", "-z", base, "--", path)
     if not row:
         return None
