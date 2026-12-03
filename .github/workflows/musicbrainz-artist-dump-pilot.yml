@@ -22,6 +22,12 @@ on:
       - 'tests/test_musicbrainz_genre_screen_snapshot.py'
       - 'scripts/musicbrainz_genre_screen_storage.py'
       - 'tests/test_musicbrainz_genre_screen_storage.py'
+      - 'scripts/musicbrainz_batch_qualification.py'
+      - 'tests/test_musicbrainz_batch_qualification.py'
+      - 'scripts/musicbrainz_batch_selection.py'
+      - 'tests/test_musicbrainz_batch_selection.py'
+      - 'scripts/musicbrainz_batch_pilot.py'
+      - 'tests/test_musicbrainz_batch_pilot.py'
       - '.github/workflows/musicbrainz-artist-dump-pilot.yml'
   workflow_dispatch:
     inputs:
