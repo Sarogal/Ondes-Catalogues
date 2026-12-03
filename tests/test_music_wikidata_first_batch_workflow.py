@@ -39,3 +39,11 @@ class FirstBatchWorkflowTests(unittest.TestCase):
         self.assertIn('assert r["eventPublicationAllowed"] is False',self.text)
         self.assertIn('<= r["candidateCount"] <= 20',self.text)
         self.assertIn('rm -f "$RUNNER_TEMP/first-batch.json" "$RUNNER_TEMP/first-batch-error.log"',self.text)
+
+    def test_download_and_qualification_require_readiness(self):
+        check = self.text.index("id: readiness")
+        self.assertLess(check,self.text.index("Télécharger le manifeste"))
+        self.assertLess(check,self.text.index("Télécharger les octets"))
+        self.assertLess(check,self.text.index("Réserver et qualifier"))
+        self.assertEqual(self.text.count("if: steps.readiness.outputs.ready == 'true'"),3)
+        self.assertIn("controller.download_readiness(",self.text)
