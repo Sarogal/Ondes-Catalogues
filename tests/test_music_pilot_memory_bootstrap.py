@@ -68,3 +68,21 @@ class PilotMemoryBootstrapTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_boot()
         self.assertEqual(self.fixture.git("rev-parse", "HEAD"), self.base)
+
+    def test_sparse_checkout_with_existing_anchor_supports_bootstrap(self):
+        # The runner initially checked out only the three absent files.
+        self.fixture.git("sparse-checkout", "set", "--no-cone",
+                         *("/" + p for p in boot.TARGETS))
+        self.assertFalse((self.repo / boot.SINGLE_TARGET).parent.exists())
+        with self.assertRaises(ValueError):
+            self.run_boot()
+        # The existing private research blob materializes the parent directory.
+        self.fixture.git("sparse-checkout", "set", "--no-cone",
+                         "/" + boot.match.SOURCE,
+                         *("/" + p for p in boot.TARGETS))
+        self.assertEqual(self.run_boot()["missingMemories"], 3)
+        self.assertEqual(self.run_boot("bootstrap")["preparedNewFiles"], 3)
+        self.assertEqual(set(self.fixture.git("status", "--porcelain").splitlines()),
+                         {"?? " + p for p in boot.TARGETS})
+        self.commit()
+        self.assertEqual(self.run_boot()["initializedMemories"], 3)
