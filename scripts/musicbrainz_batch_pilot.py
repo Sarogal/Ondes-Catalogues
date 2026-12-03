@@ -104,7 +104,7 @@ def reserve(state, memory, checkpoint, reciprocal, single, *, now, expected_sha)
 
 
 def execute(state, ticket, *, now, archive, archive_date, expected_sha, genre_attested,
-            transport=None):
+            transport=None, observe_hold=None):
     """Call only from the same authorized job after committing reservation.
 
     Successful proofs remain private and require editorial admission.
@@ -134,6 +134,8 @@ def execute(state, ticket, *, now, archive, archive_date, expected_sha, genre_at
                                expected_sha=expected_sha, archive_date=archive_date,
                                today=scheduler.day_for(now), genre_attested=genre_attested)
     except client.ServiceHeld as exc:
+        if observe_hold is not None:
+            observe_hold(batch.hold_reason(exc))
         until = scheduler.timestamp(now + max(scheduler.SERVICE_COOLDOWN,
                                                scheduler.timestamp(exc.retry_after)))
         result["nextAllowedAt"] = max(result["nextAllowedAt"], until)
