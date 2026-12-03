@@ -1,0 +1,112 @@
+"""Qualification hints may prioritize independent review, never grant admission."""
+import copy
+import unittest
+
+from scripts import music_wikidata_qualified_handoff as handoff
+from scripts import music_wikidata_common_planner as planner
+from scripts import music_international_admission_contract as contract
+from scripts.concerts_cloud_sync import generic_publisher_genre_attested as genre
+from test_music_international_admission_contract import WD, MB, external, Q, M
+import test_music_wikidata_reciprocal_controller as fixtures
+import test_music_international_admission_scheduler as admission
+
+NOW=fixtures.NOW
+S=handoff.scheduler
+OTHER=admission.OTHER
+PAIR={"wikidataId":Q,"musicbrainzId":M}
+
+
+def envelope(q=Q,m=M,now=NOW):
+    wd,mb=copy.deepcopy((WD,MB))
+    wd["id"]=q
+    wd["claims"]["P434"]=[external(m)]
+    mb["id"]=m
+    mb["relations"][0]["url"]["resource"]=contract.WIKIDATA+q
+    proof=contract.verify(wd,mb,expected_qid=q,expected_mbid=m,genre_attested=genre)
+    day=S.day_for(now).isoformat()
+    result=handoff.store.empty()
+    result["pilot"].update(day=day,dailyRequests=1,
+                           nextAllowedAt=now,attempts={
+        S.pair_key(q,m):{"status":"qualified","retryAt":now}})
+    result["reports"][day]={"schema":handoff.store.REPORT_SCHEMA,
+        "sourceSha256":"a"*64,"archiveDate":day,"observedOn":day,
+        "candidatePairs":1,"rowsScanned":1,"identityMatches":1,
+        "qualifiedProofCount":1,"unconfirmedCount":0,"privateProofs":[proof],
+        "requiresEditorialAdmission":True,"eventPublicationAllowed":False,
+        "commercialReuseCleared":False}
+    handoff.store.validate(result)
+    return result
+
+
+class QualifiedHandoffTests(unittest.TestCase):
+    def test_empty_registry_requires_independent_qualification_hint(self):
+        state=S.empty()
+        self.assertEqual(handoff.choose([PAIR],handoff.store.empty(),state,now=NOW),([],False))
+        memory=envelope()
+        before=copy.deepcopy((state,memory))
+        self.assertEqual(handoff.choose([PAIR],memory,state,now=NOW),([PAIR],True))
+        self.assertEqual((state,memory),before)
+
+    def test_historical_qualification_still_requires_current_match(self):
+        memory=envelope(now=NOW-30*86400)
+        self.assertEqual(handoff.choose([],memory,S.empty(),now=NOW),([],False))
+        self.assertEqual(handoff.choose([PAIR],memory,S.empty(),now=NOW),([PAIR],True))
+
+    def test_revocation_retry_and_conflicting_links_are_not_bypassed(self):
+        memory=envelope()
+        state=S.empty()
+        state["admissions"]["revokedWikidataIds"]=[Q]
+        self.assertEqual(handoff.choose([PAIR],memory,state,now=NOW),([],False))
+        state=S.empty()
+        state["attempts"][S.pair_key(Q,M)]={"status":"unconfirmed","retryAt":NOW+1}
+        self.assertEqual(handoff.choose([PAIR],memory,state,now=NOW),([],False))
+        state=S.empty()
+        other=dict(PAIR,musicbrainzId=OTHER["musicbrainzId"])
+        self.assertEqual(handoff.choose([PAIR,other],memory,state,now=NOW),([],False))
+
+    def test_corrupt_envelope_is_refused(self):
+        memory=envelope()
+        memory["reports"].clear()
+        with self.assertRaises(ValueError):
+            handoff.choose([PAIR],memory,S.empty(),now=NOW)
+
+    def test_planner_bootstrap_explicit_and_never_grants_network_authority(self):
+        ready=dict.fromkeys(planner.gate.LANES,False)
+        ready["reciprocal_admission"]=True
+        report={"schema":"grossesondes.music.wikidata-hold-audit.v1","blockers":[],
+                "nextKnownAllowedAt":0,"networkQualificationAllowed":False,
+                "eventPublicationAllowed":False}
+        args=(report,planner.gate.empty(),planner.batch.empty(),S.empty(),ready)
+        self.assertEqual(planner.plan(*args,now=NOW,archive_authenticated=False)["status"],"not_due")
+        result=planner.plan(*args,now=NOW,archive_authenticated=False,qualified_bootstrap=True)
+        self.assertEqual(result["lane"],"reciprocal_admission")
+        self.assertFalse(result["networkQualificationAllowed"])
+        self.assertFalse(result["eventPublicationAllowed"])
+
+
+class QualifiedHandoffIntegrationTests(unittest.TestCase):
+    def setUp(self):
+        self.f=fixtures.ReciprocalControllerTests()
+        self.f.setUp()
+        self.addCleanup(self.f.doCleanups)
+        state=self.f.preview.git_store.decode(self.f.preview.match.committed_bytes(
+            self.f.repo,self.f.base,self.f.preview.match.TARGET))
+        row=next(iter(state["history"].values()))
+        self.memory=envelope(row["wikidataId"],row["musicbrainzId"])
+        (self.f.repo/handoff.store.TARGET).write_bytes(self.f.preview.git_store.encode(self.memory))
+        self.f.commit_private()
+
+    def test_bootstrap_preview_does_not_write(self):
+        result=self.f.execute()
+        self.assertEqual(result["status"],"would_execute")
+        self.f.assert_unchanged()
+
+    def test_bootstrap_rechecks_independent_result_no_direct_admission(self):
+        from unittest.mock import patch
+        with patch.object(self.f.adapter.bounded,"run",side_effect=self.f.fake_process) as run:
+            result=self.f.execute("execute")
+            run.assert_called_once()
+        self.assertEqual(result["status"],"unconfirmed")
+        self.assertEqual(result["admittedArtists"],0)
+        self.assertTrue(result["reservationWritten"])
+        self.assertFalse(result["eventPublicationAllowed"])

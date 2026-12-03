@@ -68,15 +68,9 @@ def run(public_repo, public_base, private_repo, private_base, *, clock, mode="pr
         if plan["status"] != "would_select" or plan["lane"] != "reciprocal_admission":
             return "other_lane" if plan["lane"] is not None else "not_due",None,plan
         state = adapter.publisher.load(public,public_base)
-        if not state["admissions"]["artists"]:
+        pairs, qualified = preview.handoff.committed(private,private_base,state,now=at)
+        if not state["admissions"]["artists"] and not qualified:
             return "pilot_not_qualified",None,plan
-        def committed(path):
-            raw = preview.match.committed_bytes(private,private_base,path)
-            scope.require(raw is not None)
-            return preview.git_store.decode(raw)
-        single,_ = preview.memories.single_load(private,private_base)
-        pairs = preview.reciprocal_hints(committed(preview.match.TARGET),
-                     committed(preview.match.SOURCE),single,today=scheduler.day_for(at))
         _, ticket = scheduler.reserve(state,pairs,now=at)
         if ticket is None:
             return "not_due",None,plan
