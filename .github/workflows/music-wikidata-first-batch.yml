@@ -10,6 +10,7 @@ on:
         required: true
 permissions:
   contents: read
+  actions: read
 # Order: private intake first, Publisher second. No scheduled activation.
 # The intake does not acquire the Publisher lock; avoid reverse acquisition.
 concurrency:
@@ -42,6 +43,21 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_music_wikidata*.py' -v
           python -m unittest discover -s tests -p 'test_musicbrainz*.py' -v
+      - name: Vérifier l'absence d'anciens cycles Wikidata en attente
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for workflow in grossesondes-concerts-private-intake-on-public-runners.yml music-international-publisher-pilot.yml; do
+            for status in queued in_progress waiting pending requested; do
+              count="$(gh api --method GET "repos/Sarogal/Ondes-Catalogues/actions/workflows/$workflow/runs" -f status="$status" -F per_page=1 --jq '.total_count')"
+              if [[ "$count" != '0' ]]; then
+                echo "::error::Cycle historique actif ou en attente ; pilote refusé."
+                exit 1
+              fi
+            done
+          done
       - name: Télécharger le manifeste et l'archive officiels datés
         shell: bash
         run: |
