@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   memory:
-    if: ${{ github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' }}
+    if: ${{ github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' && (vars.GROSSES_ONDES_MUSIC_COMMON_MODE != 'autonomous' || inputs.mode == 'preview') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
