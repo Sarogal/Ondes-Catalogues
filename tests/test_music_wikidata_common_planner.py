@@ -1,0 +1,76 @@
+"""Common lane scheduling and recovery decisions, entirely offline."""
+import unittest
+
+from scripts import music_wikidata_common_planner as planner
+from scripts import music_wikidata_shared_gate as gate
+from scripts import musicbrainz_batch_pilot as batch
+from scripts import music_international_admission_scheduler as reciprocal
+from test_music_international_admission_contract import Q, M
+
+NOW = 1796277600
+
+
+class CommonPlannerTests(unittest.TestCase):
+    def setUp(self):
+        self.shared = gate.empty()
+        self.batch = batch.empty()
+        self.reciprocal = reciprocal.empty()
+        self.ready = dict.fromkeys(gate.LANES, True)
+        self.report = {"schema": "grossesondes.music.wikidata-hold-audit.v1",
+                       "blockers": [], "nextKnownAllowedAt": 0,
+                       "networkQualificationAllowed": False, "eventPublicationAllowed": False}
+
+    def plan(self, *, now=NOW, archive=True, scheduled=True):
+        return planner.plan(self.report, self.shared, self.batch, self.reciprocal,
+                            self.ready, now=now, archive_authenticated=archive,
+                            scheduled=scheduled)
+
+    def test_batch_priority_requires_authenticated_archive(self):
+        self.assertEqual(self.plan()["lane"], "batch_qualification")
+        self.assertIn(self.plan(archive=False)["lane"], ("discovery", "name_research"))
+        self.assertFalse(self.plan()["networkQualificationAllowed"])
+
+    def test_regular_rotation_without_batch(self):
+        self.ready["batch_qualification"] = False
+        lanes = {self.plan(now=NOW+i*3600, scheduled=False)["lane"] for i in range(3)}
+        self.assertEqual(lanes, set(planner.REGULAR))
+
+    def test_shared_daily_limit_excludes_batch(self):
+        state, ticket = gate.reserve(self.shared, "batch_qualification", now=NOW-7200,
+                                     external_hold_until=0)
+        self.shared = gate.finish(state, ticket, now=NOW-7100)
+        self.assertNotEqual(self.plan()["lane"], "batch_qualification")
+
+    def test_global_hold_and_no_eligible_lane(self):
+        self.report["blockers"] = ["name_research_cooldown"]
+        self.assertEqual(self.plan()["status"], "held")
+        self.report["blockers"] = []
+        self.ready = dict.fromkeys(gate.LANES, False)
+        self.assertEqual(self.plan()["status"], "not_due")
+
+    def test_scheduled_reciprocal_guard_preserved(self):
+        self.ready = dict.fromkeys(gate.LANES, False)
+        self.ready["reciprocal_admission"] = True
+        self.assertEqual(self.plan()["status"], "not_due")
+        self.assertEqual(self.plan(scheduled=False)["lane"], "reciprocal_admission")
+
+    def test_expired_shared_only_recovery_never_selects(self):
+        self.shared, _ = gate.reserve(self.shared, "discovery", now=NOW,
+                                      external_hold_until=0)
+        self.assertEqual(self.plan()["status"], "held")
+        report = self.plan(now=NOW+gate.TTL)
+        self.assertEqual(report["recovery"], "shared_only")
+        self.assertIsNone(report["lane"])
+
+    def test_expired_reciprocal_requires_recovery(self):
+        self.reciprocal, _ = reciprocal.reserve(self.reciprocal,
+                             [{"wikidataId": Q, "musicbrainzId": M}], now=NOW)
+        self.assertEqual(self.plan()["status"], "held")
+        report = self.plan(now=NOW+reciprocal.SERVICE_COOLDOWN)
+        self.assertEqual(report["recovery"], "reciprocal_pair")
+        self.assertIsNone(report["lane"])
+
+    def test_orphan_batch_gate_fails_closed(self):
+        self.shared, _ = gate.reserve(self.shared, "batch_qualification", now=NOW,
+                                      external_hold_until=0)
+        self.assertEqual(self.plan(now=NOW+gate.TTL)["status"], "held")
