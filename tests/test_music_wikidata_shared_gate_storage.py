@@ -4,14 +4,14 @@ from unittest.mock import patch
 
 from scripts import music_wikidata_shared_gate_storage as storage
 from scripts import music_wikidata_shared_gate as gate
-from test_musicbrainz_match_storage import MatchStorageTests
+import test_musicbrainz_match_storage as fixtures
 
 NOW = 1_798_278_000
 
 
 class SharedGateStorageTests(unittest.TestCase):
     def setUp(self):
-        self.fixture = MatchStorageTests()
+        self.fixture = fixtures.MatchStorageTests()
         self.fixture.setUp()
         self.addCleanup(self.fixture.doCleanups)
         self.repo = self.fixture.repo
