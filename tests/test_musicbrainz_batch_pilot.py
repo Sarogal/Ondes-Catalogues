@@ -1,6 +1,8 @@
 """Offline reservation and pilot state transition regressions."""
 import copy
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from scripts import musicbrainz_batch_pilot as pilot
@@ -36,8 +38,9 @@ class BatchPilotTests(unittest.TestCase):
         class Held:
             def fetch_entities(self, qids):
                 raise client.ServiceHeld("wikidata", "http_429", 7200)
-        updated, report = pilot.execute(result, ticket, now=NOW, archive=None,
-                     archive_date=DAY, expected_sha=self.f.sha, genre_attested=bool, transport=Held())
+        with patch.object(pilot.dump, "digest", return_value=self.f.sha):
+            updated, report = pilot.execute(result, ticket, now=NOW, archive=Path("fixture.tar.xz"),
+                         archive_date=DAY, expected_sha=self.f.sha, genre_attested=bool, transport=Held())
         self.assertIsNone(report)
         self.assertIsNone(updated["reservation"])
         self.assertEqual(updated["nextAllowedAt"], NOW+7200)
@@ -51,8 +54,9 @@ class BatchPilotTests(unittest.TestCase):
             def fetch_entities(self, qids):
                 return {}
         report = {"privateProofs":[{"wikidataId":q,"musicbrainzId":m}]}
-        with patch.object(pilot.batch,"qualify",return_value=report):
-            updated, proof = pilot.execute(result,ticket,now=NOW,archive=None,
+        with patch.object(pilot.batch,"qualify",return_value=report), \
+                patch.object(pilot.dump, "digest", return_value=self.f.sha):
+            updated, proof = pilot.execute(result,ticket,now=NOW,archive=Path("fixture.tar.xz"),
                      archive_date=DAY,expected_sha=self.f.sha,genre_attested=bool,transport=Transport())
         self.assertEqual(proof,report)
         self.assertEqual(updated["attempts"][ticket["keys"][0]]["status"],"qualified")
@@ -83,3 +87,16 @@ class BatchPilotTests(unittest.TestCase):
         bad["reservation"]["keys"].pop()
         with self.assertRaises(ValueError):
             pilot.validate(bad)
+
+    def test_actual_archive_digest_must_match_before_network(self):
+        result, ticket = self.reserve()
+        with TemporaryDirectory() as folder:
+            archive = Path(folder) / "artist.tar.xz"
+            archive.write_bytes(b"corrupted archive")
+            with patch.object(pilot.batch, "WikidataBatchClient") as transport:
+                with self.assertRaises(ValueError):
+                    pilot.execute(result, ticket, now=NOW, archive=archive,
+                                  archive_date=DAY, expected_sha=self.f.sha,
+                                  genre_attested=bool)
+                transport.assert_not_called()
+        self.assertEqual(result["reservation"], ticket)
