@@ -25,6 +25,8 @@ from scripts import music_private_single_source_registry as single
 from scripts import musicbrainz_match_storage as match
 from scripts import musicbrainz_genre_screen_snapshot as snapshot
 from scripts import musicbrainz_batch_pilot_storage as storage
+from scripts import music_wikidata_shared_gate_storage as shared
+from scripts import music_wikidata_hold_audit as audit
 
 
 def discovery_held(checkpoint, *, now):
@@ -64,13 +66,26 @@ def run(public_repo, public_base, private_repo, private_base, *, now):
     snapshot.validate(memory)
     checkpoint_raw = match.committed_bytes(private_repo, private_base, match.SOURCE)
     scope.require(checkpoint_raw is not None)
-    held = discovery_held(git_store.decode(checkpoint_raw), now=now)
+    checkpoint = git_store.decode(checkpoint_raw)
+    held = discovery_held(checkpoint, now=now)
+    names_raw = match.committed_bytes(private_repo, private_base, match.NAME_RESEARCH)
+    scope.require(names_raw is not None)
+    envelope, batch_raw = storage.load(private_repo, private_base, allow_bootstrap=True)
+    gate_state, gate_raw = shared.load(private_repo, private_base, allow_bootstrap=True)
+    assessment = audit.assess(checkpoint, git_store.decode(names_raw), reciprocal,
+                              envelope["pilot"] if batch_raw is not None else None,
+                              gate_state if gate_raw is not None else None, now=now)
+    blockers = assessment["blockers"]
+    # Missing new states are expected during rehearsal. Do not mask the
+    # hypothetical selection count, but never confuse it with authorization.
+    active_hold = any(b.endswith(("_cooldown", "_reservation", "_legacy_hold"))
+                      for b in blockers)
     # This additional observation is not a two-way service budget or a lock.
     # During a discovery cooldown, report no eligible request.
     report = storage.reserve(private_repo, private_base, reciprocal, single.empty(),
                              now=now, expected_sha=memory["report"]["sourceSha256"],
                              preview=True, allow_bootstrap=True)
-    if held and report["status"] == "reserved":
+    if (held or active_hold) and report["status"] == "reserved":
         report = {"status": "not_due", "reservedCount": 0}
     match.check_checkout(private_repo, private_base)
     git_store.pinned_main(public_repo, public_base)
@@ -81,6 +96,9 @@ def run(public_repo, public_base, private_repo, private_base, *, now):
     return {"status": "would_" + status, "candidateCount": count,
             "screenedCandidates": len(memory["report"]["privateCandidates"]),
             "discoveryCooldownActive": held,
+            "networkHoldBlockers": blockers,
+            "nextKnownAllowedAt": assessment["nextKnownAllowedAt"],
+            "legacyNameHoldUnresolved": assessment["legacyNameHoldUnresolved"],
             "singleSourceRegistryAuthenticated": False,
             "archiveAuthenticated": False, "reservationWritten": False,
             "networkQualificationAllowed": False, "eventPublicationAllowed": False}
