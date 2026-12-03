@@ -106,3 +106,11 @@ class RemoteLeaseTests(unittest.TestCase):
                                         now=NOW, external_hold_until=NOW+1))
         self.assertEqual(lease.remote_head(self.repo), self.base)
         self.assertEqual(self.git(self.repo, "status", "--porcelain"), b"")
+
+    def test_expiry_during_readback_never_starts_callback(self):
+        receipt = self.acquire()
+        clocks = iter((NOW+1, NOW+lease.gate.TTL))
+        with self.assertRaises(ValueError):
+            receipt.execute(lambda: self.fail("expired callback"), clock=lambda: next(clocks))
+        state, _ = lease.storage.load(self.repo, lease.remote_head(self.repo))
+        self.assertIsNotNone(state["reservation"])
