@@ -22,9 +22,10 @@ from scripts import music_wikidata_shared_gate_storage as shared
 PATHS = sorted((match.TARGET, match.GENRE_TARGET))
 
 
-def run(repo, base, archive, expected_sha, *, today, mode="preview"):
+def run(repo, base, archive, expected_sha, *, today, mode="preview", before_commit=None):
     scope.require(type(today) is dt.date and history.digest(expected_sha)
-                  and mode in ("preview", "refresh"))
+                  and mode in ("preview", "refresh")
+                  and (before_commit is None or callable(before_commit) and mode == "refresh"))
     repo = Path(repo).resolve()
     match.check_checkout(repo,base)
     scope.require(remote.remote_head(repo)==base)
@@ -60,6 +61,14 @@ def run(repo, base, archive, expected_sha, *, today, mode="preview"):
     for p in PATHS:
         match.check_target(repo,previous[p],p)
     if changed and mode=="refresh":
+        # Trusted orchestrator may recheck cross-repository locks and archive
+        # freshness after the long scans, before any local or remote write.
+        if before_commit is not None:
+            before_commit()
+            match.check_checkout(repo,base)
+            scope.require(remote.remote_head(repo)==base)
+            for p in PATHS:
+                match.check_target(repo,previous[p],p)
         for p in changed:
             match.write_atomic(targets[p],payloads[p])
         status = "".join(" M "+p+"\n" for p in changed).encode()
