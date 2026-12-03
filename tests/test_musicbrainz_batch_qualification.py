@@ -99,3 +99,17 @@ class BatchQualificationTests(unittest.TestCase):
             self.qualify(entities={Q:WD})
         with self.assertRaises(ValueError):
             self.qualify(pairs=[self.pairs[0],self.pairs[0]])
+
+    def test_api_hold_diagnostics_are_allowlisted(self):
+        for data, reason in (
+                ({"error":{"code":"maxlag","info":"private detail"}}, "api_maxlag"),
+                ({"error":{"code":"ratelimited"}}, "api_ratelimited"),
+                ({"error":{"code":"untrusted label"}}, "api_error"),
+                ({"warnings":{"detail":"untrusted"}}, "api_warning")):
+            opener = Opener([data])
+            with self.assertRaises(client.ServiceHeld) as caught:
+                batch.WikidataBatchClient(opener).fetch_entities([Q,Q2])
+            self.assertEqual(batch.hold_reason(caught.exception), reason)
+            self.assertEqual(caught.exception.retry_after, 3600)
+            self.assertEqual(len(opener.requests),1)
+        self.assertEqual(batch.hold_reason(client.ServiceHeld("wikidata","Q123 confidential")), "other_service_hold")
