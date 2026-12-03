@@ -14,6 +14,30 @@ from scripts import music_wikidata_common_preview as preview
 from scripts import music_wikidata_protected_batch as batch
 
 
+def download_readiness(public_repo, public_base, private_repo, private_base, *, now):
+    """Read-only precheck; never authorizes a request or authenticates an archive.
+
+    A memory-only plan cannot select a batch; the candidate count is
+    hypothetical and the full signed-archive preflight must still run later.
+    """
+    report = preview.run(public_repo, public_base, private_repo, private_base,
+                         now=now)
+    scope.require(report["archiveAuthenticated"] is False
+                  and report["reservationWritten"] is False
+                  and report["networkQualificationAllowed"] is False
+                  and report["eventPublicationAllowed"] is False
+                  and report["status"] in ("held", "recovery_only", "would_select", "not_due")
+                  and type(report["candidateCount"]) is int
+                  and 0 <= report["candidateCount"] <= 20)
+    ready = (report["status"] in ("would_select", "not_due")
+             and not report["blockers"] and report["candidateCount"] > 0
+             and now >= report["nextKnownAllowedAt"])
+    return {"downloadReady": ready,
+            "nextKnownAllowedAt": report["nextKnownAllowedAt"],
+            "candidateCount": report["candidateCount"],
+            "planningStatus": report["status"]}
+
+
 def run(public_repo, public_base, private_repo, private_base, *,
         archive_dir, keyring, clock):
     """Authenticate, select, reserve remotely and complete in one process.

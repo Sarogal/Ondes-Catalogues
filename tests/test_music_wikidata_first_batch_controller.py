@@ -102,3 +102,36 @@ class FirstBatchControllerTests(unittest.TestCase):
         self.assertEqual(result["status"],"not_due")
         self.assertIsNotNone(batch.shared.load(self.repo,self.base)[0]["reservation"])
         self.assertIsNotNone(batch.store.load(self.repo,self.base)[0]["pilot"]["reservation"])
+
+    def readiness(self):
+        return controller.download_readiness(self.public, self.public_base,
+                           self.repo, self.base, now=NOW)
+
+    def test_precheck_ready_without_archive_or_network(self):
+        with patch.object(preview,"verified_archive") as authenticate, \
+                patch.object(batch,"acquire") as reserve:
+            result = self.readiness()
+            authenticate.assert_not_called()
+            reserve.assert_not_called()
+        self.assertTrue(result["downloadReady"])
+        self.assertEqual(result["candidateCount"],2)
+        self.assertEqual(batch.remote.remote_head(self.repo),self.base)
+
+    def test_precheck_cooldown_does_not_download(self):
+        with patch.object(preview,"run",return_value={
+                "archiveAuthenticated":False,"reservationWritten":False,
+                "networkQualificationAllowed":False,"eventPublicationAllowed":False,
+                "status":"held","candidateCount":2,"blockers":["discovery_cooldown"],
+                "nextKnownAllowedAt":NOW+3600}):
+            result = self.readiness()
+        self.assertFalse(result["downloadReady"])
+        self.assertEqual(result["nextKnownAllowedAt"],NOW+3600)
+
+    def test_precheck_recovery_or_empty_selection_stops(self):
+        for status, count in (("recovery_only",2),("not_due",0)):
+            with patch.object(preview,"run",return_value={
+                    "archiveAuthenticated":False,"reservationWritten":False,
+                    "networkQualificationAllowed":False,"eventPublicationAllowed":False,
+                    "status":status,"candidateCount":count,"blockers":[],
+                    "nextKnownAllowedAt":NOW}):
+                self.assertFalse(self.readiness()["downloadReady"])
