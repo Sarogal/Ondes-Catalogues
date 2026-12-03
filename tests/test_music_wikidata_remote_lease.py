@@ -1,0 +1,108 @@
+"""Exercise remote lease transitions with a real local bare Git remote."""
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from scripts import music_wikidata_remote_lease as lease
+import test_musicbrainz_match_storage as fixtures
+
+NOW = 1796278000
+
+
+class RemoteLeaseTests(unittest.TestCase):
+    def setUp(self):
+        self.fixture = fixtures.MatchStorageTests()
+        self.fixture.setUp()
+        self.addCleanup(self.fixture.doCleanups)
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.remote = self.root / "private.git"
+        self.repo = self.fixture.repo
+        self.git = lease.git_store.git
+        lease.storage.bootstrap(self.repo, self.fixture.base)
+        self.fixture.commit()
+        self.git(self.repo, "init", "--bare", "--initial-branch=main", str(self.remote))
+        self.git(self.repo, "remote", "set-url", "origin", str(self.remote))
+        self.git(self.repo, "push", "-u", "origin", "main")
+        self.base = lease.remote_head(self.repo)
+        allowed = patch.object(lease.match, "ORIGINS", {str(self.remote)})
+        allowed.start()
+        self.addCleanup(allowed.stop)
+
+    def clone(self):
+        other = self.root / "other"
+        self.git(self.root, "clone", "--branch", "main", str(self.remote), str(other))
+        self.git(other, "config", "user.name", "Fixture")
+        self.git(other, "config", "user.email", "fixture@example.invalid")
+        return other
+
+    def acquire(self, repo=None, base=None):
+        return lease.acquire(repo or self.repo, base or self.base, "batch_qualification",
+                             now=NOW, external_hold_until=0)
+
+    def test_committed_lease_and_single_use_callback(self):
+        receipt = self.acquire()
+        reserved = lease.remote_head(self.repo)
+        self.assertNotEqual(reserved, self.base)
+        state, _ = lease.storage.load(self.repo, reserved)
+        self.assertEqual(state["reservation"]["lane"], "batch_qualification")
+        calls = []
+        def operation():
+            calls.append(lease.remote_head(self.repo))
+            return "result", 7200
+        self.assertEqual(receipt.execute(operation, clock=lambda: NOW+1), "result")
+        finished = lease.remote_head(self.repo)
+        state, _ = lease.storage.load(self.repo, finished)
+        self.assertIsNone(state["reservation"])
+        self.assertEqual(state["nextAllowedAt"], NOW+7201)
+        with self.assertRaises(ValueError):
+            receipt.execute(operation, clock=lambda: NOW+2)
+        self.assertEqual(calls, [reserved])
+
+    def test_stale_competing_checkout_refused(self):
+        other = self.clone()
+        self.acquire()
+        with self.assertRaises(ValueError):
+            self.acquire(other)
+        self.assertEqual(self.git(other, "status", "--porcelain"), b"")
+
+    def test_competing_push_between_check_and_push_refused(self):
+        other = self.clone()
+        original_git = self.git
+        def race(repo, *args):
+            if Path(repo) == self.repo and args[:2] == ("push", "origin"):
+                (other / "unrelated.txt").write_text("race", encoding="utf-8")
+                original_git(other, "add", "unrelated.txt")
+                original_git(other, "commit", "-m", "competing writer")
+                original_git(other, "push", "origin", "main")
+            return original_git(repo, *args)
+        with patch.object(lease.git_store, "git", side_effect=race):
+            with self.assertRaises(ValueError):
+                self.acquire()
+        head = lease.remote_head(other)
+        state, _ = lease.storage.load(other, head)
+        self.assertIsNone(state["reservation"])
+
+    def test_interruption_requires_expiry_recovery(self):
+        receipt = self.acquire()
+        reserved = lease.remote_head(self.repo)
+        def fail():
+            raise RuntimeError("interrupted fixture")
+        with self.assertRaises(RuntimeError):
+            receipt.execute(fail, clock=lambda: NOW+1)
+        with self.assertRaises(ValueError):
+            receipt.execute(lambda: self.fail("replay"), clock=lambda: NOW+2)
+        with self.assertRaises(ValueError):
+            lease.recover(self.repo, reserved, now=NOW+2)
+        new_head = lease.recover(self.repo, reserved, now=NOW+lease.gate.TTL)
+        state, _ = lease.storage.load(self.repo, new_head)
+        self.assertIsNone(state["reservation"])
+        self.assertGreater(state["nextAllowedAt"], NOW+lease.gate.TTL)
+
+    def test_external_hold_refuses_without_remote_write(self):
+        self.assertIsNone(lease.acquire(self.repo, self.base, "discovery",
+                                        now=NOW, external_hold_until=NOW+1))
+        self.assertEqual(lease.remote_head(self.repo), self.base)
+        self.assertEqual(self.git(self.repo, "status", "--porcelain"), b"")
