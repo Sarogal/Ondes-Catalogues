@@ -102,3 +102,30 @@ class FirstBatchControllerTests(unittest.TestCase):
         self.assertEqual(result["status"],"not_due")
         self.assertIsNotNone(batch.shared.load(self.repo,self.base)[0]["reservation"])
         self.assertIsNotNone(batch.store.load(self.repo,self.base)[0]["pilot"]["reservation"])
+
+    def test_download_preflight_is_read_only_when_eligible(self):
+        with patch.object(preview,"verified_archive") as authenticate, \
+                patch.object(batch,"acquire") as acquire:
+            result = controller.download_readiness(self.public,self.public_base,self.repo,self.base,now=NOW)
+            authenticate.assert_not_called()
+            acquire.assert_not_called()
+        self.assertTrue(result["downloadReady"])
+        self.assertEqual(result["candidateCount"],2)
+        self.assertFalse(result["reservationWritten"])
+        self.assertEqual(batch.remote.remote_head(self.repo),self.base)
+
+    def test_download_preflight_respects_committed_discovery_hold(self):
+        state = preview.git_store.decode(self.fixture.g.source.read_bytes())
+        import datetime as dt
+        state["notBefore"] = dt.datetime.fromtimestamp(NOW+3600,dt.timezone.utc).isoformat()
+        state["lastAttempt"] = dt.datetime.fromtimestamp(NOW,dt.timezone.utc).isoformat()
+        self.fixture.g.source.write_bytes(preview.git_store.encode(state))
+        self.fixture.g.git("add","-A")
+        self.fixture.g.git("commit","-m","fixture discovery hold")
+        self.fixture.g.git("push","origin","main")
+        self.base = batch.remote.remote_head(self.repo)
+        result = controller.download_readiness(self.public,self.public_base,self.repo,self.base,now=NOW)
+        self.assertFalse(result["downloadReady"])
+        self.assertGreaterEqual(result["nextKnownAllowedAt"],NOW+3600)
+        self.assertFalse(result["reservationWritten"])
+        self.assertEqual(batch.remote.remote_head(self.repo),self.base)
