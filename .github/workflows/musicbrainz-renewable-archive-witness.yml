@@ -1,0 +1,85 @@
+name: Grosses Ondes — témoin indépendant de l'archive musicale renouvelable
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+# Public archive only: no intake or Publisher lock is required.
+concurrency:
+  group: music-renewable-archive-witness
+  cancel-in-progress: false
+jobs:
+  witness:
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Tests hors ligne du téléchargement renouvelable
+        run: |
+          python -m unittest discover -s tests -p 'test_musicbrainz_dated*.py' -v
+      - name: Préparer le trousseau officiel temporaire
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir "$RUNNER_TEMP/archive-witness" "$RUNNER_TEMP/archive-witness-keys"
+          chmod 700 "$RUNNER_TEMP/archive-witness-keys"
+          if ! timeout 90 gpg --homedir "$RUNNER_TEMP/archive-witness-keys" --batch --no-tty \
+              --keyserver hkps://keyserver.ubuntu.com --recv-keys D5E63B4BDCCE195642948684B8FC2375C777580F \
+              >"$RUNNER_TEMP/archive-witness-keyring.log" 2>&1; then
+            echo "::error::Trousseau officiel indisponible."
+            exit 1
+          fi
+      - name: Découvrir et authentifier les octets de l'archive officielle
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          if ! python - >"$RUNNER_TEMP/archive-witness-result.json" 2>"$RUNNER_TEMP/archive-witness-error.log" <<'PY'
+          import datetime as dt, json, os, time
+          from pathlib import Path
+          from scripts import musicbrainz_dated_bundle as bundle
+          root=Path(os.environ["RUNNER_TEMP"])
+          clock=lambda:int(time.time())
+          report=bundle.fetch(root/"archive-witness",root/"archive-witness-keys",clock=clock)
+          assert report["archiveAuthenticated"] is True
+          assert report["eventPublicationAllowed"] is False
+          day=dt.datetime.fromtimestamp(clock(),dt.timezone.utc).date()
+          assert bundle.fresh_date(report["snapshot"],day).isoformat()==report["archiveDate"]
+          size=(root/"archive-witness"/"artist.tar.xz").stat().st_size
+          assert 0<size<=bundle.dump.MAX_COMPRESSED
+          print(json.dumps({"archiveDate":report["archiveDate"],
+                            "archiveBytes":size,
+                            "archiveAuthenticated":True,
+                            "eventPublicationAllowed":False}))
+          PY
+          then
+            echo "::error::Archive renouvelable refusée ; aucune écriture ni qualification."
+            exit 1
+          fi
+          python - "$RUNNER_TEMP/archive-witness-result.json" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import datetime as dt, json, sys
+          from scripts import musicbrainz_dated_bundle as bundle
+          r=json.load(open(sys.argv[1]))
+          assert set(r)=={"archiveDate","archiveBytes","archiveAuthenticated","eventPublicationAllowed"}
+          assert dt.date.fromisoformat(r["archiveDate"]).isoformat()==r["archiveDate"]
+          assert type(r["archiveBytes"]) is int and 0<r["archiveBytes"]<=bundle.dump.MAX_COMPRESSED
+          assert r["archiveAuthenticated"] is True and r["eventPublicationAllowed"] is False
+          print("### Témoin indépendant de l'archive renouvelable")
+          for key,value in sorted(r.items()):
+              print(f"- {key}: {value}")
+          PY
+      - name: Nettoyage
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/archive-witness" "$RUNNER_TEMP/archive-witness-keys"
+          rm -f "$RUNNER_TEMP/archive-witness-result.json" "$RUNNER_TEMP/archive-witness-error.log"
+          rm -f "$RUNNER_TEMP/archive-witness-keyring.log"
