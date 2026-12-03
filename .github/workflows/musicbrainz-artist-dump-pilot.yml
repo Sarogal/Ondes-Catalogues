@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'scripts/musicbrainz_artist_dump.py'
+      - 'scripts/musicbrainz_official_download.py'
+      - 'tests/test_musicbrainz_official_download.py'
       - 'tests/test_musicbrainz_artist_dump.py'
       - 'scripts/musicbrainz_directory_batch.py'
       - 'tests/test_musicbrainz_directory_batch.py'
@@ -77,9 +79,8 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
-          BASE=https://ftp.musicbrainz.org/pub/musicbrainz/data/json-dumps/20261128-001001
-          curl --fail --silent --show-error --proto '=https' --max-time 60 --max-filesize 100000 "$BASE/SHA256SUMS" -o SHA256SUMS
-          curl --fail --silent --show-error --proto '=https' --max-time 60 --max-filesize 100000 "$BASE/SHA256SUMS.asc" -o SHA256SUMS.asc
+          python "$GITHUB_WORKSPACE/scripts/musicbrainz_official_download.py" --folder . --file SHA256SUMS
+          python "$GITHUB_WORKSPACE/scripts/musicbrainz_official_download.py" --folder . --file SHA256SUMS.asc
           # Trust only the full signing-key fingerprint published in the
           # official MusicBrainz database download documentation.
           export GNUPGHOME="$(mktemp -d "$RUNNER_TEMP/mb-gpg.XXXXXX")"
@@ -90,7 +91,7 @@ jobs:
           gpg --batch --no-tty --no-auto-key-retrieve --status-fd 1 --verify SHA256SUMS.asc SHA256SUMS > signature.status
           PYTHONDONTWRITEBYTECODE=1 python "$GITHUB_WORKSPACE/scripts/musicbrainz_artist_dump.py" manifest --manifest SHA256SUMS --signature-status signature.status > artist.sha256
           echo "Signature du manifeste validée avec la clé MusicBrainz épinglée." >> "$GITHUB_STEP_SUMMARY"
-          curl --fail --silent --show-error --proto '=https' --max-time 1800 --max-filesize 5368709120 "$BASE/artist.tar.xz" -o artist.tar.xz
+          python "$GITHUB_WORKSPACE/scripts/musicbrainz_official_download.py" --folder . --file artist.tar.xz
       - name: Parcourir sans extraction et vérifier un artiste témoin
         if: ${{ inputs.mode == 'witness' }}
         shell: bash
