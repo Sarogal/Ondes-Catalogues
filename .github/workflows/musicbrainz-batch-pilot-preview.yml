@@ -43,6 +43,8 @@ jobs:
             automation/concerts/intake/music-encyclopedia-research.json
             automation/concerts/intake/musicbrainz-genre-screen.json
             automation/concerts/intake/musicbrainz-batch-pilot.json
+            automation/concerts/intake/music-wikidata-shared-gate.json
+            automation/concerts/intake/wikidata-research.json
           sparse-checkout-cone-mode: false
       - name: Mesurer le lot hypothétique (aucune réservation)
         working-directory: publisher
@@ -79,6 +81,21 @@ jobs:
           assert report["candidateCount"] <= 20
           assert type(report["discoveryCooldownActive"]) is bool
           print(f"- discoveryCooldownActive: {report['discoveryCooldownActive']}")
+          allowed = {"name_research_unresolved_legacy_hold", "batch_state_not_initialized",
+                     "shared_gate_not_initialized"}
+          allowed |= {lane + "_cooldown" for lane in
+                      ("discovery", "name_research", "reciprocal_admission",
+                       "batch_qualification", "shared_gate")}
+          allowed |= {lane + "_reservation" for lane in
+                      ("reciprocal_admission", "batch_qualification", "shared_gate")}
+          blockers = report["networkHoldBlockers"]
+          assert isinstance(blockers, list) and all(b in allowed for b in blockers)
+          assert blockers == sorted(set(blockers))
+          print("- networkHoldBlockers: " + (", ".join(blockers) or "none"))
+          assert type(report["nextKnownAllowedAt"]) is int and report["nextKnownAllowedAt"] >= 0
+          print(f"- nextKnownAllowedAt: {report['nextKnownAllowedAt']}")
+          assert type(report["legacyNameHoldUnresolved"]) is bool
+          print(f"- legacyNameHoldUnresolved: {report['legacyNameHoldUnresolved']}")
           for key in ("singleSourceRegistryAuthenticated", "archiveAuthenticated",
                       "reservationWritten", "networkQualificationAllowed",
                       "eventPublicationAllowed"):
