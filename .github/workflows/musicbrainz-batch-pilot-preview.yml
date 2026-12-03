@@ -44,6 +44,7 @@ jobs:
             automation/concerts/intake/musicbrainz-genre-screen.json
             automation/concerts/intake/musicbrainz-batch-pilot.json
             automation/concerts/intake/music-wikidata-shared-gate.json
+            automation/concerts/intake/music-single-source-admissions.json
             automation/concerts/intake/wikidata-research.json
           sparse-checkout-cone-mode: false
       - name: Mesurer le lot hypothétique (aucune réservation)
@@ -96,7 +97,9 @@ jobs:
           print(f"- nextKnownAllowedAt: {report['nextKnownAllowedAt']}")
           assert type(report["legacyNameHoldUnresolved"]) is bool
           print(f"- legacyNameHoldUnresolved: {report['legacyNameHoldUnresolved']}")
-          for key in ("singleSourceRegistryAuthenticated", "archiveAuthenticated",
+          assert report["singleSourceRegistryLoaded"] is True
+          print("- singleSourceRegistryLoaded: true")
+          for key in ("archiveAuthenticated",
                       "reservationWritten", "networkQualificationAllowed",
                       "eventPublicationAllowed"):
               assert report[key] is False

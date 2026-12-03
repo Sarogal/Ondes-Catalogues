@@ -27,6 +27,8 @@ class BatchPreviewTests(unittest.TestCase):
             "approvalsProposed": 0, "asOf": "2026-12-02",
             "serviceFailureKind": None, "serviceRetryAfterKey": None
         }), encoding="utf-8")
+        self.single = private.repo / preview.memories.SINGLE_TARGET
+        self.single.write_text(json.dumps(preview.memories.single.empty()), encoding="utf-8")
         private.base = private.commit()
         self.public = git_fixtures.MatchStorageTests()
         self.public.setUp()
@@ -54,7 +56,7 @@ class BatchPreviewTests(unittest.TestCase):
         self.assertEqual(report["networkHoldBlockers"],
                          ["batch_state_not_initialized", "shared_gate_not_initialized"])
         self.assertFalse(report["archiveAuthenticated"])
-        self.assertFalse(report["singleSourceRegistryAuthenticated"])
+        self.assertTrue(report["singleSourceRegistryLoaded"])
         self.assertFalse(report["networkQualificationAllowed"])
         self.assertFalse(report["reservationWritten"])
         self.assertNotIn("Q15920", str(report))
@@ -117,3 +119,27 @@ class BatchPreviewTests(unittest.TestCase):
         self.assertIn("shared_gate_cooldown", result["networkHoldBlockers"])
         self.assertNotIn("shared_gate_not_initialized", result["networkHoldBlockers"])
         self.assertFalse(result["networkQualificationAllowed"])
+
+    def test_committed_single_source_revocation_excludes_candidate(self):
+        state = preview.memories.single.empty()
+        state["revoked"] = ["wikidata:Q99"]
+        self.single.write_text(json.dumps(state), encoding="utf-8")
+        self.private.git.base = self.private.git.commit()
+        result = self.run_preview()
+        self.assertEqual(result["candidateCount"], 1)
+        self.assertTrue(result["singleSourceRegistryLoaded"])
+        self.assertNotIn("Q99", str(result))
+
+    def test_missing_single_source_registry_refuses_preview(self):
+        self.single.unlink()
+        self.private.git.base = self.private.git.commit()
+        with self.assertRaises(ValueError):
+            self.run_preview()
+
+    def test_malformed_committed_single_source_registry_refuses_preview(self):
+        state = preview.memories.single.empty()
+        state["eventPublicationAllowed"] = True
+        self.single.write_text(json.dumps(state), encoding="utf-8")
+        self.private.git.base = self.private.git.commit()
+        with self.assertRaises(ValueError):
+            self.run_preview()
