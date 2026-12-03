@@ -1,0 +1,141 @@
+name: Grosses Ondes — initialisation des mémoires du pilote musical
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Prévisualiser ou initialiser uniquement les trois mémoires privées
+        type: choice
+        options:
+          - preview
+          - bootstrap
+        default: preview
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ondes-cloud-publication
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  memory:
+    if: ${{ github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/heads/main
+          path: publisher
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Tester l'initialisation hors ligne
+        working-directory: publisher
+        run: python -m unittest discover -s tests -p 'test_music_pilot_memory_bootstrap.py' -v
+      - uses: actions/checkout@v4
+        with:
+          repository: Sarogal/GrossesOndes
+          ref: main
+          path: confidential
+          token: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout: |
+            automation/concerts/intake/musicbrainz-batch-pilot.json
+            automation/concerts/intake/music-wikidata-shared-gate.json
+            automation/concerts/intake/music-single-source-admissions.json
+          sparse-checkout-cone-mode: false
+      - name: Préparer les mémoires sans qualification
+        id: prepare
+        working-directory: publisher
+        env:
+          MODE: ${{ inputs.mode }}
+          INTAKE_READ_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$INTAKE_READ_TOKEN"
+          HEADER="$(printf 'x-access-token:%s' "$INTAKE_READ_TOKEN" | base64 -w0)"
+          echo "::add-mask::$HEADER"
+          unset INTAKE_READ_TOKEN
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0='http.https://github.com/Sarogal/GrossesOndes.extraheader'
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $HEADER"
+          export GIT_TERMINAL_PROMPT=0
+          BASE="$(git -C ../confidential rev-parse HEAD)"
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          if ! python scripts/music_pilot_memory_bootstrap.py \
+             --repo ../confidential --base "$BASE" --mode "$MODE" \
+             > "$RUNNER_TEMP/memory-bootstrap.json" 2>"$RUNNER_TEMP/memory-bootstrap-error.log"; then
+            echo "::error::Initialisation refusée ; aucun commit."
+            exit 1
+          fi
+          python - "$RUNNER_TEMP/memory-bootstrap.json" "$MODE" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, sys
+          report = json.load(open(sys.argv[1]))
+          assert report["mode"] == sys.argv[2]
+          for key in ("initializedMemories", "missingMemories", "preparedNewFiles"):
+              assert type(report[key]) is int and 0 <= report[key] <= 3
+              print(f"- {key}: {report[key]}")
+          assert report["initializedMemories"] + report["missingMemories"] == 3
+          assert report["preparedNewFiles"] in (0, 3)
+          if sys.argv[2] == "preview":
+              assert report["preparedNewFiles"] == 0
+          for key in ("networkQualificationAllowed", "eventPublicationAllowed"):
+              assert report[key] is False
+              print(f"- {key}: false")
+          PY
+      - name: Enregistrer ensemble les trois mémoires privées
+        if: ${{ inputs.mode == 'bootstrap' }}
+        working-directory: confidential
+        env:
+          EXPECTED_BASE: ${{ steps.prepare.outputs.base }}
+          INTAKE_PUSH_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_WRITE_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$INTAKE_PUSH_TOKEN"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_BASE"
+          test "$(git remote get-url origin)" = 'https://github.com/Sarogal/GrossesOndes'
+          targets=(
+            automation/concerts/intake/musicbrainz-batch-pilot.json
+            automation/concerts/intake/music-wikidata-shared-gate.json
+            automation/concerts/intake/music-single-source-admissions.json
+          )
+          status="$(git status --porcelain --untracked-files=all | LC_ALL=C sort)"
+          if [[ -z "$status" ]]; then
+            echo "Mémoires déjà initialisées ; aucun commit."
+            exit 0
+          fi
+          expected="$(printf '?? %s\n' "${targets[@]}" | LC_ALL=C sort)"
+          test "$status" = "$expected"
+          for target in "${targets[@]}"; do
+            test -f "$target" && test ! -L "$target"
+          done
+          HEADER="$(printf 'x-access-token:%s' "$INTAKE_PUSH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$HEADER"
+          unset INTAKE_PUSH_TOKEN
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0='http.https://github.com/Sarogal/GrossesOndes.extraheader'
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $HEADER"
+          export GIT_TERMINAL_PROMPT=0
+          test "$(git ls-remote --exit-code origin refs/heads/main 2>/dev/null | cut -f1)" = "$EXPECTED_BASE"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add --sparse -- "${targets[@]}" >/dev/null 2>&1
+          test "$(git diff --cached --name-status | LC_ALL=C sort)" = "$(printf 'A\t%s\n' "${targets[@]}" | LC_ALL=C sort)"
+          git commit -m 'data(music): initialiser les mémoires privées du pilote' >/dev/null 2>&1
+          git push origin HEAD:main >/dev/null 2>&1
+          test "$(git ls-remote --exit-code origin refs/heads/main 2>/dev/null | cut -f1)" = "$(git rev-parse HEAD)"
+          echo "Trois mémoires privées enregistrées et commit distant vérifié ; aucune qualification." | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Nettoyer les rapports temporaires
+        if: always()
+        run: rm -f "$RUNNER_TEMP/memory-bootstrap.json" "$RUNNER_TEMP/memory-bootstrap-error.log"
