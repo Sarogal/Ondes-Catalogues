@@ -105,3 +105,31 @@ class RenewableRefreshControllerTests(unittest.TestCase):
                 self.execute(mode="refresh")
             fetch.assert_not_called()
         self.assert_unchanged()
+
+    def test_prepared_snapshot_is_reauthenticated_not_downloaded_again(self):
+        (self.folder/"artist.tar.xz").write_bytes(b"fixture")
+        meta = self.metadata()
+        with patch.object(controller.bundle,"fetch") as fetch, \
+             patch.object(controller.bundle,"signed_digest",return_value=self.f.sha) as verify, \
+             patch.object(controller.bundle.dump,"digest",return_value=self.f.sha), \
+             patch.object(controller.refresh,"run",return_value={"mode":"preview",
+                "historyWritten":False,"eventPublicationAllowed":False,"changedFiles":2}):
+            report = controller.run(self.f.public,self.f.public_base,self.f.repo,self.base,
+                archive_dir=self.folder,keyring=self.keys,clock=lambda:NOW,
+                prepared_snapshot=meta["snapshot"])
+            fetch.assert_not_called()
+            verify.assert_called_once()
+        self.assertEqual(report["status"],"refresh_required")
+        self.assert_unchanged()
+
+    def test_prepared_snapshot_bad_signature_refuses_before_scan(self):
+        with patch.object(controller.bundle,"fetch") as fetch, \
+             patch.object(controller.bundle,"signed_digest",side_effect=ValueError("fixture")), \
+             patch.object(controller.refresh,"run") as scan:
+            with self.assertRaises(ValueError):
+                controller.run(self.f.public,self.f.public_base,self.f.repo,self.base,
+                    archive_dir=self.folder,keyring=self.keys,clock=lambda:NOW,
+                    prepared_snapshot=self.metadata()["snapshot"],mode="refresh")
+            fetch.assert_not_called()
+            scan.assert_not_called()
+        self.assert_unchanged()
