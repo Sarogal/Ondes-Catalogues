@@ -17,8 +17,9 @@ LANES = ("discovery", "name_research")
 
 
 def run(public_repo, public_base, private_repo, private_base, *,
-        clock, mode="preview"):
-    scope.require(callable(clock) and mode in ("preview", "execute"))
+        clock, mode="preview", expected_lane=None):
+    scope.require(callable(clock) and mode in ("preview", "execute")
+                  and (expected_lane is None or expected_lane in LANES))
     public, private = Path(public_repo).resolve(), Path(private_repo).resolve()
     now = recovery.gate.clock.timestamp(clock())
     result = {"status":"not_due", "lane":None, "recovery":None,
@@ -50,6 +51,9 @@ def run(public_repo, public_base, private_repo, private_base, *,
     if plan["status"] != "would_select" or lane not in LANES:
         heads(private_base)
         return dict(result,status="other_lane" if lane is not None else "not_due",lane=lane)
+    if expected_lane is not None and lane != expected_lane:
+        heads(private_base)
+        return dict(result,status="plan_changed")
     if mode == "preview":
         heads(private_base)
         return dict(result,status="would_execute",lane=lane)
