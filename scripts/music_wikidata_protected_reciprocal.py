@@ -110,6 +110,8 @@ def execute(receipt, public_repo, public_base, hints, *, clock, scheduled=False)
             return {"status": "not_due_or_already_known", "eventPublicationAllowed": False}, 0
         publisher.write(repo, public_base, reserved)
         head = commit_public(repo, public_base, reserved)
+        scope.require(remote.remote_head(receipt._repo) == receipt._base
+                      and remote.remote_head(repo) == head)
         q, m = scheduler.split_key(ticket["key"])
         argv = [sys.executable, str(repo / "scripts/music_international_publisher_pilot.py"),
                 "--repo", str(repo), "--main-sha", head, "--phase", "complete",
@@ -121,6 +123,7 @@ def execute(receipt, public_repo, public_base, hints, *, clock, scheduled=False)
                 seconds = bounded.budget("reciprocal_admission", remaining=
                     receipt._ticket["reservedAt"]+gate.TTL-clock())
                 bounded.run(argv, cwd=repo, output=output, timeout=seconds, env=env)
+        scope.require(clock() < receipt._ticket["reservedAt"] + gate.TTL)
         target = repo / publisher.STATE_PATH
         scope.require(target.is_file() and not target.is_symlink()
                       and 0 < target.stat().st_size <= git_store.MAX_BYTES)
