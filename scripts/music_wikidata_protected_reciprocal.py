@@ -136,3 +136,43 @@ def execute(receipt, public_repo, public_base, hints, *, clock, scheduled=False)
         return {"status": status, "admittedArtists": len(updated["admissions"]["artists"]),
                 "eventPublicationAllowed": False}, retry
     return receipt.execute(operation, clock=clock)
+
+
+def recover(public_repo, public_base, private_repo, private_base, *, now):
+    """Recover expired reciprocal reservations without any directory request.
+
+    Caller holds the Publisher lock. Recover public first, then private.
+    A failure between commits leaves only the shared lease; the generic
+    shared-only recovery can subsequently release it. Never clear a lease
+    belonging to another lane or recover a mismatched pair.
+    """
+    public, private = Path(public_repo).resolve(), Path(private_repo).resolve()
+    scope.require(public != private
+                  and git_store.git(public, "remote", "get-url", "origin")
+                  .decode().strip() in preflight.PUBLIC_ORIGINS)
+    now = scheduler.timestamp(now)
+    scope.require(remote.remote_head(public) == public_base
+                  and remote.remote_head(private) == private_base)
+    state = publisher.load(public, public_base)
+    shared, _ = remote.storage.load(private, private_base)
+    batch, _ = preflight.batch.load(private, private_base)
+    scope.require(batch["pilot"]["reservation"] is None)
+    ticket, lease = state["reservation"], shared["reservation"]
+    scope.require(ticket is not None
+                  and now >= state["attempts"][ticket["key"]]["retryAt"])
+    if lease is not None:
+        scope.require(lease["lane"] == "reciprocal_admission"
+                      and lease["reservedAt"] <= ticket["reservedAt"] < lease["reservedAt"]+gate.TTL
+                      and now >= lease["reservedAt"]+gate.TTL)
+    updated = scheduler.abandon(state, now=now)
+    # Validate both expiry transitions before touching either repository.
+    if lease is not None:
+        gate.abandon(shared, now=now)
+    scope.require(remote.remote_head(private) == private_base)
+    publisher.write(public, public_base, updated)
+    head = commit_public(public, public_base, updated)
+    if lease is not None:
+        scope.require(remote.remote_head(public) == head)
+        remote.recover(private, private_base, now=now)
+    return {"status": "recovered", "networkQualificationAllowed": False,
+            "eventPublicationAllowed": False}
