@@ -27,7 +27,7 @@ def budget(lane, *, remaining):
     return seconds
 
 
-def run(argv, *, cwd, output, timeout):
+def run(argv, *, cwd, output, timeout, env=None):
     """Run a trusted argv in its own process group and kill on failure/timeout."""
     scope.require(os.name == "posix" and isinstance(argv, (list, tuple))
                   and bool(argv) and all(isinstance(s, str) and s and "\x00" not in s for s in argv)
@@ -35,7 +35,7 @@ def run(argv, *, cwd, output, timeout):
     # Output is an already-open private file provided by the caller.
     proc = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL,
                             stdout=output, stderr=output, shell=False,
-                            start_new_session=True)
+                            start_new_session=True, env=env)
     try:
         code = proc.wait(timeout=timeout)
         scope.require(code == 0)
@@ -48,7 +48,8 @@ def run(argv, *, cwd, output, timeout):
         proc.wait()
 
 
-def operation(receipt, lane, argv, *, cwd, output, clock, read_result):
+def operation(receipt, lane, argv, *, cwd, output, clock, read_result,
+              discovery_checkpoint=None, env=None):
     """Bind bounded execution to the existing one-use remote receipt.
 
     The validated result reader supplies (result, retry_after_seconds).
@@ -61,7 +62,9 @@ def operation(receipt, lane, argv, *, cwd, output, clock, read_result):
         remaining = deadline - clock()
         seconds = budget(lane, remaining=remaining)
         start = time.monotonic()
-        run(argv, cwd=cwd, output=output, timeout=seconds)
+        run(argv, cwd=cwd, output=output, timeout=seconds, env=env)
         scope.require(time.monotonic() - start <= seconds + 1 and clock() < deadline)
         return read_result()
-    return receipt.execute(execute, clock=clock)
+    if discovery_checkpoint is None:
+        return receipt.execute(execute, clock=clock)
+    return receipt.execute(execute, clock=clock, discovery_checkpoint=discovery_checkpoint)

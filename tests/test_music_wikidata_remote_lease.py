@@ -114,3 +114,41 @@ class RemoteLeaseTests(unittest.TestCase):
             receipt.execute(lambda: self.fail("expired callback"), clock=lambda: next(clocks))
         state, _ = lease.storage.load(self.repo, lease.remote_head(self.repo))
         self.assertIsNotNone(state["reservation"])
+
+    def test_discovery_checkpoint_and_release_share_commit(self):
+        receipt = lease.acquire(self.repo, self.base, "discovery", now=NOW,
+                                external_hold_until=0)
+        reserved = lease.remote_head(self.repo)
+        prior = lease.match.committed_bytes(self.repo, reserved, lease.match.SOURCE)
+        payload = prior + b"\n"
+        result = receipt.execute(lambda: (payload, 7200), clock=lambda: NOW+1,
+                                 discovery_checkpoint=lambda old, new: new)
+        self.assertEqual(result, payload)
+        head = lease.remote_head(self.repo)
+        self.assertEqual(set(self.git(self.repo, "diff", "--name-only",
+                                      reserved, head).decode().splitlines()),
+                         {lease.storage.TARGET, lease.match.SOURCE})
+        self.assertEqual(lease.match.committed_bytes(self.repo, head, lease.match.SOURCE),
+                         payload)
+        state, _ = lease.storage.load(self.repo, head)
+        self.assertIsNone(state["reservation"])
+        self.assertEqual(state["nextAllowedAt"], NOW+7201)
+
+    def test_discovery_validation_failure_keeps_remote_reservation(self):
+        receipt = lease.acquire(self.repo, self.base, "discovery", now=NOW,
+                                external_hold_until=0)
+        reserved = lease.remote_head(self.repo)
+        def refuse(old, result):
+            raise ValueError("invalid checkpoint")
+        with self.assertRaises(ValueError):
+            receipt.execute(lambda: ("bad", 0), clock=lambda: NOW+1,
+                            discovery_checkpoint=refuse)
+        self.assertEqual(lease.remote_head(self.repo), reserved)
+        self.assertIsNotNone(lease.storage.load(self.repo, reserved)[0]["reservation"])
+
+    def test_wrong_lane_refuses_discovery_checkpoint_before_operation(self):
+        receipt = self.acquire()
+        with self.assertRaises(ValueError):
+            receipt.execute(lambda: self.fail("unexpected callback"),
+                            clock=lambda: NOW+1,
+                            discovery_checkpoint=lambda old, new: new)
