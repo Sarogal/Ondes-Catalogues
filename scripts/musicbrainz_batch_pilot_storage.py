@@ -201,7 +201,11 @@ def complete(repo, base, ticket, *, now, archive, archive_date, expected_sha,
     envelope["pilot"] = updated
     if report is not None:
         day = pilot.scheduler.day_for(now).isoformat()
-        scope.require(day not in envelope["reports"])
+        scope.require(day not in envelope["reports"]
+                      and report["sourceSha256"] == ticket["sourceSha256"] == expected_sha
+                      and report["archiveDate"] == archive_date.isoformat()
+                      and report["observedOn"] == day
+                      and report["candidatePairs"] == len(ticket["keys"]))
         envelope["reports"][day] = copy.deepcopy(report)
     write(repo, base, raw, envelope)
     return {"status": "held" if report is None else "completed",
