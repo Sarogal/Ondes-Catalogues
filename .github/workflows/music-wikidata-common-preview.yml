@@ -1,0 +1,132 @@
+name: Grosses Ondes — répétition du planificateur musical commun
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Lecture des mémoires ou contrôle de l'archive officielle
+        type: choice
+        options: [memory-only, signed-archive]
+        default: memory-only
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: ondes-cloud-publication
+  queue: max
+  cancel-in-progress: false
+jobs:
+  preview:
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: false
+          path: publisher
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Tests hors ligne
+        working-directory: publisher
+        run: |
+          python -m unittest discover -s tests -p 'test_music_wikidata*.py' -v
+          python -m unittest discover -s tests -p 'test_musicbrainz*.py' -v
+      - name: Télécharger le manifeste et l'archive officiels datés
+        if: inputs.mode == 'signed-archive'
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir "$RUNNER_TEMP/music-common-archive" "$RUNNER_TEMP/music-common-keyring"
+          cd "$RUNNER_TEMP/music-common-archive"
+          BASE=https://ftp.musicbrainz.org/pub/musicbrainz/data/json-dumps/20261128-001001
+          curl --fail --silent --show-error --proto '=https' --max-time 60 --max-filesize 100000 "$BASE/SHA256SUMS" -o SHA256SUMS
+          curl --fail --silent --show-error --proto '=https' --max-time 60 --max-filesize 100000 "$BASE/SHA256SUMS.asc" -o SHA256SUMS.asc
+          export GNUPGHOME="$RUNNER_TEMP/music-common-keyring"
+          timeout 90 gpg --batch --no-tty --keyserver hkps://keyserver.ubuntu.com --recv-keys D5E63B4BDCCE195642948684B8FC2375C777580F
+          gpg --batch --no-tty --no-auto-key-retrieve --status-fd 1 --verify SHA256SUMS.asc SHA256SUMS > signature.status
+          python "$GITHUB_WORKSPACE/publisher/scripts/musicbrainz_artist_dump.py" manifest --manifest SHA256SUMS --signature-status signature.status > artist.sha256
+          curl --fail --silent --show-error --proto '=https' --max-time 1800 --max-filesize 5368709120 "$BASE/artist.tar.xz" -o artist.tar.xz
+      - uses: actions/checkout@v4
+        with:
+          repository: Sarogal/GrossesOndes
+          ref: main
+          path: confidential
+          token: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout: |
+            automation/concerts/intake/music-encyclopedia-research.json
+            automation/concerts/intake/wikidata-research.json
+            automation/concerts/intake/musicbrainz-match-history.json
+            automation/concerts/intake/musicbrainz-genre-screen.json
+            automation/concerts/intake/musicbrainz-batch-pilot.json
+            automation/concerts/intake/music-wikidata-shared-gate.json
+            automation/concerts/intake/music-single-source-admissions.json
+            automation/concerts/intake/artist-encyclopedia.json
+            automation/concerts/intake/registry.json
+          sparse-checkout-cone-mode: false
+      - name: Répétition du planificateur (aucune réservation)
+        working-directory: publisher
+        env:
+          INTAKE_READ_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
+          PREVIEW_MODE: ${{ inputs.mode }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$INTAKE_READ_TOKEN"
+          HEADER="$(printf 'x-access-token:%s' "$INTAKE_READ_TOKEN" | base64 -w0)"
+          echo "::add-mask::$HEADER"
+          unset INTAKE_READ_TOKEN
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0='http.https://github.com/Sarogal/GrossesOndes.extraheader'
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $HEADER"
+          export GIT_TERMINAL_PROMPT=0
+          args=()
+          case "$PREVIEW_MODE" in
+            signed-archive) args+=(--archive-dir "$RUNNER_TEMP/music-common-archive" --keyring "$RUNNER_TEMP/music-common-keyring") ;;
+            memory-only) ;;
+            *) exit 1 ;;
+          esac
+          if ! python scripts/music_wikidata_common_preview.py \
+              --public-repo . --public-base "$(git rev-parse HEAD)" \
+              --private-repo ../confidential --private-base "$(git -C ../confidential rev-parse HEAD)" \
+              "${args[@]}" > "$RUNNER_TEMP/common-preview.json" 2>"$RUNNER_TEMP/common-preview-error.log"; then
+            echo "::error::Répétition refusée ; aucune écriture ni qualification."
+            exit 1
+          fi
+          python - "$RUNNER_TEMP/common-preview.json" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, sys
+          r = json.load(open(sys.argv[1]))
+          assert r["status"] in ("held", "recovery_only", "would_select", "not_due")
+          assert r["lane"] in (None, "discovery", "name_research", "reciprocal_admission", "batch_qualification")
+          assert r["recovery"] in (None, "shared_only", "batch_pair", "reciprocal_pair")
+          print("### Répétition commune — aucune qualification")
+          for key in ("status", "lane", "recovery"):
+              print(f"- {key}: {r[key]}")
+          for key in ("candidateCount", "previousNameDueCount", "nextKnownAllowedAt"):
+              assert type(r[key]) is int and r[key] >= 0
+              print(f"- {key}: {r[key]}")
+          assert r["candidateCount"] <= 20
+          for key in ("archiveAuthenticated", "archiveMatchesScreening"):
+              assert type(r[key]) is bool
+              print(f"- {key}: {r[key]}")
+          for key in ("reservationWritten", "networkQualificationAllowed", "eventPublicationAllowed"):
+              assert r[key] is False
+              print(f"- {key}: false")
+          allowed = {"name_research_unresolved_legacy_hold", "batch_state_not_initialized", "shared_gate_not_initialized"}
+          allowed |= {x+"_cooldown" for x in ("discovery","name_research","reciprocal_admission","batch_qualification","shared_gate")}
+          allowed |= {x+"_reservation" for x in ("reciprocal_admission","batch_qualification","shared_gate")}
+          assert isinstance(r["blockers"],list) and all(x in allowed for x in r["blockers"])
+          print("- blockers: "+(", ".join(r["blockers"]) or "none"))
+          PY
+      - name: Nettoyage
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/music-common-archive" "$RUNNER_TEMP/music-common-keyring"
+          rm -f "$RUNNER_TEMP/common-preview.json" "$RUNNER_TEMP/common-preview-error.log"
