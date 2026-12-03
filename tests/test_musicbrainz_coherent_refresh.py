@@ -94,3 +94,28 @@ class CoherentRefreshTests(unittest.TestCase):
                 self.run_refresh("refresh")
             scan.assert_not_called()
         self.assertEqual(refresh.remote.remote_head(self.repo),self.base)
+
+    def test_final_guard_refusal_leaves_checkout_and_remote_unchanged(self):
+        def refuse():
+            raise ValueError("fixture guard")
+        with self.assertRaises(ValueError):
+            refresh.run(self.repo,self.base,self.f.archive,self.f.sha,
+                        today=DAY+dt.timedelta(days=1),mode="refresh",before_commit=refuse)
+        self.assertEqual(refresh.remote.remote_head(self.repo),self.base)
+        self.assertEqual(self.f.git("status","--porcelain"),"")
+
+    def test_final_guard_runs_after_scans_and_before_commit(self):
+        calls = []
+        def guard():
+            calls.append("guard")
+            self.assertEqual(refresh.remote.remote_head(self.repo),self.base)
+            self.assertEqual(self.f.git("status","--porcelain"),"")
+        real = refresh.screen.screen
+        def scan(*args,**kwargs):
+            calls.append("scan")
+            return real(*args,**kwargs)
+        with patch.object(refresh.screen,"screen",side_effect=scan):
+            report = refresh.run(self.repo,self.base,self.f.archive,self.f.sha,
+                        today=DAY+dt.timedelta(days=1),mode="refresh",before_commit=guard)
+        self.assertTrue(report["historyWritten"])
+        self.assertEqual(calls,["scan","guard"])
