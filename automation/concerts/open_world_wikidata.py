@@ -16,12 +16,18 @@ import re
 import time
 from collections import Counter
 from pathlib import Path
+import sys
 from urllib.parse import urlencode, urlsplit
 from urllib.request import build_opener, ProxyHandler, Request
 from zoneinfo import ZoneInfo
 
 import open_world_musicbrainz as mb
 import source_admission_intake as intake
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from scripts import music_wikidata_name_review_hints as review_hints
 
 SCHEMA = "grossesondes.concert.wikidata-research.v1"
 BASE = "https://www.wikidata.org/w/api.php"
@@ -176,7 +182,8 @@ def research(name, request):
             continue
         parsed = urlsplit(value)
         links.add(parsed._replace(path=parsed.path or "/").geturl())
-    return {"status": "hypothesis", "qid": qid, "homepageHints": sorted(links)}
+    return {"status": "hypothesis", "qid": qid, "homepageHints": sorted(links),
+            "directoryReviewHints": review_hints.project(entity, qid=qid, name=name)}
 
 
 def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
@@ -226,7 +233,11 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
             age = (today - dt.date.fromisoformat(entry["checkedAt"])).days
         except (KeyError, TypeError, ValueError):
             age = 99999
-        if age >= (30 if entry.get("status") == "hypothesis" else 7):
+        # One bounded migration for genre-blocked legacy hypotheses. A null
+        # projection means already examined; keep the usual 30-day cadence.
+        hypothesis = entry.get("status") == "hypothesis"
+        legacy_blocked = hypothesis and key in genre_blocked_dates and "directoryReviewHints" not in entry
+        if age >= (30 if hypothesis and not legacy_blocked else 7):
             due.append((-age, priority, day, key, name))
     ordered = sorted(due, key=lambda row: mb.directory_priority(
         row, future_dates, genre_blocked_dates))
