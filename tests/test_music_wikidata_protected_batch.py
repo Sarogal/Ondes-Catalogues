@@ -130,3 +130,22 @@ class ProtectedBatchTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             batch.validate_completion(envelope, after, receipt.ticket,
                                       archive_date=DAY, expected_sha=self.sha, now=NOW+1)
+
+    def test_expired_pair_recovers_atomically_without_replay(self):
+        receipt = self.acquire()
+        reserved = receipt.base
+        with self.assertRaises(ValueError):
+            batch.recover(self.repo, reserved, now=NOW+1)
+        final = batch.recover(self.repo, reserved, now=NOW+3600)
+        self.assertEqual(set(self.g.git("diff", "--name-only", reserved, final).splitlines()),
+                         set(batch.PATHS))
+        state, _ = batch.shared.load(self.repo, final)
+        envelope, _ = batch.store.load(self.repo, final)
+        self.assertIsNone(state["reservation"])
+        self.assertIsNone(envelope["pilot"]["reservation"])
+        self.assertEqual(state["nextAllowedAt"], NOW+7200)
+        self.assertEqual(envelope["pilot"]["nextAllowedAt"], NOW+7200)
+        with patch.object(batch.bounded, "run") as run:
+            with self.assertRaises(ValueError):
+                receipt.execute(clock=lambda: NOW+3601)
+            run.assert_not_called()
