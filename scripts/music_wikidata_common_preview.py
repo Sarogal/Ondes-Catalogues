@@ -63,6 +63,15 @@ def verified_archive(folder, keyring, *, now):
     return sha
 
 
+def reciprocal_hints(history, discovery, single, *, today):
+    """Do not automatically merge or revive private single-source bindings."""
+    memories.single.validate(single)
+    bound = set(single["artists"]) | set(single["revoked"])
+    return [row for row in hints.hints(history, discovery, today=today)
+            if memories.single.identity("wikidata", row["wikidataId"]) not in bound
+            and memories.single.identity("musicbrainz", row["musicbrainzId"]) not in bound]
+
+
 def run(public_repo, public_base, private_repo, private_base, *, now, archive_sha=None):
     """Report hypothetical readiness, even with no verified archive."""
     public, private = Path(public_repo).resolve(), Path(private_repo).resolve()
@@ -94,7 +103,7 @@ def run(public_repo, public_base, private_repo, private_base, *, now, archive_sh
     scope.require(type(due) is int and due >= 0)
     # This is previous-cycle name readiness, not a guarantee of work today.
     day = store.pilot.scheduler.day_for(now)
-    pairs = hints.hints(history, discovery, today=day)
+    pairs = reciprocal_hints(history, discovery, single, today=day)
     _, reciprocal_ticket = store.pilot.scheduler.reserve(reciprocal, pairs, now=now)
     expected = memory["report"]["sourceSha256"]
     _, ticket = store.pilot.reserve(batch_state["pilot"], memory, discovery, reciprocal,

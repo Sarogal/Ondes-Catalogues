@@ -46,7 +46,8 @@ def plan(report, state, batch_state, reciprocal_state, readiness, *,
             output.update(status="recovery_only", recovery="batch_pair")
         return output
     if rt is not None:
-        if (lease is not None and lease["lane"] != "reciprocal_admission"):
+        if (lease is not None and (lease["lane"] != "reciprocal_admission"
+                or not lease["reservedAt"] <= rt["reservedAt"] < lease["reservedAt"]+gate.TTL)):
             return output
         if (now >= reciprocal_state["attempts"][rt["key"]]["retryAt"]
                 and (lease is None or now >= lease["reservedAt"]+gate.TTL)):
