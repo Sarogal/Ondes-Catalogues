@@ -20,6 +20,7 @@ from scripts import music_wikidata_lane_preflight as preflight
 from scripts import music_wikidata_remote_lease as remote
 from scripts import music_wikidata_bounded_process as bounded
 from scripts import music_wikidata_shared_gate as gate
+from scripts import music_wikidata_qualified_handoff as handoff
 
 
 def commit_public(repo, base, expected):
@@ -102,10 +103,17 @@ def execute(receipt, public_repo, public_base, hints, *, clock, scheduled=False)
         scope.require(remote.remote_head(repo) == public_base)
         old = publisher.load(repo, public_base)
         scope.require(old["reservation"] is None)
-        if scheduled and not old["admissions"]["artists"]:
-            return {"status": "pilot_not_qualified", "eventPublicationAllowed": False}, 0
         now = clock()
-        reserved, ticket = scheduler.reserve(old, hints, now=now)
+        selected = hints
+        if scheduled and not old["admissions"]["artists"]:
+            scope.require(remote.remote_head(receipt._repo) == receipt._base)
+            selected, qualified = handoff.committed(receipt._repo,receipt._base,old,now=now)
+            if not qualified:
+                return {"status": "pilot_not_qualified", "eventPublicationAllowed": False}, 0
+            # No substitution of another pair if the plan changed.
+            if selected != hints:
+                return {"status": "not_due_or_already_known", "eventPublicationAllowed": False}, 0
+        reserved, ticket = scheduler.reserve(old, selected, now=now)
         if ticket is None:
             return {"status": "not_due_or_already_known", "eventPublicationAllowed": False}, 0
         publisher.write(repo, public_base, reserved)
