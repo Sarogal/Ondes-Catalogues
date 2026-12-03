@@ -1,0 +1,164 @@
+name: Grosses Ondes — répétition du cycle musical autonome
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Répétition sans écriture (archive seulement si nécessaire)
+        type: choice
+        options: [memory-only, archive-if-due]
+        default: memory-only
+        required: true
+permissions:
+  contents: read
+# Same order as the protected first batch: intake, then Publisher.
+concurrency:
+  group: grossesondes-concerts-public-private-intake
+  queue: max
+  cancel-in-progress: false
+jobs:
+  preview:
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main'
+    concurrency:
+      group: ondes-cloud-publication
+      queue: max
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: false
+          path: publisher
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Tests hors ligne
+        working-directory: publisher
+        run: |
+          python -m unittest discover -s tests -p 'test_music_wikidata*.py' -v
+          python -m unittest discover -s tests -p 'test_musicbrainz*.py' -v
+      - uses: actions/checkout@v4
+        with:
+          repository: Sarogal/GrossesOndes
+          ref: main
+          path: confidential
+          token: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout: |
+            automation/concerts/intake/music-encyclopedia-research.json
+            automation/concerts/intake/wikidata-research.json
+            automation/concerts/intake/musicbrainz-match-history.json
+            automation/concerts/intake/musicbrainz-genre-screen.json
+            automation/concerts/intake/musicbrainz-batch-pilot.json
+            automation/concerts/intake/music-wikidata-shared-gate.json
+            automation/concerts/intake/music-single-source-admissions.json
+            automation/concerts/intake/artist-encyclopedia.json
+            automation/concerts/intake/registry.json
+          sparse-checkout-cone-mode: false
+      - name: Répéter la planification avant tout téléchargement
+        id: precheck
+        working-directory: publisher
+        env:
+          INTAKE_READ_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$INTAKE_READ_TOKEN"
+          test "$(git -C ../confidential remote get-url origin)" = 'https://github.com/Sarogal/GrossesOndes'
+          HEADER="$(printf 'x-access-token:%s' "$INTAKE_READ_TOKEN" | base64 -w0)"
+          echo "::add-mask::$HEADER"
+          unset INTAKE_READ_TOKEN
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0='http.https://github.com/Sarogal/GrossesOndes.extraheader'
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $HEADER"
+          export GIT_TERMINAL_PROMPT=0
+          if ! python - "$(git rev-parse HEAD)" "$(git -C ../confidential rev-parse HEAD)" > "$RUNNER_TEMP/autonomous-precheck.json" 2>"$RUNNER_TEMP/autonomous-precheck-error.log" <<'PY'
+          import json, sys, time
+          from scripts import music_wikidata_autonomous_cycle as cycle
+          from scripts import music_wikidata_rehearsal_report as report
+          result = cycle.run(".",sys.argv[1],"../confidential",sys.argv[2],
+                             clock=lambda:int(time.time()),mode="preview")
+          print(json.dumps(report.validate(result),sort_keys=True))
+          PY
+          then
+            echo "::error::Précontrôle autonome refusé ; aucune écriture ni qualification."
+            exit 1
+          fi
+          python - "$RUNNER_TEMP/autonomous-precheck.json" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, os, sys
+          from scripts.music_wikidata_rehearsal_report import validate
+          r = validate(json.load(open(sys.argv[1])))
+          with open(os.environ["GITHUB_OUTPUT"],"a") as out:
+              print("archive_due="+str(r["action"]=="archive").lower(),file=out)
+          print("### Précontrôle du cycle autonome (lecture seule)")
+          for key,value in sorted(r.items()):
+              print(f"- {key}: {value}")
+          PY
+      - name: Préparer le trousseau temporaire si une archive est nécessaire
+        if: inputs.mode == 'archive-if-due' && steps.precheck.outputs.archive_due == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir "$RUNNER_TEMP/autonomous-archive" "$RUNNER_TEMP/autonomous-keyring"
+          chmod 700 "$RUNNER_TEMP/autonomous-keyring"
+          if ! timeout 90 gpg --homedir "$RUNNER_TEMP/autonomous-keyring" --batch --no-tty \
+              --keyserver hkps://keyserver.ubuntu.com --recv-keys D5E63B4BDCCE195642948684B8FC2375C777580F \
+              >"$RUNNER_TEMP/autonomous-keyring.log" 2>&1; then
+            echo "::error::Trousseau officiel indisponible ; répétition interrompue."
+            exit 1
+          fi
+      - name: Répéter le cycle avec archive officielle renouvelable
+        if: inputs.mode == 'archive-if-due' && steps.precheck.outputs.archive_due == 'true'
+        working-directory: publisher
+        env:
+          INTAKE_READ_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$INTAKE_READ_TOKEN"
+          HEADER="$(printf 'x-access-token:%s' "$INTAKE_READ_TOKEN" | base64 -w0)"
+          echo "::add-mask::$HEADER"
+          unset INTAKE_READ_TOKEN
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0='http.https://github.com/Sarogal/GrossesOndes.extraheader'
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $HEADER"
+          export GIT_TERMINAL_PROMPT=0
+          if ! python - "$(git rev-parse HEAD)" "$(git -C ../confidential rev-parse HEAD)" > "$RUNNER_TEMP/autonomous-preview.json" 2>"$RUNNER_TEMP/autonomous-preview-error.log" <<'PY'
+          import json, os, sys, time
+          from pathlib import Path
+          from scripts import music_wikidata_autonomous_cycle as cycle
+          from scripts import music_wikidata_rehearsal_report as report
+          root = Path(os.environ["RUNNER_TEMP"])
+          result = cycle.run(".",sys.argv[1],"../confidential",sys.argv[2],
+                             clock=lambda:int(time.time()),mode="preview",
+                             archive_dir=root/"autonomous-archive",
+                             keyring=root/"autonomous-keyring")
+          print(json.dumps(report.validate(result),sort_keys=True))
+          PY
+          then
+            echo "::error::Répétition avec archive refusée ; aucune écriture ni qualification."
+            exit 1
+          fi
+          python - "$RUNNER_TEMP/autonomous-preview.json" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, sys
+          from scripts.music_wikidata_rehearsal_report import validate
+          r = validate(json.load(open(sys.argv[1])))
+          print("### Répétition avec archive (lecture seule)")
+          for key,value in sorted(r.items()):
+              print(f"- {key}: {value}")
+          PY
+      - name: Nettoyage
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/autonomous-archive" "$RUNNER_TEMP/autonomous-keyring"
+          rm -f "$RUNNER_TEMP/autonomous-precheck.json" "$RUNNER_TEMP/autonomous-precheck-error.log"
+          rm -f "$RUNNER_TEMP/autonomous-preview.json" "$RUNNER_TEMP/autonomous-preview-error.log"
+          rm -f "$RUNNER_TEMP/autonomous-keyring.log"
