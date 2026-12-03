@@ -16,7 +16,7 @@ from scripts import musicbrainz_coherent_refresh as refresh
 
 
 def run(public_repo, public_base, private_repo, private_base, *,
-        archive_dir, keyring, clock, mode="preview"):
+        archive_dir, keyring, clock, mode="preview", prepared_snapshot=None):
     scope.require(mode in ("preview", "refresh") and callable(clock))
     public, private = Path(public_repo).resolve(), Path(private_repo).resolve()
     folder, keys = Path(archive_dir).resolve(), Path(keyring).resolve()
@@ -53,7 +53,21 @@ def run(public_repo, public_base, private_repo, private_base, *,
         check_heads(private_base)
         return dict(result, status="no_refresh_candidates")
     check_heads(private_base)
-    metadata = bundle.fetch(folder, keys, clock=clock)
+    if prepared_snapshot is None:
+        metadata = bundle.fetch(folder, keys, clock=clock)
+    else:
+        # A same-cycle caller may reuse downloaded bytes, but not its assertion
+        # of authenticity: independently verify the signed manifest and hash.
+        at = preflight.gate.clock.timestamp(clock())
+        date = bundle.fresh_date(prepared_snapshot,preflight.gate.clock.day_for(at))
+        sha = bundle.signed_digest(folder,keys,snapshot=prepared_snapshot,now=at)
+        archive = folder/"artist.tar.xz"
+        scope.require(archive.is_file() and not archive.is_symlink()
+                      and 0 < archive.stat().st_size <= bundle.dump.MAX_COMPRESSED
+                      and bundle.dump.digest(archive) == sha)
+        metadata = {"snapshot":prepared_snapshot,"archiveDate":date.isoformat(),
+                    "sourceSha256":sha,"archiveAuthenticated":True,
+                    "eventPublicationAllowed":False}
     scope.require(metadata["archiveAuthenticated"] is True
                   and metadata["eventPublicationAllowed"] is False)
     start = preflight.gate.clock.timestamp(clock())
