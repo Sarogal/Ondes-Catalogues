@@ -1,0 +1,104 @@
+"""Remote commit/readback for a dedicated private Wikidata lease checkout.
+
+All callers must participate before activation. Only use an authenticated,
+disposable checkout of private main with Git credentials and bot identity
+already configured by the trusted workflow. No force, rebase or retry on
+conflict. A refusal after a push may leave a committed lease: recover by
+expiry, never replay. This module is not wired to live consumers yet.
+"""
+from pathlib import Path
+
+from scripts import concert_artist_scope_contract as scope
+from scripts import music_publisher_registry_git as git_store
+from scripts import musicbrainz_match_storage as match
+from scripts import music_wikidata_shared_gate_storage as storage
+from scripts import music_wikidata_shared_gate as gate
+
+
+def remote_head(repo):
+    raw = git_store.git(repo, "ls-remote", "--exit-code", "origin", "refs/heads/main")
+    parts = raw.decode("ascii").split()
+    scope.require(len(parts) == 2 and git_store.SHA.fullmatch(parts[0])
+                  and parts[1] == "refs/heads/main")
+    return parts[0]
+
+
+def commit_transition(repo, base):
+    """Commit exactly one modified gate file; verify remote before and after."""
+    scope.require(remote_head(repo) == base)
+    scope.require(git_store.git(repo, "rev-parse", "HEAD").decode().strip() == base)
+    scope.require(git_store.git(repo, "status", "--porcelain", "--untracked-files=all")
+                  == (" M " + storage.TARGET + "\n").encode())
+    target = repo / storage.TARGET
+    scope.require(target.is_file() and not target.is_symlink())
+    state = git_store.decode(target.read_bytes())
+    gate.validate(state)
+    git_store.git(repo, "add", "--sparse", "--", storage.TARGET)
+    scope.require(git_store.git(repo, "diff", "--cached", "--name-status")
+                  == ("M\t" + storage.TARGET + "\n").encode())
+    git_store.git(repo, "commit", "-m", "data(music): transition du verrou Wikidata privé")
+    head = git_store.git(repo, "rev-parse", "HEAD").decode().strip()
+    scope.require(git_store.SHA.fullmatch(head)
+                  and git_store.git(repo, "rev-list", "--parents", "-n", "1", head)
+                  .decode().split() == [head, base])
+    scope.require(git_store.git(repo, "diff", "--name-status", base, head)
+                  == ("M\t" + storage.TARGET + "\n").encode())
+    scope.require(remote_head(repo) == base)
+    # Normal fast-forward push is the compare-and-swap against competing
+    # writers on main. Never rebase a lease or retry a rejected push.
+    git_store.git(repo, "push", "origin", head + ":refs/heads/main")
+    git_store.git(repo, "fetch", "--no-tags", "origin",
+                  "refs/heads/main:refs/remotes/origin/main")
+    scope.require(remote_head(repo) == head)
+    committed, _ = storage.load(repo, head)
+    scope.require(committed == state)
+    return head
+
+
+class Lease:
+    """Process-local one-use receipt. No API for restoring an old receipt."""
+    def __init__(self, repo, base, ticket):
+        self._repo, self._base, self._ticket = repo, base, ticket
+        self._used = False
+
+    def execute(self, operation, *, clock):
+        """One callback in the acquiring process; failures leave lease held.
+
+        The trusted caller supplies a bounded operation and its retry delay
+        (seconds). All network I/O must occur inside this callback. No callback
+        may run past the lease deadline. The caller must enforce hard timeouts.
+        """
+        scope.require(not self._used and callable(operation) and callable(clock))
+        self._used = True
+        now = clock()
+        scope.require(self._ticket["reservedAt"] <= now < self._ticket["reservedAt"] + gate.TTL)
+        scope.require(remote_head(self._repo) == self._base)
+        state, _ = storage.load(self._repo, self._base)
+        scope.require(state["reservation"] == self._ticket)
+        result, retry_after = operation()
+        storage.finish(self._repo, self._base, self._ticket,
+                       now=clock(), retry_after=retry_after)
+        commit_transition(self._repo, self._base)
+        return result
+
+
+def acquire(repo, base, lane, *, now, external_hold_until):
+    """Prepare and persist a lease before returning a one-use receipt."""
+    repo = Path(repo).resolve()
+    match.check_checkout(repo, base)
+    scope.require(remote_head(repo) == base)
+    ticket = storage.reserve(repo, base, lane, now=now,
+                             external_hold_until=external_hold_until, preview=False)
+    if ticket is None:
+        return None
+    head = commit_transition(repo, base)
+    return Lease(repo, head, ticket)
+
+
+def recover(repo, base, *, now):
+    """Persist expiry recovery only; never execute the interrupted operation."""
+    repo = Path(repo).resolve()
+    match.check_checkout(repo, base)
+    scope.require(remote_head(repo) == base)
+    storage.abandon(repo, base, now=now)
+    return commit_transition(repo, base)
