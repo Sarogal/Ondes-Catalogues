@@ -31,6 +31,7 @@ from scripts import music_wikidata_shared_gate_storage as shared
 from scripts import music_pilot_memory_bootstrap as memories
 from scripts import music_publisher_registry_git as git_store
 from scripts import music_international_genre_taxonomy as taxonomy
+from scripts import music_wikidata_qualified_handoff as handoff
 
 # Same reviewed dated origin as the existing MusicBrainz pilot workflow.
 # Do not silently substitute a new dump or infer its date from file metadata.
@@ -103,7 +104,8 @@ def run(public_repo, public_base, private_repo, private_base, *, now, archive_sh
     scope.require(type(due) is int and due >= 0)
     # This is previous-cycle name readiness, not a guarantee of work today.
     day = store.pilot.scheduler.day_for(now)
-    pairs = reciprocal_hints(history, discovery, single, today=day)
+    pairs, qualified_bootstrap = handoff.choose(
+        reciprocal_hints(history, discovery, single, today=day), batch_state, reciprocal, now=now)
     _, reciprocal_ticket = store.pilot.scheduler.reserve(reciprocal, pairs, now=now)
     expected = memory["report"]["sourceSha256"]
     _, ticket = store.pilot.reserve(batch_state["pilot"], memory, discovery, reciprocal,
@@ -118,7 +120,8 @@ def run(public_repo, public_base, private_repo, private_base, *, now, archive_sh
              "reciprocal_admission": reciprocal_ticket is not None,
              "batch_qualification": count > 0 and matches}
     decision = planner.plan(audit, state, batch_state["pilot"], reciprocal, ready,
-                            now=now, archive_authenticated=matches)
+                            now=now, archive_authenticated=matches,
+                            qualified_bootstrap=qualified_bootstrap)
     match.check_checkout(private, private_base)
     preflight.publisher.load(public, public_base)
     scope.require(remote.remote_head(public) == public_base
