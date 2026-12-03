@@ -61,7 +61,7 @@ jobs:
       - run: python -m unittest discover -s tests -p 'test_music_international_admission_directory_intake.py' -v
   pilot:
     needs: tests
-    if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' && (vars.GROSSES_ONDES_MUSIC_COMMON_MODE != 'autonomous' || !contains(fromJSON('["storage-bootstrap","storage-refresh","genre-storage-bootstrap","genre-storage-refresh"]'), inputs.mode)) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     concurrency:
