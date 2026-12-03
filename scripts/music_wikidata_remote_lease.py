@@ -75,6 +75,9 @@ class Lease:
         scope.require(remote_head(self._repo) == self._base)
         state, _ = storage.load(self._repo, self._base)
         scope.require(state["reservation"] == self._ticket)
+        # Recheck after remote I/O, not only before it.
+        now = clock()
+        scope.require(self._ticket["reservedAt"] <= now < self._ticket["reservedAt"] + gate.TTL)
         result, retry_after = operation()
         storage.finish(self._repo, self._base, self._ticket,
                        now=clock(), retry_after=retry_after)
