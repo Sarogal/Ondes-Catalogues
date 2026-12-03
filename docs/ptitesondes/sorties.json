@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-03T08:51:15+01:00",
+  "updated_at": "2026-12-03T11:11:47+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -27563,6 +27563,46 @@
       "geo_precision": "venue",
       "lat": 48.812669,
       "lng": 2.238543
+    },
+    {
+      "id": "openagenda-73100054-2026-12-09",
+      "title": "L'Heure du conte",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2026-12-09",
+      "date_end": "2026-12-09",
+      "time": "15:30",
+      "city": "Honfleur",
+      "department": "Calvados",
+      "region": "Normandie",
+      "venue": "Place de la Porte de Rouen",
+      "source_url": "https://openagenda.com/datatourisme-region-normandie/events/73100054_lheure-du-conte-2703927",
+      "source_label": "DataTourisme - Région Normandie — Licence Ouverte 2.0 — données mises à jour le 12/11/2026",
+      "verified_at": "2026-12-03",
+      "geo_verified_at": "2026-12-03",
+      "geo_precision": "venue",
+      "lat": 49.418464,
+      "lng": 0.234249
+    },
+    {
+      "id": "openagenda-96740046-2026-12-06",
+      "title": "Marché Noël Doudeville",
+      "category": "conte-musical",
+      "category_label": "Conte musical",
+      "date_start": "2026-12-06",
+      "date_end": "2026-12-06",
+      "time": "09:30",
+      "city": "Doudeville",
+      "department": "Seine-Maritime",
+      "region": "Normandie",
+      "venue": "Place Général de Gaulle",
+      "source_url": "https://openagenda.com/datatourisme-region-normandie/events/96740046_marche-noel-doudeville",
+      "source_label": "DataTourisme - Région Normandie — Licence Ouverte 2.0 — données mises à jour le 12/11/2026",
+      "verified_at": "2026-12-03",
+      "geo_verified_at": "2026-12-03",
+      "geo_precision": "venue",
+      "lat": 49.721534,
+      "lng": 0.784856
     }
   ]
 }

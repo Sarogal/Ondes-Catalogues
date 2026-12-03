@@ -1,0 +1,32 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-03",
+  "slot": 1,
+  "source_series_checked": 30,
+  "total_source_series": 300,
+  "before_count": 1343,
+  "after_count": 1345,
+  "source_summary": {
+    "official_new_session_admitted": 2,
+    "official_unchanged": 28
+  },
+  "catalogue_before_sha256": "7bda85cdc88657fc503476e0a58cf3a4b522db0538af5127d689561afb6eb7ce",
+  "catalogue_after_sha256": "e4811dc2c7fdd4cb17cea2be1310682f94c7ae7fc9d5add5fe68d29eade10b30",
+  "operations": [
+    {
+      "id": "openagenda-73100054-2026-12-09",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/datatourisme-region-normandie/events/73100054_lheure-du-conte-2703927",
+      "new_event_sha256": "c53eacef3b4d66667409f333f77bb59fe3999664a5a2247e03e5a8eccb553f0f"
+    },
+    {
+      "id": "openagenda-96740046-2026-12-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/datatourisme-region-normandie/events/96740046_marche-noel-doudeville",
+      "new_event_sha256": "5118637e12a65fe9739b5991eb25e166b10fdda96229db7e8b32f15aac133b6e"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}
