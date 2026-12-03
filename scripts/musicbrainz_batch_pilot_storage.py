@@ -198,6 +198,19 @@ def complete(repo, base, ticket, *, now, archive, archive_date, expected_sha,
                                     archive=archive, archive_date=archive_date,
                                     expected_sha=expected_sha, genre_attested=genre_attested,
                                     transport=transport)
+    envelope = completed_envelope(envelope, updated, report, ticket, now=now,
+                                  archive_date=archive_date, expected_sha=expected_sha)
+    write(repo, base, raw, envelope)
+    return {"status": "held" if report is None else "completed",
+            "qualifiedProofCount": 0 if report is None else report["qualifiedProofCount"],
+            "eventPublicationAllowed": False}
+
+
+def completed_envelope(envelope, updated, report, ticket, *, now, archive_date, expected_sha):
+    """Pure envelope construction for an independently executed reserved batch."""
+    validate(envelope)
+    scope.require(envelope["pilot"]["reservation"] == ticket)
+    envelope = copy.deepcopy(envelope)
     envelope["pilot"] = updated
     if report is not None:
         day = pilot.scheduler.day_for(now).isoformat()
@@ -207,7 +220,5 @@ def complete(repo, base, ticket, *, now, archive, archive_date, expected_sha,
                       and report["observedOn"] == day
                       and report["candidatePairs"] == len(ticket["keys"]))
         envelope["reports"][day] = copy.deepcopy(report)
-    write(repo, base, raw, envelope)
-    return {"status": "held" if report is None else "completed",
-            "qualifiedProofCount": 0 if report is None else report["qualifiedProofCount"],
-            "eventPublicationAllowed": False}
+    validate(envelope)
+    return envelope
