@@ -31,15 +31,16 @@ def qualified_keys(envelope, *, today):
         observed = dt.date.fromisoformat(day)
         archive = dt.date.fromisoformat(report["archiveDate"])
         scope.require(archive <= observed <= today)
-        if (today-archive).days > 7:
-            continue
+        # Historical qualified proofs are hints only. Keeping them avoids
+        # stranding a completed batch after its archive expires; current
+        # matches must still be fresh, and the reviewer fetches raw data again.
         keys.update(scheduler.pair_key(p["wikidataId"],p["musicbrainzId"])
                     for p in report["privateProofs"])
     return keys
 
 
 def choose(hints, envelope, state, *, now):
-    """Prefer current, fresh qualified pairs; permit a narrowly gated bootstrap."""
+    """Prefer qualified pairs with current matches; permit a narrowly gated bootstrap."""
     scheduler.validate(state)
     scope.require(isinstance(hints,list) and len(hints)<=scheduler.MAX_HINTS)
     keys = qualified_keys(envelope,today=scheduler.day_for(now))
