@@ -36,6 +36,12 @@ class ProtectedReciprocalTests(unittest.TestCase):
         allowed = patch.object(protected.preflight, "PUBLIC_ORIGINS", {str(self.bare)})
         allowed.start()
         self.addCleanup(allowed.stop)
+        batch_path = self.private.repo / protected.preflight.batch.TARGET
+        batch_path.write_bytes(protected.git_store.encode(protected.preflight.batch.empty()))
+        self.git(self.private.repo, "add", "--", protected.preflight.batch.TARGET)
+        self.git(self.private.repo, "commit", "-m", "initialized batch fixture")
+        self.git(self.private.repo, "push", "origin", "main")
+        self.private.base = protected.remote.remote_head(self.private.repo)
         self.receipt = protected.remote.acquire(self.private.repo, self.private.base,
                           "reciprocal_admission", now=NOW, external_hold_until=0)
         self.private_reserved = protected.remote.remote_head(self.private.repo)
@@ -115,3 +121,51 @@ class ProtectedReciprocalTests(unittest.TestCase):
         final = protected.publisher.load(self.public, protected.remote.remote_head(self.public))
         self.assertIsNotNone(final["reservation"])
         self.assertEqual(protected.remote.remote_head(self.private.repo), self.private_reserved)
+
+    def interrupted(self):
+        with patch.object(protected.bounded, "run", side_effect=RuntimeError("fixture")):
+            with self.assertRaises(RuntimeError):
+                protected.execute(self.receipt, self.public, self.base, HINTS,
+                                  clock=lambda: NOW+1)
+        return protected.remote.remote_head(self.public)
+
+    def test_expired_pair_recovers_public_before_private_without_network(self):
+        head = self.interrupted()
+        original = protected.remote.recover
+        def verify_public(repo, base, *, now):
+            state = protected.publisher.load(self.public,
+                          protected.remote.remote_head(self.public))
+            self.assertIsNone(state["reservation"])
+            self.assertEqual(state["nextAllowedAt"], now+3600)
+            return original(repo, base, now=now)
+        with patch.object(protected.remote, "recover", side_effect=verify_public), \
+                patch.object(protected.bounded, "run") as run:
+            report = protected.recover(self.public, head, self.private.repo,
+                                       self.private_reserved, now=NOW+3601)
+            run.assert_not_called()
+        self.assertEqual(report["status"], "recovered")
+        state = protected.remote.storage.load(self.private.repo,
+                         protected.remote.remote_head(self.private.repo))[0]
+        self.assertIsNone(state["reservation"])
+        self.assertEqual(state["nextAllowedAt"], NOW+7201)
+
+    def test_one_unexpired_reservation_refuses_both_writes(self):
+        head = self.interrupted()
+        with self.assertRaises(ValueError):
+            protected.recover(self.public, head, self.private.repo,
+                              self.private_reserved, now=NOW+3600)
+        self.assertEqual(protected.remote.remote_head(self.public), head)
+        self.assertEqual(protected.remote.remote_head(self.private.repo), self.private_reserved)
+
+    def test_interrupted_recovery_leaves_only_shared_reservation(self):
+        head = self.interrupted()
+        with patch.object(protected.remote, "recover", side_effect=RuntimeError("fixture")):
+            with self.assertRaises(RuntimeError):
+                protected.recover(self.public, head, self.private.repo,
+                                  self.private_reserved, now=NOW+3601)
+        state = protected.publisher.load(self.public, protected.remote.remote_head(self.public))
+        self.assertIsNone(state["reservation"])
+        self.assertEqual(protected.remote.remote_head(self.private.repo), self.private_reserved)
+        # Later shared-only recovery cannot replay the public request.
+        final = protected.remote.recover(self.private.repo, self.private_reserved, now=NOW+3602)
+        self.assertIsNone(protected.remote.storage.load(self.private.repo, final)[0]["reservation"])
