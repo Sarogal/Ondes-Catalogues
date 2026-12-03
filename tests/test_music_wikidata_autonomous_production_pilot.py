@@ -68,7 +68,9 @@ class ProductionWorkflowTests(unittest.TestCase):
 
     def test_manual_explicit_mode_and_lock_order(self):
         self.assertIn("workflow_dispatch:",self.text)
-        self.assertNotIn("schedule:",self.text)
+        self.assertIn("schedule:",self.text)
+        self.assertEqual(self.text.count("- cron:"),1)
+        self.assertIn("- cron: '53 */2 * * *'",self.text)
         self.assertIn("default: no-operation",self.text)
         self.assertIn("inputs.confirmation == 'execute-one-cycle'",self.text)
         self.assertIn("vars.GROSSES_ONDES_MUSIC_COMMON_MODE == 'autonomous'",self.text)
@@ -76,6 +78,23 @@ class ProductionWorkflowTests(unittest.TestCase):
         self.assertLess(self.text.index("group: grossesondes-concerts-public-private-intake"),
                         self.text.index("group: ondes-cloud-publication"))
         self.assertEqual(self.text.count("cancel-in-progress: false"),2)
+
+    def test_schedule_requires_independent_explicit_opt_in(self):
+        guard=self.text.split("  qualify:",1)[1].split("    permissions:",1)[0]
+        self.assertIn("vars.GROSSES_ONDES_MUSIC_COMMON_MODE == 'autonomous' &&",guard)
+        self.assertIn("(github.event_name == 'schedule' && vars.GROSSES_ONDES_MUSIC_AUTONOMOUS_SCHEDULE_ENABLED == 'enabled')",guard)
+        self.assertIn("(github.event_name == 'workflow_dispatch' && inputs.confirmation == 'execute-one-cycle')",guard)
+        self.assertIn("SCHEDULE_ENABLED: ${{ vars.GROSSES_ONDES_MUSIC_AUTONOMOUS_SCHEDULE_ENABLED }}",self.text)
+        self.assertIn("schedule) test \"$SCHEDULE_ENABLED\" = 'enabled' ;;",self.text)
+        self.assertIn("workflow_dispatch) test \"$MANUAL_CONFIRMATION\" = 'execute-one-cycle' ;;",self.text)
+        self.assertLess(self.text.index('case "$CYCLE_TRIGGER" in'),
+                        self.text.index('PRIVATE_HEADER="$(printf'))
+
+    def test_scheduled_hours_cover_all_regular_lane_preferences(self):
+        hours=range(0,24,2)
+        self.assertEqual(len(hours),12)
+        self.assertEqual({hour%3 for hour in hours},{0,1,2})
+        self.assertTrue(all(b-a>=2 for a,b in zip(hours,list(hours)[1:])))
 
     def test_drain_check_before_private_access(self):
         drain=self.text.index("Vérifier les anciens consommateurs et écrivains")
