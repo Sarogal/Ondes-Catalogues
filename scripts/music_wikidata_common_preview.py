@@ -1,0 +1,145 @@
+"""Read-only rehearsal of the common music orchestrator.
+
+Only fixed committed inputs, aggregate metrics, no reservation or artist API.
+The optional signed archive must originate from the fixed official dated
+download in the trusted workflow. GnuPG verifies the detached signature
+using a temporary keyring before the pinned fingerprint and hash are checked.
+"""
+import argparse
+import datetime as dt
+import json
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts import concert_artist_scope_contract as scope
+from scripts import musicbrainz_artist_dump as dump
+from scripts import musicbrainz_match_storage as match
+from scripts import musicbrainz_genre_screen_snapshot as snapshot
+from scripts import musicbrainz_current_match_hints as hints
+from scripts import music_wikidata_common_planner as planner
+from scripts import music_wikidata_lane_preflight as preflight
+from scripts import music_wikidata_remote_lease as remote
+from scripts import musicbrainz_batch_pilot_storage as store
+from scripts import music_wikidata_shared_gate_storage as shared
+from scripts import music_pilot_memory_bootstrap as memories
+from scripts import music_publisher_registry_git as git_store
+from scripts import music_international_genre_taxonomy as taxonomy
+
+# Same reviewed dated origin as the existing MusicBrainz pilot workflow.
+# Do not silently substitute a new dump or infer its date from file metadata.
+ARCHIVE_DATE = dt.date(2026, 11, 28)
+ARCHIVE_ORIGIN = "https://ftp.musicbrainz.org/pub/musicbrainz/data/json-dumps/20261128-001001"
+
+
+def verified_archive(folder, keyring, *, now):
+    folder, keyring = Path(folder).resolve(), Path(keyring).resolve()
+    scope.require(folder.is_dir() and keyring.is_dir()
+                  and dt.timedelta(0) <= store.pilot.scheduler.day_for(now)-ARCHIVE_DATE
+                  <= store.pilot.batch.MAX_ARCHIVE_AGE)
+    manifest, signature, archive = (folder / n for n in
+                                     ("SHA256SUMS", "SHA256SUMS.asc", "artist.tar.xz"))
+    for path in (manifest, signature):
+        scope.require(path.is_file() and not path.is_symlink()
+                      and 0 < path.stat().st_size <= 100000)
+    scope.require(archive.is_file() and not archive.is_symlink()
+                  and 0 < archive.stat().st_size <= dump.MAX_COMPRESSED)
+    result = subprocess.run(
+        ["gpg", "--homedir", str(keyring), "--batch", "--no-tty",
+         "--no-auto-key-retrieve", "--status-fd", "1",
+         "--verify", str(signature), str(manifest)],
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        timeout=30, check=False)
+    scope.require(result.returncode == 0 and len(result.stdout) <= 100000)
+    sha = dump.signed_manifest_digest(manifest.read_text(encoding="utf-8"),
+                                      result.stdout.decode("utf-8"))
+    scope.require(dump.digest(archive) == sha)
+    return sha
+
+
+def run(public_repo, public_base, private_repo, private_base, *, now, archive_sha=None):
+    """Report hypothetical readiness, even with no verified archive."""
+    public, private = Path(public_repo).resolve(), Path(private_repo).resolve()
+    audit = preflight.committed_report(public, public_base, private, private_base, now=now)
+    state, _ = shared.load(private, private_base)
+    batch_state, _ = store.load(private, private_base)
+    reciprocal = preflight.publisher.load(public, public_base)
+    single, _ = memories.single_load(private, private_base)
+
+    def committed(path):
+        raw = match.committed_bytes(private, private_base, path)
+        scope.require(raw is not None)
+        return git_store.decode(raw)
+
+    discovery = committed(match.SOURCE)
+    names = committed(match.NAME_RESEARCH)
+    memory = committed(match.GENRE_TARGET)
+    history = committed(match.TARGET)
+    encyclopedia = committed(match.ENCYCLOPEDIA)
+    registry = committed(match.INTAKE_REGISTRY)
+    snapshot.validate(memory)
+    scope.require(isinstance(encyclopedia, dict)
+                  and registry["schema"] == "grossesondes.concert.intake.v1")
+    pages = discovery["pages"]
+    scope.require(isinstance(pages, dict) and all(type(p["complete"]) is bool for p in pages.values()))
+    genres = set(taxonomy.GENRES) | {"Q38848", "Q83270", "Q3071"}
+    scope.require(set(pages) <= genres)
+    due = names["dueNames"]
+    scope.require(type(due) is int and due >= 0)
+    # This is previous-cycle name readiness, not a guarantee of work today.
+    day = store.pilot.scheduler.day_for(now)
+    pairs = hints.hints(history, discovery, today=day)
+    _, reciprocal_ticket = store.pilot.scheduler.reserve(reciprocal, pairs, now=now)
+    expected = memory["report"]["sourceSha256"]
+    _, ticket = store.pilot.reserve(batch_state["pilot"], memory, discovery, reciprocal,
+                                   single, now=now, expected_sha=expected)
+    count = len(ticket["keys"]) if ticket is not None else 0
+    scope.require(0 <= count <= 20)
+    authenticated = archive_sha is not None
+    scope.require(not authenticated or dump.SHA.fullmatch(archive_sha))
+    matches = authenticated and archive_sha == expected
+    ready = {"discovery": any(g not in pages or not pages[g]["complete"] for g in genres),
+             "name_research": due > 0,
+             "reciprocal_admission": reciprocal_ticket is not None,
+             "batch_qualification": count > 0 and matches}
+    decision = planner.plan(audit, state, batch_state["pilot"], reciprocal, ready,
+                            now=now, archive_authenticated=matches)
+    match.check_checkout(private, private_base)
+    preflight.publisher.load(public, public_base)
+    scope.require(remote.remote_head(public) == public_base
+                  and remote.remote_head(private) == private_base)
+    return dict(decision, candidateCount=count,
+                archiveAuthenticated=authenticated, archiveMatchesScreening=matches,
+                previousNameDueCount=due, blockers=audit["blockers"],
+                reservationWritten=False)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("public-repo", "private-repo"):
+        parser.add_argument("--"+name, required=True, type=Path)
+    for name in ("public-base", "private-base"):
+        parser.add_argument("--"+name, required=True)
+    parser.add_argument("--archive-dir", type=Path)
+    parser.add_argument("--keyring", type=Path)
+    args = parser.parse_args()
+    try:
+        scope.require((args.archive_dir is None) == (args.keyring is None))
+        sha = None if args.archive_dir is None else verified_archive(
+            args.archive_dir, args.keyring, now=int(time.time()))
+        report = run(args.public_repo, args.public_base, args.private_repo,
+                     args.private_base, now=int(time.time()), archive_sha=sha)
+    except (OSError, ValueError, TypeError, KeyError, RuntimeError,
+            subprocess.SubprocessError, RecursionError, OverflowError):
+        raise SystemExit("Common music rehearsal refused; no state written") from None
+    print(json.dumps(report, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
