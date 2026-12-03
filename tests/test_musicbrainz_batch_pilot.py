@@ -38,9 +38,11 @@ class BatchPilotTests(unittest.TestCase):
         class Held:
             def fetch_entities(self, qids):
                 raise client.ServiceHeld("wikidata", "http_429", 7200)
+        observed = []
         with patch.object(pilot.dump, "digest", return_value=self.f.sha):
             updated, report = pilot.execute(result, ticket, now=NOW, archive=Path("fixture.tar.xz"),
-                         archive_date=DAY, expected_sha=self.f.sha, genre_attested=bool, transport=Held())
+                         archive_date=DAY, expected_sha=self.f.sha, genre_attested=bool, transport=Held(), observe_hold=observed.append)
+        self.assertEqual(observed,["http_429"])
         self.assertIsNone(report)
         self.assertIsNone(updated["reservation"])
         self.assertEqual(updated["nextAllowedAt"], NOW+7200)
