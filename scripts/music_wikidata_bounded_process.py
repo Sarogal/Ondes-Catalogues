@@ -49,7 +49,7 @@ def run(argv, *, cwd, output, timeout, env=None):
 
 
 def operation(receipt, lane, argv, *, cwd, output, clock, read_result,
-              discovery_checkpoint=None, env=None):
+              discovery_checkpoint=None, name_checkpoint=None, env=None):
     """Bind bounded execution to the existing one-use remote receipt.
 
     The validated result reader supplies (result, retry_after_seconds).
@@ -65,6 +65,9 @@ def operation(receipt, lane, argv, *, cwd, output, clock, read_result,
         run(argv, cwd=cwd, output=output, timeout=seconds, env=env)
         scope.require(time.monotonic() - start <= seconds + 1 and clock() < deadline)
         return read_result()
+    scope.require(discovery_checkpoint is None or name_checkpoint is None)
+    if name_checkpoint is not None:
+        return receipt.execute(execute, clock=clock, name_checkpoint=name_checkpoint)
     if discovery_checkpoint is None:
         return receipt.execute(execute, clock=clock)
     return receipt.execute(execute, clock=clock, discovery_checkpoint=discovery_checkpoint)
