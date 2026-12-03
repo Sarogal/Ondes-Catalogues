@@ -5,6 +5,7 @@ manifest, pinned signing key, archive hash and screening digest. Never
 change the dated snapshot, accept redirects or retry a TLS trust failure.
 """
 import argparse
+import datetime as dt
 import os
 import re
 from pathlib import Path
@@ -28,9 +29,11 @@ TRANSPORT_ERRORS = {5, 6, 7, 18, 28, 52, 55, 56}
 HTTP_FALLBACK = {"404", "408", "429", "500", "502", "503", "504"}
 
 
-def download(folder, name, *, run=None, observe=None):
+def download(folder, name, *, snapshot=SNAPSHOT, run=None, observe=None):
     """At most one bounded transfer per reviewed host; no partial output."""
     scope.require(name in FILES and (observe is None or callable(observe)))
+    scope.require(isinstance(snapshot, str) and re.fullmatch(r"[0-9]{8}-[0-9]{6}", snapshot))
+    dt.datetime.strptime(snapshot, "%Y%m%d-%H%M%S")
     def record(host, code, status):
         if observe is not None:
             observe({"file": name, "host": host, "curlCode": code, "httpStatus": status})
@@ -45,7 +48,7 @@ def download(folder, name, *, run=None, observe=None):
     try:
         for host in HOSTS:
             temp.write_bytes(b"")
-            url = f"https://{host}/pub/musicbrainz/data/json-dumps/{SNAPSHOT}/{name}"
+            url = f"https://{host}/pub/musicbrainz/data/json-dumps/{snapshot}/{name}"
             command = ["curl", "--disable", "--fail", "--silent", "--show-error",
                        "--proto", "=https", "--connect-timeout", "15",
                        "--max-time", str(seconds), "--max-filesize", str(maximum),

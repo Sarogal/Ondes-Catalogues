@@ -87,3 +87,16 @@ class OfficialDownloadTests(unittest.TestCase):
                 observe=rows.append)
         self.assertEqual(rows[0]["httpStatus"],"invalid")
         self.assertEqual(len(rows),1)
+
+    def test_explicit_dated_snapshot_uses_fixed_origin(self):
+        download.download(self.root,"SHA256SUMS",snapshot="20261202-001001",
+                          run=self.transport([(0,"200",b"manifest")]))
+        self.assertEqual(self.calls[0][-1],
+            "https://data.metabrainz.org/pub/musicbrainz/data/json-dumps/20261202-001001/SHA256SUMS")
+
+    def test_untrusted_snapshot_paths_and_invalid_dates_refused(self):
+        for snapshot in ("latest","../20261202-001001","https://example.com/","20261131-001001","20261202-999999"):
+            with self.assertRaises(ValueError):
+                download.download(self.root,"SHA256SUMS",snapshot=snapshot,run=self.transport([]))
+        self.assertEqual(self.calls,[])
+        self.assertEqual(list(self.root.iterdir()),[])
