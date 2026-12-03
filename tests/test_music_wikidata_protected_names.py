@@ -45,6 +45,19 @@ class ProtectedNamesTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.validate(bad)
 
+    def test_directory_review_hints_remain_private_and_unverified(self):
+        new = result()
+        entry = new["entries"]["fixture"]
+        entry.update(status="hypothesis",qid="Q123",
+                     directoryReviewHints={"artistTypeHint":"Group",
+                         "musicbrainzIdHints":[],"genreQidHints":["Q38848"],
+                         "identityAuthenticated":False,"genreAuthenticated":False,
+                         "eventPublicationAllowed":False})
+        self.assertEqual(self.validate(new),7199)
+        entry["directoryReviewHints"]["genreAuthenticated"] = True
+        with self.assertRaises(ValueError):
+            self.validate(new)
+
     def test_no_check_cannot_clear_hold_or_change_memory(self):
         old = result()
         bad = prior()
