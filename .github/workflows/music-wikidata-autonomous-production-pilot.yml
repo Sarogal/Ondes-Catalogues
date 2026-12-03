@@ -1,5 +1,9 @@
-name: Grosses Ondes — qualification manuelle du cycle autonome
+name: Grosses Ondes — cycle encyclopédique autonome protégé
 on:
+  schedule:
+    # Every two hours, away from the established publication minute marks.
+    # UTC-hour rotation traverses all three regular lanes.
+    - cron: '53 */2 * * *'
   workflow_dispatch:
     inputs:
       confirmation:
@@ -17,7 +21,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   qualify:
-    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' && inputs.confirmation == 'execute-one-cycle' && vars.GROSSES_ONDES_MUSIC_COMMON_MODE == 'autonomous'
+    if: >-
+      github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' &&
+      vars.GROSSES_ONDES_MUSIC_COMMON_MODE == 'autonomous' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.confirmation == 'execute-one-cycle') ||
+      (github.event_name == 'schedule' && vars.GROSSES_ONDES_MUSIC_AUTONOMOUS_SCHEDULE_ENABLED == 'enabled'))
     permissions:
       contents: write
       actions: read
@@ -138,11 +146,19 @@ jobs:
           PUBLISHER_PUSH_TOKEN: ${{ github.token }}
           MUSIC_COMMON_MODE: ${{ vars.GROSSES_ONDES_MUSIC_COMMON_MODE }}
           ARCHIVE_DUE: ${{ steps.precheck.outputs.archive_due }}
+          CYCLE_TRIGGER: ${{ github.event_name }}
+          SCHEDULE_ENABLED: ${{ vars.GROSSES_ONDES_MUSIC_AUTONOMOUS_SCHEDULE_ENABLED }}
+          MANUAL_CONFIRMATION: ${{ inputs.confirmation }}
         shell: bash
         run: |
           set -euo pipefail
           umask 077
           test "$MUSIC_COMMON_MODE" = 'autonomous'
+          case "$CYCLE_TRIGGER" in
+            schedule) test "$SCHEDULE_ENABLED" = 'enabled' ;;
+            workflow_dispatch) test "$MANUAL_CONFIRMATION" = 'execute-one-cycle' ;;
+            *) exit 1 ;;
+          esac
           test -n "$INTAKE_PUSH_TOKEN"
           test -n "$PUBLISHER_PUSH_TOKEN"
           test "$(git -C ../confidential remote get-url origin)" = 'https://github.com/Sarogal/GrossesOndes'
