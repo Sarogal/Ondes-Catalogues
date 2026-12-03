@@ -1,0 +1,196 @@
+name: Grosses Ondes — qualification manuelle du cycle autonome
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Autoriser exactement un cycle protégé (aucune publication événementielle)
+        type: choice
+        options: [no-operation, execute-one-cycle]
+        default: no-operation
+        required: true
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: grossesondes-concerts-public-private-intake
+  queue: max
+  cancel-in-progress: false
+jobs:
+  qualify:
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' && inputs.confirmation == 'execute-one-cycle' && vars.GROSSES_ONDES_MUSIC_COMMON_MODE == 'autonomous'
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: ondes-cloud-publication
+      queue: max
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: false
+          path: publisher
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Tests hors ligne
+        working-directory: publisher
+        run: |
+          python -m unittest discover -s tests -p 'test_music_wikidata*.py' -v
+          python -m unittest discover -s tests -p 'test_musicbrainz*.py' -v
+      - name: Vérifier les anciens consommateurs et écrivains
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for workflow in grossesondes-concerts-private-intake-on-public-runners.yml music-international-publisher-pilot.yml music-wikidata-first-batch.yml musicbrainz-artist-dump-pilot.yml music-pilot-memory-bootstrap.yml; do
+            for status in queued in_progress waiting pending requested; do
+              count="$(gh api --method GET "repos/Sarogal/Ondes-Catalogues/actions/workflows/$workflow/runs" -f status="$status" -F per_page=1 --jq '.total_count')"
+              if [[ "$count" != '0' ]]; then
+                echo "::error::Ancien cycle actif ou en attente ; qualification différée."
+                exit 1
+              fi
+            done
+          done
+      - uses: actions/checkout@v4
+        with:
+          repository: Sarogal/GrossesOndes
+          ref: main
+          path: confidential
+          token: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout: |
+            automation/concerts/intake/music-encyclopedia-research.json
+            automation/concerts/intake/wikidata-research.json
+            automation/concerts/intake/musicbrainz-match-history.json
+            automation/concerts/intake/musicbrainz-genre-screen.json
+            automation/concerts/intake/musicbrainz-batch-pilot.json
+            automation/concerts/intake/music-wikidata-shared-gate.json
+            automation/concerts/intake/music-single-source-admissions.json
+            automation/concerts/intake/artist-encyclopedia.json
+            automation/concerts/intake/registry.json
+          sparse-checkout-cone-mode: false
+      - name: Précontrôle réel en lecture seule
+        id: precheck
+        working-directory: publisher
+        env:
+          INTAKE_READ_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$INTAKE_READ_TOKEN"
+          HEADER="$(printf 'x-access-token:%s' "$INTAKE_READ_TOKEN" | base64 -w0)"
+          echo "::add-mask::$HEADER"
+          unset INTAKE_READ_TOKEN
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0='http.https://github.com/Sarogal/GrossesOndes.extraheader'
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $HEADER"
+          export GIT_TERMINAL_PROMPT=0
+          if ! python - "$(git rev-parse HEAD)" "$(git -C ../confidential rev-parse HEAD)" > "$RUNNER_TEMP/production-precheck.json" 2>"$RUNNER_TEMP/production-precheck-error.log" <<'PY'
+          import json, sys, time
+          from scripts import music_wikidata_autonomous_cycle as cycle
+          from scripts.music_wikidata_rehearsal_report import validate
+          print(json.dumps(validate(cycle.run(".",sys.argv[1],"../confidential",sys.argv[2],
+                                  clock=lambda:int(time.time()),mode="preview"))))
+          PY
+          then
+            echo "::error::Précontrôle refusé ; aucune écriture."
+            exit 1
+          fi
+          python - "$RUNNER_TEMP/production-precheck.json" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, os, sys
+          from scripts.music_wikidata_rehearsal_report import validate
+          r=validate(json.load(open(sys.argv[1])))
+          with open(os.environ["GITHUB_OUTPUT"],"a") as out:
+              print("archive_due="+str(r["action"]=="archive").lower(),file=out)
+              print("action_due="+str(r["action"]!="none" and r["status"]!="held").lower(),file=out)
+          for key,value in sorted(r.items()):
+              print(f"- {key}: {value}")
+          PY
+      - name: Préparer le trousseau officiel sans jeton d'écriture
+        if: steps.precheck.outputs.archive_due == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir "$RUNNER_TEMP/production-archive" "$RUNNER_TEMP/production-keyring"
+          chmod 700 "$RUNNER_TEMP/production-keyring"
+          if ! timeout 90 gpg --homedir "$RUNNER_TEMP/production-keyring" --batch --no-tty \
+              --keyserver hkps://keyserver.ubuntu.com --recv-keys D5E63B4BDCCE195642948684B8FC2375C777580F \
+              >"$RUNNER_TEMP/production-keyring.log" 2>&1; then
+            echo "::error::Trousseau indisponible ; cycle refusé."
+            exit 1
+          fi
+      - name: Exécuter un seul cycle protégé
+        if: steps.precheck.outputs.action_due == 'true'
+        working-directory: publisher
+        env:
+          INTAKE_PUSH_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_WRITE_TOKEN }}
+          PUBLISHER_PUSH_TOKEN: ${{ github.token }}
+          MUSIC_COMMON_MODE: ${{ vars.GROSSES_ONDES_MUSIC_COMMON_MODE }}
+          ARCHIVE_DUE: ${{ steps.precheck.outputs.archive_due }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$MUSIC_COMMON_MODE" = 'autonomous'
+          test -n "$INTAKE_PUSH_TOKEN" && test -n "$PUBLISHER_PUSH_TOKEN"
+          test "$(git -C ../confidential remote get-url origin)" = 'https://github.com/Sarogal/GrossesOndes'
+          test "$(git remote get-url origin)" = 'https://github.com/Sarogal/Ondes-Catalogues'
+          PRIVATE_HEADER="$(printf 'x-access-token:%s' "$INTAKE_PUSH_TOKEN" | base64 -w0)"
+          PUBLIC_HEADER="$(printf 'x-access-token:%s' "$PUBLISHER_PUSH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$PRIVATE_HEADER"
+          echo "::add-mask::$PUBLIC_HEADER"
+          unset INTAKE_PUSH_TOKEN PUBLISHER_PUSH_TOKEN
+          export GIT_CONFIG_COUNT=2
+          export GIT_CONFIG_KEY_0='http.https://github.com/Sarogal/GrossesOndes.extraheader'
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $PRIVATE_HEADER"
+          export GIT_CONFIG_KEY_1='http.https://github.com/Sarogal/Ondes-Catalogues.extraheader'
+          export GIT_CONFIG_VALUE_1="AUTHORIZATION: basic $PUBLIC_HEADER"
+          unset PRIVATE_HEADER PUBLIC_HEADER
+          export GIT_TERMINAL_PROMPT=0
+          for checkout in . ../confidential; do
+            git -C "$checkout" config user.name 'github-actions[bot]'
+            git -C "$checkout" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          done
+          if ! python - "$(git rev-parse HEAD)" "$(git -C ../confidential rev-parse HEAD)" > "$RUNNER_TEMP/production-result.json" 2>"$RUNNER_TEMP/production-error.log" <<'PY'
+          import json, os, sys, time
+          from pathlib import Path
+          from scripts import music_wikidata_autonomous_cycle as cycle
+          from scripts.music_wikidata_production_report import validate
+          root=Path(os.environ["RUNNER_TEMP"])
+          assert os.environ["ARCHIVE_DUE"] in ("true","false")
+          options = {}
+          if os.environ["ARCHIVE_DUE"]=="true":
+              options.update(archive_dir=root/"production-archive",keyring=root/"production-keyring")
+          result=cycle.run(".",sys.argv[1],"../confidential",sys.argv[2],
+                           clock=lambda:int(time.time()),mode="execute",**options)
+          print(json.dumps(validate(result),sort_keys=True))
+          PY
+          then
+            echo "::error::Cycle refusé ou interrompu ; vérifier les réservations persistantes avant toute nouvelle exécution."
+            exit 1
+          fi
+          python - "$RUNNER_TEMP/production-result.json" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, sys
+          from scripts.music_wikidata_production_report import validate
+          r=validate(json.load(open(sys.argv[1])))
+          print("### Cycle musical protégé")
+          for key,value in sorted(r.items()):
+              print(f"- {key}: {value}")
+          PY
+      - name: Nettoyage
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/production-archive" "$RUNNER_TEMP/production-keyring"
+          rm -f "$RUNNER_TEMP/production-precheck.json" "$RUNNER_TEMP/production-precheck-error.log"
+          rm -f "$RUNNER_TEMP/production-result.json" "$RUNNER_TEMP/production-error.log" "$RUNNER_TEMP/production-keyring.log"
