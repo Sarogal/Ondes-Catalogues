@@ -17,6 +17,7 @@ from scripts import music_wikidata_hold_audit as audit
 from scripts import music_wikidata_remote_lease as remote
 from scripts import music_wikidata_bounded_process as bounded
 from scripts import music_wikidata_lane_preflight as preflight
+from scripts import music_wikidata_name_review_hints as review_hints
 
 MAX_NAMES = 24
 
@@ -34,6 +35,11 @@ def validate_checkpoint(previous, payload, *, now, reserved_at):
             scope.require(isinstance(key, str) and bool(key)
                           and entry["identityVerified"] is False
                           and entry["publicationAllowed"] is False)
+            if "directoryReviewHints" in entry:
+                scope.require(entry["status"] == "hypothesis"
+                              and review_hints.contract.qid(entry.get("qid")))
+                if entry["directoryReviewHints"] is not None:
+                    review_hints.validate(entry["directoryReviewHints"])
     scope.require(set(old["entries"]) <= set(new["entries"]))
     checked = new["namesChecked"]
     scope.require(type(checked) is int and 0 <= checked <= MAX_NAMES)
