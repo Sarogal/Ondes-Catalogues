@@ -189,6 +189,23 @@ def acquire(public_repo, public_base, private_repo, private_base, *,
                         archive, archive_date, expected_sha)
 
 
+def recover(repo, base, *, now):
+    """Recover both expired reservations together, without network or replay."""
+    repo = Path(repo).resolve()
+    envelope, raw = store.load(repo, base)
+    state, gate_raw = shared.load(repo, base)
+    ticket = envelope["pilot"]["reservation"]
+    lease = state["reservation"]
+    scope.require(ticket is not None and lease is not None
+                  and lease["lane"] == "batch_qualification"
+                  and lease["reservedAt"] == ticket["reservedAt"]
+                  and now >= ticket["reservedAt"] + max(gate.TTL, pilot.RESERVATION_TTL))
+    updated = copy.deepcopy(envelope)
+    updated["pilot"] = pilot.abandon(envelope["pilot"], now=now)
+    finished = gate.abandon(state, now=now)
+    return commit_pair(repo, base, raw, gate_raw, updated, finished)
+
+
 def worker():
     """Internal subprocess only; no Git credentials or repository writes."""
     parser = argparse.ArgumentParser(description=__doc__)
