@@ -110,7 +110,7 @@ class BatchReceipt:
         self.archive, self.archive_date, self.sha = archive, archive_date, sha
         self.used = False
 
-    def execute(self, *, clock):
+    def execute(self, *, clock, observe_hold=None):
         scope.require(not self.used)
         self.used = True
         now = clock()
@@ -136,6 +136,8 @@ class BatchReceipt:
                 seconds = bounded.budget("batch_qualification", remaining=
                     self.lease["reservedAt"]+gate.TTL-clock())
                 bounded.run(argv, cwd=self.public, output=output, timeout=seconds, env=env)
+                output.seek(0)
+                diagnostic = output.read(256)
             scope.require(result.is_file() and not result.is_symlink()
                           and 0 < result.stat().st_size <= match.MAX_BYTES)
             updated = git_store.decode(result.read_bytes())
@@ -149,6 +151,10 @@ class BatchReceipt:
         finished = gate.finish(state, self.lease, now=now, retry_after=retry)
         scope.require(remote.remote_head(self.public) == self.public_base)
         commit_pair(self.repo, self.base, raw, gate_raw, updated, finished)
+        if status == "held" and observe_hold is not None:
+            allowed = {("hold_reason="+reason+"\n").encode(): reason
+                       for reason in pilot.batch.HOLD_REASONS}
+            observe_hold(allowed.get(diagnostic, "diagnostic_unavailable"))
         return {"status": status, "candidateCount": len(self.ticket["keys"]),
                 "qualifiedProofCount": count, "eventPublicationAllowed": False}
 
@@ -224,7 +230,8 @@ def worker():
     archive_date = dt.date.fromisoformat(args.archive_date)
     updated, report = pilot.execute(envelope["pilot"], ticket, now=now,
                          archive=args.archive, archive_date=archive_date, expected_sha=args.sha,
-                         genre_attested=generic_publisher_genre_attested)
+                         genre_attested=generic_publisher_genre_attested,
+                         observe_hold=lambda reason: print('hold_reason='+reason, flush=True))
     result = store.completed_envelope(envelope, updated, report, ticket, now=now,
                                       archive_date=archive_date, expected_sha=args.sha)
     match.write_atomic(args.result, git_store.encode(result))
