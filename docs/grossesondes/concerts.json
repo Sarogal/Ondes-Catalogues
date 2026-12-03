@@ -2676,6 +2676,11 @@
       "id": "cold-night-for-alligators",
       "name": "COLD NIGHT FOR ALLIGATORS",
       "aliases": []
+    },
+    {
+      "id": "traitrs",
+      "name": "TRAITRS",
+      "aliases": []
     }
   ],
   "venues": [
@@ -16688,6 +16693,36 @@
       "time": null,
       "timeMeaning": "non confirmé",
       "organizer": "Backstage By The Mill",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-03",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-03",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270915-marseille-traitrs",
+      "title": "TRAITRS",
+      "date": "2027-09-15",
+      "artistIds": [
+        "traitrs"
+      ],
+      "venueId": "le-molotov-marseille",
+      "genres": [
+        "Cold Wave",
+        "Post Punk"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://lemolotov.com/events/traitrs/",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "Le Molotov",
       "ticketUrl": null,
       "lastVerified": "2026-12-03",
       "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
