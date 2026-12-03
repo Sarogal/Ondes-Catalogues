@@ -1,0 +1,95 @@
+"""Read-only common rehearsal tests; no external signature or API requests."""
+import datetime as dt
+import subprocess
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from scripts import music_wikidata_common_preview as preview
+import test_musicbrainz_batch_pilot_preview as fixtures
+
+NOW = fixtures.NOW
+
+
+class CommonPreviewTests(unittest.TestCase):
+    def setUp(self):
+        self.fixture = fixtures.BatchPreviewTests()
+        self.fixture.setUp()
+        self.addCleanup(self.fixture.doCleanups)
+        self.g = self.fixture.private.git
+        self.public = self.fixture.public.repo
+        self.public_base = self.fixture.public.base
+        self.repo = self.g.repo
+        self.sha = self.fixture.private.selection.sha
+        self.g.source.write_bytes(preview.git_store.encode(dict(
+            preview.git_store.decode(self.g.source.read_bytes()), pages={})))
+        names = self.repo / preview.match.NAME_RESEARCH
+        state = preview.git_store.decode(names.read_bytes())
+        state["dueNames"] = 4
+        names.write_bytes(preview.git_store.encode(state))
+        for path, state in ((preview.match.TARGET, preview.hints.history.empty()),
+                            (preview.match.ENCYCLOPEDIA, {}),
+                            (preview.match.INTAKE_REGISTRY, {"schema":"grossesondes.concert.intake.v1"}),
+                            (preview.store.TARGET, preview.store.empty())):
+            (self.repo / path).write_bytes(preview.git_store.encode(state))
+        self.g.base = self.g.commit()
+        preview.shared.bootstrap(self.repo, self.g.base)
+        self.g.base = self.g.commit()
+        self.base = self.g.base
+        remote = patch.object(preview.remote, "remote_head", side_effect=lambda repo:
+                              self.public_base if repo == self.public else self.base)
+        remote.start()
+        self.addCleanup(remote.stop)
+
+    def report(self, sha=None):
+        return preview.run(self.public, self.public_base, self.repo, self.base,
+                           now=NOW, archive_sha=sha)
+
+    def test_memory_only_excludes_batch_but_reports_candidates(self):
+        result = self.report()
+        self.assertEqual(result["candidateCount"], 2)
+        self.assertIn(result["lane"], ("discovery", "name_research"))
+        self.assertFalse(result["archiveAuthenticated"])
+        self.assertFalse(result["reservationWritten"])
+        self.assertFalse(result["networkQualificationAllowed"])
+        self.assertEqual(self.g.git("status", "--porcelain"), "")
+
+    def test_matching_archive_is_required_for_batch(self):
+        self.assertEqual(self.report(self.sha)["lane"], "batch_qualification")
+        self.assertTrue(self.report(self.sha)["archiveMatchesScreening"])
+        result = self.report("0"*64)
+        self.assertTrue(result["archiveAuthenticated"])
+        self.assertFalse(result["archiveMatchesScreening"])
+        self.assertNotEqual(result["lane"], "batch_qualification")
+
+    def test_signature_failure_refuses_before_hash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("SHA256SUMS","SHA256SUMS.asc","artist.tar.xz"):
+                (root/name).write_bytes(b"x")
+            with patch.object(preview.subprocess, "run", return_value=
+                              subprocess.CompletedProcess([],1,b"",b"")):
+                with patch.object(preview.dump,"digest") as digest:
+                    with self.assertRaises(ValueError):
+                        preview.verified_archive(root,root,now=NOW)
+                    digest.assert_not_called()
+
+    def test_verified_signature_must_match_archive_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("SHA256SUMS","SHA256SUMS.asc","artist.tar.xz"):
+                (root/name).write_bytes(b"x")
+            with patch.object(preview.subprocess, "run", return_value=
+                              subprocess.CompletedProcess([],0,b"status",b"")), \
+                 patch.object(preview.dump,"signed_manifest_digest",return_value=self.sha), \
+                 patch.object(preview.dump,"digest",return_value="0"*64):
+                with self.assertRaises(ValueError):
+                    preview.verified_archive(root,root,now=NOW)
+
+    def test_expired_archive_refused_without_gpg(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(preview.subprocess,"run") as run:
+                with self.assertRaises(ValueError):
+                    preview.verified_archive(tmp,tmp,now=NOW+10*86400)
+                run.assert_not_called()
