@@ -1,0 +1,109 @@
+"""Production pilot safety and aggregate reporting contracts."""
+from pathlib import Path
+import unittest
+
+from scripts import music_wikidata_production_report as report
+
+ROOT=Path(__file__).resolve().parents[1]
+WORKFLOW=ROOT/".github/workflows/music-wikidata-autonomous-production-pilot.yml"
+
+
+def base(action="none",status="not_due",**fields):
+    return dict({"mode":"execute","action":action,"status":status,
+                 **dict.fromkeys(report.rehearsal.FLAGS,False)},**fields)
+
+
+class ProductionReportTests(unittest.TestCase):
+    def test_idle_and_recovery(self):
+        for result in (base(),base(status="held"),
+                       base("private_recovery","recovered",reservationRecovered=True),
+                       base("reciprocal_recovery","recovered",reservationRecovered=True)):
+            self.assertEqual(report.validate(result),result)
+
+    def test_refresh_and_qualification(self):
+        for result in (base("archive_refresh","refreshed",archiveAuthenticated=True,
+                            historyWritten=True,changedFiles=2),
+                       base("archive_refresh","unchanged",archiveAuthenticated=True,changedFiles=0),
+                       base("batch_qualification","completed",archiveAuthenticated=True,
+                            reservationWritten=True,candidateCount=20,qualifiedProofCount=18),
+                       base("batch_qualification","held",archiveAuthenticated=True,
+                            reservationWritten=True,candidateCount=20,qualifiedProofCount=0),
+                       base("batch_qualification","not_due",candidateCount=0,qualifiedProofCount=0)):
+            self.assertEqual(report.validate(result),result)
+
+    def test_regular_and_reciprocal(self):
+        for result in (base("discovery","completed",reservationWritten=True,
+                            discoveryOutcome=next(iter(report.discovery.OUTCOMES))),
+                       base("name_research","completed",reservationWritten=True,
+                            namesChecked=1,serviceHeld=True),
+                       base("reciprocal_admission","accepted",reservationWritten=True,admittedArtists=1),
+                       base("reciprocal_admission","held"),base("discovery","plan_changed")):
+            self.assertEqual(report.validate(result),result)
+
+    def test_refuse_arbitrary_information_and_publication(self):
+        for result in (base(privateName="secret"),base(eventPublicationAllowed=True),
+                       base("discovery","completed",reservationWritten=True,discoveryOutcome="private"),
+                       base("reciprocal_admission","accepted",reservationWritten=True,
+                            admittedArtists=1,artist="private")):
+            with self.assertRaises(ValueError):
+                report.validate(result)
+
+    def test_reject_contradictory_actions(self):
+        for result in (base("private_recovery","recovered",reservationRecovered=True,
+                            reservationWritten=True),
+                       base("archive_refresh","refreshed",historyWritten=True,changedFiles=2),
+                       base("batch_qualification","held",archiveAuthenticated=True,
+                            reservationWritten=True,candidateCount=20,qualifiedProofCount=1),
+                       base("batch_qualification","completed",archiveAuthenticated=True,
+                            reservationWritten=True,candidateCount=21,qualifiedProofCount=20),
+                       base("name_research","completed",reservationWritten=True,namesChecked=-1,
+                            serviceHeld=False)):
+            with self.assertRaises(ValueError):
+                report.validate(result)
+
+
+class ProductionWorkflowTests(unittest.TestCase):
+    def setUp(self):
+        self.text=WORKFLOW.read_text(encoding="utf-8")
+
+    def test_manual_explicit_mode_and_lock_order(self):
+        self.assertIn("workflow_dispatch:",self.text)
+        self.assertNotIn("schedule:",self.text)
+        self.assertIn("default: no-operation",self.text)
+        self.assertIn("inputs.confirmation == 'execute-one-cycle'",self.text)
+        self.assertIn("vars.GROSSES_ONDES_MUSIC_COMMON_MODE == 'autonomous'",self.text)
+        self.assertIn('test "$MUSIC_COMMON_MODE" = \'autonomous\'',self.text)
+        self.assertLess(self.text.index("group: grossesondes-concerts-public-private-intake"),
+                        self.text.index("group: ondes-cloud-publication"))
+        self.assertEqual(self.text.count("cancel-in-progress: false"),2)
+
+    def test_drain_check_before_private_access(self):
+        drain=self.text.index("Vérifier les anciens consommateurs et écrivains")
+        self.assertLess(drain,self.text.index("repository: Sarogal/GrossesOndes"))
+        for name in ("grossesondes-concerts-private-intake-on-public-runners.yml",
+                     "music-international-publisher-pilot.yml","music-wikidata-first-batch.yml",
+                     "musicbrainz-artist-dump-pilot.yml","music-pilot-memory-bootstrap.yml"):
+            self.assertIn(name,self.text[drain:self.text.index("repository: Sarogal/GrossesOndes")])
+        self.assertIn("queued in_progress waiting pending requested",self.text)
+
+    def test_read_only_preflight_before_write_credentials(self):
+        self.assertEqual(self.text.count("GROSSES_ONDES_INTAKE_WRITE_TOKEN"),1)
+        self.assertEqual(self.text.count("persist-credentials: false"),2)
+        self.assertLess(self.text.index('mode="preview"'),
+                        self.text.index("GROSSES_ONDES_INTAKE_WRITE_TOKEN"))
+        self.assertIn("if: steps.precheck.outputs.archive_due == 'true'",self.text)
+        self.assertIn("if: steps.precheck.outputs.action_due == 'true'",self.text)
+        self.assertEqual(self.text.count('mode="execute"'),1)
+        self.assertIn("unset INTAKE_PUSH_TOKEN PUBLISHER_PUSH_TOKEN",self.text)
+        self.assertIn("GIT_CONFIG_KEY_0='http.https://github.com/Sarogal/GrossesOndes.extraheader'",self.text)
+        self.assertIn("GIT_CONFIG_KEY_1='http.https://github.com/Sarogal/Ondes-Catalogues.extraheader'",self.text)
+
+    def test_no_raw_output_or_artifact(self):
+        self.assertNotIn("upload-artifact",self.text)
+        self.assertNotIn("git push",self.text)
+        self.assertNotIn('cat "$RUNNER_TEMP',self.text)
+        self.assertIn("music_wikidata_production_report import validate",self.text)
+        cleanup=self.text.split("- name: Nettoyage",1)[1]
+        self.assertIn("if: always()",cleanup)
+        for name in ("production-precheck-error.log","production-error.log","production-keyring.log"):
+            self.assertIn(name,cleanup)
