@@ -2666,6 +2666,16 @@
       "id": "damaghead",
       "name": "DAMAGHEAD",
       "aliases": []
+    },
+    {
+      "id": "textures",
+      "name": "TEXTURES",
+      "aliases": []
+    },
+    {
+      "id": "cold-night-for-alligators",
+      "name": "COLD NIGHT FOR ALLIGATORS",
+      "aliases": []
     }
   ],
   "venues": [
@@ -16648,6 +16658,36 @@
       "time": null,
       "timeMeaning": "non confirmé",
       "organizer": "La Laiterie",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-03",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-03",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270515-paris-textures",
+      "title": "TEXTURES + COLD NIGHT FOR ALLIGATORS",
+      "date": "2027-05-15",
+      "artistIds": [
+        "textures",
+        "cold-night-for-alligators"
+      ],
+      "venueId": "backstage-by-the-mill-paris",
+      "genres": [
+        "Progressive Metal"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://www.backstage-btm.com/agenda/textures/",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "Backstage By The Mill",
       "ticketUrl": null,
       "lastVerified": "2026-12-03",
       "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
