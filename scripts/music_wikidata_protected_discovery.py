@@ -34,10 +34,17 @@ def validate_checkpoint(previous, payload, *, now, reserved_at):
                       and type(state["approvalsProposed"]) is int
                       and state["approvalsProposed"] == 0
                       and isinstance(state["pages"], dict)
+                      and type(state["nextGenreIndex"]) is int and state["nextGenreIndex"] >= 0
                       and type(state["successfulPages"]) is int
                       and state["successfulPages"] >= len(state["pages"]))
+        for qid, page in state["pages"].items():
+            scope.require(page["schema"] == "grossesondes.music.wikidata-page.v1"
+                          and page["genreQid"] == qid and type(page["complete"]) is bool
+                          and page["publicationAllowed"] is False
+                          and type(page["approvalsProposed"]) is int and page["approvalsProposed"] == 0)
         research = state["research"]
-        scope.require(research["publicationAllowed"] is False
+        scope.require(research["schema"] == "grossesondes.music.festival-wikidata-research.v1"
+                      and research["publicationAllowed"] is False
                       and type(research["approvalsProposed"]) is int
                       and research["approvalsProposed"] == 0
                       and isinstance(research["wikidataCandidates"], dict))
