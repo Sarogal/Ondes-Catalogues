@@ -517,7 +517,7 @@ jobs:
           fi
 
       - name: Rechercher les sites d'artistes dans Wikidata (pistes privées indépendantes)
-        if: steps.access.outputs.ready == 'true'
+        if: steps.access.outputs.ready == 'true' && vars.GROSSES_ONDES_MUSIC_COMMON_MODE != 'manual-pilot'
         shell: bash
         run: |
           set -euo pipefail
@@ -687,12 +687,13 @@ jobs:
         shell: bash
         env:
           MUSIC_WIKIDATA_ENABLED: ${{ vars.GROSSES_ONDES_MUSIC_WIKIDATA_ENABLED }}
+          MUSIC_COMMON_MODE: ${{ vars.GROSSES_ONDES_MUSIC_COMMON_MODE }}
         run: |
           set -euo pipefail
           # Default off: private catalogue seeding works without network access.
           # No private name, token or registry is sent to Wikidata.
           network_args=(--offline)
-          if [[ "$MUSIC_WIKIDATA_ENABLED" = 'enabled' ]]; then
+          if [[ "$MUSIC_WIKIDATA_ENABLED" = 'enabled' && "$MUSIC_COMMON_MODE" != 'manual-pilot' ]]; then
             network_args=()
           fi
           if ! timeout 75s python public/automation/concerts/wikidata_music_cycle.py \
