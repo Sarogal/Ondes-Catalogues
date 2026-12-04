@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from scripts import music_wikidata_name_review_hints as review_hints
+from scripts import music_targeted_review_attempts as review_attempts
 
 SCHEMA = "grossesondes.concert.wikidata-research.v1"
 BASE = "https://www.wikidata.org/w/api.php"
@@ -223,6 +224,7 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
         observed = until = 0
     held = started_at < until
     entries = dict(prior["entries"])
+    targeted = review_attempts.read(prior, today=today)
     future_dates, genre_blocked_dates = {}, {}
     names = mb.candidate_tasks(registry, today, future_dates=future_dates,
                                genre_blocked_dates=genre_blocked_dates)
@@ -237,7 +239,11 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
         # projection means already examined; keep the usual 30-day cadence.
         hypothesis = entry.get("status") == "hypothesis"
         legacy_blocked = hypothesis and key in genre_blocked_dates and "directoryReviewHints" not in entry
-        if age >= (30 if hypothesis and not legacy_blocked else 7):
+        attempt = targeted.get(entry.get("qid"))
+        needs_refresh = (hypothesis and attempt is not None
+                         and review_attempts.day(attempt["retryOn"]) <= today
+                         and entry.get("checkedAt", "") <= attempt["attemptedOn"])
+        if needs_refresh or age >= (30 if hypothesis and not legacy_blocked else 7):
             due.append((-age, priority, day, key, name))
     ordered = sorted(due, key=lambda row: mb.directory_priority(
         row, future_dates, genre_blocked_dates))
@@ -287,7 +293,8 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
         failure, retry = prior_failure, prior_cursor
     elif failure is None:
         observed = until = 0
-    return {"schema": SCHEMA, "asOf": today.isoformat(),
+    return {**({review_attempts.FIELD: targeted} if review_attempts.FIELD in prior else {}),
+            "schema": SCHEMA, "asOf": today.isoformat(),
             "publicationAllowed": False, "approvalsProposed": 0,
             "eligibleNames": len(names), "dueNames": len(due),
             "namesChecked": checked, "reasonCounts": dict(counters),
