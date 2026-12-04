@@ -24,6 +24,20 @@ def remote_head(repo):
     return parts[0]
 
 
+def validate_single_addition(previous, payload):
+    """Only append one Wikidata admission; never edit or revoke prior facts."""
+    old, new = git_store.decode(previous), git_store.decode(payload)
+    memories.single.validate(old)
+    memories.single.validate(new)
+    added = set(new["artists"]) - set(old["artists"])
+    scope.require(all(new[k] == old[k] for k in old if k != "artists")
+                  and set(old["artists"]) <= set(new["artists"])
+                  and all(new["artists"][k] == v for k, v in old["artists"].items())
+                  and len(added) <= 1
+                  and all(new["artists"][k]["source"] == "wikidata" for k in added))
+    return new
+
+
 def commit_transition(repo, base, *, discovery_payload=None, name_payload=None,
                       single_payload=None):
     """Commit gate, optionally its fixed discovery checkpoint, atomically."""
@@ -77,7 +91,9 @@ def commit_transition(repo, base, *, discovery_payload=None, name_payload=None,
     committed, _ = storage.load(repo, head)
     scope.require(committed == state)
     if payload is not None:
-        scope.require(match.committed_bytes(repo, head, checkpoint_path) == payload)
+        committed_payload = (memories.single_load(repo, head)[1] if single_payload is not None
+                             else match.committed_bytes(repo, head, checkpoint_path))
+        scope.require(committed_payload == payload)
     return head
 
 
@@ -120,13 +136,13 @@ class Lease:
         checkpoint_path = (memories.SINGLE_TARGET if single_checkpoint is not None else
                            match.SOURCE if discovery_checkpoint is not None else match.NAME_RESEARCH)
         if callback is not None:
-            previous = match.committed_bytes(self._repo, self._base, checkpoint_path)
+            previous = (memories.single_load(self._repo, self._base)[1] if single_checkpoint is not None
+                        else match.committed_bytes(self._repo, self._base, checkpoint_path))
             scope.require(previous is not None)
             payload = callback(previous, result)
             scope.require(type(payload) is bytes and 0 < len(payload) <= match.MAX_BYTES)
             if single_checkpoint is not None:
-                memories.single.validate(git_store.decode(previous))
-                memories.single.validate(git_store.decode(payload))
+                validate_single_addition(previous, payload)
             target = self._repo / checkpoint_path
             for part in reversed(target.parents):
                 if part != self._repo and self._repo in part.parents:
