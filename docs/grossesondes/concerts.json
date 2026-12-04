@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "edition": "v0.6+cloud — vérifications officielles",
   "mode": "preview-public-unlisted",
-  "updatedAt": "2026-12-03",
+  "updatedAt": "2026-12-04",
   "source": "Catalogue v0.5 intégral + nouvelles dates sourcées des agendas officiels des salles, Ticketmaster en couche discovery future",
   "artists": [
     {
@@ -16731,6 +16731,36 @@
       "history": [
         {
           "date": "2026-12-03",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270411-strasbourg-rodrigo-y-gabriela",
+      "title": "Rodrigo y Gabriela + midori jaeger",
+      "date": "2027-04-11",
+      "artistIds": [
+        "rodrigo-y-gabriela",
+        "midori-jaeger"
+      ],
+      "venueId": "la-laiterie-strasbourg",
+      "genres": [
+        "Metal"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://www.artefact.org/la-laiterie/evenements/rodrigo-y-gabriela-2027/",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "La Laiterie",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-04",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-04",
           "change": "Ajout après revue des preuves officielles"
         }
       ]
