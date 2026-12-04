@@ -1,0 +1,94 @@
+"""Exact official event replay using a committed CC0 artist admission."""
+import copy
+import json
+import unittest
+from unittest.mock import patch
+
+from scripts import concert_dynamic_existing_venue as dynamic
+from scripts import music_private_single_source_registry as single
+from test_music_publisher_authenticated_snapshot import PublisherAuthenticatedSnapshotTests, URL
+from test_music_publisher_directory_scope import DAY, WD_URL
+from test_music_international_admission_contract import WD, Q
+from test_concerts_dynamic_existing_venue import signed_approval, page, BASE, VENUE_ID, EVENT, TODAY
+
+
+class EncyclopediaEventReplayTests(unittest.TestCase):
+    def setUp(self):
+        self.f = PublisherAuthenticatedSnapshotTests()
+        self.f.setUp()
+        self.addCleanup(self.f.doCleanups)
+        raw = copy.deepcopy(WD)
+        raw["claims"].pop("P434")
+        raw["labels"]["en"]["value"] = "New Band"
+        state = single.admit_wikidata(single.empty(),raw,expected_qid=Q,
+                     expected_name="New Band",today=DAY,genre_attested=self.genre)
+        self.f.priv.put("automation/concerts/intake/music-single-source-admissions.json",state)
+        self.f.private_base = self.f.priv.commit()
+        self.snapshot = self.f.load()
+        self.venues = {v["id"]:v for v in BASE["venues"]}
+        self.artists = {a["id"]:a for a in BASE["artists"]}
+        self.signed = signed_approval()
+        self.signed["event"].update(title="New Band",artistIds=["new-band"],
+                        genres=["heavy metal"],id="go-c-20270305-new-band")
+        self.signed["newArtists"] = [{"id":"new-band","name":"New Band"}]
+        proof = self.signed["officialEvidence"][0]
+        proof.clear()
+        proof.update(url=EVENT,proofType=dynamic.OFFICIAL_SOURCE_PROFILE,
+                     checkedAt=TODAY.isoformat(),checkedFields=list(dynamic.CHECKED),
+                     officialArtistNames=["New Band"],officialGenreLabels=[],
+                     officialVenueSourceUrl="https://nouveau-domaine-independant.fr/",
+                     encyclopediaGenreSource=dynamic.ENCYCLOPEDIA_GENRE_SOURCE)
+        self.body = page(EVENT,names=["New Band"],genres=False).replace(
+              json.dumps({"@type":"MusicGroup","name":"New Band"}),
+              json.dumps({"@type":"MusicGroup","name":"New Band","sameAs":WD_URL}))
+
+    @staticmethod
+    def genre(labels):
+        from scripts.concerts_cloud_sync import generic_publisher_genre_attested
+        return generic_publisher_genre_attested(labels)
+
+    def verify(self, body=None, signed=None, snapshot=True):
+        with patch.object(dynamic.official_source,"official_origin",
+                          return_value="https://nouveau-domaine-independant.fr/"):
+            return dynamic.validate(signed or self.signed,self.venues,self.artists,TODAY,
+                        fetch=lambda url,cache: self.body if body is None else body,
+                        music_snapshot=self.snapshot if snapshot else None)
+
+    def test_exact_official_event_with_missing_genre(self):
+        self.assertTrue(self.verify())
+        with self.assertRaises(ValueError):
+            self.verify(snapshot=False)
+
+    def test_event_guards_and_identity_unchanged(self):
+        for body in (self.body.replace("2027-03-05","2027-03-06"),
+                     self.body.replace("Le Bikini","Other Venue"),
+                     self.body.replace('"addressCountry": "FR"','"addressCountry": "BE"'),
+                     self.body.replace('"eventStatus": ""','"eventStatus": "EventCancelled"'),
+                     self.body.replace(WD_URL,"https://www.wikidata.org/wiki/Q8"),
+                     self.body.replace('"@type": "MusicEvent"','"@type": "Event"')):
+            with self.subTest(body=body[:140]), self.assertRaises(ValueError):
+                self.verify(body=body)
+
+    def test_no_invented_or_conflicting_genre(self):
+        bad = copy.deepcopy(self.signed)
+        bad["event"]["genres"] = ["Black Metal"]
+        with self.assertRaises(ValueError):
+            self.verify(signed=bad)
+        with self.assertRaises(ValueError):
+            self.verify(body=self.body.replace('"performer":','"genre": "Jazz", "performer":'))
+        with self.assertRaises(ValueError):
+            self.verify(body=self.body.replace('"sameAs":','"genre": "Jazz", "sameAs":'))
+
+    def test_source_profile_cannot_be_forged_or_used_without_trusted_snapshot(self):
+        bad = copy.deepcopy(self.signed)
+        bad["officialEvidence"][0]["encyclopediaGenreSource"] = "musicbrainz"
+        with self.assertRaises(ValueError):
+            self.verify(signed=bad)
+        bad = copy.deepcopy(self.signed)
+        bad["officialEvidence"][0].pop("encyclopediaGenreSource")
+        with self.assertRaises(ValueError):
+            self.verify(signed=bad)
+        with patch.object(dynamic.official_source,"official_origin",return_value=None):
+            with self.assertRaises(ValueError):
+                dynamic.validate(self.signed,self.venues,self.artists,TODAY,
+                                fetch=lambda *_: self.body,music_snapshot=self.snapshot)
