@@ -198,7 +198,7 @@ def eligible(registry, catalogue, today, *, diagnostics=None):
     return ordered
 
 
-def propose(row, catalogue, today, *, fetch=verified.safe_fetch):
+def propose(row, catalogue, today, *, fetch=verified.safe_fetch, music_snapshot=None):
     url, date, vid, candidate = row
     venue = next((v for v in catalogue["venues"] if v["id"] == vid), None)
     require(isinstance(venue, dict), "published venue disappeared")
@@ -206,6 +206,10 @@ def propose(row, catalogue, today, *, fetch=verified.safe_fetch):
             and _site(catalogue, candidate)["id"] == vid,
             "source or physical venue changed")
     cache = {}
+    encyclopedia = False
+    if music_snapshot is not None:
+        from scripts.music_publisher_authenticated_snapshot import Snapshot
+        require(isinstance(music_snapshot, Snapshot), 'invalid encyclopedia context')
     # Official sites already attached to the published venue need ONE
     # dated show announcement, not fresh OSM ownership before every show.
     # Other unlisted sites still take the generic BAN/OSM route.
@@ -260,9 +264,26 @@ def propose(row, catalogue, today, *, fetch=verified.safe_fetch):
             names, genres = openagenda.verified_bill(
                 body, url, date, venue)
         else:
-            names, genres = official._individual_event(
-                body, url, date, venue, accept_generic=True,
-                fetch=fetch, cache=cache, profile_scan_day=today)
+            try:
+                names, genres = official._individual_event(
+                    body, url, date, venue, accept_generic=True,
+                    fetch=fetch, cache=cache, profile_scan_day=today)
+            except ValueError as exc:
+                # The optional read-only pilot is not a fallback for
+                # conflicting date, venue, identity, cancellation or genre.
+                if (music_snapshot is None or official_home is None
+                        or candidate.get("reviewBucket") != "genre_unknown"
+                        or str(exc) != "Source admission: unique first-party music event not found: relevant_artist_or_event_genre_missing"):
+                    raise
+                nodes = verified.individual_event_nodes(body, accept_generic=False)
+                require(len(nodes) == 1, "unique original structured event required")
+                node = nodes[0]
+                bill = bridge.official_named_bill(node.get("performer"))
+                require(bill is not None and not bill[1], "complete named bill required")
+                names = bill[0]
+                genres = music_snapshot.cc0_genres_for_bill(node, official_url=url)
+                require(bool(genres), "no independently admitted performer")
+                encyclopedia = True
     except (ValueError, TypeError, KeyError) as exc:
         raise ValueError("official_event_content: " + str(exc)) from exc
     lead = candidate.get("leadArtist")
@@ -320,8 +341,10 @@ def propose(row, catalogue, today, *, fetch=verified.safe_fetch):
                           list(verified.CHECKED) if official_home or
                           has_named_node else list(verified.ADDRESS_CHECKED)),
         "officialArtistNames": names,
-        "officialGenreLabels": genres,
+        "officialGenreLabels": [] if encyclopedia else genres,
     }
+    if encyclopedia:
+        proof["encyclopediaGenreSource"] = verified.ENCYCLOPEDIA_GENRE_SOURCE
     if openagenda_page:
         proof["officialOpenAgendaEventUrl"] = url
         if official_export:
@@ -355,7 +378,8 @@ def propose(row, catalogue, today, *, fetch=verified.safe_fetch):
     try:
         verified.validate(
             approval, {v["id"]: v for v in catalogue["venues"]},
-            {a["id"]: a for a in catalogue["artists"]}, today, fetch=fetch)
+            {a["id"]: a for a in catalogue["artists"]}, today, fetch=fetch,
+            **({"music_snapshot": music_snapshot} if encyclopedia else {}))
     except (ValueError, OSError, TimeoutError, KeyError, TypeError) as exc:
         raise ValueError("publisher_recheck: " + str(exc)) from exc
     return approval
