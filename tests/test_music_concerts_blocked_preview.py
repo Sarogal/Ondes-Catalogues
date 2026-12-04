@@ -14,6 +14,13 @@ class BlockedPreviewTests(unittest.TestCase):
         self.fixture.setUp()
         self.addCleanup(self.fixture.doCleanups)
         self.git = self.fixture.git
+        # The inherited replay fixture admits New Band on December 3,
+        # whereas its historical event test runs on November 21. Make
+        # this end-to-end fixture chronological without weakening preview.
+        state = copy.deepcopy(self.fixture.context._single)
+        for row in state["artists"].values():
+            row["admittedAt"] = TODAY.isoformat()
+        self.git.priv.put(preview.storage.memories.SINGLE_TARGET, state)
         venue = next(v for v in BASE["venues"] if v["id"] == VENUE_ID)
         self.candidate = {
             "sourceUrl": EVENT, "sourcePage": EVENT, "eventDetailUrl": EVENT,
@@ -64,3 +71,18 @@ class BlockedPreviewTests(unittest.TestCase):
             result = self.audit([self.row],body=body)
             self.assertEqual(result["encyclopediaProofsVerified"],0)
             self.assertEqual(result["heldCandidates"],1)
+
+    def test_future_admission_never_schedules_a_check(self):
+        state = copy.deepcopy(self.context._single)
+        import datetime as dt
+        for row in state["artists"].values():
+            row["admittedAt"] = (TODAY+dt.timedelta(days=1)).isoformat()
+        self.git.priv.put(preview.storage.memories.SINGLE_TARGET,state)
+        self.git.private_base = self.git.priv.commit()
+        self.context = self.git.load()
+        with patch.object(proposals,"eligible",side_effect=AssertionError("no eligible scan")):
+            result = preview.preview(self.context,TODAY,
+                                     fetch=lambda *_:self.fail("unexpected fetch"))
+        self.assertEqual(result["admittedWikidataNames"],0)
+        self.assertEqual(result["checkedCandidates"],0)
+        self.assertFalse(result["eventPublicationAllowed"])
