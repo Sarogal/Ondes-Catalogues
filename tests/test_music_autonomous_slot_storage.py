@@ -19,7 +19,9 @@ class SlotStorageTests(unittest.TestCase):
         self.remote = self.root / "private.git"
         self.repo = self.root / "work"
         git(self.root, "init", "--bare", "--initial-branch=main", str(self.remote))
-        git(self.root, "clone", "--branch", "main", str(self.remote), str(self.repo))
+        # The bare repository has no main commit until the initial fixture push.
+        git(self.root, "clone", str(self.remote), str(self.repo))
+        git(self.repo, "symbolic-ref", "HEAD", "refs/heads/main")
         self.configure(self.repo)
         target = self.repo / storage.TARGET
         target.parent.mkdir(parents=True)
