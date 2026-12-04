@@ -3929,7 +3929,7 @@ PILOT_VENUES.update(TOURNEE_DU_COEUR_CLEF_BELAIR_VENUES_20261105)
 TOURNEE_DU_COEUR_CLEF_BELAIR_SIGNED_20261105 = json.loads(r'''{"go-c-20270129-saint-germain-en-laye-cachemire-la-phaze-bobs-not-dead":{"event":{"id":"go-c-20270129-saint-germain-en-laye-cachemire-la-phaze-bobs-not-dead","title":"Cachemire + La Phaze + Bob's Not Dead","date":"2027-01-29","time":"20:30","artistIds":["cachemire","la-phaze","bobs-not-dead"],"venueId":"la-clef-saint-germain-en-laye","genres":["Rock","Punk"],"status":"confirmed","officialUrl":"https://laclef.asso.fr/evenement/la-tournee-du-coeur-cachemire-la-phaze-bobs-not-dead/","sourceType":"salle","organizer":"La CLEF"},"newArtists":[],"proofs":[{"url":"https://laclef.asso.fr/evenement/la-tournee-du-coeur-cachemire-la-phaze-bobs-not-dead/","proofType":"official-organizer-or-venue","checkedFields":["artists","date","venue","genre","doorTime","concertStartTime"],"confirmedArtists":["Cachemire","La Phaze","Bob's Not Dead"],"concertStartTimeConfirmed":"20:30"},{"url":"https://www.cachemiremusic.fr/concerts.html","proofType":"official-artist-tour-calendar","checkedFields":["artist","date","city","venue"]}]},"go-c-20270212-saint-aubin-du-cormier-cachemire-la-phaze-bobs-not-dead":{"event":{"id":"go-c-20270212-saint-aubin-du-cormier-cachemire-la-phaze-bobs-not-dead","title":"Cachemire + La Phaze + Bob's Not Dead","date":"2027-02-12","time":"20:30","artistIds":["cachemire","la-phaze","bobs-not-dead"],"venueId":"espace-bel-air-saint-aubin-du-cormier","genres":["Rock","Punk"],"status":"confirmed","officialUrl":"https://espacebelair.net/laffiche/saison-culturelle-2026-2027/","sourceType":"salle","organizer":"Espace Bel Air / Saint-Aubin-du-Cormier"},"newArtists":[],"proofs":[{"url":"https://espacebelair.net/laffiche/saison-culturelle-2026-2027/","proofType":"official-organizer-or-venue","checkedFields":["artists","date","venue","genre","concertStartTime"],"confirmedArtists":["Cachemire","La Phaze","Bob's Not Dead"],"concertStartTimeConfirmed":"20:30"},{"url":"https://www.saint-aubin-du-cormier.bzh/evenement/tournee-du-coeur-iii-cachemire-la-phaze-bobs-not-dead/","proofType":"first-party-municipal-event-calendar","checkedFields":["artists","date","city","venue","genre"]}]}}''')
 
 
-def validate_approval(approval, venues, known_artist_ids, today):
+def validate_approval(approval, venues, known_artist_ids, today, *, music_snapshot=None):
     require(approval.get("reviewDecision") == "approved",
             "Événement non approuvé")
     reviewer = approval.get("reviewedBy")
@@ -3952,12 +3952,17 @@ def validate_approval(approval, venues, known_artist_ids, today):
             "dynamic-existing-venue-official-single-source-v1",
             "dynamic-existing-venue-openagenda-single-source-v1"}
         for p in evidence)
+    encyclopedia_proof = any(isinstance(p, dict) and 'encyclopediaGenreSource' in p
+                             for p in evidence)
+    require(not encyclopedia_proof or (dynamic_existing_source and music_snapshot is not None),
+            'Encyclopedia admission requires authenticated Publisher context')
     if dynamic_existing_source:
         from scripts import concert_dynamic_existing_venue
         # Fresh verified independent OSM source ownership, exact MusicEvent,
         # full named bill and another separately verified event domain.
+        options = {'music_snapshot': music_snapshot} if encyclopedia_proof else {}
         concert_dynamic_existing_venue.validate(
-            approval, venues, known_artist_ids, today)
+            approval, venues, known_artist_ids, today, **options)
     event_id = event.get("id", "")
     require(isinstance(event_id, str) and re.fullmatch(r"go-c-[a-z0-9-]{7,150}", event_id),
             "Identifiant d'événement invalide")
@@ -7911,7 +7916,12 @@ def apply_gwendoline_signed_correction(result, approval):
         "id": "bleu-panique", "name": "Bleu Panique", "aliases": []})
 
 
-def merge(reference, current, approvals, today):
+def merge(reference, current, approvals, today, *, music_snapshot=None):
+    if music_snapshot is not None:
+        from scripts.music_publisher_authenticated_snapshot import Snapshot
+        require(isinstance(music_snapshot, Snapshot), 'Invalid musical context')
+        music_snapshot.assert_inputs(current, approvals)
+    music_options = {'music_snapshot': music_snapshot} if music_snapshot is not None else {}
     require(approvals.get("schema") == SCHEMA and
             isinstance(approvals.get("approvals"), list),
             "Approbations privées non conformes")
@@ -8167,7 +8177,7 @@ def merge(reference, current, approvals, today):
                         "Concert approuvé absent du registre privé")
                 validate_approval(
                     approved_ids[linked_event],
-                    {**venues, v_id: incoming}, artists, today)
+                    {**venues, v_id: incoming}, artists, today, **music_options)
                 event_sites_added_this_run[v_id] = linked_event
             result["venues"].append(incoming)
             venues[v_id] = incoming
@@ -8215,7 +8225,7 @@ def merge(reference, current, approvals, today):
                     and entry.get("reviewDecision") == "approved"):
                 counts["deferredUnprocessed"] += 1
                 continue
-            evt, new_artists = validate_approval(entry, venues, artists, today)
+            evt, new_artists = validate_approval(entry, venues, artists, today, **music_options)
             require(not retired_ids.intersection(evt["artistIds"]),
                     "Approval references an independently retired erroneous artist identity")
             require(not editorial_contract.matches_excluded(entry, editorial_plans),
@@ -8290,6 +8300,8 @@ def merge(reference, current, approvals, today):
         result["edition"] = "v0.6+cloud — vérifications officielles"
     protect_reference(reference, geo_contract.restore_originals(result, geo_plans))
     validate_catalogue(result)
+    if music_snapshot is not None:
+        music_snapshot.check_heads()
     return result, counts
 
 
@@ -8297,22 +8309,38 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=("preview", "publish"), required=True)
     parser.add_argument("--output", default="/tmp/grossesondes_concerts")
+    parser.add_argument("--music-private-checkout", type=Path,
+                        help="Preview only: fresh authenticated private main checkout")
     args = parser.parse_args()
     out = Path(args.output)
     out.mkdir(parents=True, exist_ok=True)
     reference = json.loads(REFERENCE.read_text(encoding="utf-8"))
     current = json.loads(CATALOGUE.read_text(encoding="utf-8"))
     token = os.environ.get("GROSSES_ONDES_INTAKE_READ_TOKEN", "")
-    approvals = read_approvals(token) if token else {
-        "schema": SCHEMA, "approvals": []
-    }
+    options = {}
+    if args.music_private_checkout is not None:
+        require(args.mode == "preview", "Encyclopedia integration is preview-only")
+        from scripts.music_publisher_authenticated_snapshot import Snapshot
+        from scripts import music_publisher_registry_git as music_git
+        private = args.music_private_checkout.resolve()
+        base = music_git.git(ROOT, "rev-parse", "HEAD").decode().strip()
+        private_base = music_git.git(private, "rev-parse", "HEAD").decode().strip()
+        snapshot = Snapshot(ROOT, base, private, private_base)
+        approvals = snapshot.read_approvals()
+        options["music_snapshot"] = snapshot
+    else:
+        approvals = read_approvals(token) if token else {
+            "schema": SCHEMA, "approvals": []
+        }
     today = dt.datetime.now(dt.timezone.utc).date()
-    candidate, stats = merge(reference, current, approvals, today)
+    candidate, stats = merge(reference, current, approvals, today, **options)
     stats["mode"] = args.mode
     stats["baselineEvents"] = len(reference["events"])
     stats["publicEventsBefore"] = len(current["events"])
     stats["publicEventsAfter"] = len(candidate["events"])
-    stats["privateApprovalFeedReadable"] = bool(token)
+    stats["privateApprovalFeedReadable"] = bool(token or options)
+    if options:
+        stats["encyclopediaPreview"] = True
     (out / "rapport.json").write_text(
         json.dumps(stats, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (out / "concerts-candidat.json").write_text(
