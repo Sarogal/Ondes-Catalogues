@@ -12,6 +12,7 @@ from scripts import music_international_admission_contract as contract
 from scripts import music_international_admission_registry as international
 from scripts import music_private_single_source_registry as single
 from scripts import music_wikidata_name_review_hints as hints
+from scripts import music_targeted_review_attempts as attempts
 
 NAME_SCHEMA = "grossesondes.concert.wikidata-research.v1"
 MAX_LIMIT = 24
@@ -46,7 +47,7 @@ def blocked_dates(intake, today):
     return dates
 
 
-def plan(intake, memory, single_state, international_state, *, today, limit=MAX_LIMIT):
+def plan(intake, memory, single_state, international_state, *, today, limit=MAX_LIMIT, route=None):
     """Prioritize distinct future blocked dates, not duplicate observations.
 
     A linked directory identity must take the reciprocal route. Missing or
@@ -59,6 +60,8 @@ def plan(intake, memory, single_state, international_state, *, today, limit=MAX_
                   and type(memory.get("approvalsProposed")) is int
                   and memory["approvalsProposed"] == 0
                   and isinstance(memory.get("entries"), dict))
+    scope.require(route in (None, "wikidata_only", "reciprocal"))
+    retry_rows = attempts.read(memory, today=today)
     single.validate(single_state)
     owners, revoked_q, revoked_m = international.validate(international_state)
     known_names = {scope.folded(row["name"]) for row in single_state["artists"].values()}
@@ -118,6 +121,10 @@ def plan(intake, memory, single_state, international_state, *, today, limit=MAX_
                 if name_counts[scope.folded(row["artistNameHint"])] == 1
                 and q_counts[row["wikidataIdHint"]] == 1
                 and (row["musicbrainzIdHint"] is None or m_counts[row["musicbrainzIdHint"]] == 1)]
+    eligible = [row for row in eligible
+                if (route is None or row["route"] == route)
+                and (row["route"] != "wikidata_only" or not attempts.held(
+                    retry_rows, row["wikidataIdHint"], today=today))]
     eligible.sort(key=lambda r: (-r["distinctBlockedDates"], r["earliestBlockedDate"],
                                  scope.exact(r["artistNameHint"]), r["wikidataIdHint"]))
     return {"eligibleCandidates": len(eligible), "candidates": eligible[:limit],
