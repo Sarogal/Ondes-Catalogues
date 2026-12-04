@@ -202,10 +202,20 @@ class RemoteLeaseTests(unittest.TestCase):
         self.assertEqual(lease.remote_head(self.repo), reserved)
         self.assertIsNotNone(lease.storage.load(self.repo, reserved)[0]["reservation"])
 
-    def test_single_checkpoint_wrong_lane_or_mixed_callback_refused(self):
+    def test_single_checkpoint_wrong_lane_refused(self):
         self.initialize_single()
         receipt = lease.acquire(self.repo, self.base, "discovery", now=NOW,
                                 external_hold_until=0)
         with self.assertRaises(ValueError):
             receipt.execute(lambda: self.fail("unexpected callback"), clock=lambda: NOW+1,
+                            single_checkpoint=lambda old, new: new)
+
+
+    def test_single_checkpoint_cannot_mix_with_name_checkpoint(self):
+        self.initialize_single()
+        receipt = lease.acquire(self.repo, self.base, "name_research", now=NOW,
+                                external_hold_until=0)
+        with self.assertRaises(ValueError):
+            receipt.execute(lambda: self.fail("unexpected callback"), clock=lambda: NOW+1,
+                            name_checkpoint=lambda old, new: new,
                             single_checkpoint=lambda old, new: new)
