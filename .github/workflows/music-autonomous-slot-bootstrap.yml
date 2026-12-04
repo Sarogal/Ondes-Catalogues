@@ -1,0 +1,146 @@
+name: Grosses Ondes — initialisation protégée des créneaux musicaux
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Prévisualiser ou initialiser uniquement le registre vide des créneaux
+        type: choice
+        options: [preview, initialize-empty-slot-ledger]
+        default: preview
+        required: true
+  pull_request:
+    paths:
+      - '.github/workflows/music-autonomous-slot-bootstrap.yml'
+      - 'scripts/music_autonomous_slot*.py'
+      - 'tests/test_music_autonomous_slot*.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: grossesondes-concerts-public-private-intake
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p 'test_music_autonomous_slot*.py' -v
+
+  initialize:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'Sarogal/Ondes-Catalogues' &&
+      github.ref == 'refs/heads/main' &&
+      (inputs.confirmation == 'preview' || inputs.confirmation == 'initialize-empty-slot-ledger')
+    concurrency:
+      group: ondes-cloud-publication
+      queue: max
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: false
+          path: publisher
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Tester les contrats de réservation et de stockage
+        working-directory: publisher
+        run: python -m unittest discover -s tests -p 'test_music_autonomous_slot*.py' -v
+      - uses: actions/checkout@v4
+        with:
+          repository: Sarogal/GrossesOndes
+          ref: main
+          path: confidential
+          token: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout: |
+            automation/concerts/intake/registry.json
+            automation/concerts/intake/music-autonomous-slot-guard.json
+          sparse-checkout-cone-mode: false
+      - name: Précontrôle réel en lecture seule
+        id: preview
+        working-directory: publisher
+        env:
+          INTAKE_READ_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$INTAKE_READ_TOKEN"
+          HEADER="$(printf 'x-access-token:%s' "$INTAKE_READ_TOKEN" | base64 -w0)"
+          echo "::add-mask::$HEADER"
+          unset INTAKE_READ_TOKEN
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0='http.https://github.com/Sarogal/GrossesOndes.extraheader'
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $HEADER"
+          unset HEADER
+          export GIT_TERMINAL_PROMPT=0
+          BASE="$(git -C ../confidential rev-parse HEAD)"
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          python - "$BASE" <<'PY'
+          import os, sys
+          from scripts.music_autonomous_slot_bootstrap import run
+          report = run("../confidential", sys.argv[1])
+          assert report["mode"] == "preview"
+          assert report["initialized"] is False
+          assert report["eventPublicationAllowed"] is False
+          assert report["networkQualificationAllowed"] is False
+          assert type(report["missing"]) is bool
+          assert report["alreadyInitialized"] is not report["missing"]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print("missing=" + str(report["missing"]).lower(), file=out)
+          print("Registre absent : " + str(report["missing"]))
+          print("Aucune écriture ni qualification.")
+          PY
+      - name: Initialiser uniquement le registre vide
+        if: inputs.confirmation == 'initialize-empty-slot-ledger' && steps.preview.outputs.missing == 'true'
+        working-directory: publisher
+        env:
+          EXPECTED_BASE: ${{ steps.preview.outputs.base }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+          INTAKE_PUSH_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_WRITE_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$CONFIRMATION" = 'initialize-empty-slot-ledger'
+          test -n "$INTAKE_PUSH_TOKEN"
+          test "$(git -C ../confidential rev-parse HEAD)" = "$EXPECTED_BASE"
+          test "$(git -C ../confidential remote get-url origin)" = 'https://github.com/Sarogal/GrossesOndes'
+          HEADER="$(printf 'x-access-token:%s' "$INTAKE_PUSH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$HEADER"
+          unset INTAKE_PUSH_TOKEN
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0='http.https://github.com/Sarogal/GrossesOndes.extraheader'
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $HEADER"
+          unset HEADER
+          export GIT_TERMINAL_PROMPT=0
+          git -C ../confidential config user.name 'github-actions[bot]'
+          git -C ../confidential config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python - "$EXPECTED_BASE" "$CONFIRMATION" <<'PY'
+          import sys
+          from scripts.music_autonomous_slot_bootstrap import run
+          report = run("../confidential", sys.argv[1], mode="initialize", confirmation=sys.argv[2])
+          assert report["initialized"] is True
+          assert report["eventPublicationAllowed"] is False
+          assert report["networkQualificationAllowed"] is False
+          print("Registre de créneaux initialisé et confirmé à distance.")
+          print("Aucune qualification ni activation.")
+          PY
