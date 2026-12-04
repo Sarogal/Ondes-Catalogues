@@ -9,9 +9,14 @@ on:
       confirmation:
         description: Autoriser exactement un cycle protégé (aucune publication événementielle)
         type: choice
-        options: [no-operation, execute-one-cycle]
+        options: [no-operation, execute-one-cycle, execute-catchup-slot]
         default: no-operation
         required: true
+      recovery_slot:
+        description: Créneau UTC exact réservé au rattrapage automatique
+        type: string
+        required: false
+        default: ''
 permissions:
   contents: read
   actions: read
@@ -25,6 +30,10 @@ jobs:
       github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' &&
       vars.GROSSES_ONDES_MUSIC_COMMON_MODE == 'autonomous' &&
       ((github.event_name == 'workflow_dispatch' && inputs.confirmation == 'execute-one-cycle') ||
+      (github.event_name == 'workflow_dispatch' && inputs.confirmation == 'execute-catchup-slot' &&
+      vars.GROSSES_ONDES_MUSIC_AUTONOMOUS_SCHEDULE_ENABLED == 'enabled' &&
+      vars.GROSSES_ONDES_MUSIC_SLOT_GUARD_ENABLED == 'enabled' &&
+      vars.GROSSES_ONDES_MUSIC_RECOVERY_ENABLED == 'enabled' && inputs.recovery_slot != '') ||
       (github.event_name == 'schedule' && vars.GROSSES_ONDES_MUSIC_AUTONOMOUS_SCHEDULE_ENABLED == 'enabled'))
     permissions:
       contents: write
@@ -57,9 +66,22 @@ jobs:
         id: slot_mode
         env:
           SLOT_GUARD_MODE: ${{ vars.GROSSES_ONDES_MUSIC_SLOT_GUARD_ENABLED }}
+          CYCLE_TRIGGER: ${{ github.event_name }}
+          MANUAL_CONFIRMATION: ${{ inputs.confirmation }}
+          RECOVERY_SLOT: ${{ inputs.recovery_slot }}
+          RECOVERY_ENABLED: ${{ vars.GROSSES_ONDES_MUSIC_RECOVERY_ENABLED }}
+          SCHEDULE_ENABLED: ${{ vars.GROSSES_ONDES_MUSIC_AUTONOMOUS_SCHEDULE_ENABLED }}
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "$CYCLE_TRIGGER" = 'workflow_dispatch' && "$MANUAL_CONFIRMATION" = 'execute-catchup-slot' ]]; then
+            test "$SLOT_GUARD_MODE" = 'enabled'
+            test "$RECOVERY_ENABLED" = 'enabled'
+            test "$SCHEDULE_ENABLED" = 'enabled'
+            [[ "$RECOVERY_SLOT" =~ ^[0-9]{1,12}$ ]]
+          else
+            test -z "$RECOVERY_SLOT"
+          fi
           case "$SLOT_GUARD_MODE" in
             enabled) echo 'enabled=true' >> "$GITHUB_OUTPUT" ;;
             ''|disabled) echo 'enabled=false' >> "$GITHUB_OUTPUT" ;;
@@ -150,6 +172,8 @@ jobs:
           CYCLE_TRIGGER: ${{ github.event_name }}
           SCHEDULE_ENABLED: ${{ vars.GROSSES_ONDES_MUSIC_AUTONOMOUS_SCHEDULE_ENABLED }}
           MANUAL_CONFIRMATION: ${{ inputs.confirmation }}
+          RECOVERY_SLOT: ${{ inputs.recovery_slot }}
+          RECOVERY_ENABLED: ${{ vars.GROSSES_ONDES_MUSIC_RECOVERY_ENABLED }}
         shell: bash
         run: |
           set -euo pipefail
@@ -158,7 +182,17 @@ jobs:
           test "$SLOT_GUARD_MODE" = 'enabled'
           case "$CYCLE_TRIGGER" in
             schedule) test "$SCHEDULE_ENABLED" = 'enabled' ;;
-            workflow_dispatch) test "$MANUAL_CONFIRMATION" = 'execute-one-cycle' ;;
+            workflow_dispatch)
+              if [[ "$MANUAL_CONFIRMATION" = 'execute-catchup-slot' ]]; then
+                test "$SCHEDULE_ENABLED" = 'enabled'
+                test "$SLOT_GUARD_MODE" = 'enabled'
+                test "$RECOVERY_ENABLED" = 'enabled'
+                [[ "$RECOVERY_SLOT" =~ ^[0-9]{1,12}$ ]]
+              else
+                test "$MANUAL_CONFIRMATION" = 'execute-one-cycle'
+                test -z "$RECOVERY_SLOT"
+              fi
+              ;;
             *) exit 1 ;;
           esac
           test -n "$SLOT_PUSH_TOKEN"
@@ -184,7 +218,9 @@ jobs:
           result = acquire("../confidential", sys.argv[1], metadata=metadata,
                            run_id=int(os.environ["GITHUB_RUN_ID"]),
                            attempt=int(os.environ["GITHUB_RUN_ATTEMPT"]),
-                           event=os.environ["CYCLE_TRIGGER"], clock=lambda:int(time.time()))
+                           event=os.environ["CYCLE_TRIGGER"], clock=lambda:int(time.time()),
+                           confirmation=os.environ["MANUAL_CONFIRMATION"] or None,
+                           recovery_slot=os.environ["RECOVERY_SLOT"] or None)
           print(json.dumps(result))
           PY
           then
@@ -197,7 +233,8 @@ jobs:
           assert type(r["allowed"]) is bool
           assert re.fullmatch(r"[0-9a-f]{40}", r["base"])
           assert r["reason"] in ("claim_confirmed","clock_skew","stale_slot","rerun_refused",
-                                 "slot_consumed","claim_cooldown","claim_expired_after_commit")
+                                 "slot_consumed","claim_cooldown","claim_expired_after_commit",
+                                 "wrong_or_early_recovery_slot")
           assert r["allowed"] is (r["reason"] == "claim_confirmed")
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               print("confirmed="+str(r["allowed"]).lower(),file=out)
@@ -233,6 +270,8 @@ jobs:
           CYCLE_TRIGGER: ${{ github.event_name }}
           SCHEDULE_ENABLED: ${{ vars.GROSSES_ONDES_MUSIC_AUTONOMOUS_SCHEDULE_ENABLED }}
           MANUAL_CONFIRMATION: ${{ inputs.confirmation }}
+          RECOVERY_SLOT: ${{ inputs.recovery_slot }}
+          RECOVERY_ENABLED: ${{ vars.GROSSES_ONDES_MUSIC_RECOVERY_ENABLED }}
         shell: bash
         run: |
           set -euo pipefail
@@ -240,7 +279,17 @@ jobs:
           test "$MUSIC_COMMON_MODE" = 'autonomous'
           case "$CYCLE_TRIGGER" in
             schedule) test "$SCHEDULE_ENABLED" = 'enabled' ;;
-            workflow_dispatch) test "$MANUAL_CONFIRMATION" = 'execute-one-cycle' ;;
+            workflow_dispatch)
+              if [[ "$MANUAL_CONFIRMATION" = 'execute-catchup-slot' ]]; then
+                test "$SCHEDULE_ENABLED" = 'enabled'
+                test "$SLOT_GUARD_MODE" = 'enabled'
+                test "$RECOVERY_ENABLED" = 'enabled'
+                [[ "$RECOVERY_SLOT" =~ ^[0-9]{1,12}$ ]]
+              else
+                test "$MANUAL_CONFIRMATION" = 'execute-one-cycle'
+                test -z "$RECOVERY_SLOT"
+              fi
+              ;;
             *) exit 1 ;;
           esac
           case "$SLOT_GUARD_MODE" in
@@ -287,7 +336,9 @@ jobs:
               verify_current("../confidential", os.environ["SLOT_BASE"],
                              run_id=int(os.environ["GITHUB_RUN_ID"]),
                              attempt=int(os.environ["GITHUB_RUN_ATTEMPT"]),
-                             event=os.environ["CYCLE_TRIGGER"], clock=lambda:int(time.time()))
+                             event=os.environ["CYCLE_TRIGGER"], clock=lambda:int(time.time()),
+                             confirmation=os.environ["MANUAL_CONFIRMATION"] or None,
+                             recovery_slot=os.environ["RECOVERY_SLOT"] or None)
           result=cycle.run(".",sys.argv[1],"../confidential",sys.argv[2],
                            clock=lambda:int(time.time()),mode="execute",**options)
           print(json.dumps(validate(result),sort_keys=True))

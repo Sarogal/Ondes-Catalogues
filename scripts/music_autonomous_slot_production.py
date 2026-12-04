@@ -11,7 +11,23 @@ from scripts import music_autonomous_slot_storage as storage
 REPO = "Sarogal/Ondes-Catalogues"
 WORKFLOW = ".github/workflows/music-wikidata-autonomous-production-pilot.yml"
 
-def run_identity(metadata, *, run_id, attempt, event):
+def trigger_identity(event, confirmation=None, recovery_slot=None):
+    if event == "schedule" and confirmation in (None, "") and recovery_slot in (None, ""):
+        return {"trigger": "schedule"}
+    if event == "workflow_dispatch":
+        if confirmation in (None, "execute-one-cycle") and recovery_slot in (None, ""):
+            return {"trigger": "manual"}
+        if confirmation == "execute-catchup-slot" and isinstance(recovery_slot, str):
+            if not recovery_slot.isascii() or not recovery_slot.isdecimal() or len(recovery_slot) > 12:
+                raise ValueError("Invalid recovery slot")
+            requested = guard.integer(int(recovery_slot), guard.OFFSET)
+            if str(requested) != recovery_slot or guard.slot_at(requested) != requested:
+                raise ValueError("Invalid recovery slot")
+            return {"trigger": "catchup", "requested_slot": requested}
+    raise ValueError("Untrusted trigger or confirmation")
+
+
+def run_identity(metadata, *, run_id, attempt, event, confirmation=None, recovery_slot=None):
     guard.integer(run_id, 1)
     guard.integer(attempt, 1)
     if event not in ("schedule", "workflow_dispatch"):
@@ -35,23 +51,26 @@ def run_identity(metadata, *, run_id, attempt, event):
         raise ValueError("Invalid run timestamp")
     created = guard.integer(int(parsed.timestamp()), guard.OFFSET)
     return dict(created_at=created, run_id=run_id, attempt=attempt,
-                trigger="schedule" if event == "schedule" else "manual")
+                **trigger_identity(event, confirmation, recovery_slot))
 
-def acquire(repo, base, *, metadata, run_id, attempt, event, clock):
-    identity = run_identity(metadata, run_id=run_id, attempt=attempt, event=event)
+def acquire(repo, base, *, metadata, run_id, attempt, event, clock, confirmation=None, recovery_slot=None):
+    identity = run_identity(metadata, run_id=run_id, attempt=attempt, event=event,
+                            confirmation=confirmation, recovery_slot=recovery_slot)
     store = storage.Store(repo, base)
     allowed, reason = guard.acquire(store, clock=clock, **identity)
     return {"allowed": allowed, "reason": reason, "base": store.base}
 
-def verify_current(repo, base, *, run_id, attempt, event, clock):
+def verify_current(repo, base, *, run_id, attempt, event, clock, confirmation=None, recovery_slot=None):
     """Refuse an expired receipt or a different checkout before starting I/O."""
     guard.integer(run_id, 1)
     if type(attempt) is not int or attempt != 1 or event not in ("schedule", "workflow_dispatch"):
         raise ValueError("Untrusted invocation")
+    identity = trigger_identity(event, confirmation, recovery_slot)
     revision, state = storage.Store(repo, base).read()
     claim = state["lastClaim"]
     now = guard.integer(clock(), guard.OFFSET)
     if (revision != base or claim is None or claim["runId"] != run_id
-            or claim["trigger"] != ("schedule" if event == "schedule" else "manual")
+            or claim["trigger"] != identity["trigger"]
+            or (identity["trigger"] == "catchup" and claim["slot"] != identity["requested_slot"])
             or now < claim["claimedAt"] or guard.slot_at(now) != claim["slot"]):
         raise ValueError("Slot receipt no longer valid")
