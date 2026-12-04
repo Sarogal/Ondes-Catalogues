@@ -139,7 +139,7 @@ def run(public_repo, public_base, private_repo, private_base, *,
     if lane in regular.LANES:
         out = regular.run(*args,clock=clock,mode=mode,expected_lane=lane)
         scope.require(out["eventPublicationAllowed"] is False)
-        metrics = {k:out[k] for k in ("namesChecked","serviceHeld","discoveryOutcome") if k in out}
+        metrics = {k:out[k] for k in ("namesChecked","serviceHeld","discoveryOutcome","targetedOutcome","admissionsAdded") if k in out}
         return finish(lane,out["status"],reservationWritten=out["reservationWritten"],**metrics)
     if lane=="reciprocal_admission":
         out = reciprocal.run(*args,clock=clock,mode=mode)

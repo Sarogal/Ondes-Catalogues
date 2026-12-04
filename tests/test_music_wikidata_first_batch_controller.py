@@ -29,7 +29,7 @@ class FirstBatchControllerTests(unittest.TestCase):
         path.write_bytes(preview.git_store.encode(state))
         for path, state in ((preview.match.TARGET, preview.hints.history.empty()),
                             (preview.match.ENCYCLOPEDIA, {}),
-                            (preview.match.INTAKE_REGISTRY, {"schema":"grossesondes.concert.intake.v1"})):
+                            (preview.match.INTAKE_REGISTRY, {"schema":"grossesondes.concert.intake.v1","items":{}})):
             (self.repo / path).write_bytes(preview.git_store.encode(state))
         f.g.git("add", "-A")
         f.g.git("commit", "-m", "committed planning inputs")

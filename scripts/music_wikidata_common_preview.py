@@ -32,6 +32,8 @@ from scripts import music_pilot_memory_bootstrap as memories
 from scripts import music_publisher_registry_git as git_store
 from scripts import music_international_genre_taxonomy as taxonomy
 from scripts import music_wikidata_qualified_handoff as handoff
+from scripts import music_targeted_admission_plan as targeted
+from zoneinfo import ZoneInfo
 
 # Same reviewed dated origin as the existing MusicBrainz pilot workflow.
 # Do not silently substitute a new dump or infer its date from file metadata.
@@ -67,6 +69,23 @@ def verified_archive(folder, keyring, *, now):
 def reciprocal_hints(history, discovery, single, *, today):
     """Do not automatically merge or revive private single-source bindings."""
     return handoff.current_hints(history, discovery, single, today=today)
+
+
+def name_action(registry, names, single, reciprocal, *, now):
+    """Select one of two operations within the existing name lease.
+
+    Two-hour slot parity rotates across the nominal lane's six-hour
+    preference, unlike hour parity under an every-two-hour cron.
+    A nonempty alternative always remains eligible when the other is idle.
+    """
+    day = dt.datetime.fromtimestamp(now, ZoneInfo("Europe/Paris")).date()
+    report = targeted.plan(registry, names, single, reciprocal,
+                           today=day, limit=1, route="wikidata_only")
+    due = names["dueNames"]
+    scope.require(type(due) is int and due >= 0)
+    if report["candidates"] and (not due or (now // 7200) % 2 == 1):
+        return "targeted"
+    return "directory" if due else None
 
 
 def run(public_repo, public_base, private_repo, private_base, *, now, archive_sha=None):
@@ -111,8 +130,9 @@ def run(public_repo, public_base, private_repo, private_base, *, now, archive_sh
     authenticated = archive_sha is not None
     scope.require(not authenticated or dump.SHA.fullmatch(archive_sha))
     matches = authenticated and archive_sha == expected
+    action = name_action(registry, names, single, reciprocal["admissions"], now=now)
     ready = {"discovery": any(g not in pages or not pages[g]["complete"] for g in genres),
-             "name_research": due > 0,
+             "name_research": action is not None,
              "reciprocal_admission": reciprocal_ticket is not None,
              "batch_qualification": count > 0 and matches}
     decision = planner.plan(audit, state, batch_state["pilot"], reciprocal, ready,
@@ -124,7 +144,7 @@ def run(public_repo, public_base, private_repo, private_base, *, now, archive_sh
                   and remote.remote_head(private) == private_base)
     return dict(decision, candidateCount=count,
                 archiveAuthenticated=authenticated, archiveMatchesScreening=matches,
-                previousNameDueCount=due, blockers=audit["blockers"],
+                previousNameDueCount=due, nameAction=action, blockers=audit["blockers"],
                 reservationWritten=False)
 
 

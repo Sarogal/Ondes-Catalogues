@@ -24,7 +24,7 @@ class BatchPreviewTests(unittest.TestCase):
         self.names = private.repo / preview.match.NAME_RESEARCH
         self.names.write_text(json.dumps({
             "schema": preview.audit.NAME_SCHEMA, "publicationAllowed": False,
-            "approvalsProposed": 0, "asOf": "2026-12-02",
+            "approvalsProposed": 0, "asOf": "2026-12-02", "entries": {},
             "serviceFailureKind": None, "serviceRetryAfterKey": None
         }), encoding="utf-8")
         self.single = private.repo / preview.memories.SINGLE_TARGET

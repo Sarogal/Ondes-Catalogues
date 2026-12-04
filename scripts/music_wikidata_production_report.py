@@ -3,6 +3,7 @@ from scripts import concert_artist_scope_contract as scope
 from scripts import music_wikidata_rehearsal_report as rehearsal
 from scripts import music_wikidata_protected_discovery as discovery
 from scripts import music_wikidata_protected_names as names
+from scripts import music_targeted_review_attempts as attempts
 
 IDLE = {"held","not_due","other_lane","other_recovery","plan_changed",
         "pilot_not_qualified","would_recover","requires_separate_recovery"}
@@ -55,10 +56,19 @@ def validate(report):
             extras = {"discoveryOutcome"}
             scope.require(report.get("discoveryOutcome") in discovery.OUTCOMES)
         if reserved and action=="name_research":
-            extras = {"namesChecked","serviceHeld"}
-            scope.require(type(report.get("namesChecked")) is int
-                          and 0<=report["namesChecked"]<=names.MAX_NAMES
-                          and type(report.get("serviceHeld")) is bool)
+            if "targetedOutcome" in report:
+                extras = {"targetedOutcome","admissionsAdded","serviceHeld"}
+                outcome = report["targetedOutcome"]
+                scope.require(isinstance(outcome,str)
+                              and outcome in attempts.OUTCOMES | {"admission_proposed","service_held"}
+                              and type(report.get("admissionsAdded")) is int
+                              and report["admissionsAdded"] == int(outcome=="admission_proposed")
+                              and report.get("serviceHeld") is (outcome=="service_held"))
+            else:
+                extras = {"namesChecked","serviceHeld"}
+                scope.require(type(report.get("namesChecked")) is int
+                              and 0<=report["namesChecked"]<=names.MAX_NAMES
+                              and type(report.get("serviceHeld")) is bool)
     else:
         scope.require(not any((recovered,written,authenticated))
                       and status in IDLE|{"accepted","unconfirmed","not_due_or_already_known"})

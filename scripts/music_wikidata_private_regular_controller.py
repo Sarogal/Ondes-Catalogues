@@ -12,6 +12,8 @@ from scripts import music_wikidata_common_preview as preview
 from scripts import music_wikidata_private_recovery as recovery
 from scripts import music_wikidata_protected_discovery as discovery
 from scripts import music_wikidata_protected_names as names
+from scripts import music_wikidata_protected_targeted as targeted
+from scripts import music_targeted_review_attempts as attempts
 
 LANES = ("discovery", "name_research")
 
@@ -54,6 +56,9 @@ def run(public_repo, public_base, private_repo, private_base, *,
     if expected_lane is not None and lane != expected_lane:
         heads(private_base)
         return dict(result,status="plan_changed")
+    action = plan.get("nameAction") if lane == "name_research" else None
+    if lane == "name_research":
+        scope.require(action in ("directory", "targeted"))
     if mode == "preview":
         heads(private_base)
         return dict(result,status="would_execute",lane=lane)
@@ -67,7 +72,8 @@ def run(public_repo, public_base, private_repo, private_base, *,
                   and final["networkQualificationAllowed"] is False
                   and final["eventPublicationAllowed"] is False
                   and final["archiveAuthenticated"] is False)
-    if final["status"] != "would_select" or final["lane"] != lane or final["blockers"]:
+    if (final["status"] != "would_select" or final["lane"] != lane or final["blockers"]
+            or (lane == "name_research" and final.get("nameAction") != action)):
         heads(private_base)
         return dict(result,status="plan_changed")
     heads(private_base)
@@ -77,12 +83,19 @@ def run(public_repo, public_base, private_repo, private_base, *,
         heads(private_base)
         return result
     scope.require(recovery.remote.remote_head(public) == public_base)
-    adapter = discovery if lane == "discovery" else names
+    adapter = discovery if lane == "discovery" else targeted if action == "targeted" else names
     outcome = adapter.execute(receipt, public, public_base, clock=clock)
     scope.require(outcome["eventPublicationAllowed"] is False)
     if lane == "discovery":
         scope.require(outcome["status"] in discovery.OUTCOMES)
         metrics = {"discoveryOutcome":outcome["status"]}
+    elif action == "targeted":
+        status = outcome["targetedOutcome"]
+        scope.require(status in attempts.OUTCOMES | {"admission_proposed", "service_held"}
+                      and type(outcome["admissionsAdded"]) is int
+                      and outcome["admissionsAdded"] == int(status == "admission_proposed")
+                      and outcome["serviceHeld"] is (status == "service_held"))
+        metrics = {k: outcome[k] for k in ("targetedOutcome", "admissionsAdded", "serviceHeld")}
     else:
         scope.require(type(outcome["namesChecked"]) is int
                       and 0 <= outcome["namesChecked"] <= names.MAX_NAMES
