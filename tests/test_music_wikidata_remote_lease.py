@@ -219,3 +219,28 @@ class RemoteLeaseTests(unittest.TestCase):
             receipt.execute(lambda: self.fail("unexpected callback"), clock=lambda: NOW+1,
                             name_checkpoint=lambda old, new: new,
                             single_checkpoint=lambda old, new: new)
+
+
+    def test_targeted_checkpoint_selects_only_one_private_path(self):
+        self.initialize_single()
+        receipt = lease.acquire(self.repo, self.base, "name_research", now=NOW,
+                                external_hold_until=0)
+        reserved = lease.remote_head(self.repo)
+        payload = self.single_proposal()
+        receipt.execute(lambda: (payload, 3600), clock=lambda: NOW+1,
+                        targeted_checkpoint=lambda result: ("single", lambda old, new: new))
+        head = lease.remote_head(self.repo)
+        self.assertEqual(set(self.git(self.repo, "diff", "--name-only",
+                                      reserved, head).decode().splitlines()),
+                         {lease.storage.TARGET, lease.memories.SINGLE_TARGET})
+
+    def test_targeted_checkpoint_can_release_without_artist_write(self):
+        receipt = lease.acquire(self.repo, self.base, "name_research", now=NOW,
+                                external_hold_until=0)
+        reserved = lease.remote_head(self.repo)
+        receipt.execute(lambda: ("held", 7200), clock=lambda: NOW+1,
+                        targeted_checkpoint=lambda result: (None, None))
+        head = lease.remote_head(self.repo)
+        self.assertEqual(self.git(self.repo, "diff", "--name-only", reserved, head)
+                         .decode().splitlines(), [lease.storage.TARGET])
+        self.assertEqual(lease.storage.load(self.repo, head)[0]["nextAllowedAt"], NOW+7201)
