@@ -7,6 +7,8 @@ resolve identity and fetch fresh source data before using any candidate.
 import datetime as dt
 from collections import Counter, defaultdict
 
+from automation.concerts import open_world_frontier as frontier
+
 from scripts import concert_artist_scope_contract as scope
 from scripts import music_international_admission_contract as contract
 from scripts import music_international_admission_registry as international
@@ -32,7 +34,17 @@ def blocked_dates(intake, today):
                 or lead.get("reviewRequired") is not True
                 or lead.get("cancellationNotice") is True):
             continue
-        names = lead.get("officialArtistNames")
+        # A legacy intake often contains only leadArtist. Use the existing
+        # investigation-name parser, never treat that field as official
+        # event attribution. Explicit malformed/empty rosters stay held.
+        if "officialArtistNames" not in lead:
+            names = frontier.observed_artists(lead)
+            names = [n for n in names if frontier.normalized(n) not in {
+                "1re partie", "1ere partie", "1 er partie", "1 ere partie",
+                "premiere partie", "premiere partie surprise", "support act",
+                "opening act", "special guest", "guests", "surprise"}]
+        else:
+            names = lead["officialArtistNames"]
         if (not isinstance(names, list) or not 1 <= len(names) <= 30
                 or not all(scope.exact(n) for n in names)):
             continue
