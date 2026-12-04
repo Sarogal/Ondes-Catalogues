@@ -22,7 +22,7 @@ class PrivateRegularControllerTests(unittest.TestCase):
     def plan(self, lane):
         result = controller.preview.run(self.f.public,self.f.public_base,
                                         self.f.repo,self.base,now=NOW)
-        return dict(result,status="would_select",lane=lane,blockers=[])
+        return dict(result,status="would_select",lane=lane,blockers=[],nameAction="directory" if lane=="name_research" else None)
 
     def assert_unchanged(self):
         self.assertEqual(controller.recovery.remote.remote_head(self.f.repo),self.base)
@@ -119,3 +119,29 @@ class PrivateRegularControllerTests(unittest.TestCase):
             names.assert_not_called()
         self.assertEqual(controller.recovery.preflight.shared.load(self.f.repo,self.base)[0]
                          ["reservation"]["lane"],"discovery")
+
+
+    def test_targeted_uses_existing_nominal_lease_only(self):
+        plan = dict(self.plan("name_research"), nameAction="targeted")
+        def adapter(receipt, public, public_base, *, clock):
+            self.assertEqual(receipt._ticket["lane"], "name_research")
+            return receipt.execute(lambda:({"targetedOutcome":"admission_proposed",
+                     "admissionsAdded":1,"serviceHeld":False,
+                     "eventPublicationAllowed":False}, 0), clock=clock)
+        with patch.object(controller.preview,"run",return_value=plan), \
+             patch.object(controller.targeted,"execute",side_effect=adapter) as run, \
+             patch.object(controller.names,"execute") as unused:
+            result = self.execute("execute")
+            run.assert_called_once()
+            unused.assert_not_called()
+        self.assertEqual(result["admissionsAdded"],1)
+        self.assertTrue(result["reservationWritten"])
+
+    def test_name_action_change_refuses_before_reservation(self):
+        plan = self.plan("name_research")
+        with patch.object(controller.preview,"run",side_effect=[plan,
+                dict(plan,nameAction="targeted")]), \
+             patch.object(controller.recovery.remote,"acquire") as acquire:
+            self.assertEqual(self.execute("execute")["status"],"plan_changed")
+            acquire.assert_not_called()
+        self.assert_unchanged()
