@@ -29,6 +29,7 @@ class Snapshot:
         current_oid = storage.blob_at(self.public, public_base, storage.CATALOGUE_PATH)
         scope.require(current_oid is not None)
         current = storage.read_blob(self.public, current_oid)
+        self._catalogue = current
         envelope = storage.prepare(self.public, public_base,
                                    genre_attested=genre, allow_bootstrap=False)
         archived, _, _, revoked = historical.unpack(envelope["registry"])
@@ -121,3 +122,28 @@ class Snapshot:
             labels.update(g for g in row["genres"] if genre([g]))
         self.check_heads()
         return sorted(labels)[:10]
+
+
+    def read_approvals(self):
+        """Read only the fixed approved ledger at the same private revision."""
+        self.check_heads()
+        path = "automation/concerts/approved.json"
+        row = storage.git(self.private, "ls-tree", "-z", self.private_base, "--", path)
+        scope.require(row.endswith(b"\x00") and row.count(b"\x00") == 1)
+        meta, name = row[:-1].split(b"\t", 1)
+        mode, kind, oid = meta.decode("ascii").split()
+        scope.require(mode == "100644" and kind == "blob" and name.decode() == path
+                      and storage.SHA.fullmatch(oid))
+        size = int(storage.git(self.private, "cat-file", "-s", oid))
+        scope.require(0 < size <= 20_000_000)
+        raw = storage.git(self.private, "cat-file", "blob", oid)
+        scope.require(len(raw) == size)
+        value = storage.decode(raw)
+        scope.require(isinstance(value, dict)
+                      and value.get("schema") == "grossesondes.concert.approvals.v1"
+                      and isinstance(value.get("approvals"), list))
+        self.check_heads()
+        return value
+
+    def assert_inputs(self, current, approvals):
+        scope.require(current == self._catalogue and approvals == self.read_approvals())
