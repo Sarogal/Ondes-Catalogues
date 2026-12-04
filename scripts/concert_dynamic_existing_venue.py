@@ -56,6 +56,7 @@ OPENAGENDA_PROOF_FIELDS = frozenset({
 OPENAGENDA_EXPORT_PROOF_FIELDS = OPENAGENDA_PROOF_FIELDS | frozenset({
     "officialOpenAgendaUid", "officialOpenAgendaEventUid",
 })
+ENCYCLOPEDIA_GENRE_SOURCE = "wikidata-cc0-v1"
 OFFICIAL_SOURCE_PROOF_FIELDS = frozenset({
     "url", "proofType", "checkedAt", "checkedFields",
     "officialArtistNames", "officialGenreLabels", "officialVenueSourceUrl",
@@ -1497,8 +1498,8 @@ def _exact_text_postal_address(raw, event, venue, *, diagnostics=None,
 def _event(raw, event, venue, artists, *, accept_generic=False,
            fetch=None, cache=None, html=None, allow_visible_address=False,
            allow_incomplete_official_venue=False, profile_scan_day=None,
-           address_diagnostics=None):
-    """Verify one complete first-party concert event; never join evidence."""
+           address_diagnostics=None, encyclopedia_snapshot=None):
+    """Verify one complete first-party concert event; never join event evidence."""
     types = bridge._event_types(raw.get("@type")) if isinstance(raw, dict) else set()
     require("MusicEvent" in types or (accept_generic and "Event" in types),
             "first-party music event schema required")
@@ -1562,11 +1563,27 @@ def _event(raw, event, venue, artists, *, accept_generic=False,
     genres, scope = event_genres(raw, event["officialUrl"],
                                  fetch=fetch if accept_generic else None,
                                  cache=cache, html=html, profile_scan_day=profile_scan_day)
-    require(bool(triage.genre_evidence({
-        "classification": genres,
-        "genreEvidenceScope": scope,
-        "officialDetailFound": True,
-    })), "no explicit metal/rock/punk event-or-artist genre")
+    if encyclopedia_snapshot is not None:
+        # Only the explicit, opt-in official-source proof can use this path.
+        # Do not replace a venue's own genre assertions, including conflicting
+        # out-of-scope labels, with a directory admission.
+        require(not genres and raw.get("genre") in (None, "", []),
+                "encyclopedia proof cannot replace an explicit official genre")
+        people = raw.get("performer")
+        people = people if isinstance(people, list) else [people]
+        require(all(isinstance(p, dict) and p.get("genre") in (None, "", [])
+                    for p in people),
+                "encyclopedia proof cannot replace performer genre")
+        genres = encyclopedia_snapshot.cc0_genres_for_bill(
+            raw, official_url=event["officialUrl"])
+        require(bool(genres) and event.get("genres") == genres,
+                "encyclopedia genre not independently corroborated")
+    else:
+        require(bool(triage.genre_evidence({
+            "classification": genres,
+            "genreEvidenceScope": scope,
+            "officialDetailFound": True,
+        })), "no explicit metal/rock/punk event-or-artist genre")
     # Different support artists may have different styles. Do not infer that
     # all performers belong to a single genre or require individual tags.
     require(all(normal(g) in {normal(x) for x in genres}
@@ -1575,7 +1592,7 @@ def _event(raw, event, venue, artists, *, accept_generic=False,
     return names, genres
 
 
-def validate(approval, venues, artists, today, *, fetch=None):
+def validate(approval, venues, artists, today, *, fetch=None, music_snapshot=None):
     """Publisher-bound source admission: fully re-fetch and compare the signed bill."""
     if fetch is None:
         fetch = safe_fetch
@@ -1623,6 +1640,13 @@ def validate(approval, venues, artists, today, *, fetch=None):
     is_address = proof.get("proofType") == OSM_ADDRESS_PROFILE
     is_official = proof.get("proofType") == OFFICIAL_SOURCE_PROFILE
     is_openagenda = proof.get("proofType") == OPENAGENDA_PROFILE
+    encyclopedia = "encyclopediaGenreSource" in proof
+    if encyclopedia:
+        from scripts.music_publisher_authenticated_snapshot import Snapshot
+        require(is_official and isinstance(music_snapshot, Snapshot)
+                and proof["encyclopediaGenreSource"] == ENCYCLOPEDIA_GENRE_SOURCE
+                and proof.get("officialGenreLabels") == [],
+                "authenticated encyclopedia proof required")
     has_openagenda_export = (is_openagenda and
                              "officialOpenAgendaUid" in proof)
     required_fields = (OPENAGENDA_EXPORT_PROOF_FIELDS
@@ -1632,6 +1656,8 @@ def validate(approval, venues, artists, today, *, fetch=None):
                        OSM_ADDRESS_PROOF_FIELDS if is_address else
                        OSM_SINGLE_PROOF_FIELDS if is_single_osm else
                        PROOF_FIELDS)
+    if encyclopedia:
+        required_fields = required_fields | {"encyclopediaGenreSource"}
     require(set(proof) == required_fields,
             "wrong first-party source evidence fields")
     require(proof["url"] == event.get("officialUrl")
@@ -1708,6 +1734,16 @@ def validate(approval, venues, artists, today, *, fetch=None):
         return True
     events = individual_event_nodes(
         html, accept_generic=(is_single_osm or is_address or is_official))
+    if encyclopedia:
+        # Use the original unique structured node only: no synthetic roster,
+        # visible-address fallback, or incomplete address in this pilot.
+        require(len(events) == 1, "unique original structured event required")
+        names, genres = _event(events[0], event, venue, resolved,
+                               fetch=fetch, cache=cache, html=html,
+                               encyclopedia_snapshot=music_snapshot)
+        require(names == proof["officialArtistNames"] and genres == event["genres"],
+                "independent encyclopedia event differs from signed proof")
+        return True
     # Reconstruct the same first-party visible evidence during the LIVE
     # Publisher recheck, AFTER OSM attribution was verified afresh.
     sparse_detail = None
