@@ -152,3 +152,60 @@ class RemoteLeaseTests(unittest.TestCase):
             receipt.execute(lambda: self.fail("unexpected callback"),
                             clock=lambda: NOW+1,
                             discovery_checkpoint=lambda old, new: new)
+
+
+    def initialize_single(self):
+        target = self.repo / lease.memories.SINGLE_TARGET
+        target.write_bytes(lease.git_store.encode(lease.memories.single.empty()))
+        self.git(self.repo, "add", "--", lease.memories.SINGLE_TARGET)
+        self.git(self.repo, "commit", "-m", "Initialize single-source memory")
+        self.git(self.repo, "push", "origin", "main")
+        self.base = lease.remote_head(self.repo)
+
+    def single_proposal(self):
+        import copy
+        import datetime as dt
+        from test_music_international_admission_contract import WD, Q
+        entity = copy.deepcopy(WD)
+        del entity["claims"]["P434"]
+        state = lease.memories.single.admit_wikidata(lease.memories.single.empty(),
+                    entity, expected_qid=Q, expected_name="Example Band",
+                    today=dt.date(2026, 12, 4), genre_attested=lambda _: True)
+        return lease.git_store.encode(state)
+
+    def test_single_admission_and_release_in_same_remote_commit(self):
+        self.initialize_single()
+        receipt = lease.acquire(self.repo, self.base, "name_research", now=NOW,
+                                external_hold_until=0)
+        reserved = lease.remote_head(self.repo)
+        payload = self.single_proposal()
+        receipt.execute(lambda: (payload, 3600), clock=lambda: NOW+1,
+                        single_checkpoint=lambda old, new: new)
+        head = lease.remote_head(self.repo)
+        self.assertEqual(set(self.git(self.repo, "diff", "--name-only",
+                                      reserved, head).decode().splitlines()),
+                         {lease.storage.TARGET, lease.memories.SINGLE_TARGET})
+        self.assertEqual(lease.memories.single_load(self.repo, head)[1], payload)
+        self.assertIsNone(lease.storage.load(self.repo, head)[0]["reservation"])
+
+    def test_single_checkpoint_refuses_revoke_and_preserves_lease(self):
+        self.initialize_single()
+        receipt = lease.acquire(self.repo, self.base, "name_research", now=NOW,
+                                external_hold_until=0)
+        reserved = lease.remote_head(self.repo)
+        invalid = lease.memories.single.empty()
+        invalid["revoked"] = ["wikidata:Q1"]
+        payload = lease.git_store.encode(invalid)
+        with self.assertRaises(ValueError):
+            receipt.execute(lambda: (payload, 0), clock=lambda: NOW+1,
+                            single_checkpoint=lambda old, new: new)
+        self.assertEqual(lease.remote_head(self.repo), reserved)
+        self.assertIsNotNone(lease.storage.load(self.repo, reserved)[0]["reservation"])
+
+    def test_single_checkpoint_wrong_lane_or_mixed_callback_refused(self):
+        self.initialize_single()
+        receipt = lease.acquire(self.repo, self.base, "discovery", now=NOW,
+                                external_hold_until=0)
+        with self.assertRaises(ValueError):
+            receipt.execute(lambda: self.fail("unexpected callback"), clock=lambda: NOW+1,
+                            single_checkpoint=lambda old, new: new)
