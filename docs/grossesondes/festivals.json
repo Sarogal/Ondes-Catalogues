@@ -5911,7 +5911,7 @@
       "region": "Grand Est",
       "city": "Insming",
       "lat": 48.9562,
-      "lastVerified": "2026-11-22",
+      "lastVerified": "2026-12-04",
       "slug": "mozhell-open-air-2027",
       "status": "Annoncé",
       "department": "57",
@@ -5921,17 +5921,21 @@
       "lineup": [
         "Ultra Vomit",
         "THE ARRS",
-        "LocoMuerte"
+        "LocoMuerte",
+        "Jinjer",
+        "Get The Shot",
+        "ten56"
       ],
       "sourceConfidence": "Site officiel (HTML visible vérifié indépendamment)",
-      "bands": 3,
+      "bands": 6,
       "verificationStatus": "Édition vérifiée sur le site officiel de l'archive ; lieu et coordonnées 2027 non confirmés",
       "venue": null,
       "startDate": "2027-07-23",
       "auditSources": [
         "https://www.mozhell.fr/fr/3-groupes-annonces-et-billetterie-ouverte",
         "https://www.mozhell.fr/fr/",
-        "https://www.mozhell.fr/fr/blind-pass-2027"
+        "https://www.mozhell.fr/fr/blind-pass-2027",
+        "https://www.mozhell.fr/fr/trois-nouveaux-noms-sur-laffiche-2027"
       ],
       "geoCity": "Insming",
       "geoPrecision": "commune",
