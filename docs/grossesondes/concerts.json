@@ -2681,6 +2681,16 @@
       "id": "traitrs",
       "name": "TRAITRS",
       "aliases": []
+    },
+    {
+      "id": "the-rumjacks",
+      "name": "THE RUMJACKS",
+      "aliases": []
+    },
+    {
+      "id": "pleymo",
+      "name": "PLEYMO",
+      "aliases": []
     }
   ],
   "venues": [
@@ -16749,6 +16759,64 @@
       ],
       "status": "confirmed",
       "officialUrl": "https://www.artefact.org/la-laiterie/evenements/rodrigo-y-gabriela-2027/",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "La Laiterie",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-04",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-04",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270331-wasquehal-the-rumjacks",
+      "title": "THE RUMJACKS",
+      "date": "2027-03-31",
+      "artistIds": [
+        "the-rumjacks"
+      ],
+      "venueId": "the-black-lab-wasquehal",
+      "genres": [
+        "punk"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://theblacklab.fr/agenda/the-rumjacks-2/",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "The Black Lab",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-04",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-04",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20271118-strasbourg-pleymo",
+      "title": "PLEYMO",
+      "date": "2027-11-18",
+      "artistIds": [
+        "pleymo"
+      ],
+      "venueId": "la-laiterie-strasbourg",
+      "genres": [
+        "Metal"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://www.artefact.org/la-laiterie/evenements/pleymo-2027/",
       "sourceType": "salle",
       "time": null,
       "timeMeaning": "non confirmé",
