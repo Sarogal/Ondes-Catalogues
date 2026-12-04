@@ -52,6 +52,19 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_music_wikidata*.py' -v
           python -m unittest discover -s tests -p 'test_musicbrainz*.py' -v
+          python -m unittest discover -s tests -p 'test_music_autonomous_slot*.py' -v
+      - name: Vérifier le mode de protection des créneaux
+        id: slot_mode
+        env:
+          SLOT_GUARD_MODE: ${{ vars.GROSSES_ONDES_MUSIC_SLOT_GUARD_ENABLED }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$SLOT_GUARD_MODE" in
+            enabled) echo 'enabled=true' >> "$GITHUB_OUTPUT" ;;
+            ''|disabled) echo 'enabled=false' >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::Mode de protection inconnu."; exit 1 ;;
+          esac
       - name: Vérifier les anciens consommateurs et écrivains
         env:
           GH_TOKEN: ${{ github.token }}
@@ -82,6 +95,7 @@ jobs:
             automation/concerts/intake/musicbrainz-genre-screen.json
             automation/concerts/intake/musicbrainz-batch-pilot.json
             automation/concerts/intake/music-wikidata-shared-gate.json
+            automation/concerts/intake/music-autonomous-slot-guard.json
             automation/concerts/intake/music-single-source-admissions.json
             automation/concerts/intake/artist-encyclopedia.json
             automation/concerts/intake/registry.json
@@ -124,8 +138,74 @@ jobs:
           for key,value in sorted(r.items()):
               print(f"- {key}: {value}")
           PY
+      - name: Réserver le créneau avant toute opération musicale
+        id: slot_claim
+        if: steps.slot_mode.outputs.enabled == 'true' && steps.precheck.outputs.action_due == 'true'
+        working-directory: publisher
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SLOT_PUSH_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_WRITE_TOKEN }}
+          MUSIC_COMMON_MODE: ${{ vars.GROSSES_ONDES_MUSIC_COMMON_MODE }}
+          SLOT_GUARD_MODE: ${{ vars.GROSSES_ONDES_MUSIC_SLOT_GUARD_ENABLED }}
+          CYCLE_TRIGGER: ${{ github.event_name }}
+          SCHEDULE_ENABLED: ${{ vars.GROSSES_ONDES_MUSIC_AUTONOMOUS_SCHEDULE_ENABLED }}
+          MANUAL_CONFIRMATION: ${{ inputs.confirmation }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$MUSIC_COMMON_MODE" = 'autonomous'
+          test "$SLOT_GUARD_MODE" = 'enabled'
+          case "$CYCLE_TRIGGER" in
+            schedule) test "$SCHEDULE_ENABLED" = 'enabled' ;;
+            workflow_dispatch) test "$MANUAL_CONFIRMATION" = 'execute-one-cycle' ;;
+            *) exit 1 ;;
+          esac
+          test -n "$SLOT_PUSH_TOKEN"
+          test "$(git -C ../confidential remote get-url origin)" = 'https://github.com/Sarogal/GrossesOndes'
+          gh api --method GET "repos/Sarogal/Ondes-Catalogues/actions/runs/$GITHUB_RUN_ID" > "$RUNNER_TEMP/production-slot-run.json"
+          unset GH_TOKEN
+          SLOT_HEADER="$(printf 'x-access-token:%s' "$SLOT_PUSH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$SLOT_HEADER"
+          unset SLOT_PUSH_TOKEN
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0='http.https://github.com/Sarogal/GrossesOndes.extraheader'
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $SLOT_HEADER"
+          unset SLOT_HEADER
+          export GIT_TERMINAL_PROMPT=0
+          git -C ../confidential config user.name 'github-actions[bot]'
+          git -C ../confidential config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if ! python - "$(git -C ../confidential rev-parse HEAD)" > "$RUNNER_TEMP/production-slot-result.json" 2>"$RUNNER_TEMP/production-slot-error.log" <<'PY'
+          import json, os, sys, time
+          from pathlib import Path
+          from scripts.music_autonomous_slot_production import acquire
+          path = Path(os.environ["RUNNER_TEMP"]) / "production-slot-run.json"
+          metadata = json.loads(path.read_text(encoding="utf-8"))
+          result = acquire("../confidential", sys.argv[1], metadata=metadata,
+                           run_id=int(os.environ["GITHUB_RUN_ID"]),
+                           attempt=int(os.environ["GITHUB_RUN_ATTEMPT"]),
+                           event=os.environ["CYCLE_TRIGGER"], clock=lambda:int(time.time()))
+          print(json.dumps(result))
+          PY
+          then
+            echo "::error::Réservation non confirmée ; aucune opération musicale."
+            exit 1
+          fi
+          python - "$RUNNER_TEMP/production-slot-result.json" <<'PY'
+          import json, os, re, sys
+          r = json.load(open(sys.argv[1]))
+          assert type(r["allowed"]) is bool
+          assert re.fullmatch(r"[0-9a-f]{40}", r["base"])
+          assert r["reason"] in ("claim_confirmed","clock_skew","stale_slot","rerun_refused",
+                                 "slot_consumed","claim_cooldown","claim_expired_after_commit")
+          assert r["allowed"] is (r["reason"] == "claim_confirmed")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print("confirmed="+str(r["allowed"]).lower(),file=out)
+              print("base="+r["base"],file=out)
+          print("Protection du créneau : "+r["reason"])
+          PY
       - name: Préparer le trousseau officiel sans jeton d'écriture
-        if: steps.precheck.outputs.archive_due == 'true'
+        if: steps.precheck.outputs.archive_due == 'true' && (steps.slot_mode.outputs.enabled == 'false' || steps.slot_claim.outputs.confirmed == 'true')
         shell: bash
         run: |
           set -euo pipefail
@@ -139,9 +219,13 @@ jobs:
             exit 1
           fi
       - name: Exécuter un seul cycle protégé
-        if: steps.precheck.outputs.action_due == 'true'
+        if: steps.precheck.outputs.action_due == 'true' && (steps.slot_mode.outputs.enabled == 'false' || steps.slot_claim.outputs.confirmed == 'true')
         working-directory: publisher
         env:
+          SLOT_GUARD_MODE: ${{ vars.GROSSES_ONDES_MUSIC_SLOT_GUARD_ENABLED }}
+          SLOT_MODE_ENABLED: ${{ steps.slot_mode.outputs.enabled }}
+          SLOT_CONFIRMED: ${{ steps.slot_claim.outputs.confirmed }}
+          SLOT_BASE: ${{ steps.slot_claim.outputs.base }}
           INTAKE_PUSH_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_WRITE_TOKEN }}
           PUBLISHER_PUSH_TOKEN: ${{ github.token }}
           MUSIC_COMMON_MODE: ${{ vars.GROSSES_ONDES_MUSIC_COMMON_MODE }}
@@ -157,6 +241,15 @@ jobs:
           case "$CYCLE_TRIGGER" in
             schedule) test "$SCHEDULE_ENABLED" = 'enabled' ;;
             workflow_dispatch) test "$MANUAL_CONFIRMATION" = 'execute-one-cycle' ;;
+            *) exit 1 ;;
+          esac
+          case "$SLOT_GUARD_MODE" in
+            enabled)
+              test "$SLOT_MODE_ENABLED" = 'true'
+              test "$SLOT_CONFIRMED" = 'true'
+              test "$(git -C ../confidential rev-parse HEAD)" = "$SLOT_BASE"
+              ;;
+            ''|disabled) test "$SLOT_MODE_ENABLED" = 'false' ;;
             *) exit 1 ;;
           esac
           test -n "$INTAKE_PUSH_TOKEN"
@@ -189,6 +282,12 @@ jobs:
           options = {}
           if os.environ["ARCHIVE_DUE"]=="true":
               options.update(archive_dir=root/"production-archive",keyring=root/"production-keyring")
+          if os.environ["SLOT_GUARD_MODE"] == "enabled":
+              from scripts.music_autonomous_slot_production import verify_current
+              verify_current("../confidential", os.environ["SLOT_BASE"],
+                             run_id=int(os.environ["GITHUB_RUN_ID"]),
+                             attempt=int(os.environ["GITHUB_RUN_ATTEMPT"]),
+                             event=os.environ["CYCLE_TRIGGER"], clock=lambda:int(time.time()))
           result=cycle.run(".",sys.argv[1],"../confidential",sys.argv[2],
                            clock=lambda:int(time.time()),mode="execute",**options)
           print(json.dumps(validate(result),sort_keys=True))
@@ -211,3 +310,4 @@ jobs:
           rm -rf "$RUNNER_TEMP/production-archive" "$RUNNER_TEMP/production-keyring"
           rm -f "$RUNNER_TEMP/production-precheck.json" "$RUNNER_TEMP/production-precheck-error.log"
           rm -f "$RUNNER_TEMP/production-result.json" "$RUNNER_TEMP/production-error.log" "$RUNNER_TEMP/production-keyring.log"
+          rm -f "$RUNNER_TEMP/production-slot-run.json" "$RUNNER_TEMP/production-slot-result.json" "$RUNNER_TEMP/production-slot-error.log"
