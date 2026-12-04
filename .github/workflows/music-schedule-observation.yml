@@ -1,0 +1,62 @@
+name: Grosses Ondes — observation indépendante du cron musical
+
+on:
+  pull_request:
+    paths:
+      - 'monitoring/music_schedule_observation.py'
+      - 'monitoring/test_music_schedule_observation.py'
+      - '.github/workflows/music-schedule-observation.yml'
+  schedule:
+    # 46 minutes after each primary slot (even UTC hour at :49).
+    - cron: '35 1,3,5,7,9,11,13,15,17,19,21,23 * * *'
+  workflow_run:
+    workflows:
+      - Ondes — rattrapage autonome Festivals et Sorties enfants
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: music-schedule-observation
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s monitoring -p 'test_music_schedule_observation.py' -v
+  observe:
+    if: >-
+      github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'schedule') ||
+      (github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'schedule' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s monitoring -p 'test_music_schedule_observation.py' -v
+      - name: Observer uniquement les déclenchements du moteur musical
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MUSIC_MODE: ${{ vars.GROSSES_ONDES_MUSIC_COMMON_MODE }}
+          MUSIC_SCHEDULE_ENABLED: ${{ vars.GROSSES_ONDES_MUSIC_AUTONOMOUS_SCHEDULE_ENABLED }}
+        run: python monitoring/music_schedule_observation.py
