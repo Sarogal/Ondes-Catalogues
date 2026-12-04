@@ -104,7 +104,7 @@ class Lease:
         self._used = False
 
     def execute(self, operation, *, clock, discovery_checkpoint=None, name_checkpoint=None,
-                single_checkpoint=None):
+                single_checkpoint=None, targeted_checkpoint=None):
         """One callback in the acquiring process; failures leave lease held.
 
         The trusted caller supplies a bounded operation and its retry delay
@@ -118,8 +118,10 @@ class Lease:
                            self._ticket["lane"] == "name_research" and callable(name_checkpoint))
                       and (single_checkpoint is None or
                            self._ticket["lane"] == "name_research" and callable(single_checkpoint))
+                      and (targeted_checkpoint is None or
+                           self._ticket["lane"] == "name_research" and callable(targeted_checkpoint))
                       and sum(x is not None for x in (discovery_checkpoint, name_checkpoint,
-                                                      single_checkpoint)) <= 1)
+                                                      single_checkpoint, targeted_checkpoint)) <= 1)
         self._used = True
         now = clock()
         scope.require(self._ticket["reservedAt"] <= now < self._ticket["reservedAt"] + gate.TTL)
@@ -130,6 +132,14 @@ class Lease:
         now = clock()
         scope.require(self._ticket["reservedAt"] <= now < self._ticket["reservedAt"] + gate.TTL)
         result, retry_after = operation()
+        if targeted_checkpoint is not None:
+            kind, callback = targeted_checkpoint(result)
+            scope.require(kind in (None, "name", "single")
+                          and (callback is None if kind is None else callable(callback)))
+            if kind == "name":
+                name_checkpoint = callback
+            elif kind == "single":
+                single_checkpoint = callback
         payload = None
         callback = next((cb for cb in (discovery_checkpoint, name_checkpoint, single_checkpoint)
                          if cb is not None), None)
