@@ -49,6 +49,17 @@ class BlockedPreviewTests(unittest.TestCase):
                                    fetch=lambda *_:self.body if body is None else body)
 
     def test_one_real_proposal_validated_but_not_exported(self):
+        # Exercise the actual proposal first so CI exposes the precise rejection
+        # rather than only the aggregate count. Keep the aggregate assertions.
+        with patch.object(proposals,"_site",return_value=next(
+                 v for v in BASE["venues"] if v["id"]==VENUE_ID)), \
+             patch.object(proposals,"_detail",return_value=EVENT), \
+             patch.object(proposals.official_source,"official_origin",
+                          return_value="https://nouveau-domaine-independant.fr/"):
+            approval = proposals.propose(self.row,self.context._catalogue,TODAY,
+                         fetch=lambda *_:self.body,music_snapshot=self.context)
+            self.assertEqual(approval["officialEvidence"][0]["encyclopediaGenreSource"],
+                             proposals.verified.ENCYCLOPEDIA_GENRE_SOURCE)
         result = self.audit([self.row])
         self.assertEqual(result["checkedCandidates"],1)
         self.assertEqual(result["encyclopediaProofsVerified"],1)
