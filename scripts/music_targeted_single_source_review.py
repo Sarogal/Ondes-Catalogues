@@ -13,6 +13,7 @@ import sys
 from scripts import concert_artist_scope_contract as scope
 from scripts import music_private_single_source_registry as single
 from scripts import music_targeted_admission_plan as planner
+from scripts import music_targeted_review_attempts as attempts
 
 CONCERTS = str(Path(__file__).resolve().parents[1] / "automation/concerts")
 if CONCERTS not in sys.path:
@@ -31,17 +32,20 @@ def review(intake, memory, single_state, international_state, *, today,
     """
     scope.require(callable(request) and callable(genre_attested))
     plan = planner.plan(intake, memory, single_state, international_state,
-                        today=today, limit=1)
+                        today=today, limit=1, route="wikidata_only")
 
-    def result(status, state=None):
+    def result(status, state=None, *, failed_qid=None):
+        proposed_memory = (copy.deepcopy(memory) if failed_qid is None else
+                           attempts.record(memory, qid=failed_qid, outcome=status, today=today))
         return {"status": status, "registry": copy.deepcopy(single_state if state is None else state),
-                "eventPublicationAllowed": False, "persistencePerformed": False}
+                "nameMemory": proposed_memory, "eventPublicationAllowed": False,
+                "persistencePerformed": False}
 
     if not plan["candidates"]:
-        return result("not_due")
+        linked = planner.plan(intake, memory, single_state, international_state,
+                              today=today, limit=1, route="reciprocal")
+        return result("reciprocal_required" if linked["candidates"] else "not_due")
     target = plan["candidates"][0]
-    if target["route"] != "wikidata_only":
-        return result("reciprocal_required")
     name, qid = target["artistNameHint"], target["wikidataIdHint"]
     responses = []
     raw = None
@@ -59,12 +63,12 @@ def review(intake, memory, single_state, international_state, *, today,
 
     observed = directory.research(name, fresh)
     if observed.get("status") != "hypothesis" or observed.get("qid") != qid:
-        return result("identity_unconfirmed")
+        return result("identity_unconfirmed", failed_qid=qid)
     projection = observed.get("directoryReviewHints")
     if projection is None:
-        return result("evidence_unconfirmed")
+        return result("evidence_unconfirmed", failed_qid=qid)
     if projection["musicbrainzIdHints"]:
-        return result("reciprocal_required")
+        return result("reciprocal_required", failed_qid=qid)
     scope.require(len(responses) == 3 and isinstance(raw, dict)
                   and isinstance(raw.get("entities"), dict) and qid in raw["entities"])
     try:
@@ -72,7 +76,7 @@ def review(intake, memory, single_state, international_state, *, today,
                      expected_qid=qid, expected_name=name, today=today,
                      genre_attested=genre_attested)
     except ValueError:
-        return result("evidence_unconfirmed")
+        return result("evidence_unconfirmed", failed_qid=qid)
     key = single.identity("wikidata", qid)
     scope.require(set(updated["artists"]) == set(single_state["artists"]) | {key}
                   and key not in single_state["artists"]
