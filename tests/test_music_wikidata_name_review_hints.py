@@ -66,12 +66,12 @@ class NameReviewHintsTests(unittest.TestCase):
         day=dt.date(2026,12,3)
         reg={"schema":"grossesondes.concert.intake.v1","items":{
             "lead":{"status":"pending_review","candidate":{
-                "officialArtistNames":["Example Band"],"date":"2027-02-10",
+                "leadArtist":"Example Band","date":"2027-02-10",
                 "publicationAllowed":False,"reviewRequired":True,
                 "reviewBucket":"genre_unknown"}}}}
         prior={"schema":wd.SCHEMA,"publicationAllowed":False,"approvalsProposed":0,
             "entries":{"example band":{"status":"hypothesis","artistName":"Example Band",
-                "qid":Q,"homepageHints":[],"checkedAt":"2026-11-25",
+                "qid":Q,"homepageHints":[],"checkedAt":"2026-12-02",
                 "identityVerified":False,"publicationAllowed":False}}}
         calls=[]
         def request(params):

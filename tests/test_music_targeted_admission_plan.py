@@ -91,3 +91,18 @@ class TargetedAdmissionPlanTests(unittest.TestCase):
         report = run([lead("Z", "2026-12-10"), lead("A", "2027-02-02")],
                      [entry("A", "Q1"), entry("Z", "Q2")])
         self.assertEqual(report["candidates"][0]["artistNameHint"], "Z")
+
+
+    def test_real_legacy_intake_lead_is_research_hint_only(self):
+        record = lead("One")
+        record["candidate"].pop("officialArtistNames")
+        record["candidate"]["leadArtist"] = "Example Band + Guest"
+        report = run([record], [entry("Example Band","Q1"),entry("Guest","Q2")])
+        self.assertEqual(report["eligibleCandidates"],1)
+        self.assertEqual(report["candidates"][0]["wikidataIdHint"],"Q1")
+        self.assertFalse(report["admissionAllowed"])
+        self.assertFalse(report["eventPublicationAllowed"])
+        record["candidate"]["officialArtistNames"] = []
+        self.assertEqual(run([record],[entry("Example Band","Q1")])["candidates"],[])
+        record["candidate"]["officialArtistNames"] = ["Other Band"]
+        self.assertEqual(run([record],[entry("Example Band","Q1")])["candidates"],[])

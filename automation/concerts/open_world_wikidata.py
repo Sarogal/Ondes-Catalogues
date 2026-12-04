@@ -229,6 +229,7 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
     names = mb.candidate_tasks(registry, today, future_dates=future_dates,
                                genre_blocked_dates=genre_blocked_dates)
     due = []
+    migration_keys = set()
     for key, (priority, day, name) in names.items():
         entry = entries.get(key, {})
         try:
@@ -243,10 +244,24 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
         needs_refresh = (hypothesis and attempt is not None
                          and review_attempts.day(attempt["retryOn"]) <= today
                          and entry.get("checkedAt", "") <= attempt["attemptedOn"])
-        if needs_refresh or age >= (30 if hypothesis and not legacy_blocked else 7):
+        # Migrate old hypotheses once, even if recently reviewed before the
+        # projection existed. Do not retry future-dated or malformed entries.
+        migration_due = legacy_blocked and 0 <= age < 99999
+        if migration_due:
+            migration_keys.add(key)
+        if needs_refresh or migration_due or age >= (30 if hypothesis else 7):
             due.append((-age, priority, day, key, name))
     ordered = sorted(due, key=lambda row: mb.directory_priority(
         row, future_dates, genre_blocked_dates))
+    # Reserve at most a quarter of the existing budget for migration,
+    # leaving the regular oldest-first research queue eligible. No extra
+    # network requests or shortened shared service cooldown.
+    migration = sorted((row for row in ordered if row[3] in migration_keys),
+                       key=lambda row: (-len(genre_blocked_dates[row[3]]),
+                                        row[2], row[0], row[3]))
+    priority_rows = migration[:max(1, limit // 4)]
+    priority_keys = {row[3] for row in priority_rows}
+    ordered = priority_rows + [row for row in ordered if row[3] not in priority_keys]
     cursor = prior.get("serviceRetryAfterKey")
     for i, row in enumerate(ordered):
         if row[3] == cursor:
