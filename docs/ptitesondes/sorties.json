@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-04T08:51:06+01:00",
+  "updated_at": "2026-12-04T21:43:33+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -27743,6 +27743,50 @@
       "geo_precision": "venue",
       "lat": 48.78875,
       "lng": 2.152675
+    },
+    {
+      "id": "openagenda-88393156-2026-12-22",
+      "title": "Le Cabaret des Enfants",
+      "category": "spectacle-jeunesse",
+      "category_label": "Spectacle jeune public",
+      "date_start": "2026-12-22",
+      "date_end": "2026-12-22",
+      "time": "15:00",
+      "city": "Gueugnon",
+      "department": "Saône-et-Loire",
+      "region": "Bourgogne-Franche-Comté",
+      "venue": "Chapeau Claque Cabaret",
+      "source_url": "https://openagenda.com/saison-cabaret2026/events/88393156_le-cabaret-des-enfants-spectacles-jeune-public",
+      "source_label": "Saison Cabaret — Licence Ouverte 2.0 — données mises à jour le 01/12/2026",
+      "verified_at": "2026-12-04",
+      "geo_verified_at": "2026-12-04",
+      "geo_precision": "venue",
+      "lat": 46.600234,
+      "lng": 4.058392,
+      "age_min": 3,
+      "age_label": "Dès 3 ans"
+    },
+    {
+      "id": "openagenda-88393156-2026-12-23",
+      "title": "Le Cabaret des Enfants",
+      "category": "spectacle-jeunesse",
+      "category_label": "Spectacle jeune public",
+      "date_start": "2026-12-23",
+      "date_end": "2026-12-23",
+      "time": "15:00",
+      "city": "Gueugnon",
+      "department": "Saône-et-Loire",
+      "region": "Bourgogne-Franche-Comté",
+      "venue": "Chapeau Claque Cabaret",
+      "source_url": "https://openagenda.com/saison-cabaret2026/events/88393156_le-cabaret-des-enfants-spectacles-jeune-public",
+      "source_label": "Saison Cabaret — Licence Ouverte 2.0 — données mises à jour le 01/12/2026",
+      "verified_at": "2026-12-04",
+      "geo_verified_at": "2026-12-04",
+      "geo_precision": "venue",
+      "lat": 46.600234,
+      "lng": 4.058392,
+      "age_min": 3,
+      "age_label": "Dès 3 ans"
     }
   ]
 }
