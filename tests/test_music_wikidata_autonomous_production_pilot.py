@@ -86,7 +86,7 @@ class ProductionWorkflowTests(unittest.TestCase):
         self.assertIn("(github.event_name == 'workflow_dispatch' && inputs.confirmation == 'execute-one-cycle')",guard)
         self.assertIn("SCHEDULE_ENABLED: ${{ vars.GROSSES_ONDES_MUSIC_AUTONOMOUS_SCHEDULE_ENABLED }}",self.text)
         self.assertIn("schedule) test \"$SCHEDULE_ENABLED\" = 'enabled' ;;",self.text)
-        self.assertIn("workflow_dispatch) test \"$MANUAL_CONFIRMATION\" = 'execute-one-cycle' ;;",self.text)
+        self.assertIn("test \"$MANUAL_CONFIRMATION\" = 'execute-one-cycle'",self.text)
         self.assertLess(self.text.index('case "$CYCLE_TRIGGER" in'),
                         self.text.index('PRIVATE_HEADER="$(printf'))
 
@@ -140,6 +140,17 @@ class ProductionWorkflowTests(unittest.TestCase):
         self.assertIn("automation/concerts/intake/music-autonomous-slot-guard.json",self.text)
         self.assertNotIn("actions: write",self.text)
         self.assertNotIn("gh workflow run",self.text)
+
+    def test_catchup_requires_all_opt_ins_and_exact_slot(self):
+        guard=self.text.split("  qualify:",1)[1].split("    permissions:",1)[0]
+        catchup=guard.split("inputs.confirmation == 'execute-catchup-slot'",1)[1].split(") ||",1)[0]
+        for name in ("AUTONOMOUS_SCHEDULE","SLOT_GUARD","RECOVERY"):
+            self.assertIn("vars.GROSSES_ONDES_MUSIC_"+name+"_ENABLED == 'enabled'",catchup)
+        self.assertIn("inputs.recovery_slot != ''",catchup)
+        self.assertEqual(self.text.count('recovery_slot=os.environ["RECOVERY_SLOT"] or None'),2)
+        self.assertEqual(self.text.count('test "$RECOVERY_ENABLED" = \'enabled\''),3)
+        self.assertIn('"wrong_or_early_recovery_slot"',self.text)
+        self.assertNotIn("actions: write",self.text)
 
     def test_no_raw_output_or_artifact(self):
         self.assertNotIn("upload-artifact",self.text)
