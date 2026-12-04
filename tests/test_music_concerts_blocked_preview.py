@@ -5,6 +5,7 @@ from unittest.mock import patch
 from scripts import music_concerts_blocked_preview as preview
 from automation.concerts import dynamic_osm_official_proposals as proposals
 from test_music_publisher_integrated_preview import PublisherIntegratedMusicPreviewTests
+from test_music_publisher_directory_scope import WD_URL
 from test_concerts_dynamic_existing_venue import BASE, EVENT, VENUE_ID, TODAY
 
 
@@ -38,12 +39,17 @@ class BlockedPreviewTests(unittest.TestCase):
         self.context = self.git.load()
         self.body = self.fixture.f.body
 
+    # The producer uses the package import while the independent validator
+    # uses the historical top-level import. Simulate both source readers;
+    # the real validator itself is never mocked.
     def audit(self, rows, body=None, limit=8):
         with patch.object(proposals,"eligible",return_value=rows), \
              patch.object(proposals,"_site",return_value=next(
                  v for v in BASE["venues"] if v["id"]==VENUE_ID)), \
              patch.object(proposals,"_detail",return_value=EVENT), \
              patch.object(proposals.official_source,"official_origin",
+                          return_value="https://nouveau-domaine-independant.fr/"), \
+             patch.object(proposals.verified.official_source,"official_origin",
                           return_value="https://nouveau-domaine-independant.fr/"):
             return preview.preview(self.context,TODAY,limit=limit,
                                    fetch=lambda *_:self.body if body is None else body)
@@ -55,6 +61,8 @@ class BlockedPreviewTests(unittest.TestCase):
                  v for v in BASE["venues"] if v["id"]==VENUE_ID)), \
              patch.object(proposals,"_detail",return_value=EVENT), \
              patch.object(proposals.official_source,"official_origin",
+                          return_value="https://nouveau-domaine-independant.fr/"), \
+             patch.object(proposals.verified.official_source,"official_origin",
                           return_value="https://nouveau-domaine-independant.fr/"):
             approval = proposals.propose(self.row,self.context._catalogue,TODAY,
                          fetch=lambda *_:self.body,music_snapshot=self.context)
@@ -77,7 +85,7 @@ class BlockedPreviewTests(unittest.TestCase):
 
     def test_changed_event_or_missing_identity_is_held(self):
         for body in (self.body.replace("2027-03-05","2027-03-06"),
-                     self.body.replace("Q12345","Q9"),
+                     self.body.replace(WD_URL,"https://www.wikidata.org/wiki/Q8"),
                      self.body.replace('"eventStatus": ""','"eventStatus": "EventCancelled"')):
             result = self.audit([self.row],body=body)
             self.assertEqual(result["encyclopediaProofsVerified"],0)
