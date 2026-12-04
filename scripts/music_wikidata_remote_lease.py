@@ -13,6 +13,7 @@ from scripts import music_publisher_registry_git as git_store
 from scripts import musicbrainz_match_storage as match
 from scripts import music_wikidata_shared_gate_storage as storage
 from scripts import music_wikidata_shared_gate as gate
+from scripts import music_pilot_memory_bootstrap as memories
 
 
 def remote_head(repo):
@@ -23,15 +24,33 @@ def remote_head(repo):
     return parts[0]
 
 
-def commit_transition(repo, base, *, discovery_payload=None, name_payload=None):
+def validate_single_addition(previous, payload):
+    """Only append one Wikidata admission; never edit or revoke prior facts."""
+    old, new = git_store.decode(previous), git_store.decode(payload)
+    memories.single.validate(old)
+    memories.single.validate(new)
+    added = set(new["artists"]) - set(old["artists"])
+    scope.require(all(new[k] == old[k] for k in old if k != "artists")
+                  and set(old["artists"]) <= set(new["artists"])
+                  and all(new["artists"][k] == v for k, v in old["artists"].items())
+                  and len(added) <= 1
+                  and all(new["artists"][k]["source"] == "wikidata" for k in added))
+    return new
+
+
+def commit_transition(repo, base, *, discovery_payload=None, name_payload=None,
+                      single_payload=None):
     """Commit gate, optionally its fixed discovery checkpoint, atomically."""
     scope.require(remote_head(repo) == base)
     scope.require(git_store.git(repo, "rev-parse", "HEAD").decode().strip() == base)
     paths = [storage.TARGET]
-    scope.require(discovery_payload is None or name_payload is None)
-    payload = discovery_payload if discovery_payload is not None else name_payload
-    checkpoint_path = match.SOURCE if discovery_payload is not None else match.NAME_RESEARCH
+    scope.require(sum(p is not None for p in (discovery_payload, name_payload, single_payload)) <= 1)
+    payload = next((p for p in (discovery_payload, name_payload, single_payload) if p is not None), None)
+    checkpoint_path = (memories.SINGLE_TARGET if single_payload is not None else
+                       match.SOURCE if discovery_payload is not None else match.NAME_RESEARCH)
     lane = "discovery" if discovery_payload is not None else "name_research"
+    if single_payload is not None:
+        memories.single.validate(git_store.decode(single_payload))
     if payload is not None:
         paths.append(checkpoint_path)
         prior = storage.committed(repo, base)
@@ -72,7 +91,9 @@ def commit_transition(repo, base, *, discovery_payload=None, name_payload=None):
     committed, _ = storage.load(repo, head)
     scope.require(committed == state)
     if payload is not None:
-        scope.require(match.committed_bytes(repo, head, checkpoint_path) == payload)
+        committed_payload = (memories.single_load(repo, head)[1] if single_payload is not None
+                             else match.committed_bytes(repo, head, checkpoint_path))
+        scope.require(committed_payload == payload)
     return head
 
 
@@ -82,7 +103,8 @@ class Lease:
         self._repo, self._base, self._ticket = repo, base, ticket
         self._used = False
 
-    def execute(self, operation, *, clock, discovery_checkpoint=None, name_checkpoint=None):
+    def execute(self, operation, *, clock, discovery_checkpoint=None, name_checkpoint=None,
+                single_checkpoint=None):
         """One callback in the acquiring process; failures leave lease held.
 
         The trusted caller supplies a bounded operation and its retry delay
@@ -93,7 +115,11 @@ class Lease:
                       and (discovery_checkpoint is None or
                            self._ticket["lane"] == "discovery" and callable(discovery_checkpoint))
                       and (name_checkpoint is None or
-                           self._ticket["lane"] == "name_research" and callable(name_checkpoint)))
+                           self._ticket["lane"] == "name_research" and callable(name_checkpoint))
+                      and (single_checkpoint is None or
+                           self._ticket["lane"] == "name_research" and callable(single_checkpoint))
+                      and sum(x is not None for x in (discovery_checkpoint, name_checkpoint,
+                                                      single_checkpoint)) <= 1)
         self._used = True
         now = clock()
         scope.require(self._ticket["reservedAt"] <= now < self._ticket["reservedAt"] + gate.TTL)
@@ -105,13 +131,18 @@ class Lease:
         scope.require(self._ticket["reservedAt"] <= now < self._ticket["reservedAt"] + gate.TTL)
         result, retry_after = operation()
         payload = None
-        callback = discovery_checkpoint if discovery_checkpoint is not None else name_checkpoint
-        checkpoint_path = match.SOURCE if discovery_checkpoint is not None else match.NAME_RESEARCH
+        callback = next((cb for cb in (discovery_checkpoint, name_checkpoint, single_checkpoint)
+                         if cb is not None), None)
+        checkpoint_path = (memories.SINGLE_TARGET if single_checkpoint is not None else
+                           match.SOURCE if discovery_checkpoint is not None else match.NAME_RESEARCH)
         if callback is not None:
-            previous = match.committed_bytes(self._repo, self._base, checkpoint_path)
+            previous = (memories.single_load(self._repo, self._base)[1] if single_checkpoint is not None
+                        else match.committed_bytes(self._repo, self._base, checkpoint_path))
             scope.require(previous is not None)
             payload = callback(previous, result)
             scope.require(type(payload) is bytes and 0 < len(payload) <= match.MAX_BYTES)
+            if single_checkpoint is not None:
+                validate_single_addition(previous, payload)
             target = self._repo / checkpoint_path
             for part in reversed(target.parents):
                 if part != self._repo and self._repo in part.parents:
@@ -126,7 +157,8 @@ class Lease:
             match.write_atomic(target, payload)
         commit_transition(self._repo, self._base,
                           discovery_payload=payload if discovery_checkpoint is not None else None,
-                          name_payload=payload if name_checkpoint is not None else None)
+                          name_payload=payload if name_checkpoint is not None else None,
+                          single_payload=payload if single_checkpoint is not None else None)
         return result
 
 
