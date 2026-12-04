@@ -97,3 +97,27 @@ class Snapshot:
                 "coveredPerformers": sum(p is not None for p in proofs),
                 "allPerformersCovered": all(p is not None for p in proofs),
                 "eventPublicationAllowed": False}
+
+
+    def cc0_genres_for_bill(self, raw, *, official_url):
+        """First publication pilot: only new, collision-free Wikidata artists.
+
+        The taxonomy labels are local normalized labels supported by CC0
+        claims. No MusicBrainz or official-site metadata is republished.
+        Existing local IDs need a separate independent identity binding;
+        never exclude their historical names based on a proposal's slug.
+        """
+        people = raw.get("performer")
+        people = people if isinstance(people, list) else [people]
+        result = self.verify_bill(raw, official_url=official_url,
+                                  independently_resolved_ids=[None]*len(people))
+        labels = set()
+        for person, proof in zip(people, result["performerScopes"]):
+            if proof is None or proof["source"] != "wikidata":
+                continue
+            qid = directory.identifiers(person)["wikidata"]
+            row = self._single["artists"]["wikidata:"+qid]
+            scope.require(row["genreEvidenceLicense"] == "CC0-1.0")
+            labels.update(g for g in row["genres"] if genre([g]))
+        self.check_heads()
+        return sorted(labels)[:10]
