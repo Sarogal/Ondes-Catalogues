@@ -1,0 +1,93 @@
+"""Read-only targeted admission plans do not qualify an artist."""
+import copy
+import datetime as dt
+import unittest
+
+from scripts import music_targeted_admission_plan as planner
+from scripts import music_private_single_source_registry as single
+from scripts import music_international_admission_registry as international
+
+DAY = dt.date(2026, 12, 3)
+MB = "12345678-1234-4234-8234-123456789abc"
+
+
+def lead(name, day="2027-01-02", **updates):
+    return {"status": "pending_review", "candidate": dict(
+        {"officialArtistNames": [name], "date": day, "reviewBucket": "genre_unknown",
+         "publicationAllowed": False, "reviewRequired": True}, **updates)}
+
+
+def entry(name, qid, links=(), genres=("Q38848",), **updates):
+    return dict({"artistName": name, "qid": qid, "status": "hypothesis",
+                 "checkedAt": DAY.isoformat(), "identityVerified": False,
+                 "publicationAllowed": False, "directoryReviewHints": {
+                     "artistTypeHint": "Group", "musicbrainzIdHints": list(links),
+                     "genreQidHints": list(genres), "identityAuthenticated": False,
+                     "genreAuthenticated": False, "eventPublicationAllowed": False}}, **updates)
+
+
+def run(leads, entries, *, ss=None, rs=None, limit=24):
+    intake = {"schema": "grossesondes.concert.intake.v1",
+              "items": {str(i): v for i, v in enumerate(leads)}}
+    memory = {"schema": planner.NAME_SCHEMA, "publicationAllowed": False,
+              "approvalsProposed": 0, "entries": {str(i): v for i, v in enumerate(entries)}}
+    ss = single.empty() if ss is None else ss
+    rs = international.empty() if rs is None else rs
+    before = copy.deepcopy((intake, memory, ss, rs))
+    result = planner.plan(intake, memory, ss, rs, today=DAY, limit=limit)
+    assert (intake, memory, ss, rs) == before
+    return result
+
+
+class TargetedAdmissionPlanTests(unittest.TestCase):
+    def test_priority_deduplicates_dates_and_keeps_authority_false(self):
+        leads = [lead("One", "2026-12-10"), lead("Two"), lead("Two"),
+                 lead("Two", "2027-02-02")]
+        report = run(leads, [entry("One", "Q1"), entry("Two", "Q2")], limit=1)
+        self.assertEqual(report["eligibleCandidates"], 2)
+        self.assertEqual(report["candidates"][0]["artistNameHint"], "Two")
+        self.assertEqual(report["candidates"][0]["distinctBlockedDates"], 2)
+        self.assertTrue(all(report[k] is False for k in (
+            "networkQualificationAllowed", "admissionAllowed", "eventPublicationAllowed")))
+
+    def test_link_must_take_reciprocal_path_even_without_genre_hint(self):
+        report = run([lead("One"), lead("Two")],
+                     [entry("One", "Q1", [MB], []), entry("Two", "Q2")])
+        self.assertEqual([r["route"] for r in report["candidates"]],
+                         ["reciprocal", "wikidata_only"])
+
+    def test_absence_of_projection_is_not_absence_of_link(self):
+        rows = [entry("One", "Q1", directoryReviewHints=None),
+                entry("Two", "Q2", genres=()), entry("Three", "Q3", checkedAt="2026-10-01")]
+        self.assertEqual(run([lead(n) for n in ("One", "Two", "Three")], rows)["candidates"], [])
+
+    def test_non_blockers_and_past_or_cancelled_events_are_excluded(self):
+        leads = [lead("One", reviewBucket="venue_unknown"), lead("Two", "2026-11-30"),
+                 lead("Three", cancellationNotice=True), lead("Four", officialArtistNames=[])]
+        self.assertEqual(run(leads, [entry(n, f"Q{i}") for i, n in enumerate(
+            ("One", "Two", "Three", "Four"), 1)])["candidates"], [])
+
+    def test_collisions_including_non_target_names_are_withheld(self):
+        for other in (entry("Other", "Q1"), entry("ONE", "Q2"),
+                      entry("Other", "Q2", [MB])):
+            first = entry("One", "Q1", [MB])
+            self.assertEqual(run([lead("One")], [first, other])["candidates"], [])
+
+    def test_revocations_in_either_registry_are_sticky(self):
+        ss, rs = single.empty(), international.empty()
+        ss["revoked"] = ["wikidata:Q1"]
+        rs["revokedMusicBrainzIds"] = [MB]
+        self.assertEqual(run([lead("One"), lead("Two")],
+                             [entry("One", "Q1"), entry("Two", "Q2", [MB])],
+                             ss=ss, rs=rs)["candidates"], [])
+
+    def test_malformed_authority_is_rejected(self):
+        row = entry("One", "Q1")
+        row["directoryReviewHints"]["genreAuthenticated"] = True
+        with self.assertRaises(ValueError):
+            run([lead("One")], [row])
+
+    def test_ties_prefer_nearest_date_then_name(self):
+        report = run([lead("Z", "2026-12-10"), lead("A", "2027-02-02")],
+                     [entry("A", "Q1"), entry("Z", "Q2")])
+        self.assertEqual(report["candidates"][0]["artistNameHint"], "Z")
