@@ -3,7 +3,7 @@ on:
   schedule:
     # Every two hours, away from the established publication minute marks.
     # UTC-hour rotation traverses all three regular lanes.
-    - cron: '53 */2 * * *'
+    - cron: '49 */2 * * *'
   workflow_dispatch:
     inputs:
       confirmation:
@@ -62,7 +62,7 @@ jobs:
             for status in queued in_progress waiting pending requested; do
               count="$(gh api --method GET "repos/Sarogal/Ondes-Catalogues/actions/workflows/$workflow/runs" -f status="$status" -F per_page=1 --jq '.total_count')"
               if [[ "$count" != '0' ]]; then
-                echo "::error::Ancien cycle actif ou en attente ; qualification différée."
+                echo "::error::Ancien workflow $workflow ($status, $count exécution(s)) ; qualification différée."
                 exit 1
               fi
             done

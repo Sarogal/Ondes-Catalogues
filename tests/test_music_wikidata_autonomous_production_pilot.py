@@ -70,7 +70,7 @@ class ProductionWorkflowTests(unittest.TestCase):
         self.assertIn("workflow_dispatch:",self.text)
         self.assertIn("schedule:",self.text)
         self.assertEqual(self.text.count("- cron:"),1)
-        self.assertIn("- cron: '53 */2 * * *'",self.text)
+        self.assertIn("- cron: '49 */2 * * *'",self.text)
         self.assertIn("default: no-operation",self.text)
         self.assertIn("inputs.confirmation == 'execute-one-cycle'",self.text)
         self.assertIn("vars.GROSSES_ONDES_MUSIC_COMMON_MODE == 'autonomous'",self.text)
@@ -104,6 +104,7 @@ class ProductionWorkflowTests(unittest.TestCase):
                      "musicbrainz-artist-dump-pilot.yml","music-pilot-memory-bootstrap.yml"):
             self.assertIn(name,self.text[drain:self.text.index("repository: Sarogal/GrossesOndes")])
         self.assertIn("queued in_progress waiting pending requested",self.text)
+        self.assertIn("Ancien workflow $workflow ($status, $count",self.text)
 
     def test_read_only_preflight_before_write_credentials(self):
         self.assertEqual(self.text.count("GROSSES_ONDES_INTAKE_WRITE_TOKEN"),1)
