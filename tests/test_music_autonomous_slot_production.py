@@ -41,6 +41,33 @@ class SlotProductionTests(unittest.TestCase):
                              {"allowed":True,"reason":"claim_confirmed","base":"new"})
             acquire.assert_called_once_with(store.return_value, clock=clock, **self.identity())
 
+    def test_catchup_identity_exact_slot_and_grace(self):
+        args = dict(event="workflow_dispatch", confirmation="execute-catchup-slot", recovery_slot=str(SLOT))
+        meta=dict(META,event="workflow_dispatch",created_at=dt.datetime.fromtimestamp(SLOT+2800,dt.timezone.utc).isoformat())
+        identity=self.identity(meta,**args)
+        self.assertEqual(identity["trigger"],"catchup")
+        self.assertEqual(identity["requested_slot"],SLOT)
+        state, reason=guard.propose(guard.empty(),now=SLOT+2801,**identity)
+        self.assertEqual(reason,"claim_prepared")
+        self.assertEqual(state["lastClaim"]["slot"],SLOT)
+        for value in (None,"",str(SLOT+1),"0"+str(SLOT),"NaN"):
+            with self.assertRaises(ValueError):
+                self.identity(meta,**dict(args,recovery_slot=value))
+        self.assertEqual(guard.propose(guard.empty(),now=SLOT+2801,**dict(identity,requested_slot=SLOT-7200))[1],"wrong_or_early_recovery_slot")
+
+    def test_catchup_receipt_cannot_be_used_as_manual_or_other_slot(self):
+        state,_=guard.propose(guard.empty(),created_at=SLOT+2800,now=SLOT+2801,
+                              run_id=10,attempt=1,trigger="catchup",requested_slot=SLOT)
+        with patch.object(prod.storage,"Store") as store:
+            store.return_value.read.return_value=("base",state)
+            args=dict(run_id=10,attempt=1,event="workflow_dispatch",clock=lambda:SLOT+2802,
+                      confirmation="execute-catchup-slot",recovery_slot=str(SLOT))
+            prod.verify_current("repo","base",**args)
+            for change in (dict(recovery_slot=str(SLOT+7200)),
+                           dict(confirmation="execute-one-cycle",recovery_slot=None)):
+                with self.assertRaises(ValueError):
+                    prod.verify_current("repo","base",**dict(args,**change))
+
     def test_receipt_must_be_current(self):
         state,_ = guard.propose(guard.empty(),created_at=SLOT+60,now=SLOT+120,
                                  run_id=10,attempt=1,trigger="schedule")
