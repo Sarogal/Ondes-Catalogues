@@ -1,0 +1,99 @@
+"""Publisher-owned, read-only snapshot of musical admission authority.
+
+The privileged caller supplies two fresh authenticated checkouts under the
+existing publication lock. No candidate can supply a path, ref, registry or
+alternate source. No network directory request, approval or catalogue write.
+"""
+from pathlib import Path
+import copy
+
+from scripts import concert_artist_scope_contract as scope
+from scripts import music_publisher_registry_git as storage
+from scripts import music_publisher_admission_registry as historical
+from scripts import music_publisher_directory_scope as directory
+from scripts import music_wikidata_lane_preflight as preflight
+from scripts import music_wikidata_remote_lease as remote
+from scripts import music_pilot_memory_bootstrap as memories
+from scripts import musicbrainz_match_storage as match
+from scripts.concerts_cloud_sync import generic_publisher_genre_attested as genre
+
+
+class Snapshot:
+    def __init__(self, public, public_base, private, private_base):
+        self.public, self.private = Path(public).resolve(), Path(private).resolve()
+        self.public_base, self.private_base = public_base, private_base
+        self.check_heads()
+        public_state = preflight.publisher.load(self.public, public_base)
+        self._single, _ = memories.single_load(self.private, private_base)
+        self._international = public_state["admissions"]
+        current_oid = storage.blob_at(self.public, public_base, storage.CATALOGUE_PATH)
+        scope.require(current_oid is not None)
+        current = storage.read_blob(self.public, current_oid)
+        envelope = storage.prepare(self.public, public_base,
+                                   genre_attested=genre, allow_bootstrap=False)
+        archived, _, _, revoked = historical.unpack(envelope["registry"])
+        self._artists = {}
+        # Preserve *both* historical and live aliases for collision checking.
+        for artist in [*archived.values(), *current["artists"]]:
+            identity = historical.identity(artist)
+            aid = identity["id"]
+            self._artists.setdefault(aid, set()).update(
+                [identity["name"], *identity["aliases"]])
+        self._retired = revoked | historical.id_set(current.get("retiredArtistIds", []))
+        self._live = historical.indexed(current["artists"])
+        self.check_heads()
+
+    def check_heads(self):
+        scope.require(self.public != self.private
+                      and storage.git(self.public, "remote", "get-url", "origin")
+                        .decode().strip() in preflight.PUBLIC_ORIGINS)
+        storage.pinned_main(self.public, self.public_base)
+        scope.require(not storage.git(self.public, "status", "--porcelain",
+                                      "--untracked-files=all").strip())
+        match.check_checkout(self.private, self.private_base)
+        scope.require(remote.remote_head(self.public) == self.public_base
+                      and remote.remote_head(self.private) == self.private_base)
+
+    def verify_bill(self, raw, *, official_url, independently_resolved_ids):
+        """Read only independently fetched official MusicEvent performer data.
+
+        A local ID is a separate trusted identity decision by the caller.
+        An unknown performer uses None, never a slug guessed from its name.
+        Reject incomplete or duplicate bills rather than using a subset.
+        Return only editorial scope; date, venue, source ownership and
+        publication approval must be checked by the real event validator.
+        """
+        self.check_heads()
+        scope.require(isinstance(raw, dict) and raw.get("@type") in ("MusicEvent", ["MusicEvent"])
+                      and isinstance(official_url, str) and official_url.startswith("https://")
+                      and raw.get("url") == official_url)
+        people = raw.get("performer")
+        people = people if isinstance(people, list) else [people]
+        scope.require(1 <= len(people) <= 30
+                      and isinstance(independently_resolved_ids, list)
+                      and len(people) == len(independently_resolved_ids)
+                      and all(isinstance(p, dict) and scope.folded(p.get("name")) for p in people)
+                      and len({scope.folded(p["name"]) for p in people}) == len(people))
+        resolved = [a for a in independently_resolved_ids if a is not None]
+        scope.require(all(isinstance(a, str) and a in self._live for a in resolved)
+                      and len(resolved) == len(set(resolved)))
+        proofs = []
+        for person, aid in zip(people, independently_resolved_ids):
+            if aid is not None:
+                scope.require(aid not in self._retired
+                              and scope.exact(person["name"]) == scope.exact(self._live[aid]["name"]))
+            others = [name for key, names in self._artists.items() if key != aid
+                      for name in sorted(names)]
+            try:
+                proof = directory.performer_scope(
+                    person, self._single, self._international,
+                    other_known_names=others, genre_attested=genre)
+            except ValueError:
+                proofs.append(None)
+            else:
+                proofs.append(proof)
+        self.check_heads()
+        return {"performerScopes": copy.deepcopy(proofs),
+                "coveredPerformers": sum(p is not None for p in proofs),
+                "allPerformersCovered": all(p is not None for p in proofs),
+                "eventPublicationAllowed": False}
