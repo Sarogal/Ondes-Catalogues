@@ -107,7 +107,7 @@ class ProductionWorkflowTests(unittest.TestCase):
         self.assertIn("Ancien workflow $workflow ($status, $count",self.text)
 
     def test_read_only_preflight_before_write_credentials(self):
-        self.assertEqual(self.text.count("GROSSES_ONDES_INTAKE_WRITE_TOKEN"),1)
+        self.assertEqual(self.text.count("GROSSES_ONDES_INTAKE_WRITE_TOKEN"),2)
         self.assertEqual(self.text.count("persist-credentials: false"),2)
         self.assertLess(self.text.index('mode="preview"'),
                         self.text.index("GROSSES_ONDES_INTAKE_WRITE_TOKEN"))
@@ -117,6 +117,29 @@ class ProductionWorkflowTests(unittest.TestCase):
         self.assertIn("unset INTAKE_PUSH_TOKEN PUBLISHER_PUSH_TOKEN",self.text)
         self.assertIn("GIT_CONFIG_KEY_0='http.https://github.com/Sarogal/GrossesOndes.extraheader'",self.text)
         self.assertIn("GIT_CONFIG_KEY_1='http.https://github.com/Sarogal/Ondes-Catalogues.extraheader'",self.text)
+
+    def test_optional_slot_guard_before_all_musical_io(self):
+        precheck=self.text.index('mode="preview"')
+        claim=self.text.index("id: slot_claim")
+        archive=self.text.index("Préparer le trousseau officiel")
+        execute=self.text.index("Exécuter un seul cycle protégé")
+        self.assertTrue(precheck < claim < archive < execute)
+        self.assertIn("GROSSES_ONDES_MUSIC_SLOT_GUARD_ENABLED",self.text)
+        self.assertIn("enabled) echo 'enabled=true'",self.text)
+        self.assertIn("''|disabled) echo 'enabled=false'",self.text)
+        self.assertIn("if: steps.slot_mode.outputs.enabled == 'true' && steps.precheck.outputs.action_due == 'true'",self.text)
+        condition="(steps.slot_mode.outputs.enabled == 'false' || steps.slot_claim.outputs.confirmed == 'true')"
+        self.assertEqual(self.text.count(condition),2)
+        self.assertIn('test "$SLOT_CONFIRMED" = \'true\'',self.text)
+        self.assertIn('test "$(git -C ../confidential rev-parse HEAD)" = "$SLOT_BASE"',self.text)
+        self.assertIn('gh api --method GET "repos/Sarogal/Ondes-Catalogues/actions/runs/$GITHUB_RUN_ID"',self.text)
+        self.assertIn('attempt=int(os.environ["GITHUB_RUN_ATTEMPT"])',self.text)
+        self.assertIn('verify_current("../confidential", os.environ["SLOT_BASE"]',self.text)
+        self.assertLess(self.text.index("verify_current("),self.text.index('mode="execute"'))
+        self.assertNotIn("GROSSES_ONDES_INTAKE_WRITE_TOKEN",self.text[archive:execute])
+        self.assertIn("automation/concerts/intake/music-autonomous-slot-guard.json",self.text)
+        self.assertNotIn("actions: write",self.text)
+        self.assertNotIn("gh workflow run",self.text)
 
     def test_no_raw_output_or_artifact(self):
         self.assertNotIn("upload-artifact",self.text)
