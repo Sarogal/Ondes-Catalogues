@@ -30,7 +30,7 @@ class CommonPreviewTests(unittest.TestCase):
         names.write_bytes(preview.git_store.encode(state))
         for path, state in ((preview.match.TARGET, preview.hints.history.empty()),
                             (preview.match.ENCYCLOPEDIA, {}),
-                            (preview.match.INTAKE_REGISTRY, {"schema":"grossesondes.concert.intake.v1"}),
+                            (preview.match.INTAKE_REGISTRY, {"schema":"grossesondes.concert.intake.v1","items":{}}),
                             (preview.store.TARGET, preview.store.empty())):
             (self.repo / path).write_bytes(preview.git_store.encode(state))
         self.g.base = self.g.commit()
