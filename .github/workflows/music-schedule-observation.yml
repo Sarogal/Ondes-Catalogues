@@ -5,6 +5,8 @@ on:
     paths:
       - 'monitoring/music_schedule_observation.py'
       - 'monitoring/test_music_schedule_observation.py'
+      - 'monitoring/music_schedule_recovery.py'
+      - 'monitoring/test_music_schedule_recovery.py'
       - '.github/workflows/music-schedule-observation.yml'
   schedule:
     # 46 minutes after each primary slot (even UTC hour at :49).
@@ -33,7 +35,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m unittest discover -s monitoring -p 'test_music_schedule_observation.py' -v
+      - run: python -m unittest discover -s monitoring -p 'test_music_schedule_*.py' -v
   observe:
     if: >-
       github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' &&
@@ -60,3 +62,40 @@ jobs:
           MUSIC_MODE: ${{ vars.GROSSES_ONDES_MUSIC_COMMON_MODE }}
           MUSIC_SCHEDULE_ENABLED: ${{ vars.GROSSES_ONDES_MUSIC_AUTONOMOUS_SCHEDULE_ENABLED }}
         run: python monitoring/music_schedule_observation.py
+  recover:
+    needs: observe
+    if: >-
+      needs.observe.result == 'success' &&
+      github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' &&
+      vars.GROSSES_ONDES_MUSIC_COMMON_MODE == 'autonomous' &&
+      vars.GROSSES_ONDES_MUSIC_AUTONOMOUS_SCHEDULE_ENABLED == 'enabled' &&
+      vars.GROSSES_ONDES_MUSIC_SLOT_GUARD_ENABLED == 'enabled' &&
+      vars.GROSSES_ONDES_MUSIC_RECOVERY_ENABLED == 'enabled' &&
+      (github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'schedule' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository))
+    permissions:
+      contents: read
+      actions: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s monitoring -p 'test_music_schedule_*.py' -v
+      - name: Recontrôler le créneau et demander uniquement un cycle protégé
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MUSIC_MODE: ${{ vars.GROSSES_ONDES_MUSIC_COMMON_MODE }}
+          MUSIC_SCHEDULE_ENABLED: ${{ vars.GROSSES_ONDES_MUSIC_AUTONOMOUS_SCHEDULE_ENABLED }}
+          MUSIC_SLOT_GUARD_ENABLED: ${{ vars.GROSSES_ONDES_MUSIC_SLOT_GUARD_ENABLED }}
+          MUSIC_RECOVERY_ENABLED: ${{ vars.GROSSES_ONDES_MUSIC_RECOVERY_ENABLED }}
+        run: python monitoring/music_schedule_recovery.py
