@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-04T21:43:33+01:00",
+  "updated_at": "2026-12-05T15:18:10+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -27787,6 +27787,26 @@
       "lng": 4.058392,
       "age_min": 3,
       "age_label": "Dès 3 ans"
+    },
+    {
+      "id": "openagenda-81095036-2027-02-06",
+      "title": "Heure du conte : Petit poisson blanc",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2027-02-06",
+      "date_end": "2027-02-06",
+      "time": "10:30",
+      "city": "Tourcoing",
+      "department": "Nord",
+      "region": "Hauts-de-France",
+      "venue": "Médiathèque Andrée Chedid",
+      "source_url": "https://openagenda.com/reseau-des-idees-mediatheques-de-tourcoing/events/81095036_heure-du-conte-petit-poisson-blanc",
+      "source_label": "Programmation culturelle du réseau des médiathèques de Tourcoing — Licence Ouverte 2.0 — données mises à jour le 05/12/2026",
+      "verified_at": "2026-12-05",
+      "geo_verified_at": "2026-12-05",
+      "geo_precision": "venue",
+      "lat": 50.729135,
+      "lng": 3.14511
     }
   ]
 }
