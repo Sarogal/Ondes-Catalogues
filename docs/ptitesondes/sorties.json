@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-05T19:53:27+01:00",
+  "updated_at": "2026-12-05T21:22:48+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -27875,6 +27875,26 @@
       "category_label": "Éveil musical",
       "date_start": "2027-02-24",
       "date_end": "2027-02-24",
+      "time": "11:00",
+      "city": "Nantes",
+      "department": "Loire-Atlantique",
+      "region": "Pays de la Loire",
+      "venue": "La Compagnie du Café-Théâtre",
+      "source_url": "https://openagenda.com/contributions-evenements-culturels-nantes-et-metropole-nantaise/events/97877571_roberdam-lenfant-psy",
+      "source_label": "La Compagnie du Café-Théâtre — Licence Ouverte 2.0 — données mises à jour le 05/12/2026",
+      "verified_at": "2026-12-05",
+      "geo_verified_at": "2026-12-05",
+      "geo_precision": "venue",
+      "lat": 47.216581,
+      "lng": -1.551474
+    },
+    {
+      "id": "openagenda-97877571-2027-02-25",
+      "title": "Roberdam - L’Enfant Psy",
+      "category": "eveil-musical",
+      "category_label": "Éveil musical",
+      "date_start": "2027-02-25",
+      "date_end": "2027-02-25",
       "time": "11:00",
       "city": "Nantes",
       "department": "Loire-Atlantique",

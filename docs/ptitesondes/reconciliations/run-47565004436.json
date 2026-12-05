@@ -1,0 +1,26 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-05",
+  "slot": 3,
+  "source_series_checked": 30,
+  "total_source_series": 299,
+  "before_count": 1359,
+  "after_count": 1360,
+  "source_summary": {
+    "official_new_session_admitted": 1,
+    "official_new_session_held": 1,
+    "official_unchanged": 29
+  },
+  "catalogue_before_sha256": "cc941648c9bb45b3764570fb5fcf1c11399676f772632e45e4e9992a53b0d55d",
+  "catalogue_after_sha256": "f36440c89a7b5c4b4dce1ece5c5fcad6485dd85be13f21b5becad99608a40da0",
+  "operations": [
+    {
+      "id": "openagenda-97877571-2027-02-25",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/contributions-evenements-culturels-nantes-et-metropole-nantaise/events/97877571_roberdam-lenfant-psy",
+      "new_event_sha256": "a883f4299b78190014a48bd8e4c715753cbff1f9adaa7237749f6b5ef489cae0"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}
