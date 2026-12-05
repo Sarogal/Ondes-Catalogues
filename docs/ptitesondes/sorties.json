@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-05T15:18:10+01:00",
+  "updated_at": "2026-12-05T15:51:20+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -27807,6 +27807,46 @@
       "geo_precision": "venue",
       "lat": 50.729135,
       "lng": 3.14511
+    },
+    {
+      "id": "openagenda-75687532-2027-01-12",
+      "title": "Le Rendez-vous des Pitchouns",
+      "category": "atelier-musical",
+      "category_label": "Atelier musical",
+      "date_start": "2027-01-12",
+      "date_end": "2027-01-12",
+      "time": "10:00",
+      "city": "Eyguières",
+      "department": "Bouches-du-Rhône",
+      "region": "Provence-Alpes-Côte d'Azur",
+      "venue": "Mediatheque",
+      "source_url": "https://openagenda.com/culture-and-patrimoine-eyguieres/events/75687532_le-rendez-vous-des-pitchouns-4672825",
+      "source_label": "Culture & patrimoine Eyguieres — Licence Ouverte 2.0 — données mises à jour le 04/12/2026",
+      "verified_at": "2026-12-05",
+      "geo_verified_at": "2026-12-05",
+      "geo_precision": "venue",
+      "lat": 43.694725,
+      "lng": 5.030914
+    },
+    {
+      "id": "openagenda-97948252-2027-01-13",
+      "title": "Gouter-conté",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2027-01-13",
+      "date_end": "2027-01-13",
+      "time": "15:00",
+      "city": "Eyguières",
+      "department": "Bouches-du-Rhône",
+      "region": "Provence-Alpes-Côte d'Azur",
+      "venue": "Mediatheque",
+      "source_url": "https://openagenda.com/culture-and-patrimoine-eyguieres/events/97948252_gouter-conte-9706852",
+      "source_label": "Culture & patrimoine Eyguieres — Licence Ouverte 2.0 — données mises à jour le 04/12/2026",
+      "verified_at": "2026-12-05",
+      "geo_verified_at": "2026-12-05",
+      "geo_precision": "venue",
+      "lat": 43.694725,
+      "lng": 5.030914
     }
   ]
 }
