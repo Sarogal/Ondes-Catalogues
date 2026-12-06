@@ -50,6 +50,11 @@ def validate(report):
                       and (status=="completed" or proof==0)
                       and (status!="completed" or reserved)
                       and (not reserved or status in ("held","completed")))
+        if "durableAdmissionsAdded" in report:
+            extras.add("durableAdmissionsAdded")
+            admitted = report["durableAdmissionsAdded"]
+            scope.require(type(admitted) is int and 0<=admitted<=proof
+                          and reserved and (status=="completed" or admitted==0))
     elif action in ("discovery","name_research"):
         scope.require(status in IDLE|{"completed"} and reserved==(status=="completed")
                       and not any((recovered,written,authenticated)))
