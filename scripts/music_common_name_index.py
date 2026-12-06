@@ -4,6 +4,7 @@ A lookup is a candidate identity hint, NOT independent event identification.
 Never merges identities across registries by spelling. Historical admissions
 are revalidated against current corrections before being indexed. No I/O.
 """
+import datetime as dt
 from collections import defaultdict
 
 from scripts import concert_artist_scope_contract as scope
@@ -13,11 +14,15 @@ from scripts import music_international_admission_registry as international
 
 
 class NameIndex:
-    def __init__(self, current, history, single_state, international_state, *, genre_attested):
+    def __init__(self, current, history, single_state, international_state, *, genre_attested, today=None):
         archived, events, _, retired = historical.unpack(history)
         single.validate(single_state)
         _, revoked_q, revoked_m = international.validate(international_state)
-        scope.require(callable(genre_attested))
+        scope.require(callable(genre_attested)
+                      and (today is None or type(today) is dt.date))
+
+        def admitted_by(row):
+            return today is None or dt.date.fromisoformat(row["admittedAt"]) <= today
         live = {k: historical.identity(v) for k, v in
                 historical.indexed(current["artists"]).items()}
         retired |= historical.id_set(current.get("retiredArtistIds", []))
@@ -60,12 +65,12 @@ class NameIndex:
             revoked = ((row["source"] == "wikidata" and row["sourceIdentifier"] in revoked_q)
                        or (row["source"] == "musicbrainz" and row["sourceIdentifier"] in revoked_m))
             add(key, [row["name"]], [row["name"]],
-                not revoked and genre_attested(row["genres"]))
+                not revoked and admitted_by(row) and genre_attested(row["genres"]))
         for q, row in international_state["artists"].items():
             revoked = ("wikidata:"+q in blocked or
                        "musicbrainz:"+row["musicbrainzId"] in blocked)
             add("reciprocal:"+q, [row["name"]], [row["name"]],
-                not revoked and genre_attested(row["genres"]))
+                not revoked and admitted_by(row) and genre_attested(row["genres"]))
 
     def lookup(self, name):
         exact, folded = scope.exact(name), scope.folded(name)
