@@ -2,6 +2,9 @@
 import copy
 import contextlib
 import io
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -10,6 +13,24 @@ from scripts import music_concerts_durable_audit as audit
 from scripts import music_concerts_durable_audit_entrypoint as entrypoint
 import test_music_durable_event_preview as fixtures
 from test_concerts_dynamic_existing_venue import EVENT, VENUE_ID, TODAY, page
+
+
+class FreshAuditCLITests(unittest.TestCase):
+    def test_workflow_entrypoint_imports_in_fresh_process(self):
+        root=Path(__file__).resolve().parents[1]
+        # Do not inherit PYTHONPATH or other tests' sys.path/sys.modules.
+        # Nonexistent checkouts must reach snapshot validation, not import failure.
+        with tempfile.TemporaryDirectory() as folder:
+            public=str(Path(folder)/"public")
+            private=str(Path(folder)/"private")
+            result=subprocess.run([sys.executable,"-E","-s","-m",
+                "scripts.music_concerts_durable_audit_entrypoint",
+                "--public-repo",public,"--public-base","0"*40,
+                "--private-repo",private,"--private-base","0"*40],
+                cwd=root,capture_output=True,text=True,timeout=30,check=False)
+        self.assertEqual(result.returncode,1)
+        self.assertEqual(result.stdout,"")
+        self.assertEqual(result.stderr.strip(),entrypoint.PREFIX+"snapshot_init")
 
 
 class DurableConcertAuditTests(unittest.TestCase):
