@@ -11,6 +11,7 @@ from scripts import concert_artist_scope_contract as scope
 from scripts import music_publisher_registry_git as storage
 from scripts import music_publisher_admission_registry as historical
 from scripts import music_publisher_directory_scope as directory
+from scripts import music_common_name_index as common_index
 from scripts import music_wikidata_lane_preflight as preflight
 from scripts import music_wikidata_remote_lease as remote
 from scripts import music_pilot_memory_bootstrap as memories
@@ -43,6 +44,17 @@ class Snapshot:
         self._retired = revoked | historical.id_set(current.get("retiredArtistIds", []))
         self._live = historical.indexed(current["artists"])
         self.check_heads()
+
+    def name_index(self):
+        """Read-only identity candidates from the same authenticated snapshots."""
+        self.check_heads()
+        envelope = storage.prepare(self.public, self.public_base,
+                                   genre_attested=genre, allow_bootstrap=False)
+        index = common_index.NameIndex(self._catalogue, envelope["registry"],
+                                       self._single, self._international,
+                                       genre_attested=genre)
+        self.check_heads()
+        return index
 
     def check_heads(self):
         scope.require(self.public != self.private
