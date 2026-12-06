@@ -19,17 +19,23 @@ OA = proposals.openagenda
 verified = proposals.verified
 
 
-def check(row, snapshot, today, *, fetch=verified.safe_fetch):
+CHECK_STAGES = ("candidate_identity", "openagenda_ids", "openagenda_fetch", "openagenda_event", "openagenda_genre_or_names", "openagenda_bill", "source_ownership", "official_fetch", "structured_event", "named_bill", "event_identity", "durable_scope", "local_identity", "existing_event", "snapshot_heads")
+
+
+def check(row, snapshot, today, *, fetch=verified.safe_fetch,
+          observe_stage=lambda _: None):
     """Recheck a selected row using fresh official evidence and pinned state.
 
     Structured official venue pages can establish durable scope in shadow.
     OpenAgenda exports without typed performers provide identity hints only.
     All current Publisher checks remain mandatory for actual publication.
     """
+    observe_stage("snapshot_heads")
     scope.require(isinstance(snapshot, storage.Snapshot) and type(today) is dt.date)
     snapshot.check_heads()
     catalogue = snapshot._catalogue
     url, date, vid, candidate = row
+    observe_stage("candidate_identity")
     venue = proposals._site(catalogue, candidate)
     scope.require(vid == venue["id"] and proposals._detail(candidate) == url
                   and dt.date.fromisoformat(date) >= today
@@ -41,10 +47,14 @@ def check(row, snapshot, today, *, fetch=verified.safe_fetch):
                   and candidate.get("cancellationNotice") is not True)
     cache = {}
     if OA.is_openagenda_event_url(url):
+        observe_stage("openagenda_ids")
         ids = (candidate.get("openAgendaUid"), candidate.get("openAgendaEventUid"))
         scope.require(all(ids))
+        observe_stage("openagenda_fetch")
         raw = fetch(OA.official_export_url(*ids), cache)
+        observe_stage("openagenda_event")
         url = OA.original_event_url_from_export(raw, url, agenda_uid=ids[0], event_uid=ids[1])
+        observe_stage("openagenda_genre_or_names")
         try:
             names, _ = OA.verified_export(raw, url, date, venue,
                                          agenda_uid=ids[0], event_uid=ids[1])
@@ -58,19 +68,25 @@ def check(row, snapshot, today, *, fetch=verified.safe_fetch):
             # The export does not establish a typed performer or contradicting
             # genres' absence. Never manufacture a MusicGroup or grant scope.
             status = "openagenda_name_match_only"
+        observe_stage("openagenda_bill")
         scope.require(OA.observed_export_bill_matches(candidate.get("leadArtist"),
                                                      names, raw, city=venue.get("city")))
     else:
+        observe_stage("source_ownership")
         scope.require(proposals.official_source.official_origin(venue, url) is not None)
+        observe_stage("official_fetch")
         html = fetch(url, cache)
+        observe_stage("structured_event")
         nodes = verified.individual_event_nodes(html, accept_generic=False)
         scope.require(len(nodes) == 1)
         node = nodes[0]
+        observe_stage("named_bill")
         bill = proposals.bridge.official_named_bill(node.get("performer"))
         scope.require(bill is not None and not bill[1])
         names = bill[0]
         scope.require(scope.exact(candidate.get("leadArtist","").split(" + ")[0])
                       in {scope.exact(n) for n in names})
+        observe_stage("event_identity")
         aids, new = proposals.pairs._artists(names, catalogue)
         artists = {a["id"]:a for a in catalogue["artists"]}
         artists.update({a["id"]:a for a in new})
@@ -80,21 +96,25 @@ def check(row, snapshot, today, *, fetch=verified.safe_fetch):
         event = {"id":eid,"officialUrl":url,"date":date,"title":" + ".join(names),
                  "artistIds":aids,"venueId":vid}
         verified._event_identity(node, event, venue, artists)
+        observe_stage("durable_scope")
         report = snapshot.durable_scope_for_bill(node, official_url=url,
                                                  proposed_event_id=eid, today=today)
         covered = report["performerScopes"]
         scope.require(report["coveredPerformers"] > 0)
         # Reusing a local name may not silently mint a different local ID.
+        observe_stage("local_identity")
         scope.require(all(p is None or not p["identityKey"].startswith("catalogue:")
                           or p["identityKey"] == "catalogue:"+aid
                           for p,aid in zip(covered,aids)))
         status = ("durable_directory_identity" if any(p and
                   p["identityBasis"] == "attributed_directory_id" for p in covered)
                   else "durable_exact_name")
+    observe_stage("existing_event")
     artist_ids, _ = proposals.pairs._artists(names, catalogue)
     scope.require(not any(e.get("officialUrl") == url or
                     (e.get("date") == date and e.get("venueId") == vid and
                      set(e.get("artistIds",[])).intersection(artist_ids))
                     for e in catalogue["events"]))
+    observe_stage("snapshot_heads")
     snapshot.check_heads()
     return status

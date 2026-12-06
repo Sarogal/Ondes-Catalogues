@@ -14,6 +14,7 @@ from scripts import music_publisher_registry_git as git_store
 MAX_CHECKS = 8
 STATUSES = ("ordinary_genre", "durable_directory_identity", "durable_exact_name",
             "openagenda_name_match_only", "held")
+ELIGIBILITY_REASONS = ("malformed_candidate", "not_pending_review", "invalid_observation_stability", "unsafe_discovery_flags", "possible_duplicate", "other_review_bucket", "not_official_source_claim", "invalid_date", "past_event", "not_individual_first_party_url", "no_unique_published_venue", "insufficient_stability", "already_published")
 
 
 def run(snapshot, today, *, limit=MAX_CHECKS, fetch=shadow.verified.safe_fetch,
@@ -42,7 +43,10 @@ def run(snapshot, today, *, limit=MAX_CHECKS, fetch=shadow.verified.safe_fetch,
             selected[key]=registry["items"][key]
             by_object[id(selected[key]["candidate"])]=i
     approved={(a["event"]["officialUrl"],a["event"]["date"]) for a in approvals["approvals"]}
-    rows=shadow.proposals.eligible({**registry,"items":selected},catalogue,today)
+    eligibility=Counter()
+    rows=shadow.proposals.eligible({**registry,"items":selected},catalogue,today,
+                                   diagnostics=eligibility)
+    scope.require(set(eligibility)<=set(ELIGIBILITY_REASONS))
     by_group={}
     seen=set()
     for row in rows:
@@ -54,6 +58,7 @@ def run(snapshot, today, *, limit=MAX_CHECKS, fetch=shadow.verified.safe_fetch,
         by_group.setdefault(by_object[id(candidate)],[]).append(row)
     observe_stage("official_checks")
     outcomes=dict.fromkeys(STATUSES,0)
+    held_reasons=dict.fromkeys(shadow.CHECK_STAGES,0)
     done=set()
     for round_no in range(max((len(v) for v in by_group.values()),default=0)):
         for i in sorted(by_group):
@@ -62,11 +67,18 @@ def run(snapshot, today, *, limit=MAX_CHECKS, fetch=shadow.verified.safe_fetch,
             if i in done or round_no>=len(by_group[i]):
                 continue
             snapshot.check_heads()
+            stage="snapshot_heads"
+            def observe_check(value):
+                nonlocal stage
+                scope.require(value in held_reasons)
+                stage=value
             try:
-                status=shadow.check(by_group[i][round_no],snapshot,today,fetch=fetch)
+                status=shadow.check(by_group[i][round_no],snapshot,today,fetch=fetch,
+                                    observe_stage=observe_check)
                 scope.require(status in STATUSES[:-1])
             except (ValueError,TypeError,KeyError,OSError,TimeoutError):
                 status="held"
+                held_reasons[stage]+=1
             else:
                 done.add(i)
             snapshot.check_heads()
@@ -77,6 +89,8 @@ def run(snapshot, today, *, limit=MAX_CHECKS, fetch=shadow.verified.safe_fetch,
     snapshot.check_heads()
     return {"coverage":metrics,"groupsWithEligibleSource":len(by_group),
             "checkedCandidates":sum(outcomes.values()),"outcomes":outcomes,
+            "eligibilityReasons":{k:eligibility[k] for k in ELIGIBILITY_REASONS},
+            "heldReasons":held_reasons,
             "eventPublicationAllowed":False,"persistencePerformed":False}
 
 
