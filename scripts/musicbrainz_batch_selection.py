@@ -21,7 +21,7 @@ PRIORITY = {"wikidata_only": 0, "shared_genre": 1,
 
 
 def select(memory, checkpoint, reciprocal_state, single_state, *,
-           now, expected_sha, limit=batch.MAX_REQUEST_IDS):
+           now, expected_sha, limit=batch.MAX_BATCH_IDS):
     """Select due candidates only; never supply genre hints as evidence.
 
     Prior single-source bindings are left to explicit reconciliation. No
