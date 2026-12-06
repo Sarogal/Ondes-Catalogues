@@ -86,7 +86,7 @@ jobs:
           assert 0<=r["checkedCandidates"]<=8
           assert sum(r["outcomes"].values())==r["checkedCandidates"]
           for key in ("ordinary_genre","durable_directory_identity","durable_exact_name",
-                      "openagenda_name_match_only","held"):
+                      "durable_generic_scope","openagenda_name_match_only","held"):
               v=r["outcomes"][key]
               assert type(v) is int and 0<=v<=8
               print(f"- {key}: {v}")

@@ -78,16 +78,47 @@ def check(row, snapshot, today, *, fetch=verified.safe_fetch,
         html = fetch(url, cache)
         observe_stage("structured_event")
         nodes = verified.individual_event_nodes(html, accept_generic=False)
+        generic = False
         if len(nodes) != 1:
-            # Reuse the complete ordinary proposal + independent Publisher
-            # replay, with no encyclopedia authority and no persistence.
-            # Generic, microdata or visible HTML must supply their OWN genre.
+            # First exhaust the existing ordinary path. Only its explicit
+            # missing-genre verdict may open this shadow-only experiment.
             observe_stage("ordinary_replay")
-            proposals.propose(row, catalogue, today, fetch=fetch)
-            observe_stage("snapshot_heads")
-            snapshot.check_heads()
-            return "ordinary_genre"
+            try:
+                proposals.propose(row, catalogue, today, fetch=fetch)
+            except ValueError as exc:
+                scope.require(str(exc) ==
+                    "official_event_content: Source admission: unique first-party music event not found: relevant_artist_or_event_genre_missing")
+                observe_stage("structured_event")
+                # Original JSON-LD only; no synthetic performers, joined cards
+                # or microdata/visible reconstruction in the durable route.
+                nodes = [n for n in verified.discover.read_ld(html)
+                         if isinstance(n, dict) and
+                         verified.bridge._event_types(n.get("@type")) & {"Event", "MusicEvent"}]
+                scope.require(len(nodes) == 1 and
+                              nodes[0].get("@type") in ("Event", ["Event"]))
+                generic = True
+            else:
+                observe_stage("snapshot_heads")
+                snapshot.check_heads()
+                return "ordinary_genre"
         node = nodes[0]
+        if generic:
+            people = node.get("performer")
+            people = people if isinstance(people, list) else [people]
+            scope.require(bool(people) and all(isinstance(p, dict) and
+                p.get("@type") in ("MusicGroup", ["MusicGroup"], "Person", ["Person"])
+                for p in people))
+            # The generic route still requires the original full exact address.
+            location = node.get("location")
+            address = location.get("address") if isinstance(location, dict) else None
+            scope.require(isinstance(address, dict))
+            country = address.get("addressCountry")
+            if isinstance(country, dict):
+                country = country.get("name") or country.get("@id")
+            scope.require(verified.normal(country) in {"fr", "france", "republique francaise"}
+                and verified.normal(address.get("addressLocality")) == verified.normal(venue["city"])
+                and str(address.get("postalCode")).strip() == venue.get("postalCode")
+                and verified.normal(address.get("streetAddress")) == verified.normal(venue["address"]))
         observe_stage("named_bill")
         bill = proposals.bridge.official_named_bill(node.get("performer"))
         scope.require(bill is not None and not bill[1])
@@ -103,10 +134,11 @@ def check(row, snapshot, today, *, fetch=verified.safe_fetch,
                proposals.intake.normalized(names[0]).replace(" ","-")[:72])
         event = {"id":eid,"officialUrl":url,"date":date,"title":" + ".join(names),
                  "artistIds":aids,"venueId":vid}
-        verified._event_identity(node, event, venue, artists)
+        verified._event_identity(node, event, venue, artists, accept_generic=generic)
         observe_stage("durable_scope")
         report = snapshot.durable_scope_for_bill(node, official_url=url,
-                                                 proposed_event_id=eid, today=today)
+                                                 proposed_event_id=eid, today=today,
+                                                 allow_generic_event=generic)
         covered = report["performerScopes"]
         scope.require(report["coveredPerformers"] > 0)
         # Reusing a local name may not silently mint a different local ID.
@@ -117,6 +149,8 @@ def check(row, snapshot, today, *, fetch=verified.safe_fetch,
         status = ("durable_directory_identity" if any(p and
                   p["identityBasis"] == "attributed_directory_id" for p in covered)
                   else "durable_exact_name")
+        if generic:
+            status = "durable_generic_scope"
     observe_stage("existing_event")
     artist_ids, _ = proposals.pairs._artists(names, catalogue)
     scope.require(not any(e.get("officialUrl") == url or

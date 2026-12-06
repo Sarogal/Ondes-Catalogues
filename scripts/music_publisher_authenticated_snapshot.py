@@ -57,7 +57,8 @@ class Snapshot:
         self.check_heads()
         return index
 
-    def durable_scope_for_bill(self, raw, *, official_url, proposed_event_id, today):
+    def durable_scope_for_bill(self, raw, *, official_url, proposed_event_id, today,
+                               allow_generic_event=False):
         """Shadow scope only, evaluated against pinned trusted registers."""
         self.check_heads()
         envelope = storage.prepare(self.public, self.public_base,
@@ -66,7 +67,7 @@ class Snapshot:
             proposed_event_id=proposed_event_id, today=today,
             current=self._catalogue, history=envelope["registry"],
             single_state=self._single, international_state=self._international,
-            genre_attested=genre)
+            genre_attested=genre, allow_generic_event=allow_generic_event)
         self.check_heads()
         return result
 

@@ -13,7 +13,7 @@ from scripts import music_publisher_registry_git as git_store
 
 MAX_CHECKS = 8
 STATUSES = ("ordinary_genre", "durable_directory_identity", "durable_exact_name",
-            "openagenda_name_match_only", "held")
+            "durable_generic_scope", "openagenda_name_match_only", "held")
 ELIGIBILITY_REASONS = ("malformed_candidate", "not_pending_review", "invalid_observation_stability", "unsafe_discovery_flags", "possible_duplicate", "other_review_bucket", "not_official_source_claim", "invalid_date", "past_event", "not_individual_first_party_url", "no_unique_published_venue", "insufficient_stability", "already_published")
 
 
