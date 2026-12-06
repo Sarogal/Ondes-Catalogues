@@ -62,3 +62,30 @@ class BlockedCoverageTests(unittest.TestCase):
         report, queue = run(a=record("Locál Band"))
         self.assertEqual(report["byMatchStatus"]["needs_identity_review"],1)
         self.assertEqual(queue,[])
+
+    def test_published_overlap_is_held_without_hiding_other_venues(self):
+        catalogue = {"schemaVersion":1,"events":[{"date":"2026-12-10",
+          "status":"confirmed","artistIds":["local"],"venueId":"v",
+          "officialUrl":"https://venue.example/show"}],
+          "venues":[{"id":"v","city":"Paris","name":"Salle A"}]}
+        rows = {"same":record("Local Alias",city="Paris",venue="Salle A"),
+                "other":record("Local Band",city="Paris",venue="Salle B"),
+                "wrong_day":record("Local Band",day="2026-12-11",
+                                  city="Paris",venue="Salle A")}
+        report, queue = coverage.analyze(
+          {"schema":"grossesondes.concert.intake.v1","items":rows},
+          build(), today=DAY,catalogue=catalogue)
+        self.assertEqual(report["likelyAlreadyPublishedRecords"],1)
+        self.assertEqual(report["reviewQueueRecords"],2)
+        self.assertEqual([x["candidateKey"] for x in queue],["other","wrong_day"])
+
+    def test_multiple_sources_grouped_without_discarding_candidate_keys(self):
+        report, queue = run(a=record("Local Band",city="Paris",venue="Salle A"),
+                            b=record("Local Alias",city="Paris",venue="Salle A"),
+                            c=record("Local Band",city="Lyon",venue="Salle A"),
+                            d=record("Local Band",city="Paris"))
+        self.assertEqual(report["reviewQueueRecords"],4)
+        self.assertEqual(report["reviewQueueGroups"],3)
+        self.assertEqual(queue[0]["candidateKeys"],["a","b"])
+        self.assertEqual(queue[1]["candidateKeys"],["c"])
+        self.assertEqual(queue[2]["candidateKeys"],["d"])
