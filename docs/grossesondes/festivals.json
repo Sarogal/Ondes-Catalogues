@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-06",
+  "generatedAt": "2026-12-07",
   "festivals": [
     {
       "slug": "ex-tenebris-lux-2026",
@@ -6294,9 +6294,9 @@
       }
     },
     {
-      "bands": 3,
+      "bands": 6,
       "endDate": "2027-08-21",
-      "lastVerified": "2026-11-25",
+      "lastVerified": "2026-12-07",
       "slug": "les-gueules-de-bois-2027",
       "lon": 5.5863,
       "officialSite": "https://festivalgueulesdebois.com/",
@@ -6315,7 +6315,10 @@
       "lineup": [
         "The Casualties",
         "Ludwig von 88",
-        "Dirty Old Mat"
+        "Dirty Old Mat",
+        "Gogol Bordello",
+        "Agnostic Front",
+        "Opium du Peuple"
       ],
       "showOnMap": true,
       "sourceConfidence": "Site officiel (HTML visible vérifié indépendamment)",
