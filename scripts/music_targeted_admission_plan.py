@@ -29,7 +29,7 @@ def blocked_dates(intake, today):
         if not isinstance(record, dict) or record.get("status") != "pending_review":
             continue
         lead = record.get("candidate")
-        if (not isinstance(lead, dict) or lead.get("reviewBucket") != "genre_unknown"
+        if (not isinstance(lead, dict) or lead.get("reviewBucket") not in {"genre_unknown", "genre_tag_review"}
                 or lead.get("publicationAllowed") is not False
                 or lead.get("reviewRequired") is not True
                 or lead.get("cancellationNotice") is True):
@@ -55,6 +55,12 @@ def blocked_dates(intake, today):
         except (KeyError, TypeError, ValueError):
             continue
         for name in names:
+            if scope.folded(name) in {"concert", "concert du dimanche", "concert tot",
+                                      "open mic", "scene ouverte", "jeudi chanson",
+                                      "guest", "guests", "surprise", "premiere partie",
+                                      "1re partie", "1ere partie", "support act",
+                                      "opening act", "special guest", "tba", "a confirmer"}:
+                continue
             dates[scope.exact(name)].add(day)
     return dates
 
