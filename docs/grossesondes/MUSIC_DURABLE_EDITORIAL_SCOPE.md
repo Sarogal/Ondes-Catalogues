@@ -1,0 +1,9 @@
+# Grosses Ondes — admission musicale durable et genre événementiel
+
+Le périmètre musical (artiste accepté) et les genres d'une représentation sont deux faits différents. La mémoire historique et les admissions de répertoires peuvent justifier le premier sans recopier les seconds.
+
+Le module `music_durable_editorial_scope.py` est une politique **de prévisualisation uniquement**. Il prend un MusicEvent effectivement relu sur une source de première partie par l'appelant, les registres authentifiés et la date de contrôle. Il recherche le nom exact, y compris les alias locaux, sans requête aux répertoires. Les collisions connues, révocations, identifiants contradictoires, admissions futures et genre explicite empêchent ce chemin. Un artiste du registre réciproque peut être reconnu sur un seul identifiant attribué par la source. Une correspondance exacte sans identifiant reste explicitement signalée comme telle : les homonymes non encore recensés restent un risque à mesurer.
+
+Aucun genre historique n'est réattribué, aucune métadonnée MusicBrainz sous licence non commerciale n'est recopiée. L'identité des autres groupes d'une programmation reste indépendante. Le résultat ne permet ni publication, ni écriture, ni validation d'adresse, date ou annulation. Aucun changement de format du catalogue signé ou des applications.
+
+Prochaine validation : brancher cette preuve de périmètre sur la vérification événementielle complète en shadow ; vérifier les neuf dates identifiées, OpenAgenda inclus, distinguer les preuves par identifiant et par nom ; examiner le contrat des clients et du Publisher avant toute activation. Le champ de genres obligatoire ne doit pas être rempli artificiellement pour contourner ce contrat.
