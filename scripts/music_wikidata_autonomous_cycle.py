@@ -21,8 +21,9 @@ gate, remote = recovery.gate, recovery.remote
 
 
 def run(public_repo, public_base, private_repo, private_base, *,
-        clock, mode="preview", archive_dir=None, keyring=None, observe_hold=None):
+        clock, mode="preview", archive_dir=None, keyring=None, observe_hold=None, bulk_admissions=False):
     scope.require(callable(clock) and mode in ("preview","execute")
+                  and type(bulk_admissions) is bool and (not bulk_admissions or mode=="execute")
                   and (archive_dir is None) == (keyring is None))
     public, private = Path(public_repo).resolve(), Path(private_repo).resolve()
     args = (public,public_base,private,private_base)
@@ -128,13 +129,20 @@ def run(public_repo, public_base, private_repo, private_base, *,
                           historyWritten=out["historyWritten"],changedFiles=out["changedFiles"])
         out = qualify.run(*args,archive_dir=folder,keyring=keys,clock=clock,
                     snapshot=metadata["snapshot"],mode="preview" if mode=="preview" else "qualify",
-                    observe_hold=observe_hold)
+                    observe_hold=observe_hold,
+                    **({"bulk_admissions":True} if bulk_admissions else {}))
         scope.require(out["eventPublicationAllowed"] is False
                       and 0<=out["qualifiedProofCount"]<=out["candidateCount"]<=MAX_BATCH_IDS)
+        metrics = {}
+        if "durableAdmissionsAdded" in out:
+            count = out["durableAdmissionsAdded"]
+            scope.require(bulk_admissions and type(count) is int
+                          and 0<=count<=out["qualifiedProofCount"])
+            metrics["durableAdmissionsAdded"] = count
         return finish("batch_qualification",out["status"],
                       archiveAuthenticated=out["archiveAuthenticated"],
                       reservationWritten=out["reservationWritten"],
-                      candidateCount=out["candidateCount"],qualifiedProofCount=out["qualifiedProofCount"])
+                      candidateCount=out["candidateCount"],qualifiedProofCount=out["qualifiedProofCount"], **metrics)
 
     lane = plan["lane"]
     if lane in regular.LANES:
