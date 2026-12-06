@@ -19,6 +19,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts import concert_artist_scope_contract as scope
+from scripts.musicbrainz_batch_qualification import MAX_BATCH_IDS
 from scripts import music_publisher_registry_git as git_store
 from scripts import music_international_publisher_pilot as publisher
 from scripts import music_pilot_memory_bootstrap as memories
@@ -94,7 +95,7 @@ def run(public_repo, public_base, private_repo, private_base, *, now):
     status = report["status"]
     count = report["reservedCount"]
     scope.require(status in ("reserved", "recovered", "not_due", "previous_reservation_held")
-                  and type(count) is int and 0 <= count <= 20)
+                  and type(count) is int and 0 <= count <= MAX_BATCH_IDS)
     return {"status": "would_" + status, "candidateCount": count,
             "screenedCandidates": len(memory["report"]["privateCandidates"]),
             "discoveryCooldownActive": held,
