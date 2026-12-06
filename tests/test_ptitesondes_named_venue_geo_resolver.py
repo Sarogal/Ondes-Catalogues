@@ -16,7 +16,15 @@ from test_ptitesondes_open_world_patch_bridge import private_patch
 from ptitesondes_named_venue_geo_resolver import (
     resolve_named_city_only_venue, _page_pin, read_source_cache, SCHEMA,
 )
-from ptitesondes_open_world_patch_bridge import merge_verified_open_world
+from ptitesondes_open_world_patch_bridge import merge_verified_open_world as _merge_verified_open_world
+
+# Fixed synthetic publisher time, before the fixture's 5 December sessions.
+# Explicit as_of_utc arguments in same-day/expired-session tests override it.
+from functools import partial
+from datetime import datetime as _ClockDateTime, timezone as _ClockTimezone
+_FIXTURE_CLOCK = _ClockDateTime(2026, 11, 21, 12, tzinfo=_ClockTimezone.utc)
+merge_verified_open_world = partial(_merge_verified_open_world, as_of_utc=_FIXTURE_CLOCK)
+
 
 URL = ("https://www.tourisme-exemple.fr/visiter/centre-culturel-nouveau/")
 VENUE = "Centre Culturel Antoine Tangamen dit Zwazo"
