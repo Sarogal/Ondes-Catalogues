@@ -1,6 +1,7 @@
 import datetime as dt
 import unittest
-from music_schedule_observation import observe, trusted, REPO, SOURCE
+from pathlib import Path
+from music_schedule_observation import observe, trusted, REPO, SOURCE, SOURCES
 
 NOW = dt.datetime(2026, 12, 4, 9, 40, tzinfo=dt.timezone.utc)
 
@@ -39,11 +40,24 @@ class MusicScheduleObservationTests(unittest.TestCase):
     def test_trusted_wakeup(self):
         base={"name":SOURCE,"head_repository":{"full_name":REPO},"head_branch":"main",
               "event":"schedule","status":"completed","conclusion":"success"}
-        self.assertTrue(trusted({"repository":{"full_name":REPO},"workflow_run":base}))
+        for source in SOURCES:
+            with self.subTest(source=source):
+                self.assertTrue(trusted({"repository":{"full_name":REPO},
+                                         "workflow_run":dict(base,name=source)}))
         for change in ({"event":"pull_request"},{"head_branch":"dev"},
-                       {"conclusion":"failure"},{"head_repository":{"full_name":"other/repo"}}):
+                       {"conclusion":"failure"},{"head_repository":{"full_name":"other/repo"}},
+                       {"name":"untrusted workflow"},{"name":[]},{"status":"in_progress"},
+                       {"event":"workflow_dispatch"},{"event":"workflow_run"}):
             self.assertFalse(trusted({"repository":{"full_name":REPO},
                                       "workflow_run":dict(base,**change)}))
+
+    def test_workflow_wakeup_list_matches_python_allowlist(self):
+        path = Path(__file__).resolve().parents[1] / ".github/workflows/music-schedule-observation.yml"
+        text = path.read_text(encoding="utf-8")
+        section = text.split("  workflow_run:\n    workflows:\n",1)[1].split("\n    types:",1)[0]
+        names = {line.strip()[2:].strip('"') for line in section.splitlines()}
+        self.assertEqual(names, SOURCES)
+        self.assertIn("    branches: [main]",text)
 
 if __name__ == "__main__":
     unittest.main()

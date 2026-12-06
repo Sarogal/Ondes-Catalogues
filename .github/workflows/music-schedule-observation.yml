@@ -14,7 +14,12 @@ on:
   workflow_run:
     workflows:
       - Ondes — rattrapage autonome Festivals et Sorties enfants
+      - "Grosses Ondes — concerts, synchronisation cloud sécurisée"
+      - "Grosses Ondes — synchronisation cloud securisee"
+      - "P'tites Ondes — lieux, prévalidation publique indépendante"
+      - "P'tites Ondes — prévalidation indépendante des sorties"
     types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
