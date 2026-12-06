@@ -43,7 +43,7 @@ def qualified_keys(envelope, *, today):
 
 
 def choose(hints, envelope, state, *, now):
-    """Prefer qualified pairs with current matches; permit a narrowly gated bootstrap."""
+    """Prioritize concert blockers after bootstrap, then qualified current pairs."""
     scheduler.validate(state)
     scope.require(isinstance(hints,list) and len(hints)<=scheduler.MAX_HINTS)
     keys = qualified_keys(envelope,today=scheduler.day_for(now))
@@ -53,10 +53,24 @@ def choose(hints, envelope, state, *, now):
         scheduler.pair_key(q,m)
         q_links.setdefault(q,set()).add(m)
         m_links.setdefault(m,set()).add(q)
-    proven = [row for row in hints
-              if scheduler.pair_key(row["wikidataId"],row["musicbrainzId"]) in keys
-              and len(q_links[row["wikidataId"]])==1
+    # Check conflicts against ALL hints before restricting the candidate pool.
+    # After bootstrap, do not let an archive-qualified artist with no
+    # future concert dates displace an independently reviewable blocker.
+    # A positive count is scheduling information, never identity evidence.
+    unique = [row for row in hints
+              if len(q_links[row["wikidataId"]])==1
               and len(m_links[row["musicbrainzId"]])==1]
+    for row in unique:
+        count = row.get("blockedDates", 0)
+        scope.require(type(count) is int and 0 <= count <= 100_000)
+    if state["admissions"]["artists"]:
+        targeted = [row for row in unique if row.get("blockedDates",0)>0]
+        _, ticket = scheduler.reserve(state,targeted,now=now)
+        if ticket is not None:
+            # Preserve the exact qualified flag for the selected pair.
+            return targeted,ticket["key"] in keys
+    proven = [row for row in unique
+              if scheduler.pair_key(row["wikidataId"],row["musicbrainzId"]) in keys]
     # The normal scheduler still enforces all revocations, conflicts,
     # retry dates, holds and budgets. Never replace those conditions.
     _,ticket = scheduler.reserve(state,proven,now=now)

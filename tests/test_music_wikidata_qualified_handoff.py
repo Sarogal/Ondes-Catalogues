@@ -64,6 +64,42 @@ class QualifiedHandoffTests(unittest.TestCase):
         other=dict(PAIR,musicbrainzId=OTHER["musicbrainzId"])
         self.assertEqual(handoff.choose([PAIR,other],memory,state,now=NOW),([],False))
 
+    def admitted_state(self):
+        state,ticket=admission.reserve(S.empty(),[admission.HINT],now=NOW-120)
+        return admission.complete(state,ticket,admission.Transport(),now=NOW-120)
+
+    def test_concert_blocker_precedes_qualified_artist_without_dates_after_bootstrap(self):
+        state=self.admitted_state()
+        qualified=dict(OTHER,blockedDates=0)
+        blocker={"wikidataId":"Q98766",
+                 "musicbrainzId":"12345678-1234-4234-8234-123456789abe",
+                 "blockedDates":8}
+        memory=envelope(qualified["wikidataId"],qualified["musicbrainzId"])
+        before=copy.deepcopy((state,memory))
+        self.assertEqual(handoff.choose([qualified,blocker],memory,state,now=NOW),
+                         ([blocker],False))
+        self.assertEqual((state,memory),before)
+        self.assertEqual(handoff.choose([qualified,blocker],memory,S.empty(),now=NOW),
+                         ([qualified],True))
+        self.assertEqual(handoff.choose([qualified,blocker],
+                         envelope(blocker["wikidataId"],blocker["musicbrainzId"]),
+                         state,now=NOW),([blocker],True))
+
+    def test_targeted_handoff_preserves_conflicts_and_retry_dates(self):
+        state=self.admitted_state()
+        qualified=dict(OTHER,blockedDates=0)
+        blocker={"wikidataId":"Q98766",
+                 "musicbrainzId":"12345678-1234-4234-8234-123456789abe",
+                 "blockedDates":8}
+        memory=envelope(qualified["wikidataId"],qualified["musicbrainzId"])
+        self.assertEqual(handoff.choose([qualified,blocker,
+                         dict(blocker,musicbrainzId="12345678-1234-4234-8234-123456789abf")],
+                         memory,state,now=NOW),([qualified],True))
+        state["attempts"][S.pair_key(blocker["wikidataId"],blocker["musicbrainzId"])]={
+            "status":"unconfirmed","retryAt":NOW+1}
+        self.assertEqual(handoff.choose([qualified,blocker],memory,state,now=NOW),
+                         ([qualified],True))
+
     def test_corrupt_envelope_is_refused(self):
         memory=envelope()
         memory["reports"].clear()
