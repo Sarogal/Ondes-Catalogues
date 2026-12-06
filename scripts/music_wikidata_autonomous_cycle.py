@@ -1,9 +1,11 @@
-"""Single terminal action per common music cycle.
+"""Single budgeted musical operation per common music cycle.
 
 Only a trusted workflow may invoke execute mode, while holding the existing
 intake and Publisher locks and after draining legacy writers. Preview is
 default and may be memory-only. No event publication, direct artist request,
-receipt restoration, retry or fallback after an attempted action.
+receipt restoration, retry or fallback after an attempted artist operation.
+In opt-in bulk mode only, a committed archive preparation may precede the
+single qualification after a fresh authenticated preflight of the new head.
 """
 from pathlib import Path
 
@@ -114,9 +116,11 @@ def run(public_repo, public_base, private_repo, private_base, *,
         scope.require(at>=now and gate.clock.day_for(at)==day
                       and bundle.fresh_date(metadata["snapshot"],day).isoformat()==metadata["archiveDate"])
         unchanged()
-        # Choose exactly one terminal action after the authenticated download.
-        # A refresh must be committed before a later cycle can qualify.
+        # Legacy/preview mode retains terminal refresh. In opt-in bulk mode,
+        # reuse the same authenticated archive after an independently committed
+        # refresh and fresh preflight; never retry a qualification.
         coherent = qualify.coherent(private,private_base,sha=metadata["sourceSha256"],day=day)
+        preparation = {}
         if not coherent or (plan["candidateCount"]==0 and due_refresh):
             out = refresh.run(*args,archive_dir=folder,keyring=keys,clock=clock,
                         prepared_snapshot=metadata["snapshot"],
@@ -124,23 +128,50 @@ def run(public_repo, public_base, private_repo, private_base, *,
             scope.require(out["eventPublicationAllowed"] is False
                           and out["networkQualificationAllowed"] is False
                           and out["reservationWritten"] is False)
-            return finish("archive_refresh",out["status"],
-                          archiveAuthenticated=out["archiveAuthenticated"],
-                          historyWritten=out["historyWritten"],changedFiles=out["changedFiles"])
+            scope.require(type(out["historyWritten"]) is bool
+                          and type(out["changedFiles"]) is int
+                          and 0<=out["changedFiles"]<=2)
+            if not (bulk_admissions and out["status"]=="refreshed"
+                    and out["historyWritten"] and out["archiveAuthenticated"]):
+                return finish("archive_refresh",out["status"],
+                              archiveAuthenticated=out["archiveAuthenticated"],
+                              historyWritten=out["historyWritten"],changedFiles=out["changedFiles"])
+            # The refresh controller has already verified the exact committed
+            # two-memory transition. Rebind only to our checked-out child;
+            # never follow a foreign remote head or accept a stale preflight.
+            git = preview.git_store.git
+            head = git(private,"rev-parse","HEAD").decode().strip()
+            scope.require(head!=private_base and
+                          git(private,"rev-list","--parents","-n","1",head).decode().split()
+                          ==[head,private_base]
+                          and remote.remote_head(private)==head
+                          and remote.remote_head(public)==public_base)
+            changed = git(private,"diff","--name-only",private_base,head).decode().splitlines()
+            scope.require(len(changed)==out["changedFiles"] and len(changed)>0
+                          and set(changed)<={preview.match.TARGET,preview.match.GENRE_TARGET})
+            preview.match.check_checkout(private,head)
+            current = gate.clock.timestamp(clock())
+            scope.require(current>=at and gate.clock.day_for(current)==day
+                          and qualify.coherent(private,head,sha=metadata["sourceSha256"],day=day))
+            args = (public,public_base,private,head)
+            preparation = {"historyWritten":True,"changedFiles":out["changedFiles"]}
+            # qualify.run performs the full new committed readiness, signature,
+            # shared hold, archive and reservation checks itself. A no-op is
+            # terminal as well; no fallback to another musical lane.
         out = qualify.run(*args,archive_dir=folder,keyring=keys,clock=clock,
                     snapshot=metadata["snapshot"],mode="preview" if mode=="preview" else "qualify",
                     observe_hold=observe_hold,
                     **({"bulk_admissions":True} if bulk_admissions else {}))
         scope.require(out["eventPublicationAllowed"] is False
                       and 0<=out["qualifiedProofCount"]<=out["candidateCount"]<=MAX_BATCH_IDS)
-        metrics = {}
+        metrics = dict(preparation)
         if "durableAdmissionsAdded" in out:
             count = out["durableAdmissionsAdded"]
             scope.require(bulk_admissions and type(count) is int
                           and 0<=count<=out["qualifiedProofCount"])
             metrics["durableAdmissionsAdded"] = count
         return finish("batch_qualification",out["status"],
-                      archiveAuthenticated=out["archiveAuthenticated"],
+                      archiveAuthenticated=out["archiveAuthenticated"] or bool(preparation),
                       reservationWritten=out["reservationWritten"],
                       candidateCount=out["candidateCount"],qualifiedProofCount=out["qualifiedProofCount"], **metrics)
 
