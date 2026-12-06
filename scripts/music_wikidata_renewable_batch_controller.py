@@ -2,7 +2,7 @@
 
 Inactive until a trusted orchestrator holds both existing locks, drains
 legacy writers and supplies isolated temporary storage and pinned GPG keys.
-No public writes, no automatic admissions, no fallback lane and no replay.
+Optional protected same-lot admissions, no event publication, fallback or replay.
 A changed discovery checkpoint requires coherent private memory refresh.
 """
 import hashlib
@@ -43,9 +43,10 @@ def coherent(repo, base, *, sha, day):
 
 
 def run(public_repo, public_base, private_repo, private_base, *,
-        archive_dir, keyring, snapshot, clock, mode="preview", observe_hold=None):
+        archive_dir, keyring, snapshot, clock, mode="preview", observe_hold=None, bulk_admissions=False):
     """Reauthenticate archive, preflight committed memories, optionally execute once."""
-    scope.require(mode in ("preview", "qualify") and callable(clock))
+    scope.require(mode in ("preview", "qualify") and callable(clock)
+                  and type(bulk_admissions) is bool and (not bulk_admissions or mode=="qualify"))
     public, private = Path(public_repo).resolve(), Path(private_repo).resolve()
     folder, keys = Path(archive_dir).resolve(), Path(keyring).resolve()
     for path in (folder, keys):
@@ -94,7 +95,8 @@ def run(public_repo, public_base, private_repo, private_base, *,
                             clock=same_day_clock)
     if receipt is None:
         return result
-    completed = receipt.execute(clock=same_day_clock, observe_hold=observe_hold)
+    completed = receipt.execute(clock=same_day_clock, observe_hold=observe_hold,
+                                **({"bulk_admissions":True} if bulk_admissions else {}))
     scope.require(completed["status"] in ("held","completed")
                   and type(completed["candidateCount"]) is int
                   and type(completed["qualifiedProofCount"]) is int
@@ -102,5 +104,10 @@ def run(public_repo, public_base, private_repo, private_base, *,
                   and completed["candidateCount"] > 0
                   and (completed["status"] != "held" or completed["qualifiedProofCount"] == 0)
                   and completed["eventPublicationAllowed"] is False)
+    metrics = {}
+    if bulk_admissions:
+        count = completed.get("durableAdmissionsAdded")
+        scope.require(type(count) is int and 0 <= count <= completed["qualifiedProofCount"])
+        metrics["durableAdmissionsAdded"] = count
     return dict(result,status=completed["status"],candidateCount=completed["candidateCount"],
-                qualifiedProofCount=completed["qualifiedProofCount"],reservationWritten=True)
+                qualifiedProofCount=completed["qualifiedProofCount"],reservationWritten=True, **metrics)
