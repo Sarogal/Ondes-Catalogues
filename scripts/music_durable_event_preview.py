@@ -1,6 +1,16 @@
 """Read-only event rehearsal. No approval or catalogue row can be exported."""
 import datetime as dt
 
+from pathlib import Path
+import sys
+
+# Concert adapters also support standalone execution and import sibling modules
+# by their bare names. Install the same trusted path as the existing Publisher
+# before importing any adapter, including in a fresh audit CLI process.
+SOURCE_DIR = Path(__file__).resolve().parents[1] / "automation/concerts"
+if str(SOURCE_DIR) not in sys.path:
+    sys.path.insert(0, str(SOURCE_DIR))
+
 from automation.concerts import dynamic_osm_official_proposals as proposals
 from scripts import concert_artist_scope_contract as scope
 from scripts import music_publisher_authenticated_snapshot as storage
