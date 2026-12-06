@@ -23,6 +23,8 @@ class DurableEventPreviewTests(unittest.TestCase):
         current["events"][0]["artistIds"] = ["fixture-durable-band"]
         current["events"][0]["title"] = "Fixture Durable Band"
         current["events"][0]["id"] = "old-example-band"
+        current["events"][0]["date"] = "2026-01-01"
+        current["events"][0]["venueId"] = VENUE_ID
         self.f.pub.put(shadow.storage.storage.CATALOGUE_PATH,current)
         self.f.public_base = self.f.pub.commit()
         self.f.priv.put(shadow.storage.memories.SINGLE_TARGET,single.empty())
