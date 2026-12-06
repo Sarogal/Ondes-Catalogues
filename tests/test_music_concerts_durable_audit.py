@@ -52,7 +52,7 @@ class DurableConcertAuditTests(unittest.TestCase):
         self.git.private_base=self.git.priv.commit()
         self.snapshot=self.git.load()
 
-    def eligible(self, registry, catalogue, today):
+    def eligible(self, registry, catalogue, today, *, diagnostics=None):
         self.assertEqual(set(registry["items"]),{"first","duplicate"})
         return [(EVENT,self.f.candidate["date"],VENUE_ID,r["candidate"])
                 for r in registry["items"].values()]
@@ -71,6 +71,7 @@ class DurableConcertAuditTests(unittest.TestCase):
         self.assertEqual(result["coverage"]["reviewQueueGroups"],1)
         self.assertEqual(result["checkedCandidates"],1)
         self.assertEqual(result["outcomes"]["durable_exact_name"],1)
+        self.assertEqual(sum(result["heldReasons"].values()),0)
         self.assertFalse(result["eventPublicationAllowed"])
         self.assertFalse(result["persistencePerformed"])
         self.assertEqual(self.git.priv.git("status","--porcelain"),"")
@@ -84,6 +85,8 @@ class DurableConcertAuditTests(unittest.TestCase):
                 EVENT,names=["Other Band"],genres=False))
         self.assertEqual(result["checkedCandidates"],1)
         self.assertEqual(result["outcomes"]["held"],1)
+        self.assertEqual(result["heldReasons"]["named_bill"],1)
+        self.assertEqual(sum(result["heldReasons"].values()),1)
 
     def test_cli_failure_has_fixed_stage_without_exception_details(self):
         argv=["audit","--public-repo","p","--public-base","p",
