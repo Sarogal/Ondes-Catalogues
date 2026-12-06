@@ -67,9 +67,9 @@ def verified_archive(folder, keyring, *, now):
     return sha
 
 
-def reciprocal_hints(history, discovery, single, *, today):
+def reciprocal_hints(history, discovery, single, *, today, intake=None):
     """Do not automatically merge or revive private single-source bindings."""
-    return handoff.current_hints(history, discovery, single, today=today)
+    return handoff.current_hints(history, discovery, single, today=today, intake=intake)
 
 
 def name_action(registry, names, single, reciprocal, *, now):
@@ -121,11 +121,11 @@ def run(public_repo, public_base, private_repo, private_base, *, now, archive_sh
     # This is previous-cycle name readiness, not a guarantee of work today.
     day = store.pilot.scheduler.day_for(now)
     pairs, qualified_bootstrap = handoff.choose(
-        reciprocal_hints(history, discovery, single, today=day), batch_state, reciprocal, now=now)
+        reciprocal_hints(history, discovery, single, today=day, intake=registry), batch_state, reciprocal, now=now)
     _, reciprocal_ticket = store.pilot.scheduler.reserve(reciprocal, pairs, now=now)
     expected = memory["report"]["sourceSha256"]
     _, ticket = store.pilot.reserve(batch_state["pilot"], memory, discovery, reciprocal,
-                                   single, now=now, expected_sha=expected)
+                                   single, now=now, expected_sha=expected, intake=registry)
     count = len(ticket["keys"]) if ticket is not None else 0
     scope.require(0 <= count <= MAX_BATCH_IDS)
     authenticated = archive_sha is not None
