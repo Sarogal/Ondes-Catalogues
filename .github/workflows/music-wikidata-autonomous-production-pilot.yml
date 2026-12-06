@@ -330,7 +330,12 @@ jobs:
           root=Path(os.environ["RUNNER_TEMP"])
           assert os.environ["ARCHIVE_DUE"] in ("true","false")
           assert os.environ["BULK_ADMISSIONS"] in ("","disabled","enabled")
-          options = {"bulk_admissions":os.environ["BULK_ADMISSIONS"]=="enabled"}
+          from scripts.musicbrainz_batch_qualification import HOLD_REASONS
+          def observe_hold(reason):
+              if isinstance(reason,str) and reason in HOLD_REASONS:
+                  print("hold_reason="+reason,file=sys.stderr,flush=True)
+          options = {"bulk_admissions":os.environ["BULK_ADMISSIONS"]=="enabled",
+                     "observe_hold":observe_hold}
           if os.environ["ARCHIVE_DUE"]=="true":
               options.update(archive_dir=root/"production-archive",keyring=root/"production-keyring")
           if os.environ["SLOT_GUARD_MODE"] == "enabled":
@@ -349,6 +354,8 @@ jobs:
             echo "::error::Cycle refusé ou interrompu ; vérifier les réservations persistantes avant toute nouvelle exécution."
             exit 1
           fi
+          # Never echo arbitrary worker stderr: only allowlisted, whole lines.
+          grep -Ex 'hold_reason=(api_maxlag|api_ratelimited|api_error|api_warning|invalid_response|unexpected_response|unsupported_encoding|unexpected_media_type|network_unavailable|other_service_hold|diagnostic_unavailable|http_(400|403|404|408|429|500|502|503|504))' "$RUNNER_TEMP/production-error.log" | tee -a "$GITHUB_STEP_SUMMARY" || true
           python - "$RUNNER_TEMP/production-result.json" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
           import json, sys
           from scripts.music_wikidata_production_report import validate

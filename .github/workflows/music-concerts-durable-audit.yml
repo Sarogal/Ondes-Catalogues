@@ -62,6 +62,8 @@ jobs:
               --public-repo . --public-base "$(git rev-parse HEAD)" \
               --private-repo ../confidential --private-base "$(git -C ../confidential rev-parse HEAD)" \
               > "$RUNNER_TEMP/music-event-audit.json" 2>"$RUNNER_TEMP/music-event-audit-error.log"; then
+            # Only exact fixed stage labels may leave the confidential stderr file.
+            grep -Ex 'Durable event audit refused; no publication; stage=(snapshot_init|snapshot_heads|approvals|intake_registry|name_index|coverage|eligible_sources|official_checks|final_heads)' "$RUNNER_TEMP/music-event-audit-error.log" || true
             echo "::error::Audit musical refusé ; aucune publication."
             exit 1
           fi

@@ -177,6 +177,9 @@ class ProductionWorkflowTests(unittest.TestCase):
         self.assertNotIn("git push",self.text)
         self.assertNotIn('cat "$RUNNER_TEMP',self.text)
         self.assertIn("music_wikidata_production_report import validate",self.text)
+        self.assertIn('"observe_hold":observe_hold',self.text)
+        self.assertIn("reason in HOLD_REASONS",self.text)
+        self.assertIn("grep -Ex 'hold_reason=",self.text)
         cleanup=self.text.split("- name: Nettoyage",1)[1]
         self.assertIn("if: always()",cleanup)
         for name in ("production-precheck-error.log","production-error.log","production-keyring.log"):

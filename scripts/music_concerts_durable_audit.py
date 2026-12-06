@@ -16,18 +16,25 @@ STATUSES = ("ordinary_genre", "durable_directory_identity", "durable_exact_name"
             "openagenda_name_match_only", "held")
 
 
-def run(snapshot, today, *, limit=MAX_CHECKS, fetch=shadow.verified.safe_fetch):
+def run(snapshot, today, *, limit=MAX_CHECKS, fetch=shadow.verified.safe_fetch,
+        observe_stage=lambda _: None):
     scope.require(isinstance(snapshot,shadow.storage.Snapshot) and type(today) is dt.date
                   and type(limit) is int and 1<=limit<=MAX_CHECKS and callable(fetch))
+    observe_stage("snapshot_heads")
     snapshot.check_heads()
     catalogue=snapshot._catalogue
+    observe_stage("approvals")
     approvals=snapshot.read_approvals()
     snapshot.assert_inputs(catalogue,approvals)
+    observe_stage("intake_registry")
     raw=match.committed_bytes(snapshot.private,snapshot.private_base,match.INTAKE_REGISTRY)
     scope.require(raw is not None)
     registry=git_store.decode(raw)
-    metrics,groups=coverage.analyze(registry,snapshot.name_index(today=today),
-                                    today=today,catalogue=catalogue)
+    observe_stage("name_index")
+    index=snapshot.name_index(today=today)
+    observe_stage("coverage")
+    metrics,groups=coverage.analyze(registry,index,today=today,catalogue=catalogue)
+    observe_stage("eligible_sources")
     selected={}
     by_object={}
     for i,group in enumerate(groups):
@@ -45,6 +52,7 @@ def run(snapshot, today, *, limit=MAX_CHECKS, fetch=shadow.verified.safe_fetch):
             continue
         seen.add(key)
         by_group.setdefault(by_object[id(candidate)],[]).append(row)
+    observe_stage("official_checks")
     outcomes=dict.fromkeys(STATUSES,0)
     done=set()
     for round_no in range(max((len(v) for v in by_group.values()),default=0)):
@@ -65,6 +73,7 @@ def run(snapshot, today, *, limit=MAX_CHECKS, fetch=shadow.verified.safe_fetch):
             outcomes[status]+=1
         if sum(outcomes.values())>=limit:
             break
+    observe_stage("final_heads")
     snapshot.check_heads()
     return {"coverage":metrics,"groupsWithEligibleSource":len(by_group),
             "checkedCandidates":sum(outcomes.values()),"outcomes":outcomes,
@@ -76,12 +85,19 @@ def main():
     for name in ("public-repo","public-base","private-repo","private-base"):
         parser.add_argument("--"+name,required=True)
     args=parser.parse_args()
+    stage="snapshot_init"
+
+    def observe(value):
+        nonlocal stage
+        stage=value
+
     try:
         snapshot=shadow.storage.Snapshot(args.public_repo,args.public_base,
                                         args.private_repo,args.private_base)
-        report=run(snapshot,dt.datetime.now(ZoneInfo("Europe/Paris")).date())
+        report=run(snapshot,dt.datetime.now(ZoneInfo("Europe/Paris")).date(),
+                   observe_stage=observe)
     except (ValueError,TypeError,KeyError,OSError,RuntimeError,TimeoutError):
-        raise SystemExit("Durable event audit refused; no publication") from None
+        raise SystemExit("Durable event audit refused; no publication; stage="+stage) from None
     print(json.dumps(report,sort_keys=True))
 
 
