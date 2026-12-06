@@ -82,7 +82,7 @@ class WikidataBatchClient(client.Client):
 
 
 def qualify(pairs, entities, *, archive, expected_sha, archive_date, today,
-            genre_attested):
+            genre_attested, on_qualified=None):
     """Independently verify raw evidence, not the previous genre hints.
 
     The caller must supply independently fetched raw entity responses from
@@ -93,6 +93,7 @@ def qualify(pairs, entities, *, archive, expected_sha, archive_date, today,
     scope.require(type(today) is dt.date and type(archive_date) is dt.date
                   and dt.timedelta(0) <= today-archive_date <= MAX_ARCHIVE_AGE
                   and callable(genre_attested)
+                  and (on_qualified is None or callable(on_qualified))
                   and isinstance(pairs, list) and 1 <= len(pairs) <= MAX_QUALIFY
                   and isinstance(entities, dict))
     expected = {}
@@ -108,6 +109,7 @@ def qualify(pairs, entities, *, archive, expected_sha, archive_date, today,
                   and all(isinstance(row, dict) and row.get("id") == q
                           for q, row in entities.items()))
     verified = {}
+    raw_cc0 = {}
     def observe(row):
         m = row["id"]
         q = expected[m]
@@ -120,10 +122,20 @@ def qualify(pairs, entities, *, archive, expected_sha, archive_date, today,
         except (ValueError, TypeError, KeyError):
             return
         verified[m] = proof
+        if on_qualified is not None and proof["genreEvidenceLicenses"] == {"wikidata:P136":"CC0-1.0"}:
+            # Keep only verified identity fields, not arbitrary archive metadata.
+            raw_cc0[m] = {"id":m,"name":row["name"],"type":row["type"],
+                "relations":[{"type":"wikidata","target-type":"url",
+                              "url":{"resource":rel["url"]["resource"]}}
+                             for rel in row["relations"] if rel.get("type")=="wikidata"
+                             and rel.get("ended") is not True], "genres":[]}
     report = dump.scan(archive, set(expected), expected_sha, observe=observe)
     surviving = {x["musicbrainzId"] for x in report["identities"]
                  if expected[x["musicbrainzId"]] == x["wikidataId"]}
     proofs = [verified[m] for m in sorted(surviving & set(verified))]
+    if on_qualified is not None:
+        for m in sorted(surviving & set(raw_cc0)):
+            on_qualified(entities[expected[m]],raw_cc0[m])
     scope.require(all(p["requiresEditorialAdmission"] is True
                       and p["eventPublicationAllowed"] is False
                       and p["commercialReuseCleared"] is False for p in proofs))
