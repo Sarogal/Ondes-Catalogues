@@ -1,10 +1,13 @@
 """Real committed snapshot, private queue and official-page fixture."""
 import copy
+import contextlib
+import io
 from pathlib import Path
 import unittest
 from unittest.mock import patch
 
 from scripts import music_concerts_durable_audit as audit
+from scripts import music_concerts_durable_audit_entrypoint as entrypoint
 import test_music_durable_event_preview as fixtures
 from test_concerts_dynamic_existing_venue import EVENT, VENUE_ID, TODAY, page
 
@@ -71,6 +74,28 @@ class DurableConcertAuditTests(unittest.TestCase):
         self.assertEqual(str(exc.exception),
             "Durable event audit refused; no publication; stage=snapshot_init")
 
+    def test_unexpected_cli_exception_still_reports_fixed_stage(self):
+        argv=["audit","--public-repo","p","--public-base","p",
+              "--private-repo","s","--private-base","s"]
+        with patch("sys.argv",argv), patch.object(audit.shadow.storage,"Snapshot",
+                side_effect=AttributeError("private payload")):
+            with self.assertRaises(SystemExit) as exc:
+                audit.main()
+        self.assertEqual(str(exc.exception),entrypoint.PREFIX+"snapshot_init")
+
+    def test_entrypoint_never_exposes_unexpected_exception(self):
+        for exc,expected in [(AttributeError("private payload"),"attribute_error"),
+                             (SystemExit("private payload"),"system_exit")]:
+            stderr=io.StringIO()
+            with patch.object(audit,"main",side_effect=exc), contextlib.redirect_stderr(stderr):
+                self.assertEqual(entrypoint.main(),1)
+            self.assertEqual(stderr.getvalue(),"audit_entrypoint=execution:"+expected+"\n")
+        stderr=io.StringIO()
+        with patch.object(audit,"main",side_effect=SystemExit(entrypoint.PREFIX+"coverage")), \
+             contextlib.redirect_stderr(stderr):
+            self.assertEqual(entrypoint.main(),1)
+        self.assertEqual(stderr.getvalue(),entrypoint.PREFIX+"coverage\n")
+
     def test_budget_and_no_write_workflow(self):
         with self.assertRaises(ValueError):
             audit.run(self.snapshot,TODAY,limit=9)
@@ -81,6 +106,7 @@ class DurableConcertAuditTests(unittest.TestCase):
         self.assertNotIn("contents: write",workflow)
         self.assertNotIn("upload-artifact",workflow)
         self.assertIn("grep -Ex",workflow)
+        self.assertIn("python -m scripts.music_concerts_durable_audit_entrypoint",workflow)
         self.assertNotIn('cat "$RUNNER_TEMP/music-event-audit-error.log"',workflow)
         self.assertLess(workflow.index("group: grossesondes-concerts-public-private-intake"),
                         workflow.index("group: ondes-cloud-publication"))
