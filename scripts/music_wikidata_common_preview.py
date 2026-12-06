@@ -19,6 +19,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts import concert_artist_scope_contract as scope
+from scripts.musicbrainz_batch_qualification import MAX_BATCH_IDS
 from scripts import musicbrainz_artist_dump as dump
 from scripts import musicbrainz_match_storage as match
 from scripts import musicbrainz_genre_screen_snapshot as snapshot
@@ -126,7 +127,7 @@ def run(public_repo, public_base, private_repo, private_base, *, now, archive_sh
     _, ticket = store.pilot.reserve(batch_state["pilot"], memory, discovery, reciprocal,
                                    single, now=now, expected_sha=expected)
     count = len(ticket["keys"]) if ticket is not None else 0
-    scope.require(0 <= count <= 20)
+    scope.require(0 <= count <= MAX_BATCH_IDS)
     authenticated = archive_sha is not None
     scope.require(not authenticated or dump.SHA.fullmatch(archive_sha))
     matches = authenticated and archive_sha == expected
