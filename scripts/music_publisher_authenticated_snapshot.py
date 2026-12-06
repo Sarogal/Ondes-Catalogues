@@ -12,6 +12,7 @@ from scripts import music_publisher_registry_git as storage
 from scripts import music_publisher_admission_registry as historical
 from scripts import music_publisher_directory_scope as directory
 from scripts import music_common_name_index as common_index
+from scripts import music_durable_editorial_scope as durable_scope
 from scripts import music_wikidata_lane_preflight as preflight
 from scripts import music_wikidata_remote_lease as remote
 from scripts import music_pilot_memory_bootstrap as memories
@@ -55,6 +56,19 @@ class Snapshot:
                                        genre_attested=genre, today=today)
         self.check_heads()
         return index
+
+    def durable_scope_for_bill(self, raw, *, official_url, proposed_event_id, today):
+        """Shadow scope only, evaluated against pinned trusted registers."""
+        self.check_heads()
+        envelope = storage.prepare(self.public, self.public_base,
+                                   genre_attested=genre, allow_bootstrap=False)
+        result = durable_scope.evaluate(raw, official_url=official_url,
+            proposed_event_id=proposed_event_id, today=today,
+            current=self._catalogue, history=envelope["registry"],
+            single_state=self._single, international_state=self._international,
+            genre_attested=genre)
+        self.check_heads()
+        return result
 
     def check_heads(self):
         scope.require(self.public != self.private
