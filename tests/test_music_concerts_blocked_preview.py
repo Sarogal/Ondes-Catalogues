@@ -105,3 +105,35 @@ class BlockedPreviewTests(unittest.TestCase):
         self.assertEqual(result["admittedWikidataNames"],0)
         self.assertEqual(result["checkedCandidates"],0)
         self.assertFalse(result["eventPublicationAllowed"])
+
+    def test_common_index_replays_real_proof_and_preserves_private_state(self):
+        registry = {"schema":"grossesondes.concert.intake.v1","items":{
+            "first":{"status":"pending_review","stableObservations":2,
+                     "candidate":self.candidate},
+            "other":{"status":"pending_review","stableObservations":2,
+                     "candidate":{**self.candidate,"leadArtist":"Unknown Band"}}}}
+        self.git.priv.put(preview.match.INTAKE_REGISTRY,registry)
+        self.git.private_base = self.git.priv.commit()
+        self.context = self.git.load()
+        # Eligible returns the original candidate object from the selected
+        # registry; mock selection only, not the independent event validator.
+        def eligible(subset, catalogue, today):
+            self.assertEqual(list(subset["items"]),["first"])
+            return [(EVENT,self.candidate["date"],VENUE_ID,
+                     subset["items"]["first"]["candidate"])]
+        with patch.object(proposals,"eligible",side_effect=eligible), \
+             patch.object(proposals,"_site",return_value=next(
+                 v for v in BASE["venues"] if v["id"]==VENUE_ID)), \
+             patch.object(proposals,"_detail",return_value=EVENT), \
+             patch.object(proposals.official_source,"official_origin",
+                          return_value="https://nouveau-domaine-independant.fr/"), \
+             patch.object(proposals.verified.official_source,"official_origin",
+                          return_value="https://nouveau-domaine-independant.fr/"):
+            result = preview.preview_common(self.context,TODAY,fetch=lambda *_:self.body)
+        self.assertEqual(result["coverage"]["reviewQueueRecords"],1)
+        self.assertEqual(result["checkedCandidates"],1)
+        self.assertEqual(result["encyclopediaProofsVerified"],1)
+        self.assertFalse(result["eventPublicationAllowed"])
+        self.assertFalse(result["persistencePerformed"])
+        self.assertEqual(self.git.priv.git("status","--porcelain"),"")
+        self.assertEqual(self.git.pub.git("status","--porcelain"),"")
