@@ -69,7 +69,7 @@ def validate(state):
                   and len({m for q, m in pairs}) == len(pairs))
 
 
-def reserve(state, memory, checkpoint, reciprocal, single, *, now, expected_sha):
+def reserve(state, memory, checkpoint, reciprocal, single, *, now, expected_sha, intake=None):
     validate(state)
     day = scheduler.day_for(now).isoformat()
     scope.require(state["day"] is None or state["day"] <= day)
@@ -80,9 +80,13 @@ def reserve(state, memory, checkpoint, reciprocal, single, *, now, expected_sha)
         result.update(day=day, dailyRequests=0)
     if result["dailyRequests"] >= DAILY_LIMIT:
         return result, None
-    # Ask for the full bounded candidate pool, then apply our own cooldown.
+    # Exclude old qualified or held pairs BEFORE truncating the pool.
+    # Otherwise a growing history can hide all remaining fresh candidates.
+    excluded = {k for k,row in result["attempts"].items()
+                if row["status"] == "qualified" or now < row["retryAt"]}
     pool = selection.select(memory, checkpoint, reciprocal, single, now=now,
-                            expected_sha=expected_sha, limit=batch.MAX_QUALIFY)
+                            expected_sha=expected_sha, limit=batch.MAX_BATCH_IDS,
+                            intake=intake, excluded_keys=excluded)
     keys = []
     for row in pool:
         key = scheduler.pair_key(row["wikidataId"], row["musicbrainzId"])
