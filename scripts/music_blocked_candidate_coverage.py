@@ -171,7 +171,7 @@ def committed(snapshot, *, today):
     snapshot.check_heads()
     raw = match.committed_bytes(snapshot.private, snapshot.private_base, match.INTAKE_REGISTRY)
     scope.require(raw is not None)
-    report, queue = analyze(git_store.decode(raw), snapshot.name_index(), today=today,
+    report, queue = analyze(git_store.decode(raw), snapshot.name_index(today=today), today=today,
                             catalogue=snapshot._catalogue)
     snapshot.check_heads()
     return report, queue
