@@ -1,5 +1,6 @@
 """Common read-only name index; no event authorization or identity merge."""
 import copy
+import datetime as dt
 import unittest
 
 from scripts import music_common_name_index as index
@@ -15,11 +16,11 @@ CAT = {"schemaVersion":1,"artists":[{"id":"local","name":"Local Band",
 EMPTY = {"schemaVersion":1,"artists":[],"events":[]}
 
 
-def build(current=None, history=None, ss=None, rs=None):
+def build(current=None, history=None, ss=None, rs=None, today=None):
     current = copy.deepcopy(CAT if current is None else current)
     history = historical.advance(historical.empty(), CAT, genre_attested=genre) if history is None else history
     return index.NameIndex(current, history, wd_state() if ss is None else ss,
-        international.empty() if rs is None else rs, genre_attested=genre)
+        international.empty() if rs is None else rs, genre_attested=genre, today=today)
 
 
 class CommonNameIndexTests(unittest.TestCase):
@@ -61,3 +62,8 @@ class CommonNameIndexTests(unittest.TestCase):
         current = copy.deepcopy(CAT)
         current["editorialExclusions"] = [{"eventId":"old"}]
         self.assertEqual(build(current).lookup("Local Band")["status"],"known_not_accepted")
+
+    def test_future_admission_does_not_count_as_accepted_yet(self):
+        idx = build(today=dt.date(2026, 12, 3))
+        self.assertEqual(idx.lookup("Example Band")["status"],"known_not_accepted")
+        self.assertEqual(idx.lookup("Local Band")["status"],"accepted_identity_candidate")
