@@ -1,0 +1,93 @@
+name: Grosses Ondes — mesure des concerts débloqués par l'encyclopédie
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: grossesondes-concerts-public-private-intake
+  queue: max
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main'
+    concurrency:
+      group: ondes-cloud-publication
+      queue: max
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: false
+          path: publisher
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v4
+        with:
+          repository: Sarogal/GrossesOndes
+          ref: main
+          path: confidential
+          token: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout: |
+            automation/concerts/approved.json
+            automation/concerts/intake/registry.json
+            automation/concerts/intake/music-single-source-admissions.json
+          sparse-checkout-cone-mode: false
+      - name: Répétition des annonces officielles sans publication
+        working-directory: publisher
+        env:
+          INTAKE_READ_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$INTAKE_READ_TOKEN"
+          HEADER="$(printf 'x-access-token:%s' "$INTAKE_READ_TOKEN" | base64 -w0)"
+          echo "::add-mask::$HEADER"
+          unset INTAKE_READ_TOKEN
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0='http.https://github.com/Sarogal/GrossesOndes.extraheader'
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $HEADER"
+          export GIT_TERMINAL_PROMPT=0
+          unset HEADER
+          if ! python -m scripts.music_concerts_durable_audit \
+              --public-repo . --public-base "$(git rev-parse HEAD)" \
+              --private-repo ../confidential --private-base "$(git -C ../confidential rev-parse HEAD)" \
+              > "$RUNNER_TEMP/music-event-audit.json" 2>"$RUNNER_TEMP/music-event-audit-error.log"; then
+            echo "::error::Audit musical refusé ; aucune publication."
+            exit 1
+          fi
+          python - "$RUNNER_TEMP/music-event-audit.json" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, sys
+          r=json.load(open(sys.argv[1]))
+          assert r["eventPublicationAllowed"] is r["persistencePerformed"] is False
+          print("### Concerts bloqués — vérification sans publication")
+          for key in ("futurePendingRecords","musicalBlockerRecords","reviewQueueRecords",
+                      "likelyAlreadyPublishedRecords","reviewQueueGroups","distinctResearchNames",
+                      "researchNamesBlockingMultipleDays"):
+              v=r["coverage"][key]
+              assert type(v) is int and v>=0
+              print(f"- {key}: {v}")
+          for key in ("groupsWithEligibleSource","checkedCandidates"):
+              v=r[key]
+              assert type(v) is int and v>=0
+              print(f"- {key}: {v}")
+          assert 0<=r["checkedCandidates"]<=8
+          assert sum(r["outcomes"].values())==r["checkedCandidates"]
+          for key in ("ordinary_genre","durable_directory_identity","durable_exact_name",
+                      "openagenda_name_match_only","held"):
+              v=r["outcomes"][key]
+              assert type(v) is int and 0<=v<=8
+              print(f"- {key}: {v}")
+          PY
+      - name: Nettoyage
+        if: always()
+        run: rm -f "$RUNNER_TEMP/music-event-audit.json" "$RUNNER_TEMP/music-event-audit-error.log"
