@@ -265,6 +265,7 @@ jobs:
           SLOT_BASE: ${{ steps.slot_claim.outputs.base }}
           INTAKE_PUSH_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_WRITE_TOKEN }}
           PUBLISHER_PUSH_TOKEN: ${{ github.token }}
+          BULK_ADMISSIONS: ${{ vars.GROSSES_ONDES_MUSIC_BULK_ADMISSIONS_ENABLED }}
           MUSIC_COMMON_MODE: ${{ vars.GROSSES_ONDES_MUSIC_COMMON_MODE }}
           ARCHIVE_DUE: ${{ steps.precheck.outputs.archive_due }}
           CYCLE_TRIGGER: ${{ github.event_name }}
@@ -328,7 +329,8 @@ jobs:
           from scripts.music_wikidata_production_report import validate
           root=Path(os.environ["RUNNER_TEMP"])
           assert os.environ["ARCHIVE_DUE"] in ("true","false")
-          options = {}
+          assert os.environ["BULK_ADMISSIONS"] in ("","disabled","enabled")
+          options = {"bulk_admissions":os.environ["BULK_ADMISSIONS"]=="enabled"}
           if os.environ["ARCHIVE_DUE"]=="true":
               options.update(archive_dir=root/"production-archive",keyring=root/"production-keyring")
           if os.environ["SLOT_GUARD_MODE"] == "enabled":
