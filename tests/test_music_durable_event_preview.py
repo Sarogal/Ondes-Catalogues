@@ -18,6 +18,10 @@ class DurableEventPreviewTests(unittest.TestCase):
         self.venue = next(v for v in BASE["venues"] if v["id"] == VENUE_ID)
         current = copy.deepcopy(CAT)
         current["venues"] = [self.venue]
+        # Synthetic registry fixture uses ID "a", below production minimum.
+        current["artists"][0]["id"] = "example-band"
+        current["events"][0]["artistIds"] = ["example-band"]
+        current["events"][0]["id"] = "old-example-band"
         self.f.pub.put(shadow.storage.storage.CATALOGUE_PATH,current)
         self.f.public_base = self.f.pub.commit()
         self.f.priv.put(shadow.storage.memories.SINGLE_TARGET,single.empty())
