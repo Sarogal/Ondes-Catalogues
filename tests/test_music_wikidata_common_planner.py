@@ -20,10 +20,10 @@ class CommonPlannerTests(unittest.TestCase):
                        "blockers": [], "nextKnownAllowedAt": 0,
                        "networkQualificationAllowed": False, "eventPublicationAllowed": False}
 
-    def plan(self, *, now=NOW, archive=True, scheduled=True):
+    def plan(self, *, now=NOW, archive=True, scheduled=True, qualified=False):
         return planner.plan(self.report, self.shared, self.batch, self.reciprocal,
                             self.ready, now=now, archive_authenticated=archive,
-                            scheduled=scheduled)
+                            scheduled=scheduled, qualified_bootstrap=qualified)
 
     def test_batch_priority_requires_authenticated_archive(self):
         self.assertEqual(self.plan()["lane"], "batch_qualification")
@@ -34,6 +34,39 @@ class CommonPlannerTests(unittest.TestCase):
         self.ready["batch_qualification"] = False
         lanes = {self.plan(now=NOW+i*3600, scheduled=False)["lane"] for i in range(3)}
         self.assertEqual(lanes, set(planner.REGULAR))
+
+    def test_qualified_pairs_get_alternate_two_hour_slots(self):
+        self.ready["batch_qualification"] = False
+        start = (NOW // 14400) * 14400
+        for i in range(6):
+            with self.subTest(slot=i):
+                now = start + i * 7200
+                expected = ("reciprocal_admission" if i % 2 == 0
+                            else planner.REGULAR[(now // 3600) % 3])
+                self.assertEqual(self.plan(now=now, qualified=True)["lane"], expected)
+        ordinary_slots = {self.plan(now=start+i*7200, qualified=True)["lane"]
+                          for i in (1, 3, 5)}
+        self.assertEqual(ordinary_slots, set(planner.REGULAR))
+
+    def test_qualified_priority_preserves_batch_and_readiness(self):
+        now = (NOW // 14400) * 14400
+        self.assertEqual(self.plan(now=now, qualified=True)["lane"], "batch_qualification")
+        self.ready["reciprocal_admission"] = False
+        self.assertIn(self.plan(now=now, archive=False, qualified=True)["lane"],
+                      ("discovery", "name_research"))
+
+    def test_qualified_priority_preserves_global_hold_and_daily_limit(self):
+        now = (NOW // 14400) * 14400
+        self.report["nextKnownAllowedAt"] = now+1
+        self.assertEqual(self.plan(now=now, qualified=True)["status"], "held")
+        self.report["nextKnownAllowedAt"] = 0
+        self.ready["batch_qualification"] = False
+        self.reciprocal.update(day=reciprocal.day_for(now).isoformat(),
+                               dailyAttempts=reciprocal.DAILY_LIMIT)
+        result = self.plan(now=now, qualified=True)
+        self.assertIn(result["lane"], ("discovery", "name_research"))
+        self.assertFalse(result["networkQualificationAllowed"])
+        self.assertFalse(result["eventPublicationAllowed"])
 
     def test_shared_daily_limit_excludes_batch(self):
         state, ticket = gate.reserve(self.shared, "batch_qualification", now=NOW-7200,
