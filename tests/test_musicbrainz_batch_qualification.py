@@ -2,6 +2,7 @@
 import copy
 import datetime as dt
 import unittest
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
 
@@ -57,7 +58,7 @@ class BatchQualificationTests(unittest.TestCase):
             transport.fetch_entities([Q])
 
     def test_limits_and_partial_or_error_responses(self):
-        for ids in ([Q,Q], ["not-a-qid"], ["Q"+str(i) for i in range(1,22)]):
+        for ids in ([Q,Q], ["not-a-qid"], ["Q"+str(i) for i in range(1,batch.MAX_BATCH_IDS+2)]):
             opener = Opener([])
             with self.assertRaises(ValueError):
                 batch.WikidataBatchClient(opener).fetch_entities(ids)
@@ -113,3 +114,29 @@ class BatchQualificationTests(unittest.TestCase):
             self.assertEqual(caught.exception.retry_after, 3600)
             self.assertEqual(len(opener.requests),1)
         self.assertEqual(batch.hold_reason(client.ServiceHeld("wikidata","Q123 confidential")), "other_service_hold")
+
+    def test_full_lot_uses_four_serial_requests_of_at_most_fifty(self):
+        qids = sorted("Q"+str(i) for i in range(1,201))
+        chunks = [qids[i:i+50] for i in range(0,200,50)]
+        responses = [{"success":1,"entities":{q:{"id":q} for q in chunk}}
+                     for chunk in chunks]
+        opener = Opener(responses)
+        with patch.object(batch.time,"sleep") as pause:
+            result = batch.WikidataBatchClient(opener).fetch_entities(qids)
+        self.assertEqual(set(result),set(qids))
+        self.assertEqual(len(opener.requests),4)
+        self.assertEqual(pause.call_count,3)
+        for entry in opener.requests:
+            self.assertEqual(len(parse_qs(urlsplit(entry[0].full_url).query)["ids"][0].split("|")),50)
+
+    def test_second_chunk_hold_stops_remaining_requests(self):
+        qids = sorted("Q"+str(i) for i in range(1,201))
+        first = {"success":1,"entities":{q:{"id":q} for q in qids[:50]}}
+        opener = Opener([first,HTTPError(batch.WD_API,429,"limited",
+                                        {"Retry-After":"7200"},None)])
+        with patch.object(batch.time,"sleep") as pause:
+            with self.assertRaises(client.ServiceHeld) as caught:
+                batch.WikidataBatchClient(opener).fetch_entities(qids)
+        self.assertEqual(caught.exception.retry_after,7200)
+        self.assertEqual(len(opener.requests),2)
+        self.assertEqual(pause.call_count,1)

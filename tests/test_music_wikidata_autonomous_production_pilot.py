@@ -25,7 +25,7 @@ class ProductionReportTests(unittest.TestCase):
                             historyWritten=True,changedFiles=2),
                        base("archive_refresh","unchanged",archiveAuthenticated=True,changedFiles=0),
                        base("batch_qualification","completed",archiveAuthenticated=True,
-                            reservationWritten=True,candidateCount=20,qualifiedProofCount=18),
+                            reservationWritten=True,candidateCount=200,qualifiedProofCount=180),
                        base("batch_qualification","held",archiveAuthenticated=True,
                             reservationWritten=True,candidateCount=20,qualifiedProofCount=0),
                        base("batch_qualification","not_due",candidateCount=0,qualifiedProofCount=0)):
@@ -55,7 +55,7 @@ class ProductionReportTests(unittest.TestCase):
                        base("batch_qualification","held",archiveAuthenticated=True,
                             reservationWritten=True,candidateCount=20,qualifiedProofCount=1),
                        base("batch_qualification","completed",archiveAuthenticated=True,
-                            reservationWritten=True,candidateCount=21,qualifiedProofCount=20),
+                            reservationWritten=True,candidateCount=201,qualifiedProofCount=200),
                        base("name_research","completed",reservationWritten=True,namesChecked=-1,
                             serviceHeld=False)):
             with self.assertRaises(ValueError):

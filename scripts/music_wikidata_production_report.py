@@ -1,5 +1,6 @@
 """Fail-closed aggregate production result contract; no raw private diagnostics."""
 from scripts import concert_artist_scope_contract as scope
+from scripts.musicbrainz_batch_qualification import MAX_BATCH_IDS
 from scripts import music_wikidata_rehearsal_report as rehearsal
 from scripts import music_wikidata_protected_discovery as discovery
 from scripts import music_wikidata_protected_names as names
@@ -43,7 +44,7 @@ def validate(report):
         count,proof = report.get("candidateCount"),report.get("qualifiedProofCount")
         scope.require(status in ("held","completed","not_due","refresh_required")
                       and not recovered and not written
-                      and type(count) is int and type(proof) is int and 0<=proof<=count<=20
+                      and type(count) is int and type(proof) is int and 0<=proof<=count<=MAX_BATCH_IDS
                       and reserved==(count>0)
                       and (not reserved or authenticated)
                       and (status=="completed" or proof==0)

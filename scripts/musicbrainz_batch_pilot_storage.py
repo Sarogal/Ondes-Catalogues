@@ -52,7 +52,7 @@ def validate(envelope):
         for key in ("candidatePairs", "rowsScanned", "identityMatches",
                     "qualifiedProofCount", "unconfirmedCount"):
             scope.require(type(report[key]) is int and report[key] >= 0)
-        scope.require(1 <= report["candidatePairs"] <= pilot.batch.MAX_REQUEST_IDS
+        scope.require(1 <= report["candidatePairs"] <= pilot.batch.MAX_BATCH_IDS
                       and report["qualifiedProofCount"] <= report["identityMatches"] <= report["candidatePairs"]
                       and report["rowsScanned"] >= report["identityMatches"]
                       and report["qualifiedProofCount"] + report["unconfirmedCount"] == report["candidatePairs"]

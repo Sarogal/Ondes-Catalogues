@@ -1,12 +1,14 @@
 """Bounded independent bulk qualification of already screened artists.
 
-One request per Wikidata client, up to 20 public QIDs. A single verified
-MusicBrainz archive scan can corroborate up to 1,000 selected pairs using
+One protected qualification lot: up to four serial Wikidata requests of 50
+public QIDs each. A single verified MusicBrainz archive scan corroborates
+up to 200 selected pairs using
 fresh independently fetched Wikidata entities, with no MusicBrainz API calls.
 The trusted caller owns freshness, signed-manifest verification, service
 budgets and private storage. No automatic admissions, no event publication.
 """
 import datetime as dt
+import time
 from urllib.parse import urlencode
 
 from scripts import concert_artist_scope_contract as scope
@@ -15,7 +17,9 @@ from scripts import music_international_admission_client as client
 from scripts import musicbrainz_artist_dump as dump
 
 WD_API = "https://www.wikidata.org/w/api.php"
-MAX_REQUEST_IDS = 20
+MAX_REQUEST_IDS = 50
+MAX_BATCH_IDS = 200
+REQUEST_PAUSE_SECONDS = 5
 MAX_QUALIFY = 1000
 MAX_ARCHIVE_AGE = dt.timedelta(days=7)
 
@@ -37,10 +41,23 @@ class WikidataBatchClient(client.Client):
 
     def fetch_entities(self, qids):
         scope.require(isinstance(qids, (list, tuple))
-                      and 1 <= len(qids) <= MAX_REQUEST_IDS
+                      and 1 <= len(qids) <= MAX_BATCH_IDS
                       and all(contract.qid(q) for q in qids)
                       and len(set(qids)) == len(qids) and not self.used)
         self.used = True
+        result = {}
+        ordered = sorted(qids)
+        for offset in range(0, len(ordered), MAX_REQUEST_IDS):
+            if offset:
+                time.sleep(REQUEST_PAUSE_SECONDS)
+            # No parallel requests, retries, or partial successful report.
+            # A service hold aborts the whole reserved lot immediately.
+            chunk = ordered[offset:offset+MAX_REQUEST_IDS]
+            result.update(self._fetch_chunk(chunk))
+        scope.require(set(result) == set(qids))
+        return result
+
+    def _fetch_chunk(self, qids):
         url = WD_API + "?" + urlencode({
             "action": "wbgetentities", "ids": "|".join(sorted(qids)),
             "props": "labels|claims", "languages": "en|fr",

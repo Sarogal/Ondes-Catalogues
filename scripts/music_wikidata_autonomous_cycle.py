@@ -8,6 +8,7 @@ receipt restoration, retry or fallback after an attempted action.
 from pathlib import Path
 
 from scripts import concert_artist_scope_contract as scope
+from scripts.musicbrainz_batch_qualification import MAX_BATCH_IDS
 from scripts import music_wikidata_common_preview as preview
 from scripts import music_wikidata_private_recovery as recovery
 from scripts import musicbrainz_dated_bundle as bundle
@@ -70,7 +71,7 @@ def run(public_repo, public_base, private_repo, private_base, *,
                   and plan["networkQualificationAllowed"] is False
                   and plan["eventPublicationAllowed"] is False
                   and plan["archiveAuthenticated"] is False
-                  and type(plan["candidateCount"]) is int and 0<=plan["candidateCount"]<=20)
+                  and type(plan["candidateCount"]) is int and 0<=plan["candidateCount"]<=MAX_BATCH_IDS)
     if plan["blockers"] or plan["status"] in ("held","recovery_only"):
         return finish("none","held")
     scope.require(plan["status"] in ("would_select","not_due"))
@@ -129,7 +130,7 @@ def run(public_repo, public_base, private_repo, private_base, *,
                     snapshot=metadata["snapshot"],mode="preview" if mode=="preview" else "qualify",
                     observe_hold=observe_hold)
         scope.require(out["eventPublicationAllowed"] is False
-                      and 0<=out["qualifiedProofCount"]<=out["candidateCount"]<=20)
+                      and 0<=out["qualifiedProofCount"]<=out["candidateCount"]<=MAX_BATCH_IDS)
         return finish("batch_qualification",out["status"],
                       archiveAuthenticated=out["archiveAuthenticated"],
                       reservationWritten=out["reservationWritten"],

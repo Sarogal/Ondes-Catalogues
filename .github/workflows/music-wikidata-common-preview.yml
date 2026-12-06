@@ -120,7 +120,7 @@ jobs:
           for key in ("candidateCount", "previousNameDueCount", "nextKnownAllowedAt"):
               assert type(r[key]) is int and r[key] >= 0
               print(f"- {key}: {r[key]}")
-          assert r["candidateCount"] <= 20
+          assert r["candidateCount"] <= 200
           for key in ("archiveAuthenticated", "archiveMatchesScreening"):
               assert type(r[key]) is bool
               print(f"- {key}: {r[key]}")
