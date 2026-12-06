@@ -9,6 +9,7 @@ import hashlib
 from pathlib import Path
 
 from scripts import concert_artist_scope_contract as scope
+from scripts.musicbrainz_batch_qualification import MAX_BATCH_IDS
 from scripts import music_wikidata_first_batch_controller as first
 from scripts import musicbrainz_dated_bundle as bundle
 from scripts import musicbrainz_match_history as history
@@ -79,7 +80,7 @@ def run(public_repo, public_base, private_repo, private_base, *,
     if not (report["status"] == "would_select" and report["lane"] == "batch_qualification"
             and report["archiveMatchesScreening"] is True and not report["blockers"]):
         return result
-    scope.require(type(report["candidateCount"]) is int and 1 <= report["candidateCount"] <= 20)
+    scope.require(type(report["candidateCount"]) is int and 1 <= report["candidateCount"] <= MAX_BATCH_IDS)
     if mode == "preview":
         return dict(result,status="would_qualify",candidateCount=report["candidateCount"])
 
@@ -97,7 +98,7 @@ def run(public_repo, public_base, private_repo, private_base, *,
     scope.require(completed["status"] in ("held","completed")
                   and type(completed["candidateCount"]) is int
                   and type(completed["qualifiedProofCount"]) is int
-                  and 0 <= completed["qualifiedProofCount"] <= completed["candidateCount"] <= 20
+                  and 0 <= completed["qualifiedProofCount"] <= completed["candidateCount"] <= MAX_BATCH_IDS
                   and completed["candidateCount"] > 0
                   and (completed["status"] != "held" or completed["qualifiedProofCount"] == 0)
                   and completed["eventPublicationAllowed"] is False)
