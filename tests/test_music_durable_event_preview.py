@@ -55,3 +55,26 @@ class DurableEventPreviewTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 shadow.check(self.row,self.snapshot,TODAY,
                              fetch=lambda *_:self.fail("unexpected fetch"))
+
+
+    def test_openagenda_authenticated_names_are_not_typed_scope(self):
+        import test_concerts_openagenda_export_publisher as oa_fixture
+        candidate = oa_fixture.registry()["items"]["from-openagenda"]["candidate"]
+        candidate["leadArtist"] = candidate["name"] = "Example Band"
+        candidate["reviewBucket"] = "genre_unknown"
+        row = (oa_fixture.URL, oa_fixture.DAY, VENUE_ID, candidate)
+        def run(**changes):
+            raw = oa_fixture.official_export(title={"fr":"Example Band"}, **changes)
+            def fetch(url, cache):
+                self.assertEqual(url, oa_fixture.EXPORT)
+                return raw
+            return shadow.check(row,self.snapshot,TODAY,fetch=fetch)
+        self.assertEqual(run(keywords={}),"openagenda_name_match_only")
+        self.assertEqual(run(keywords={"fr":["punk"]}),"ordinary_genre")
+        # Even a contradictory explicit genre is not silently overridden.
+        self.assertEqual(run(keywords={"fr":["Jazz"]}),"openagenda_name_match_only")
+        for changes in ({"uid":9999},{"status":2},{"firstDate":"2027-03-06"}):
+            with self.subTest(changes=changes),self.assertRaises(ValueError):
+                run(**changes)
+        self.assertEqual(self.f.pub.git("status","--porcelain"),"")
+        self.assertEqual(self.f.priv.git("status","--porcelain"),"")
