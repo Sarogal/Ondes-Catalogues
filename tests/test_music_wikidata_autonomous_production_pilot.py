@@ -40,6 +40,17 @@ class ProductionReportTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 report.validate(dict(result,durableAdmissionsAdded=value))
 
+    def test_bulk_refresh_and_batch_report_bounds(self):
+        result=base("batch_qualification","completed",archiveAuthenticated=True,
+                    historyWritten=True,changedFiles=2,reservationWritten=True,
+                    candidateCount=200,qualifiedProofCount=180,durableAdmissionsAdded=150)
+        self.assertEqual(report.validate(result),result)
+        for changes in ({"changedFiles":0},{"changedFiles":3},{"changedFiles":True},
+                        {"archiveAuthenticated":False},{"reservationRecovered":True},
+                        {"historyWritten":False}):
+            with self.assertRaises(ValueError):
+                report.validate(dict(result,**changes))
+
     def test_regular_and_reciprocal(self):
         for result in (base("discovery","completed",reservationWritten=True,
                             discoveryOutcome=next(iter(report.discovery.OUTCOMES))),
