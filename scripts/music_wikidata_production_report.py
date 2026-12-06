@@ -24,7 +24,8 @@ def validate(report):
     extras = set()
     reserved,recovered,written,authenticated = (report[k] for k in
         ("reservationWritten","reservationRecovered","historyWritten","archiveAuthenticated"))
-    scope.require(sum((reserved,recovered,written))<=1)
+    scope.require(sum((reserved,recovered,written))<=1
+                  or (action=="batch_qualification" and written and reserved and not recovered))
     if action=="none":
         scope.require(status in ("held","not_due") and not any((reserved,recovered,written,authenticated)))
     elif action in ("private_recovery","reciprocal_recovery"):
@@ -43,13 +44,17 @@ def validate(report):
         extras = {"candidateCount","qualifiedProofCount"}
         count,proof = report.get("candidateCount"),report.get("qualifiedProofCount")
         scope.require(status in ("held","completed","not_due","refresh_required")
-                      and not recovered and not written
+                      and not recovered
                       and type(count) is int and type(proof) is int and 0<=proof<=count<=MAX_BATCH_IDS
                       and reserved==(count>0)
                       and (not reserved or authenticated)
                       and (status=="completed" or proof==0)
                       and (status!="completed" or reserved)
                       and (not reserved or status in ("held","completed")))
+        if written:
+            extras.add("changedFiles")
+            scope.require(authenticated and type(report.get("changedFiles")) is int
+                          and 1<=report["changedFiles"]<=2)
         if "durableAdmissionsAdded" in report:
             extras.add("durableAdmissionsAdded")
             admitted = report["durableAdmissionsAdded"]
