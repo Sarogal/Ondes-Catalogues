@@ -1,0 +1,27 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-06",
+  "slot": 3,
+  "source_series_checked": 30,
+  "total_source_series": 292,
+  "before_count": 1379,
+  "after_count": 1380,
+  "source_summary": {
+    "official_new_session_admitted": 1,
+    "official_new_session_held": 1,
+    "official_unavailable": 1,
+    "official_unchanged": 28
+  },
+  "catalogue_before_sha256": "a381bef7331d6944d430ebe55262d55a1aace8090af0609f5b311ac945eeea8b",
+  "catalogue_after_sha256": "16f5e8e9691b3da99f907c9911bbcae559b15cef3114f8fb64d2f367f319eb06",
+  "operations": [
+    {
+      "id": "openagenda-20006315-2026-12-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/valaigo-agenda/events/20006315_grand-week-end-de-festivites-de-noel-les-12-13-decembre-a-villemur",
+      "new_event_sha256": "413ed234465efe0700f3f39a32ff0346bc03eab68f22ffe4194200007a0251bb"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}

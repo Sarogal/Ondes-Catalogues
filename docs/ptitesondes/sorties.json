@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-06T15:51:46+01:00",
+  "updated_at": "2026-12-06T21:24:10+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -28291,6 +28291,26 @@
       "geo_precision": "venue",
       "lat": 44.800204,
       "lng": -0.557477
+    },
+    {
+      "id": "openagenda-20006315-2026-12-13",
+      "title": "Grand week-end de festivités de Noël les 12-13 décembre à Villemur !",
+      "category": "concert",
+      "category_label": "Concert",
+      "date_start": "2026-12-13",
+      "date_end": "2026-12-13",
+      "time": "10:00",
+      "city": "Villemur-sur-Tarn",
+      "department": "Haute-Garonne",
+      "region": "Occitanie",
+      "venue": "Place Mandela (Villemur-sur-Tarn)",
+      "source_url": "https://openagenda.com/valaigo-agenda/events/20006315_grand-week-end-de-festivites-de-noel-les-12-13-decembre-a-villemur",
+      "source_label": "Val'Aïgo - Agenda des événements — Licence Ouverte 2.0 — données mises à jour le 30/11/2026",
+      "verified_at": "2026-12-06",
+      "geo_verified_at": "2026-12-06",
+      "geo_precision": "venue",
+      "lat": 43.863116,
+      "lng": 1.505792
     }
   ]
 }
