@@ -3,7 +3,8 @@
 Readiness flags are evidence supplied by a trusted orchestrator, not
 workflow inputs. A batch needs independently authenticated archive bytes.
 Reserve one daily batch opportunity when it is actually ready; alternate
-the other lanes by UTC hour as a preference, not a fairness guarantee.
+the other lanes by UTC hour. Prefer already-qualified reciprocal work on
+alternate two-hour slots without changing any readiness or quota checks.
 """
 import datetime as dt
 
@@ -69,7 +70,15 @@ def plan(report, state, batch_state, reciprocal_state, readiness, *,
         and not (reciprocal_state["day"] == day
                  and reciprocal_state["dailyAttempts"] >= reciprocal.DAILY_LIMIT))
     offset = dt.datetime.fromtimestamp(now, dt.timezone.utc).hour % len(REGULAR)
-    order = ("batch_qualification",) + REGULAR[offset:] + REGULAR[:offset]
+    regular = REGULAR[offset:] + REGULAR[:offset]
+    # The cron runs every two hours; hour parity alone would never rotate.
+    # Give qualified, currently reservable pairs half the nominal slots
+    # while preserving the original rotation on the other half. Archive
+    # qualification remains first when its authenticated opportunity is due.
+    if qualified_bootstrap and (now // 7200) % 2 == 0:
+        regular = ("reciprocal_admission",) + tuple(
+            lane for lane in regular if lane != "reciprocal_admission")
+    order = ("batch_qualification",) + regular
     selected = next((lane for lane in order if ready[lane]), None)
     output.update(status="would_select" if selected else "not_due", lane=selected)
     return output
