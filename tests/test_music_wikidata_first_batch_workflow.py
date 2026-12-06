@@ -14,7 +14,7 @@ class FirstBatchWorkflowTests(unittest.TestCase):
         self.assertIn("workflow_dispatch:", self.text)
         self.assertNotIn("    - cron:", self.text)
         self.assertIn("default: no-operation", self.text)
-        self.assertIn("inputs.confirmation == 'qualify-20-private'", self.text)
+        self.assertIn("inputs.confirmation == 'qualify-200-private'", self.text)
         self.assertIn("vars.GROSSES_ONDES_MUSIC_COMMON_MODE == 'manual-pilot'", self.text)
         self.assertIn("group: grossesondes-concerts-public-private-intake", self.text)
         self.assertIn("group: ondes-cloud-publication", self.text)
@@ -37,7 +37,7 @@ class FirstBatchWorkflowTests(unittest.TestCase):
         self.assertNotIn("upload-artifact",self.text)
         self.assertNotIn("git push",self.text)
         self.assertIn('assert r["eventPublicationAllowed"] is False',self.text)
-        self.assertIn('<= r["candidateCount"] <= 20',self.text)
+        self.assertIn('<= r["candidateCount"] <= 200',self.text)
         self.assertIn('rm -f "$RUNNER_TEMP/first-batch.json" "$RUNNER_TEMP/first-batch-error.log"',self.text)
 
     def test_precheck_before_archive_and_write_token(self):
