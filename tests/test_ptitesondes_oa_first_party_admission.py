@@ -10,12 +10,21 @@ from test_ptitesondes_open_world_release_rehearsal import (
     TODAY, DAY, AGENDA, lead, oa_event,
 )
 from test_ptitesondes_open_world_patch_bridge import private_patch, readers
-from ptitesondes_oa_first_party_admission import admit_live_openagenda
-from ptitesondes_open_world_patch_bridge import merge_verified_open_world
+from ptitesondes_oa_first_party_admission import admit_live_openagenda as _admit_live_openagenda
+from ptitesondes_open_world_patch_bridge import merge_verified_open_world as _merge_verified_open_world
 from ptitesondes_open_world_private_dossier_intake import (
     collect_research_dossiers, attach_research_dossiers,
 )
 from test_ptitesondes_open_world_private_dossier_intake import entry
+
+# Fixed synthetic publisher time, before the fixture's 5 December sessions.
+# Explicit as_of_utc arguments in same-day/expired-session tests override it.
+from functools import partial
+from datetime import datetime as _ClockDateTime, timezone as _ClockTimezone
+_FIXTURE_CLOCK = _ClockDateTime(2026, 11, 21, 12, tzinfo=_ClockTimezone.utc)
+admit_live_openagenda = partial(_admit_live_openagenda, as_of_utc=_FIXTURE_CLOCK)
+merge_verified_open_world = partial(_merge_verified_open_world, as_of_utc=_FIXTURE_CLOCK)
+
 
 
 class OpenAgendaFirstPartyAdmissionTests(unittest.TestCase):
