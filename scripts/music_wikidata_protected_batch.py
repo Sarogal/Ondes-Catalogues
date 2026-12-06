@@ -210,9 +210,11 @@ def acquire(public_repo, public_base, private_repo, private_base, *,
     memory = match.committed_bytes(repo, private_base, match.GENRE_TARGET)
     checkpoint = match.committed_bytes(repo, private_base, match.SOURCE)
     scope.require(memory is not None and checkpoint is not None)
+    intake = match.committed_bytes(repo, private_base, match.INTAKE_REGISTRY)
     updated, ticket = pilot.reserve(envelope["pilot"], git_store.decode(memory),
                          git_store.decode(checkpoint), reciprocal, single,
-                         now=now, expected_sha=expected_sha)
+                         now=now, expected_sha=expected_sha,
+                         intake=git_store.decode(intake) if intake is not None else None)
     if ticket is None:
         return None
     gate_state, lease = gate.reserve(state, "batch_qualification", now=now,

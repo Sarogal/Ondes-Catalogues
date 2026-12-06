@@ -13,12 +13,15 @@ from scripts import musicbrainz_match_storage as match
 from scripts import music_pilot_memory_bootstrap as memories
 from scripts import music_publisher_registry_git as git_store
 from scripts import music_international_admission_scheduler as scheduler
+from scripts import music_blocker_priorities as priority
 
 
-def current_hints(history, discovery, single, *, today):
+def current_hints(history, discovery, single, *, today, intake=None):
     memories.single.validate(single)
     bound = set(single["artists"]) | set(single["revoked"])
-    return [row for row in matches.hints(history, discovery, today=today)
+    priorities = priority.by_qid(discovery,intake,today=today)
+    return [dict(row,blockedDates=priorities.get(row["wikidataId"],(0,0))[0])
+            for row in matches.hints(history, discovery, today=today)
             if memories.single.identity("wikidata", row["wikidataId"]) not in bound
             and memories.single.identity("musicbrainz", row["musicbrainzId"]) not in bound]
 
@@ -74,6 +77,8 @@ def committed(repo, base, state, *, now):
         scope.require(raw is not None)
         return git_store.decode(raw)
     single,_ = memories.single_load(repo,base)
+    raw = match.committed_bytes(repo,base,match.INTAKE_REGISTRY)
     hints = current_hints(read(match.TARGET),read(match.SOURCE),single,
-                          today=scheduler.day_for(now))
+                          today=scheduler.day_for(now),
+                          intake=git_store.decode(raw) if raw is not None else None)
     return choose(hints,envelope,state,now=now)

@@ -117,7 +117,9 @@ def candidate_tasks(registry, today, *, future_dates=None, genre_blocked_dates=N
         explicit = lead.get("officialArtistNames")
         named = isinstance(explicit, list) and bool(explicit)
         for name in frontier.observed_artists(lead):
-            if not named and frontier.normalized(name) in FALLBACK_SUPPORT_LABELS:
+            if (not named and frontier.normalized(name) in FALLBACK_SUPPORT_LABELS
+                    or frontier.normalized(name) in {"concert", "concert du dimanche",
+                        "concert tot", "open mic", "scene ouverte", "jeudi chanson"}):
                 continue
             key = exact(name)
             if future_dates is not None:
