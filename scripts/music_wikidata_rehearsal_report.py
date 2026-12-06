@@ -4,6 +4,7 @@ No artist names, identities, paths, raw exceptions, timestamps from private
 records, or arbitrary strings are permitted. Independent of controller I/O.
 """
 from scripts import concert_artist_scope_contract as scope
+from scripts.musicbrainz_batch_qualification import MAX_BATCH_IDS
 
 STATUSES = {
     "none": {"held","not_due"},
@@ -43,7 +44,7 @@ def validate(report):
     scope.require(not report["archiveAuthenticated"] or action in
                   ("archive_refresh","batch_qualification"))
     if "candidateCount" in report:
-        scope.require(type(report["candidateCount"]) is int and 0<=report["candidateCount"]<=20)
+        scope.require(type(report["candidateCount"]) is int and 0<=report["candidateCount"]<=MAX_BATCH_IDS)
     if "qualifiedProofCount" in report:
         scope.require(type(report["qualifiedProofCount"]) is int and report["qualifiedProofCount"]==0)
     if "changedFiles" in report:
