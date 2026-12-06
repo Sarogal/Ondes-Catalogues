@@ -19,7 +19,7 @@ from scripts import musicbrainz_artist_dump as dump
 
 SCHEMA = "grossesondes.music.private-batch-pilot.v1"
 MAX_ATTEMPTS = 50000
-# Initial pilot: one group request/day, no parallel calls.
+# Initial pilot: one protected qualification lot/day, no parallel calls.
 DAILY_LIMIT = 1
 RESERVATION_TTL = 3600
 
@@ -56,7 +56,7 @@ def validate(state):
                   and history.digest(ticket["sourceSha256"])
                   and isinstance(ticket["keys"], list)
                   and all(isinstance(k, str) for k in ticket["keys"])
-                  and 1 <= len(ticket["keys"]) <= batch.MAX_REQUEST_IDS
+                  and 1 <= len(ticket["keys"]) <= batch.MAX_BATCH_IDS
                   and ticket["keys"] == sorted(set(ticket["keys"]))
                   and reserved == set(ticket["keys"]))
     now = scheduler.timestamp(ticket["reservedAt"])
@@ -69,7 +69,7 @@ def validate(state):
                   and len({m for q, m in pairs}) == len(pairs))
 
 
-def reserve(state, memory, checkpoint, reciprocal, single, *, now, expected_sha):
+def reserve(state, memory, checkpoint, reciprocal, single, *, now, expected_sha, intake=None):
     validate(state)
     day = scheduler.day_for(now).isoformat()
     scope.require(state["day"] is None or state["day"] <= day)
@@ -80,9 +80,13 @@ def reserve(state, memory, checkpoint, reciprocal, single, *, now, expected_sha)
         result.update(day=day, dailyRequests=0)
     if result["dailyRequests"] >= DAILY_LIMIT:
         return result, None
-    # Ask for the full bounded candidate pool, then apply our own cooldown.
+    # Exclude old qualified or held pairs BEFORE truncating the pool.
+    # Otherwise a growing history can hide all remaining fresh candidates.
+    excluded = {k for k,row in result["attempts"].items()
+                if row["status"] == "qualified" or now < row["retryAt"]}
     pool = selection.select(memory, checkpoint, reciprocal, single, now=now,
-                            expected_sha=expected_sha, limit=batch.MAX_QUALIFY)
+                            expected_sha=expected_sha, limit=batch.MAX_BATCH_IDS,
+                            intake=intake, excluded_keys=excluded)
     keys = []
     for row in pool:
         key = scheduler.pair_key(row["wikidataId"], row["musicbrainzId"])
@@ -90,7 +94,7 @@ def reserve(state, memory, checkpoint, reciprocal, single, *, now, expected_sha)
         if old is not None and (old["status"] == "qualified" or now < old["retryAt"]):
             continue
         keys.append(key)
-        if len(keys) == batch.MAX_REQUEST_IDS:
+        if len(keys) == batch.MAX_BATCH_IDS:
             break
     if not keys:
         return result, None
@@ -104,7 +108,7 @@ def reserve(state, memory, checkpoint, reciprocal, single, *, now, expected_sha)
 
 
 def execute(state, ticket, *, now, archive, archive_date, expected_sha, genre_attested,
-            transport=None, observe_hold=None):
+            transport=None, observe_hold=None, on_qualified=None):
     """Call only from the same authorized job after committing reservation.
 
     Successful proofs remain private and require editorial admission.
@@ -118,7 +122,8 @@ def execute(state, ticket, *, now, archive, archive_date, expected_sha, genre_at
                   and scheduler.day_for(now) == scheduler.day_for(ticket["reservedAt"])
                   and type(archive_date) is dt.date
                   and dt.timedelta(0) <= scheduler.day_for(now)-archive_date <= batch.MAX_ARCHIVE_AGE
-                  and callable(genre_attested))
+                  and callable(genre_attested)
+                  and (on_qualified is None or callable(on_qualified)))
     # Authenticate the actual downloaded bytes before spending the external
     # request. The signed manifest and date remain caller trust boundaries.
     scope.require(isinstance(archive, (str, Path)))
@@ -132,7 +137,8 @@ def execute(state, ticket, *, now, archive, archive_date, expected_sha, genre_at
         entities = transport.fetch_entities([p["wikidataId"] for p in pairs])
         report = batch.qualify(pairs, entities, archive=archive,
                                expected_sha=expected_sha, archive_date=archive_date,
-                               today=scheduler.day_for(now), genre_attested=genre_attested)
+                               today=scheduler.day_for(now), genre_attested=genre_attested,
+                               **({"on_qualified":on_qualified} if on_qualified else {}))
     except client.ServiceHeld as exc:
         if observe_hold is not None:
             observe_hold(batch.hold_reason(exc))

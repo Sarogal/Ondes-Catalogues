@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       confirmation:
-        description: Autorisation explicite du lot privé (20 artistes maximum)
+        description: Autorisation explicite du lot privé (200 artistes maximum)
         type: choice
-        options: [no-operation, qualify-20-private]
+        options: [no-operation, qualify-200-private]
         default: no-operation
         required: true
 permissions:
@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   qualify:
-    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' && inputs.confirmation == 'qualify-20-private' && vars.GROSSES_ONDES_MUSIC_COMMON_MODE == 'manual-pilot'
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' && inputs.confirmation == 'qualify-200-private' && vars.GROSSES_ONDES_MUSIC_COMMON_MODE == 'manual-pilot'
     concurrency:
       group: ondes-cloud-publication
       queue: max
@@ -109,7 +109,7 @@ jobs:
           assert set(r) == {"downloadReady","nextKnownAllowedAt","candidateCount","planningStatus"}
           assert type(r["downloadReady"]) is bool
           assert type(r["nextKnownAllowedAt"]) is int and r["nextKnownAllowedAt"] >= 0
-          assert type(r["candidateCount"]) is int and 0 <= r["candidateCount"] <= 20
+          assert type(r["candidateCount"]) is int and 0 <= r["candidateCount"] <= 200
           assert r["planningStatus"] in ("held","recovery_only","would_select","not_due")
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               print("ready=" + str(r["downloadReady"]).lower(), file=out)
@@ -191,7 +191,7 @@ jobs:
           assert r["status"] in ("held","completed","not_due")
           assert (isinstance(r["holdReason"],str) and r["holdReason"] in HOLD_REASONS) if r["status"] == "held" else r["holdReason"] is None
           assert type(r["candidateCount"]) is int and type(r["qualifiedProofCount"]) is int
-          assert 0 <= r["qualifiedProofCount"] <= r["candidateCount"] <= 20
+          assert 0 <= r["qualifiedProofCount"] <= r["candidateCount"] <= 200
           assert r["reservationWritten"] is (r["status"] != "not_due")
           assert r["eventPublicationAllowed"] is False
           if r["status"] == "not_due":

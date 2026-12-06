@@ -177,3 +177,85 @@ class ProtectedBatchTests(unittest.TestCase):
         self.assertEqual(report["status"],"held")
         self.assertEqual(observed,["diagnostic_unavailable"])
         self.assertIsNone(batch.shared.load(self.repo,batch.remote.remote_head(self.repo))[0]["reservation"])
+
+
+    def test_bulk_commits_public_admission_before_private_release(self):
+        from scripts import music_wikidata_protected_reciprocal as public
+        from scripts.concerts_cloud_sync import generic_publisher_genre_attested as genre
+        from test_music_international_admission_contract import WD, MB, external
+        receipt = self.acquire()
+        reserved = receipt.base
+        q,m = batch.scheduler.split_key(receipt.ticket["keys"][0])
+        wd,mb = copy.deepcopy((WD,MB))
+        wd["id"],mb["id"] = q,m
+        wd["claims"]["P434"] = [external(m)]
+        mb["relations"][0]["url"]["resource"] = batch.bulk.contract.WIKIDATA+q
+        mb["genres"] = []
+        proof = batch.bulk.contract.verify(wd,mb,expected_qid=q,expected_mbid=m,
+                                           genre_attested=genre)
+        def fake_process(argv, *, cwd, output, timeout, env):
+            def read(flag):
+                return batch.git_store.decode(Path(argv[argv.index(flag)+1]).read_bytes())
+            def write(flag,value):
+                Path(argv[argv.index(flag)+1]).write_bytes(batch.git_store.encode(value))
+            envelope = read("--reserved")
+            inputs = read("--bulk-input")
+            builder = batch.bulk.BulkAdmission(inputs["public"],inputs["single"],
+                         receipt.ticket,now=NOW,genre_attested=genre)
+            builder.observe(wd,mb)
+            state = copy.deepcopy(envelope["pilot"])
+            for key in receipt.ticket["keys"]:
+                accepted = key == batch.scheduler.pair_key(q,m)
+                state["attempts"][key] = {
+                    "status":"qualified" if accepted else "unconfirmed",
+                    "retryAt":NOW if accepted else NOW+batch.scheduler.REVIEW_COOLDOWN}
+            state["reservation"] = None
+            report = {"schema":batch.store.REPORT_SCHEMA,"sourceSha256":self.sha,
+                      "archiveDate":DAY.isoformat(),"observedOn":DAY.isoformat(),
+                      "candidatePairs":2,"rowsScanned":2,"identityMatches":1,
+                      "qualifiedProofCount":1,"unconfirmedCount":1,
+                      "privateProofs":[proof],"requiresEditorialAdmission":True,
+                      "eventPublicationAllowed":False,"commercialReuseCleared":False}
+            write("--result",batch.store.completed_envelope(envelope,state,report,
+                  receipt.ticket,now=NOW,archive_date=DAY,expected_sha=self.sha))
+            write("--bulk-output",builder.result())
+        def commit_public(repo,base,expected):
+            self.assertEqual(batch.remote.remote_head(self.repo),reserved)
+            self.assertIsNotNone(batch.shared.load(self.repo,reserved)[0]["reservation"])
+            self.public_base = self.fixture.public.commit()
+            self.assertEqual(batch.preflight.publisher.load(repo,self.public_base),expected)
+            return self.public_base
+        with patch.object(batch.bounded,"run",side_effect=fake_process), \
+             patch.object(public,"commit_public",side_effect=commit_public) as commit:
+            report = receipt.execute(clock=lambda:NOW+1,bulk_admissions=True)
+        self.assertEqual(commit.call_count,1)
+        self.assertEqual(report["durableAdmissionsAdded"],1)
+        self.assertEqual(report["qualifiedProofCount"],1)
+        self.assertEqual(set(batch.preflight.publisher.load(self.public,self.public_base)
+                             ["admissions"]["artists"]),{q})
+        final = batch.remote.remote_head(self.repo)
+        self.assertIsNone(batch.shared.load(self.repo,final)[0]["reservation"])
+        self.assertIsNone(batch.store.load(self.repo,final)[0]["pilot"]["reservation"])
+
+    def test_bulk_hold_cannot_commit_public_registry(self):
+        from scripts import music_wikidata_protected_reciprocal as public
+        receipt = self.acquire()
+        def fake_process(argv, *, cwd, output, timeout, env):
+            def read(flag):
+                return batch.git_store.decode(Path(argv[argv.index(flag)+1]).read_bytes())
+            def write(flag,value):
+                Path(argv[argv.index(flag)+1]).write_bytes(batch.git_store.encode(value))
+            updated = read("--reserved")
+            state = updated["pilot"]
+            for key in receipt.ticket["keys"]:
+                state["attempts"][key] = {"status":"held","retryAt":NOW+7200}
+            state.update(reservation=None,nextAllowedAt=NOW+7200)
+            write("--result",updated)
+            write("--bulk-output",read("--bulk-input")["public"])
+            output.write(b"hold_reason=http_429\\n")
+        with patch.object(batch.bounded,"run",side_effect=fake_process), \
+             patch.object(public,"commit_public") as commit:
+            report = receipt.execute(clock=lambda:NOW+1,bulk_admissions=True)
+        self.assertEqual(report["status"],"held")
+        self.assertEqual(report["durableAdmissionsAdded"],0)
+        commit.assert_not_called()

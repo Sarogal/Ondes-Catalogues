@@ -11,11 +11,19 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 from ptitesondes_oa_evergreen_on_demand import (ambiguous_on_demand_studio_series,
                                                ambiguous_itinerant_availability)
-from ptitesondes_oa_first_party_admission import admit_live_openagenda
+from ptitesondes_oa_first_party_admission import admit_live_openagenda as _admit_live_openagenda
 from test_ptitesondes_open_world_release_rehearsal import (
     TODAY, DAY, AGENDA, lead, oa_event,
 )
 from test_ptitesondes_candidate_promotion import base
+
+# Fixed synthetic publisher time, before the fixture's 5 December sessions.
+# Explicit as_of_utc arguments in same-day/expired-session tests override it.
+from functools import partial
+from datetime import datetime as _ClockDateTime, timezone as _ClockTimezone
+_FIXTURE_CLOCK = _ClockDateTime(2026, 11, 21, 12, tzinfo=_ClockTimezone.utc)
+admit_live_openagenda = partial(_admit_live_openagenda, as_of_utc=_FIXTURE_CLOCK)
+
 
 
 def long_days(count=50):

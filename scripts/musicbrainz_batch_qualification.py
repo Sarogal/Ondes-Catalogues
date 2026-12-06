@@ -1,12 +1,14 @@
 """Bounded independent bulk qualification of already screened artists.
 
-One request per Wikidata client, up to 20 public QIDs. A single verified
-MusicBrainz archive scan can corroborate up to 1,000 selected pairs using
+One protected qualification lot: up to four serial Wikidata requests of 50
+public QIDs each. A single verified MusicBrainz archive scan corroborates
+up to 200 selected pairs using
 fresh independently fetched Wikidata entities, with no MusicBrainz API calls.
 The trusted caller owns freshness, signed-manifest verification, service
 budgets and private storage. No automatic admissions, no event publication.
 """
 import datetime as dt
+import time
 from urllib.parse import urlencode
 
 from scripts import concert_artist_scope_contract as scope
@@ -15,7 +17,9 @@ from scripts import music_international_admission_client as client
 from scripts import musicbrainz_artist_dump as dump
 
 WD_API = "https://www.wikidata.org/w/api.php"
-MAX_REQUEST_IDS = 20
+MAX_REQUEST_IDS = 50
+MAX_BATCH_IDS = 200
+REQUEST_PAUSE_SECONDS = 5
 MAX_QUALIFY = 1000
 MAX_ARCHIVE_AGE = dt.timedelta(days=7)
 
@@ -37,10 +41,23 @@ class WikidataBatchClient(client.Client):
 
     def fetch_entities(self, qids):
         scope.require(isinstance(qids, (list, tuple))
-                      and 1 <= len(qids) <= MAX_REQUEST_IDS
+                      and 1 <= len(qids) <= MAX_BATCH_IDS
                       and all(contract.qid(q) for q in qids)
                       and len(set(qids)) == len(qids) and not self.used)
         self.used = True
+        result = {}
+        ordered = sorted(qids)
+        for offset in range(0, len(ordered), MAX_REQUEST_IDS):
+            if offset:
+                time.sleep(REQUEST_PAUSE_SECONDS)
+            # No parallel requests, retries, or partial successful report.
+            # A service hold aborts the whole reserved lot immediately.
+            chunk = ordered[offset:offset+MAX_REQUEST_IDS]
+            result.update(self._fetch_chunk(chunk))
+        scope.require(set(result) == set(qids))
+        return result
+
+    def _fetch_chunk(self, qids):
         url = WD_API + "?" + urlencode({
             "action": "wbgetentities", "ids": "|".join(sorted(qids)),
             "props": "labels|claims", "languages": "en|fr",
@@ -65,7 +82,7 @@ class WikidataBatchClient(client.Client):
 
 
 def qualify(pairs, entities, *, archive, expected_sha, archive_date, today,
-            genre_attested):
+            genre_attested, on_qualified=None):
     """Independently verify raw evidence, not the previous genre hints.
 
     The caller must supply independently fetched raw entity responses from
@@ -76,6 +93,7 @@ def qualify(pairs, entities, *, archive, expected_sha, archive_date, today,
     scope.require(type(today) is dt.date and type(archive_date) is dt.date
                   and dt.timedelta(0) <= today-archive_date <= MAX_ARCHIVE_AGE
                   and callable(genre_attested)
+                  and (on_qualified is None or callable(on_qualified))
                   and isinstance(pairs, list) and 1 <= len(pairs) <= MAX_QUALIFY
                   and isinstance(entities, dict))
     expected = {}
@@ -91,6 +109,7 @@ def qualify(pairs, entities, *, archive, expected_sha, archive_date, today,
                   and all(isinstance(row, dict) and row.get("id") == q
                           for q, row in entities.items()))
     verified = {}
+    raw_cc0 = {}
     def observe(row):
         m = row["id"]
         q = expected[m]
@@ -103,10 +122,20 @@ def qualify(pairs, entities, *, archive, expected_sha, archive_date, today,
         except (ValueError, TypeError, KeyError):
             return
         verified[m] = proof
+        if on_qualified is not None and proof["genreEvidenceLicenses"] == {"wikidata:P136":"CC0-1.0"}:
+            # Keep only verified identity fields, not arbitrary archive metadata.
+            raw_cc0[m] = {"id":m,"name":row["name"],"type":row["type"],
+                "relations":[{"type":"wikidata","target-type":"url",
+                              "url":{"resource":rel["url"]["resource"]}}
+                             for rel in row["relations"] if rel.get("type")=="wikidata"
+                             and rel.get("ended") is not True], "genres":[]}
     report = dump.scan(archive, set(expected), expected_sha, observe=observe)
     surviving = {x["musicbrainzId"] for x in report["identities"]
                  if expected[x["musicbrainzId"]] == x["wikidataId"]}
     proofs = [verified[m] for m in sorted(surviving & set(verified))]
+    if on_qualified is not None:
+        for m in sorted(surviving & set(raw_cc0)):
+            on_qualified(entities[expected[m]],raw_cc0[m])
     scope.require(all(p["requiresEditorialAdmission"] is True
                       and p["eventPublicationAllowed"] is False
                       and p["commercialReuseCleared"] is False for p in proofs))

@@ -23,7 +23,7 @@ class RehearsalReportTests(unittest.TestCase):
                 base("archive","would_prepare_archive",candidateCount=2),
                 base("archive_refresh","refresh_required",archiveAuthenticated=True,changedFiles=2),
                 base("batch_qualification","would_qualify",archiveAuthenticated=True,
-                     candidateCount=20,qualifiedProofCount=0)):
+                     candidateCount=200,qualifiedProofCount=0)):
             self.assertEqual(report.validate(result),result)
 
     def test_private_details_and_unknown_values_are_refused(self):
@@ -43,7 +43,7 @@ class RehearsalReportTests(unittest.TestCase):
             report.validate(base(mode="execute"))
 
     def test_limits_and_archive_evidence(self):
-        for result in (base("archive","would_prepare_archive",candidateCount=21),
+        for result in (base("archive","would_prepare_archive",candidateCount=201),
                        base("archive","would_prepare_archive",candidateCount=True),
                        base("archive_refresh","refresh_required",changedFiles=2),
                        base("archive_refresh","refresh_required",archiveAuthenticated=True,changedFiles=3),

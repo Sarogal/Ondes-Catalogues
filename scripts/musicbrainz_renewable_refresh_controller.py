@@ -4,8 +4,8 @@ The future caller must own both existing intake and Publisher concurrency
 locks, drain legacy writers, and supply isolated temporary directories and
 a pinned-key keyring. Never activate this module directly from untrusted
 workflow input. The default mode is read-only for both Git repositories.
-A refresh is a terminal cycle: any subsequent qualification requires a new
-committed preflight. Cross-repository checks do not replace serialization.
+Any subsequent qualification requires a new committed preflight. The
+opt-in bulk orchestrator may perform it within the same locked job. Cross-repository checks do not replace serialization.
 """
 from pathlib import Path
 

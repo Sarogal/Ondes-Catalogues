@@ -27,9 +27,9 @@ class AutonomousCycleTests(unittest.TestCase):
             "archiveDate":self.day.isoformat(),"sourceSha256":self.f.sha,
             "archiveAuthenticated":True,"eventPublicationAllowed":False}
 
-    def execute(self,mode="preview",archive=False,now=NOW):
+    def execute(self,mode="preview",archive=False,now=NOW,bulk=False):
         return cycle.run(self.f.public,self.f.public_base,self.f.repo,self.base,
-                         clock=lambda:now,mode=mode,
+                         clock=lambda:now,mode=mode,bulk_admissions=bulk,
                          archive_dir=self.folder if archive else None,
                          keyring=self.keys if archive else None)
 
@@ -148,3 +148,83 @@ class AutonomousCycleTests(unittest.TestCase):
             acquire.assert_not_called()
         self.assertEqual(result["status"],"plan_changed")
         self.assert_unchanged()
+
+    def commit_refresh(self,*args,**kwargs):
+        self.assertEqual(args[3],self.base)
+        self.assertEqual(kwargs["mode"],"refresh")
+        git=cycle.preview.git_store.git
+        # A real committed child, limited to a refreshed memory. The actual
+        # signed archive scans and coherence verification have separate tests.
+        path=self.f.repo/cycle.preview.match.TARGET
+        path.write_bytes(path.read_bytes()+b" ")
+        git(self.f.repo,"add","--",cycle.preview.match.TARGET)
+        git(self.f.repo,"commit","-m","fixture archive refresh")
+        git(self.f.repo,"push","origin","main")
+        return {"eventPublicationAllowed":False,"networkQualificationAllowed":False,
+                "reservationWritten":False,"archiveAuthenticated":True,
+                "historyWritten":True,"changedFiles":1,"status":"refreshed"}
+
+    def test_bulk_refresh_uses_new_head_and_one_authenticated_download(self):
+        def qualify(*args,**kwargs):
+            self.assertNotEqual(args[3],self.base)
+            self.assertEqual(args[3],cycle.remote.remote_head(self.f.repo))
+            self.assertEqual(kwargs["snapshot"],self.metadata["snapshot"])
+            self.assertTrue(kwargs["bulk_admissions"])
+            return {"eventPublicationAllowed":False,"archiveAuthenticated":True,
+                    "reservationWritten":True,"candidateCount":2,"qualifiedProofCount":2,
+                    "durableAdmissionsAdded":2,"status":"completed"}
+        with patch.object(cycle.bundle,"fetch",return_value=self.metadata) as fetch, \
+             patch.object(cycle.refresh,"run",side_effect=self.commit_refresh) as refresh, \
+             patch.object(cycle.qualify,"coherent",side_effect=[False,True]) as coherent, \
+             patch.object(cycle.qualify,"run",side_effect=qualify) as batch, \
+             patch.object(cycle.regular,"run") as regular:
+            report=self.execute("execute",True,bulk=True)
+            fetch.assert_called_once()
+            refresh.assert_called_once()
+            batch.assert_called_once()
+            self.assertEqual(coherent.call_count,2)
+            regular.assert_not_called()
+        from scripts.music_wikidata_production_report import validate
+        self.assertEqual(validate(report),report)
+        self.assertTrue(report["historyWritten"])
+        self.assertEqual(report["durableAdmissionsAdded"],2)
+
+    def test_bulk_refresh_with_invalid_new_head_cannot_qualify(self):
+        answer={"eventPublicationAllowed":False,"networkQualificationAllowed":False,
+                "reservationWritten":False,"archiveAuthenticated":True,
+                "historyWritten":True,"changedFiles":2,"status":"refreshed"}
+        with patch.object(cycle.bundle,"fetch",return_value=self.metadata), \
+             patch.object(cycle.refresh,"run",return_value=answer), \
+             patch.object(cycle.qualify,"coherent",return_value=False), \
+             patch.object(cycle.qualify,"run") as qualify:
+            with self.assertRaises(ValueError):
+                self.execute("execute",True,bulk=True)
+            qualify.assert_not_called()
+        self.assert_unchanged()
+
+    def test_bulk_refresh_failed_coherence_is_terminal(self):
+        with patch.object(cycle.bundle,"fetch",return_value=self.metadata), \
+             patch.object(cycle.refresh,"run",side_effect=self.commit_refresh), \
+             patch.object(cycle.qualify,"coherent",return_value=False), \
+             patch.object(cycle.qualify,"run") as qualify, \
+             patch.object(cycle.regular,"run") as regular:
+            with self.assertRaises(ValueError):
+                self.execute("execute",True,bulk=True)
+            qualify.assert_not_called()
+            regular.assert_not_called()
+
+    def test_bulk_refresh_no_due_batch_preserves_refresh_report(self):
+        answer={"eventPublicationAllowed":False,"archiveAuthenticated":False,
+                "reservationWritten":False,"candidateCount":0,"qualifiedProofCount":0,
+                "status":"not_due"}
+        with patch.object(cycle.bundle,"fetch",return_value=self.metadata), \
+             patch.object(cycle.refresh,"run",side_effect=self.commit_refresh), \
+             patch.object(cycle.qualify,"coherent",side_effect=[False,True]), \
+             patch.object(cycle.qualify,"run",return_value=answer), \
+             patch.object(cycle.regular,"run") as regular:
+            result=self.execute("execute",True,bulk=True)
+            regular.assert_not_called()
+        from scripts.music_wikidata_production_report import validate
+        self.assertEqual(validate(result),result)
+        self.assertTrue(result["historyWritten"])
+        self.assertFalse(result["reservationWritten"])

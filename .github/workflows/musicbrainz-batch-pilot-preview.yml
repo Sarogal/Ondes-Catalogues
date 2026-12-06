@@ -79,7 +79,7 @@ jobs:
           for key in ("candidateCount", "screenedCandidates"):
               assert type(report[key]) is int and report[key] >= 0
               print(f"- {key}: {report[key]}")
-          assert report["candidateCount"] <= 20
+          assert report["candidateCount"] <= 200
           assert type(report["discoveryCooldownActive"]) is bool
           print(f"- discoveryCooldownActive: {report['discoveryCooldownActive']}")
           allowed = {"name_research_unresolved_legacy_hold", "batch_state_not_initialized",

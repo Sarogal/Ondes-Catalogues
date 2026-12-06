@@ -25,11 +25,31 @@ class ProductionReportTests(unittest.TestCase):
                             historyWritten=True,changedFiles=2),
                        base("archive_refresh","unchanged",archiveAuthenticated=True,changedFiles=0),
                        base("batch_qualification","completed",archiveAuthenticated=True,
-                            reservationWritten=True,candidateCount=20,qualifiedProofCount=18),
+                            reservationWritten=True,candidateCount=200,qualifiedProofCount=180),
                        base("batch_qualification","held",archiveAuthenticated=True,
                             reservationWritten=True,candidateCount=20,qualifiedProofCount=0),
                        base("batch_qualification","not_due",candidateCount=0,qualifiedProofCount=0)):
             self.assertEqual(report.validate(result),result)
+
+    def test_bulk_admission_metric_is_bounded_by_fresh_qualified_proofs(self):
+        result = base("batch_qualification","completed",archiveAuthenticated=True,
+                      reservationWritten=True,candidateCount=200,qualifiedProofCount=180,
+                      durableAdmissionsAdded=150)
+        self.assertEqual(report.validate(result),result)
+        for value in (181,-1,True):
+            with self.assertRaises(ValueError):
+                report.validate(dict(result,durableAdmissionsAdded=value))
+
+    def test_bulk_refresh_and_batch_report_bounds(self):
+        result=base("batch_qualification","completed",archiveAuthenticated=True,
+                    historyWritten=True,changedFiles=2,reservationWritten=True,
+                    candidateCount=200,qualifiedProofCount=180,durableAdmissionsAdded=150)
+        self.assertEqual(report.validate(result),result)
+        for changes in ({"changedFiles":0},{"changedFiles":3},{"changedFiles":True},
+                        {"archiveAuthenticated":False},{"reservationRecovered":True},
+                        {"historyWritten":False}):
+            with self.assertRaises(ValueError):
+                report.validate(dict(result,**changes))
 
     def test_regular_and_reciprocal(self):
         for result in (base("discovery","completed",reservationWritten=True,
@@ -55,7 +75,7 @@ class ProductionReportTests(unittest.TestCase):
                        base("batch_qualification","held",archiveAuthenticated=True,
                             reservationWritten=True,candidateCount=20,qualifiedProofCount=1),
                        base("batch_qualification","completed",archiveAuthenticated=True,
-                            reservationWritten=True,candidateCount=21,qualifiedProofCount=20),
+                            reservationWritten=True,candidateCount=201,qualifiedProofCount=200),
                        base("name_research","completed",reservationWritten=True,namesChecked=-1,
                             serviceHeld=False)):
             with self.assertRaises(ValueError):
@@ -157,6 +177,9 @@ class ProductionWorkflowTests(unittest.TestCase):
         self.assertNotIn("git push",self.text)
         self.assertNotIn('cat "$RUNNER_TEMP',self.text)
         self.assertIn("music_wikidata_production_report import validate",self.text)
+        self.assertIn('"observe_hold":observe_hold',self.text)
+        self.assertIn("reason in HOLD_REASONS",self.text)
+        self.assertIn("grep -Ex 'hold_reason=",self.text)
         cleanup=self.text.split("- name: Nettoyage",1)[1]
         self.assertIn("if: always()",cleanup)
         for name in ("production-precheck-error.log","production-error.log","production-keyring.log"):

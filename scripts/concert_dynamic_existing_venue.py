@@ -1495,11 +1495,11 @@ def _exact_text_postal_address(raw, event, venue, *, diagnostics=None,
     return reject("text_normalized_postal_core_mismatch")
 
 
-def _event(raw, event, venue, artists, *, accept_generic=False,
-           fetch=None, cache=None, html=None, allow_visible_address=False,
-           allow_incomplete_official_venue=False, profile_scan_day=None,
-           address_diagnostics=None, encyclopedia_snapshot=None):
-    """Verify one complete first-party concert event; never join event evidence."""
+def _event_identity(raw, event, venue, artists, *, accept_generic=False,
+                    html=None, allow_visible_address=False,
+                    allow_incomplete_official_venue=False,
+                    address_diagnostics=None):
+    """Verify first-party date, status, complete bill and physical location."""
     types = bridge._event_types(raw.get("@type")) if isinstance(raw, dict) else set()
     require("MusicEvent" in types or (accept_generic and "Event" in types),
             "first-party music event schema required")
@@ -1560,6 +1560,18 @@ def _event(raw, event, venue, artists, *, accept_generic=False,
             # Missing street number is acceptable. It must still identify the site.
             require(normal(addr.get("streetAddress")) == normal(venue.get("address")),
                     "official street conflicts with published venue")
+    return names
+
+
+def _event(raw, event, venue, artists, *, accept_generic=False,
+           fetch=None, cache=None, html=None, allow_visible_address=False,
+           allow_incomplete_official_venue=False, profile_scan_day=None,
+           address_diagnostics=None, encyclopedia_snapshot=None):
+    """Verify one complete first-party concert event; never join event evidence."""
+    names = _event_identity(raw, event, venue, artists, accept_generic=accept_generic,
+                            html=html, allow_visible_address=allow_visible_address,
+                            allow_incomplete_official_venue=allow_incomplete_official_venue,
+                            address_diagnostics=address_diagnostics)
     genres, scope = event_genres(raw, event["officialUrl"],
                                  fetch=fetch if accept_generic else None,
                                  cache=cache, html=html, profile_scan_day=profile_scan_day)

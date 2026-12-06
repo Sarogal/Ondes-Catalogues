@@ -102,3 +102,16 @@ class BatchPilotTests(unittest.TestCase):
                                   genre_attested=bool)
                 transport.assert_not_called()
         self.assertEqual(result["reservation"], ticket)
+
+    def test_full_lot_reserves_two_hundred_before_network(self):
+        import uuid
+        pool = [{"wikidataId":"Q"+str(i),
+                 "musicbrainzId":str(uuid.UUID(int=i))}
+                for i in range(1,251)]
+        with patch.object(pilot.selection,"select",return_value=pool):
+            state,ticket = self.reserve()
+        self.assertEqual(len(ticket["keys"]),200)
+        self.assertEqual(state["dailyRequests"],1)
+        self.assertEqual(len(state["attempts"]),200)
+        self.assertTrue(all(v["status"]=="reserved" for v in state["attempts"].values()))
+        self.assertIsNone(self.reserve(state,NOW+3601)[1])

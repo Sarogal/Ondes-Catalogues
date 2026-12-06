@@ -52,7 +52,7 @@ def validate(envelope):
         for key in ("candidatePairs", "rowsScanned", "identityMatches",
                     "qualifiedProofCount", "unconfirmedCount"):
             scope.require(type(report[key]) is int and report[key] >= 0)
-        scope.require(1 <= report["candidatePairs"] <= pilot.batch.MAX_REQUEST_IDS
+        scope.require(1 <= report["candidatePairs"] <= pilot.batch.MAX_BATCH_IDS
                       and report["qualifiedProofCount"] <= report["identityMatches"] <= report["candidatePairs"]
                       and report["rowsScanned"] >= report["identityMatches"]
                       and report["qualifiedProofCount"] + report["unconfirmedCount"] == report["candidatePairs"]
@@ -170,9 +170,11 @@ def reserve(repo, base, reciprocal, single, *, now, expected_sha,
         memory = storage.committed_bytes(repo, base, storage.GENRE_TARGET)
         checkpoint = storage.committed_bytes(repo, base, storage.SOURCE)
         scope.require(memory is not None and checkpoint is not None)
+        intake = storage.committed_bytes(repo, base, storage.INTAKE_REGISTRY)
         updated, ticket = pilot.reserve(state, git_store.decode(memory),
                                         git_store.decode(checkpoint), reciprocal, single,
-                                        now=now, expected_sha=expected_sha)
+                                        now=now, expected_sha=expected_sha,
+                                        intake=git_store.decode(intake) if intake is not None else None)
         if ticket is None:
             return {"status": "not_due", "reservedCount": 0}
         status, count = "reserved", len(ticket["keys"])

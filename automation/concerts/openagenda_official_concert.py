@@ -807,6 +807,11 @@ def verified_export(raw_json, url, when, venue, *, agenda_uid, event_uid):
         genres = []
     if not genres or len(genres) > 20:
         raise MissingGenreEvidence("OpenAgenda: original metal/punk genre evidence missing")
+    return _clean_export_bill(record, title, venue), genres
+
+
+def _clean_export_bill(record, title, venue):
+    """Exact source bill, separate from musical qualification."""
     # The raw export has no typed performers in many official records.
     # An explicit promotional suffix is not part of the group's identity.
     # If the original announcement cannot corroborate the cleaned name,
@@ -825,7 +830,15 @@ def verified_export(raw_json, url, when, venue, *, agenda_uid, event_uid):
             cleaned.append(name)
     if len({normalized(n) for n in cleaned}) != len(cleaned):
         raise ValueError("OpenAgenda: duplicate normalized performers")
-    return cleaned, genres
+    return cleaned
+
+
+def verified_export_names(raw_json, url, when, venue, *, agenda_uid, event_uid):
+    """Research only: authenticate original source and named bill, not genre."""
+    record, title = _verified_export_identity(
+        raw_json, url, when, venue, agenda_uid=agenda_uid, event_uid=event_uid)
+    return _clean_export_bill(record, title, venue)
+
 
 
 def verified_bill(html, url, when, venue):

@@ -10,6 +10,7 @@ and temporary keyring, not a caller-provided digest or arbitrary archive.
 from pathlib import Path
 
 from scripts import concert_artist_scope_contract as scope
+from scripts.musicbrainz_batch_qualification import MAX_BATCH_IDS
 from scripts import music_wikidata_common_preview as preview
 from scripts import music_wikidata_protected_batch as batch
 
@@ -28,7 +29,7 @@ def download_readiness(public_repo, public_base, private_repo, private_base, *, 
                   and report["eventPublicationAllowed"] is False
                   and report["status"] in ("held", "recovery_only", "would_select", "not_due")
                   and type(report["candidateCount"]) is int
-                  and 0 <= report["candidateCount"] <= 20)
+                  and 0 <= report["candidateCount"] <= MAX_BATCH_IDS)
     ready = (report["status"] in ("would_select", "not_due")
              and not report["blockers"] and report["candidateCount"] > 0
              and now >= report["nextKnownAllowedAt"])
@@ -64,7 +65,7 @@ def run(public_repo, public_base, private_repo, private_base, *,
                 "qualifiedProofCount": 0, "reservationWritten": False,
                 "eventPublicationAllowed": False}
     scope.require(type(report["candidateCount"]) is int
-                  and 1 <= report["candidateCount"] <= 20)
+                  and 1 <= report["candidateCount"] <= MAX_BATCH_IDS)
     receipt = batch.acquire(public, public_base, private, private_base,
                             archive=folder/"artist.tar.xz",
                             archive_date=preview.ARCHIVE_DATE,
@@ -77,7 +78,7 @@ def run(public_repo, public_base, private_repo, private_base, *,
     scope.require(result["status"] in ("held", "completed")
                   and type(result["candidateCount"]) is int
                   and type(result["qualifiedProofCount"]) is int
-                  and 0 <= result["qualifiedProofCount"] <= result["candidateCount"] <= 20
+                  and 0 <= result["qualifiedProofCount"] <= result["candidateCount"] <= MAX_BATCH_IDS
                   and result["candidateCount"] > 0
                   and (result["status"] != "held" or result["qualifiedProofCount"] == 0)
                   and result["eventPublicationAllowed"] is False)

@@ -2,13 +2,14 @@
 
 Inactive until a trusted orchestrator holds both existing locks, drains
 legacy writers and supplies isolated temporary storage and pinned GPG keys.
-No public writes, no automatic admissions, no fallback lane and no replay.
+Optional protected same-lot admissions, no event publication, fallback or replay.
 A changed discovery checkpoint requires coherent private memory refresh.
 """
 import hashlib
 from pathlib import Path
 
 from scripts import concert_artist_scope_contract as scope
+from scripts.musicbrainz_batch_qualification import MAX_BATCH_IDS
 from scripts import music_wikidata_first_batch_controller as first
 from scripts import musicbrainz_dated_bundle as bundle
 from scripts import musicbrainz_match_history as history
@@ -42,9 +43,10 @@ def coherent(repo, base, *, sha, day):
 
 
 def run(public_repo, public_base, private_repo, private_base, *,
-        archive_dir, keyring, snapshot, clock, mode="preview", observe_hold=None):
+        archive_dir, keyring, snapshot, clock, mode="preview", observe_hold=None, bulk_admissions=False):
     """Reauthenticate archive, preflight committed memories, optionally execute once."""
-    scope.require(mode in ("preview", "qualify") and callable(clock))
+    scope.require(mode in ("preview", "qualify") and callable(clock)
+                  and type(bulk_admissions) is bool and (not bulk_admissions or mode=="qualify"))
     public, private = Path(public_repo).resolve(), Path(private_repo).resolve()
     folder, keys = Path(archive_dir).resolve(), Path(keyring).resolve()
     for path in (folder, keys):
@@ -79,7 +81,7 @@ def run(public_repo, public_base, private_repo, private_base, *,
     if not (report["status"] == "would_select" and report["lane"] == "batch_qualification"
             and report["archiveMatchesScreening"] is True and not report["blockers"]):
         return result
-    scope.require(type(report["candidateCount"]) is int and 1 <= report["candidateCount"] <= 20)
+    scope.require(type(report["candidateCount"]) is int and 1 <= report["candidateCount"] <= MAX_BATCH_IDS)
     if mode == "preview":
         return dict(result,status="would_qualify",candidateCount=report["candidateCount"])
 
@@ -93,13 +95,19 @@ def run(public_repo, public_base, private_repo, private_base, *,
                             clock=same_day_clock)
     if receipt is None:
         return result
-    completed = receipt.execute(clock=same_day_clock, observe_hold=observe_hold)
+    completed = receipt.execute(clock=same_day_clock, observe_hold=observe_hold,
+                                **({"bulk_admissions":True} if bulk_admissions else {}))
     scope.require(completed["status"] in ("held","completed")
                   and type(completed["candidateCount"]) is int
                   and type(completed["qualifiedProofCount"]) is int
-                  and 0 <= completed["qualifiedProofCount"] <= completed["candidateCount"] <= 20
+                  and 0 <= completed["qualifiedProofCount"] <= completed["candidateCount"] <= MAX_BATCH_IDS
                   and completed["candidateCount"] > 0
                   and (completed["status"] != "held" or completed["qualifiedProofCount"] == 0)
                   and completed["eventPublicationAllowed"] is False)
+    metrics = {}
+    if bulk_admissions:
+        count = completed.get("durableAdmissionsAdded")
+        scope.require(type(count) is int and 0 <= count <= completed["qualifiedProofCount"])
+        metrics["durableAdmissionsAdded"] = count
     return dict(result,status=completed["status"],candidateCount=completed["candidateCount"],
-                qualifiedProofCount=completed["qualifiedProofCount"],reservationWritten=True)
+                qualifiedProofCount=completed["qualifiedProofCount"],reservationWritten=True, **metrics)

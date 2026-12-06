@@ -14,6 +14,7 @@ from scripts import musicbrainz_wikidata_research_batch as research
 from scripts import music_international_admission_scheduler as scheduler
 from scripts import music_private_single_source_registry as single
 from scripts import musicbrainz_batch_qualification as batch
+from scripts import music_blocker_priorities as priority
 
 # Prefer CC0-only genre leads for the first pilot; all are still eligible.
 PRIORITY = {"wikidata_only": 0, "shared_genre": 1,
@@ -21,7 +22,7 @@ PRIORITY = {"wikidata_only": 0, "shared_genre": 1,
 
 
 def select(memory, checkpoint, reciprocal_state, single_state, *,
-           now, expected_sha, limit=batch.MAX_REQUEST_IDS):
+           now, expected_sha, limit=batch.MAX_BATCH_IDS, intake=None, excluded_keys=()):
     """Select due candidates only; never supply genre hints as evidence.
 
     Prior single-source bindings are left to explicit reconciliation. No
@@ -48,11 +49,14 @@ def select(memory, checkpoint, reciprocal_state, single_state, *,
         return []
     eligible = {history.pair_key(row["wikidataId"], row["musicbrainzId"]) for row in current}
     bindings = set(single_state["artists"]) | set(single_state["revoked"])
+    excluded = set(excluded_keys)
+    scope.require(all(isinstance(k,str) for k in excluded))
+    priorities = priority.by_qid(checkpoint,intake,today=day)
     candidates = []
     for row in report["privateCandidates"]:
         q, m = row["wikidataId"], row["musicbrainzId"]
         key = history.pair_key(q, m)
-        if (key not in eligible or q in reciprocal_state["admissions"]["artists"]
+        if (key not in eligible or key in excluded or q in reciprocal_state["admissions"]["artists"]
                 or m in owners or q in revoked_q or m in revoked_m
                 or single.identity("wikidata", q) in bindings
                 or single.identity("musicbrainz", m) in bindings):
@@ -60,6 +64,7 @@ def select(memory, checkpoint, reciprocal_state, single_state, *,
         attempt = reciprocal_state["attempts"].get(key)
         if attempt and (attempt["status"] in ("reserved", "accepted") or now < attempt["retryAt"]):
             continue
-        candidates.append((PRIORITY[row["genreConfidence"]], q, m))
+        count, earliest = priorities.get(q,(0,0))
+        candidates.append((-count, earliest, PRIORITY[row["genreConfidence"]], q, m))
     return [{"wikidataId": q, "musicbrainzId": m}
-            for _, q, m in sorted(candidates)[:limit]]
+            for _, _, _, q, m in sorted(candidates)[:limit]]
