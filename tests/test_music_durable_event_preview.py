@@ -63,7 +63,7 @@ class DurableEventPreviewTests(unittest.TestCase):
     def test_wrong_date_place_country_cancellation_and_genre_are_refused(self):
         for opts in ({"date":"2027-03-06"},{"venue_name":"Other Venue"},
                      {"country":"BE"},{"status":"EventCancelled"},{"genres":True},
-                     {"names":["Other Artist"]},{"music":False}):
+                     {"names":["Other Artist"]}):
             values = {"names":["Fixture Durable Band"],"genres":False,**opts}
             with self.subTest(opts=opts),self.assertRaises(ValueError):
                 self.verify(page(EVENT,**values))
@@ -74,14 +74,25 @@ class DurableEventPreviewTests(unittest.TestCase):
         self.assertEqual(self.f.pub.git("status","--porcelain"),"")
         self.assertEqual(self.f.priv.git("status","--porcelain"),"")
 
-    def test_generic_event_cannot_borrow_encyclopedia_scope_or_bypass_replay(self):
-        for opts in ({"genres":False},{"date":"2027-03-06"},
+    def test_generic_event_with_original_typed_bill_can_measure_durable_scope(self):
+        body=page(EVENT,names=["Fixture Durable Band"],genres=False,music=False)
+        self.assertEqual(self.verify(body),"durable_generic_scope")
+        self.assertEqual(self.f.pub.git("status","--porcelain"),"")
+        self.assertEqual(self.f.priv.git("status","--porcelain"),"")
+        with self.assertRaises(ValueError):
+            self.verify(body.replace('"MusicGroup"','"Thing"'))
+        with self.assertRaises(ValueError):
+            self.verify(body.replace('"performer":','"genre":["Jazz"], "performer":'))
+
+    def test_generic_event_cannot_bypass_event_identity(self):
+        for opts in ({"date":"2027-03-06"},
                      {"country":"BE"},{"status":"EventCancelled"},
                      {"names":["Other Artist"]}):
-            values={"names":["Fixture Durable Band"],"genres":True,
-                    "music":False,**opts}
-            with self.subTest(opts=opts),self.assertRaises(ValueError):
-                self.verify(page(EVENT,**values))
+            for genres in (True,False):
+                values={"names":["Fixture Durable Band"],"genres":genres,
+                        "music":False,**opts}
+                with self.subTest(opts=opts,genres=genres),self.assertRaises(ValueError):
+                    self.verify(page(EVENT,**values))
 
     def test_unowned_source_not_fetched(self):
         with patch.object(shadow.proposals.official_source,"official_origin",return_value=None), \

@@ -17,14 +17,19 @@ from scripts import music_private_single_source_registry as single
 
 
 def evaluate(raw, *, official_url, proposed_event_id, today, current, history,
-             single_state, international_state, genre_attested):
+             single_state, international_state, genre_attested, allow_generic_event=False):
     """Call only on an independently fetched first-party MusicEvent.
+
+    Explicit shadow opt-in also supports an original generic Event whose
+    caller has independently verified full event identity and typed bill.
 
     The caller still owes independent event date, address, source ownership,
     cancellation and duplicate checks. No proposed artist ID is an input.
     """
     scope.require(type(today) is dt.date and isinstance(raw, dict)
-                  and raw.get("@type") in ("MusicEvent", ["MusicEvent"])
+                  and type(allow_generic_event) is bool
+                  and (raw.get("@type") in ("MusicEvent", ["MusicEvent"])
+                       or (allow_generic_event and raw.get("@type") in ("Event", ["Event"])))
                   and isinstance(official_url, str) and official_url.startswith("https://")
                   and raw.get("url") == official_url
                   and isinstance(proposed_event_id, str) and 1 <= len(proposed_event_id) <= 160)
