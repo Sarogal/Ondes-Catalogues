@@ -69,3 +69,78 @@ def preview(snapshot, today, *, limit=MAX_CHECKS, fetch=proposals.verified.safe_
             report[field] += 1
         snapshot.check_heads()
     return report
+
+
+def preview_common(snapshot, today, *, limit=MAX_CHECKS, fetch=proposals.verified.safe_fetch):
+    """Run the real independent verifier on the earliest common-index groups.
+
+    The queue is only a selection hint. Preserve existing source eligibility
+    and event validation, including explicit genre/identity requirements.
+    Return aggregate counts only; no approval, private URL or key escapes.
+    """
+    from scripts import music_blocked_candidate_coverage as coverage
+
+    scope.require(isinstance(snapshot, storage.Snapshot)
+                  and type(today) is dt.date and type(limit) is int
+                  and 1 <= limit <= MAX_CHECKS and callable(fetch))
+    snapshot.check_heads()
+    catalogue = snapshot._catalogue
+    approvals = snapshot.read_approvals()
+    snapshot.assert_inputs(catalogue, approvals)
+    raw = match.committed_bytes(snapshot.private, snapshot.private_base, match.INTAKE_REGISTRY)
+    scope.require(raw is not None)
+    registry = git_store.decode(raw)
+    coverage_report, groups = coverage.analyze(
+        registry, snapshot.name_index(today=today), today=today, catalogue=catalogue)
+    group_by_object = {}
+    selected = {}
+    for i, group in enumerate(groups):
+        for key in group["candidateKeys"]:
+            selected[key] = registry["items"][key]
+            group_by_object[id(selected[key]["candidate"])] = i
+    eligible = proposals.eligible({**registry, "items":selected}, catalogue, today)
+    approved = {(row["event"]["officialUrl"], row["event"]["date"])
+                for row in approvals["approvals"]}
+    by_group = {}
+    seen = set()
+    for row in eligible:
+        url, date, vid, candidate = row
+        key = (url, date, vid)
+        if (id(candidate) not in group_by_object or key in seen
+                or (url, date) in approved):
+            continue
+        seen.add(key)
+        by_group.setdefault(group_by_object[id(candidate)], []).append(row)
+    report = {"coverage":coverage_report,"groupsWithEligibleSource":len(by_group),
+              "checkedCandidates":0,"ordinaryProofsVerified":0,
+              "encyclopediaProofsVerified":0,"heldCandidates":0,
+              "eventPublicationAllowed":False,"persistencePerformed":False}
+    # First check one source per group, then alternate sources only if needed.
+    verified_groups = set()
+    rounds = max((len(v) for v in by_group.values()), default=0)
+    for round_no in range(rounds):
+        for i in sorted(by_group):
+            rows = by_group[i]
+            if i in verified_groups or round_no >= len(rows):
+                continue
+            if report["checkedCandidates"] >= limit:
+                snapshot.check_heads()
+                return report
+            snapshot.check_heads()
+            report["checkedCandidates"] += 1
+            try:
+                approval = proposals.propose(rows[round_no], catalogue, today,
+                                             fetch=fetch, music_snapshot=snapshot)
+                event = approval["event"]
+                scope.require((event["officialUrl"], event["date"]) not in approved)
+            except (ValueError, KeyError, TypeError, OSError, TimeoutError):
+                report["heldCandidates"] += 1
+            else:
+                field = ("encyclopediaProofsVerified" if
+                         "encyclopediaGenreSource" in approval["officialEvidence"][0]
+                         else "ordinaryProofsVerified")
+                report[field] += 1
+                verified_groups.add(i)
+            snapshot.check_heads()
+    snapshot.check_heads()
+    return report
