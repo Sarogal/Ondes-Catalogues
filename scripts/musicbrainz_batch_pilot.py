@@ -104,7 +104,7 @@ def reserve(state, memory, checkpoint, reciprocal, single, *, now, expected_sha)
 
 
 def execute(state, ticket, *, now, archive, archive_date, expected_sha, genre_attested,
-            transport=None, observe_hold=None):
+            transport=None, observe_hold=None, on_qualified=None):
     """Call only from the same authorized job after committing reservation.
 
     Successful proofs remain private and require editorial admission.
@@ -118,7 +118,8 @@ def execute(state, ticket, *, now, archive, archive_date, expected_sha, genre_at
                   and scheduler.day_for(now) == scheduler.day_for(ticket["reservedAt"])
                   and type(archive_date) is dt.date
                   and dt.timedelta(0) <= scheduler.day_for(now)-archive_date <= batch.MAX_ARCHIVE_AGE
-                  and callable(genre_attested))
+                  and callable(genre_attested)
+                  and (on_qualified is None or callable(on_qualified)))
     # Authenticate the actual downloaded bytes before spending the external
     # request. The signed manifest and date remain caller trust boundaries.
     scope.require(isinstance(archive, (str, Path)))
@@ -132,7 +133,8 @@ def execute(state, ticket, *, now, archive, archive_date, expected_sha, genre_at
         entities = transport.fetch_entities([p["wikidataId"] for p in pairs])
         report = batch.qualify(pairs, entities, archive=archive,
                                expected_sha=expected_sha, archive_date=archive_date,
-                               today=scheduler.day_for(now), genre_attested=genre_attested)
+                               today=scheduler.day_for(now), genre_attested=genre_attested,
+                               **({"on_qualified":on_qualified} if on_qualified else {}))
     except client.ServiceHeld as exc:
         if observe_hold is not None:
             observe_hold(batch.hold_reason(exc))
