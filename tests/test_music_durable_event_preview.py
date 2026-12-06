@@ -1,5 +1,8 @@
 """Complete structured identity + durable scope with real committed Git fixtures."""
 import copy
+import json
+from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -38,9 +41,18 @@ class DurableEventPreviewTests(unittest.TestCase):
         self.row = (EVENT,self.candidate["date"],VENUE_ID,self.candidate)
 
     def verify(self, body):
-        with patch.object(shadow.proposals.official_source,"official_origin",
-                          return_value="https://nouveau-domaine-independant.fr/"):
-            return shadow.check(self.row,self.snapshot,TODAY,fetch=lambda *_:body)
+        # Both modules must independently read the same official source
+        # manifest. The ordinary Publisher imports its own adapter instance.
+        with tempfile.TemporaryDirectory() as directory:
+            sources=Path(directory)/"sources.json"
+            sources.write_text(json.dumps({
+                "schema":"grossesondes.concert.sourcelist.v1",
+                "venues":[{"kind":"official_venue_agenda_candidate",
+                           "name":self.venue["name"],"city":self.venue["city"],
+                           "url":"https://nouveau-domaine-independant.fr/"}]}),encoding="utf-8")
+            with patch.object(shadow.proposals.official_source,"SOURCES",sources), \
+                 patch.object(shadow.verified.official_source,"SOURCES",sources):
+                return shadow.check(self.row,self.snapshot,TODAY,fetch=lambda *_:body)
 
     def test_historical_admission_reaches_event_rehearsal(self):
         self.assertEqual(self.verify(page(EVENT,names=["Fixture Durable Band"],genres=False)),
