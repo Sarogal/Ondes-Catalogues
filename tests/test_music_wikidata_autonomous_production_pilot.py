@@ -31,6 +31,15 @@ class ProductionReportTests(unittest.TestCase):
                        base("batch_qualification","not_due",candidateCount=0,qualifiedProofCount=0)):
             self.assertEqual(report.validate(result),result)
 
+    def test_bulk_admission_metric_is_bounded_by_fresh_qualified_proofs(self):
+        result = base("batch_qualification","completed",archiveAuthenticated=True,
+                      reservationWritten=True,candidateCount=200,qualifiedProofCount=180,
+                      durableAdmissionsAdded=150)
+        self.assertEqual(report.validate(result),result)
+        for value in (181,-1,True):
+            with self.assertRaises(ValueError):
+                report.validate(dict(result,durableAdmissionsAdded=value))
+
     def test_regular_and_reciprocal(self):
         for result in (base("discovery","completed",reservationWritten=True,
                             discoveryOutcome=next(iter(report.discovery.OUTCOMES))),
