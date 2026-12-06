@@ -125,7 +125,7 @@ def candidate_tasks(registry, today, *, future_dates=None, genre_blocked_dates=N
             if future_dates is not None:
                 future_dates.setdefault(key, set()).add(day)
             if (genre_blocked_dates is not None
-                    and lead.get("reviewBucket") in {"genre_unknown","genre_tag_review"}):
+                    and lead.get("reviewBucket") == "genre_unknown"):
                 genre_blocked_dates.setdefault(key, set()).add(day)
             # Prefer an actual named performer, then the nearest show;
             # keep fallback leads eligible, including new or unusual acts.
