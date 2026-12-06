@@ -19,7 +19,7 @@ from scripts import musicbrainz_artist_dump as dump
 
 SCHEMA = "grossesondes.music.private-batch-pilot.v1"
 MAX_ATTEMPTS = 50000
-# Initial pilot: one group request/day, no parallel calls.
+# Initial pilot: one protected qualification lot/day, no parallel calls.
 DAILY_LIMIT = 1
 RESERVATION_TTL = 3600
 
@@ -56,7 +56,7 @@ def validate(state):
                   and history.digest(ticket["sourceSha256"])
                   and isinstance(ticket["keys"], list)
                   and all(isinstance(k, str) for k in ticket["keys"])
-                  and 1 <= len(ticket["keys"]) <= batch.MAX_REQUEST_IDS
+                  and 1 <= len(ticket["keys"]) <= batch.MAX_BATCH_IDS
                   and ticket["keys"] == sorted(set(ticket["keys"]))
                   and reserved == set(ticket["keys"]))
     now = scheduler.timestamp(ticket["reservedAt"])
@@ -90,7 +90,7 @@ def reserve(state, memory, checkpoint, reciprocal, single, *, now, expected_sha)
         if old is not None and (old["status"] == "qualified" or now < old["retryAt"]):
             continue
         keys.append(key)
-        if len(keys) == batch.MAX_REQUEST_IDS:
+        if len(keys) == batch.MAX_BATCH_IDS:
             break
     if not keys:
         return result, None
