@@ -19,7 +19,15 @@ from ptitesondes_openagenda_backlog_private_dossiers import (
     build_backlog_dossiers, MAX_ATTEMPTS, reclaim_live_confirmed_on_demand,
     deadline_aware_backlog_batch, fair_backlog_identity_order,
 )
-from ptitesondes_open_world_patch_bridge import merge_verified_open_world
+from ptitesondes_open_world_patch_bridge import merge_verified_open_world as _merge_verified_open_world
+
+# Fixed synthetic publisher time, before the fixture's 5 December sessions.
+# Explicit as_of_utc arguments in same-day/expired-session tests override it.
+from functools import partial
+from datetime import datetime as _ClockDateTime, timezone as _ClockTimezone
+_FIXTURE_CLOCK = _ClockDateTime(2026, 11, 21, 12, tzinfo=_ClockTimezone.utc)
+merge_verified_open_world = partial(_merge_verified_open_world, as_of_utc=_FIXTURE_CLOCK)
+
 
 
 def clue(uid=999401, day=DAY.isoformat(), source="opendatasoft-index"):
