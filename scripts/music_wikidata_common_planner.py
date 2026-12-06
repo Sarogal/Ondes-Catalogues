@@ -4,7 +4,8 @@ Readiness flags are evidence supplied by a trusted orchestrator, not
 workflow inputs. A batch needs independently authenticated archive bytes.
 Reserve one daily batch opportunity when it is actually ready; alternate
 the other lanes by UTC hour. Prefer already-qualified reciprocal work on
-alternate two-hour slots without changing any readiness or quota checks.
+alternate two-hour slots, reserving one of six slots for a ready directory
+backlog when appropriate. No readiness or quota checks are changed.
 """
 import datetime as dt
 
@@ -18,13 +19,15 @@ REGULAR = ("discovery", "name_research", "reciprocal_admission")
 
 
 def plan(report, state, batch_state, reciprocal_state, readiness, *,
-         now, archive_authenticated, scheduled=True, qualified_bootstrap=False):
+         now, archive_authenticated, scheduled=True, qualified_bootstrap=False,
+         priority_directory=False):
     gate.validate(state)
     batch.validate(batch_state)
     reciprocal.validate(reciprocal_state)
     now = gate.clock.timestamp(now)
     scope.require(type(archive_authenticated) is bool and type(scheduled) is bool
                   and type(qualified_bootstrap) is bool
+                  and type(priority_directory) is bool
                   and isinstance(readiness, dict) and set(readiness) == gate.LANES
                   and all(type(v) is bool for v in readiness.values()))
     observed = preflight.decision(report, "discovery", now=now)
@@ -75,7 +78,14 @@ def plan(report, state, batch_state, reciprocal_state, readiness, *,
     # Give qualified, currently reservable pairs half the nominal slots
     # while preserving the original rotation on the other half. Archive
     # qualification remains first when its authenticated opportunity is due.
-    if qualified_bootstrap and (now // 7200) % 2 == 0:
+    slot = now // 7200
+    if priority_directory and ready["name_research"] and slot % 6 == 0:
+        # One additional directory slot per 12-hour nominal rotation.
+        # This even slot preserves directory rather than targeted-review
+        # selection and leaves the other five slots' preferences untouched.
+        regular = ("name_research",) + tuple(
+            lane for lane in regular if lane != "name_research")
+    elif qualified_bootstrap and slot % 2 == 0:
         regular = ("reciprocal_admission",) + tuple(
             lane for lane in regular if lane != "reciprocal_admission")
     order = ("batch_qualification",) + regular

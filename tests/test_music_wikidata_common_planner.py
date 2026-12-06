@@ -20,10 +20,12 @@ class CommonPlannerTests(unittest.TestCase):
                        "blockers": [], "nextKnownAllowedAt": 0,
                        "networkQualificationAllowed": False, "eventPublicationAllowed": False}
 
-    def plan(self, *, now=NOW, archive=True, scheduled=True, qualified=False):
+    def plan(self, *, now=NOW, archive=True, scheduled=True, qualified=False,
+             priority_directory=False):
         return planner.plan(self.report, self.shared, self.batch, self.reciprocal,
                             self.ready, now=now, archive_authenticated=archive,
-                            scheduled=scheduled, qualified_bootstrap=qualified)
+                            scheduled=scheduled, qualified_bootstrap=qualified,
+                            priority_directory=priority_directory)
 
     def test_batch_priority_requires_authenticated_archive(self):
         self.assertEqual(self.plan()["lane"], "batch_qualification")
@@ -47,6 +49,34 @@ class CommonPlannerTests(unittest.TestCase):
         ordinary_slots = {self.plan(now=start+i*7200, qualified=True)["lane"]
                           for i in (1, 3, 5)}
         self.assertEqual(ordinary_slots, set(planner.REGULAR))
+
+    def test_directory_backlog_gets_one_extra_slot_without_starving_other_lanes(self):
+        self.ready["batch_qualification"] = False
+        start = (NOW // 43200) * 43200
+        expected = ["name_research", "reciprocal_admission", "reciprocal_admission",
+                    "discovery", "reciprocal_admission", "name_research"]
+        actual = [self.plan(now=start+i*7200, qualified=True,
+                            priority_directory=True)["lane"] for i in range(6)]
+        self.assertEqual(actual, expected)
+        for i in range(1,6):
+            self.assertEqual(actual[i], self.plan(now=start+i*7200, qualified=True)["lane"])
+        self.assertEqual(self.plan(now=start, scheduled=False,
+                                   priority_directory=True)["lane"], "name_research")
+        self.assertEqual(self.plan(now=start+43200, qualified=True,
+                                   priority_directory=True)["lane"], "name_research")
+
+    def test_directory_backlog_preserves_archive_hold_and_unready_lane(self):
+        now = (NOW // 43200) * 43200
+        self.assertEqual(self.plan(now=now, qualified=True,
+                                   priority_directory=True)["lane"], "batch_qualification")
+        self.ready["batch_qualification"] = False
+        self.ready["name_research"] = False
+        self.assertEqual(self.plan(now=now, qualified=True,
+                                   priority_directory=True)["lane"], "reciprocal_admission")
+        self.ready["name_research"] = True
+        self.report["nextKnownAllowedAt"] = now+1
+        self.assertEqual(self.plan(now=now, qualified=True,
+                                   priority_directory=True)["status"], "held")
 
     def test_qualified_priority_preserves_batch_and_readiness(self):
         now = (NOW // 14400) * 14400

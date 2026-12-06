@@ -132,13 +132,20 @@ def run(public_repo, public_base, private_repo, private_base, *, now, archive_sh
     scope.require(not authenticated or dump.SHA.fullmatch(archive_sha))
     matches = authenticated and archive_sha == expected
     action = name_action(registry, names, single, reciprocal["admissions"], now=now)
+    # Previous committed directory metrics are scheduling hints, not proof
+    # of present-day readiness. A full normal operation's worth of genre
+    # blockers justifies the extra slot only if the directory is selected.
+    blocked_due = names.get("genreBlockedNamesDue", 0)
+    scope.require(type(blocked_due) is int and 0 <= blocked_due <= due)
+    priority_directory = action == "directory" and blocked_due >= 24
     ready = {"discovery": any(g not in pages or not pages[g]["complete"] for g in genres),
              "name_research": action is not None,
              "reciprocal_admission": reciprocal_ticket is not None,
              "batch_qualification": count > 0 and matches}
     decision = planner.plan(audit, state, batch_state["pilot"], reciprocal, ready,
                             now=now, archive_authenticated=matches,
-                            qualified_bootstrap=qualified_bootstrap)
+                            qualified_bootstrap=qualified_bootstrap,
+                            priority_directory=priority_directory)
     match.check_checkout(private, private_base)
     preflight.publisher.load(public, public_base)
     scope.require(remote.remote_head(public) == public_base
