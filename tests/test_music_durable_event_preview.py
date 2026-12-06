@@ -19,8 +19,9 @@ class DurableEventPreviewTests(unittest.TestCase):
         current = copy.deepcopy(CAT)
         current["venues"] = [self.venue]
         # Synthetic registry fixture uses ID "a", below production minimum.
-        current["artists"][0]["id"] = "example-band"
-        current["events"][0]["artistIds"] = ["example-band"]
+        current["artists"][0].update(id="fixture-durable-band",name="Fixture Durable Band")
+        current["events"][0]["artistIds"] = ["fixture-durable-band"]
+        current["events"][0]["title"] = "Fixture Durable Band"
         current["events"][0]["id"] = "old-example-band"
         self.f.pub.put(shadow.storage.storage.CATALOGUE_PATH,current)
         self.f.public_base = self.f.pub.commit()
@@ -29,7 +30,7 @@ class DurableEventPreviewTests(unittest.TestCase):
         self.snapshot = self.f.load()
         self.candidate = {"eventDetailUrl":EVENT,"sourcePage":EVENT,"sourceUrl":EVENT,
                           "date":"2027-03-05","venue":self.venue["name"],
-                          "city":self.venue["city"],"leadArtist":"Example Band",
+                          "city":self.venue["city"],"leadArtist":"Fixture Durable Band",
                           "reviewBucket":"genre_unknown","publicationAllowed":False,
                           "reviewRequired":True,"possibleExistingConcert":False}
         self.row = (EVENT,self.candidate["date"],VENUE_ID,self.candidate)
@@ -40,7 +41,7 @@ class DurableEventPreviewTests(unittest.TestCase):
             return shadow.check(self.row,self.snapshot,TODAY,fetch=lambda *_:body)
 
     def test_historical_admission_reaches_event_rehearsal(self):
-        self.assertEqual(self.verify(page(EVENT,names=["Example Band"],genres=False)),
+        self.assertEqual(self.verify(page(EVENT,names=["Fixture Durable Band"],genres=False)),
                          "durable_exact_name")
         self.assertEqual(self.f.pub.git("status","--porcelain"),"")
         self.assertEqual(self.f.priv.git("status","--porcelain"),"")
@@ -49,7 +50,7 @@ class DurableEventPreviewTests(unittest.TestCase):
         for opts in ({"date":"2027-03-06"},{"venue_name":"Other Venue"},
                      {"country":"BE"},{"status":"EventCancelled"},{"genres":True},
                      {"names":["Other Artist"]},{"music":False}):
-            values = {"names":["Example Band"],"genres":False,**opts}
+            values = {"names":["Fixture Durable Band"],"genres":False,**opts}
             with self.subTest(opts=opts),self.assertRaises(ValueError):
                 self.verify(page(EVENT,**values))
 
@@ -64,11 +65,11 @@ class DurableEventPreviewTests(unittest.TestCase):
     def test_openagenda_authenticated_names_are_not_typed_scope(self):
         import test_concerts_openagenda_export_publisher as oa_fixture
         candidate = oa_fixture.registry()["items"]["from-openagenda"]["candidate"]
-        candidate["leadArtist"] = candidate["name"] = "Example Band"
+        candidate["leadArtist"] = candidate["name"] = "Fixture Durable Band"
         candidate["reviewBucket"] = "genre_unknown"
         row = (oa_fixture.URL, oa_fixture.DAY, VENUE_ID, candidate)
         def run(**changes):
-            raw = oa_fixture.official_export(title={"fr":"Example Band"}, **changes)
+            raw = oa_fixture.official_export(title={"fr":"Fixture Durable Band"}, **changes)
             def fetch(url, cache):
                 self.assertEqual(url, oa_fixture.EXPORT)
                 return raw
