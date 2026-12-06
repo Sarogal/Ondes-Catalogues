@@ -96,7 +96,8 @@ def main():
                                         args.private_repo,args.private_base)
         report=run(snapshot,dt.datetime.now(ZoneInfo("Europe/Paris")).date(),
                    observe_stage=observe)
-    except (ValueError,TypeError,KeyError,OSError,RuntimeError,TimeoutError):
+    except Exception:
+        # CLI boundary: unexpected exceptions must also fail closed with a fixed stage.
         raise SystemExit("Durable event audit refused; no publication; stage="+stage) from None
     print(json.dumps(report,sort_keys=True))
 

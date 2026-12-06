@@ -58,12 +58,13 @@ jobs:
           export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $HEADER"
           export GIT_TERMINAL_PROMPT=0
           unset HEADER
-          if ! python -m scripts.music_concerts_durable_audit \
+          if ! python -m scripts.music_concerts_durable_audit_entrypoint \
               --public-repo . --public-base "$(git rev-parse HEAD)" \
               --private-repo ../confidential --private-base "$(git -C ../confidential rev-parse HEAD)" \
               > "$RUNNER_TEMP/music-event-audit.json" 2>"$RUNNER_TEMP/music-event-audit-error.log"; then
             # Only exact fixed stage labels may leave the confidential stderr file.
             grep -Ex 'Durable event audit refused; no publication; stage=(snapshot_init|snapshot_heads|approvals|intake_registry|name_index|coverage|eligible_sources|official_checks|final_heads)' "$RUNNER_TEMP/music-event-audit-error.log" || true
+            grep -Ex 'audit_entrypoint=(import|execution):(import_error|missing_module|syntax_error|attribute_error|name_error|assertion_error|value_error|type_error|key_error|os_error|runtime_error|unexpected_error|system_exit)' "$RUNNER_TEMP/music-event-audit-error.log" || true
             echo "::error::Audit musical refusé ; aucune publication."
             exit 1
           fi
