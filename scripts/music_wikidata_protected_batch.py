@@ -4,7 +4,7 @@ Inactive until the common orchestration is deployed. The caller must run
 GnuPG verification with the pinned MusicBrainz key, a trusted dated download
 and private temporary storage before passing archive_date and expected_sha.
 This module checks actual bytes; it does not certify the caller's signature
-verification or archive date. No public admission or catalogue write.
+verification or archive date. Optional explicitly enabled same-lot CC0 admissions; never an event catalogue write.
 """
 import argparse
 import copy
@@ -30,6 +30,7 @@ from scripts import music_wikidata_remote_lease as remote
 from scripts import music_wikidata_lane_preflight as preflight
 from scripts import music_wikidata_bounded_process as bounded
 from scripts import music_pilot_memory_bootstrap as memories
+from scripts import music_bulk_admission as bulk
 
 pilot = store.pilot
 scheduler = pilot.scheduler
@@ -110,8 +111,8 @@ class BatchReceipt:
         self.archive, self.archive_date, self.sha = archive, archive_date, sha
         self.used = False
 
-    def execute(self, *, clock, observe_hold=None):
-        scope.require(not self.used)
+    def execute(self, *, clock, observe_hold=None, bulk_admissions=False):
+        scope.require(not self.used and type(bulk_admissions) is bool)
         self.used = True
         now = clock()
         scope.require(scheduler.day_for(now) == scheduler.day_for(self.ticket["reservedAt"])
@@ -122,6 +123,11 @@ class BatchReceipt:
         state, gate_raw = shared.load(self.repo, self.base)
         scope.require(envelope["pilot"]["reservation"] == self.ticket
                       and state["reservation"] == self.lease)
+        prior_public = prior_single = proposed_public = None
+        if bulk_admissions:
+            prior_public = preflight.publisher.load(self.public,self.public_base)
+            prior_single,_ = memories.single_load(self.repo,self.base)
+            scope.require(prior_public["reservation"] is None)
         with tempfile.TemporaryDirectory(prefix="music-batch-") as folder:
             root = Path(folder)
             source, result = root/"reserved.json", root/"result.json"
@@ -130,6 +136,10 @@ class BatchReceipt:
                     "--reserved", str(source), "--result", str(result),
                     "--archive", str(self.archive), "--archive-date", self.archive_date.isoformat(),
                     "--sha", self.sha]
+            if bulk_admissions:
+                bulk_input, bulk_output = root/"bulk-input.json", root/"bulk-output.json"
+                bulk_input.write_bytes(git_store.encode({"public":prior_public,"single":prior_single}))
+                argv.extend(["--bulk-input",str(bulk_input),"--bulk-output",str(bulk_output)])
             env = {"PATH": os.defpath, "HOME": folder, "LC_ALL": "C.UTF-8",
                    "PYTHONDONTWRITEBYTECODE": "1", "GIT_CONFIG_NOSYSTEM": "1"}
             with tempfile.TemporaryFile(dir=root) as output:
@@ -141,6 +151,10 @@ class BatchReceipt:
             scope.require(result.is_file() and not result.is_symlink()
                           and 0 < result.stat().st_size <= match.MAX_BYTES)
             updated = git_store.decode(result.read_bytes())
+            if bulk_admissions:
+                scope.require(bulk_output.is_file() and not bulk_output.is_symlink()
+                              and 0 < bulk_output.stat().st_size <= git_store.MAX_BYTES)
+                proposed_public = git_store.decode(bulk_output.read_bytes())
         now = clock()
         scope.require(now < self.lease["reservedAt"]+gate.TTL
                       and scheduler.day_for(now) == scheduler.day_for(self.ticket["reservedAt"]))
@@ -150,13 +164,31 @@ class BatchReceipt:
         retry = max(0, updated["pilot"]["nextAllowedAt"]-self.ticket["reservedAt"])
         finished = gate.finish(state, self.lease, now=now, retry_after=retry)
         scope.require(remote.remote_head(self.public) == self.public_base)
+        public_head = self.public_base
+        metrics = {}
+        if bulk_admissions:
+            # Same-day report from this worker, not a prior private proof.
+            report = updated["reports"][scheduler.day_for(now).isoformat()] if status == "completed" else None
+            additions = bulk.validate_transition(prior_public, proposed_public, prior_single,
+                             self.ticket, report, today=scheduler.day_for(now))
+            metrics["durableAdmissionsAdded"] = additions
+            scope.require(remote.remote_head(self.repo) == self.base
+                          and remote.remote_head(self.public) == self.public_base)
+            if additions:
+                from scripts.music_wikidata_protected_reciprocal import commit_public
+                # Commit public admissions FIRST while the private lease is
+                # still held. A crash never replays the old reservation.
+                preflight.publisher.write(self.public,self.public_base,proposed_public)
+                public_head = commit_public(self.public,self.public_base,proposed_public)
+        scope.require(remote.remote_head(self.public) == public_head)
         commit_pair(self.repo, self.base, raw, gate_raw, updated, finished)
+        scope.require(remote.remote_head(self.public) == public_head)
         if status == "held" and observe_hold is not None:
             allowed = {("hold_reason="+reason+"\n").encode(): reason
                        for reason in pilot.batch.HOLD_REASONS}
             observe_hold(allowed.get(diagnostic, "diagnostic_unavailable"))
         return {"status": status, "candidateCount": len(self.ticket["keys"]),
-                "qualifiedProofCount": count, "eventPublicationAllowed": False}
+                "qualifiedProofCount": count, "eventPublicationAllowed": False, **metrics}
 
 
 def acquire(public_repo, public_base, private_repo, private_base, *,
@@ -220,7 +252,10 @@ def worker():
     parser.add_argument("--archive", type=Path, required=True)
     parser.add_argument("--archive-date", required=True)
     parser.add_argument("--sha", required=True)
+    parser.add_argument("--bulk-input", type=Path)
+    parser.add_argument("--bulk-output", type=Path)
     args = parser.parse_args()
+    scope.require((args.bulk_input is None) == (args.bulk_output is None))
     from scripts.concerts_cloud_sync import generic_publisher_genre_attested
     scope.require(0 < args.reserved.stat().st_size <= match.MAX_BYTES and not args.result.exists())
     envelope = git_store.decode(args.reserved.read_bytes())
@@ -228,12 +263,24 @@ def worker():
     ticket = envelope["pilot"]["reservation"]
     now = int(time.time())
     archive_date = dt.date.fromisoformat(args.archive_date)
+    builder = None
+    if args.bulk_input is not None:
+        scope.require(args.bulk_input.is_file() and not args.bulk_input.is_symlink()
+                      and 0 < args.bulk_input.stat().st_size <= match.MAX_BYTES
+                      and not args.bulk_output.exists())
+        source = git_store.decode(args.bulk_input.read_bytes())
+        scope.require(set(source) == {"public","single"})
+        builder = bulk.BulkAdmission(source["public"],source["single"],ticket,
+                    now=now,genre_attested=generic_publisher_genre_attested)
     updated, report = pilot.execute(envelope["pilot"], ticket, now=now,
                          archive=args.archive, archive_date=archive_date, expected_sha=args.sha,
                          genre_attested=generic_publisher_genre_attested,
-                         observe_hold=lambda reason: print('hold_reason='+reason, flush=True))
+                         observe_hold=lambda reason: print('hold_reason='+reason, flush=True),
+                         **({"on_qualified":builder.observe} if builder else {}))
     result = store.completed_envelope(envelope, updated, report, ticket, now=now,
                                       archive_date=archive_date, expected_sha=args.sha)
+    if builder is not None:
+        match.write_atomic(args.bulk_output,git_store.encode(builder.result()))
     match.write_atomic(args.result, git_store.encode(result))
 
 
