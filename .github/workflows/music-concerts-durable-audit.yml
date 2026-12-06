@@ -92,7 +92,7 @@ jobs:
               print(f"- {key}: {v}")
           for field, keys, maximum in (
               ("eligibilityReasons", ("malformed_candidate", "not_pending_review", "invalid_observation_stability", "unsafe_discovery_flags", "possible_duplicate", "other_review_bucket", "not_official_source_claim", "invalid_date", "past_event", "not_individual_first_party_url", "no_unique_published_venue", "insufficient_stability", "already_published"), r["coverage"]["reviewQueueRecords"]),
-              ("heldReasons", ("candidate_identity", "openagenda_ids", "openagenda_fetch", "openagenda_event", "openagenda_genre_or_names", "openagenda_bill", "source_ownership", "official_fetch", "structured_event", "named_bill", "event_identity", "durable_scope", "local_identity", "existing_event", "snapshot_heads"), r["outcomes"]["held"])):
+              ("heldReasons", ("candidate_identity", "openagenda_ids", "openagenda_fetch", "openagenda_event", "openagenda_genre_or_names", "openagenda_bill", "source_ownership", "official_fetch", "structured_event", "ordinary_replay", "named_bill", "event_identity", "durable_scope", "local_identity", "existing_event", "snapshot_heads"), r["outcomes"]["held"])):
               assert set(r[field])==set(keys)
               assert all(type(v) is int and 0<=v<=maximum for v in r[field].values())
               assert sum(r[field].values())<=maximum

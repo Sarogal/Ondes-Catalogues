@@ -19,7 +19,7 @@ OA = proposals.openagenda
 verified = proposals.verified
 
 
-CHECK_STAGES = ("candidate_identity", "openagenda_ids", "openagenda_fetch", "openagenda_event", "openagenda_genre_or_names", "openagenda_bill", "source_ownership", "official_fetch", "structured_event", "named_bill", "event_identity", "durable_scope", "local_identity", "existing_event", "snapshot_heads")
+CHECK_STAGES = ("candidate_identity", "openagenda_ids", "openagenda_fetch", "openagenda_event", "openagenda_genre_or_names", "openagenda_bill", "source_ownership", "official_fetch", "structured_event", "ordinary_replay", "named_bill", "event_identity", "durable_scope", "local_identity", "existing_event", "snapshot_heads")
 
 
 def check(row, snapshot, today, *, fetch=verified.safe_fetch,
@@ -78,7 +78,15 @@ def check(row, snapshot, today, *, fetch=verified.safe_fetch,
         html = fetch(url, cache)
         observe_stage("structured_event")
         nodes = verified.individual_event_nodes(html, accept_generic=False)
-        scope.require(len(nodes) == 1)
+        if len(nodes) != 1:
+            # Reuse the complete ordinary proposal + independent Publisher
+            # replay, with no encyclopedia authority and no persistence.
+            # Generic, microdata or visible HTML must supply their OWN genre.
+            observe_stage("ordinary_replay")
+            proposals.propose(row, catalogue, today, fetch=fetch)
+            observe_stage("snapshot_heads")
+            snapshot.check_heads()
+            return "ordinary_genre"
         node = nodes[0]
         observe_stage("named_bill")
         bill = proposals.bridge.official_named_bill(node.get("performer"))

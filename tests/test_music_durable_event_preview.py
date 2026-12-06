@@ -56,6 +56,21 @@ class DurableEventPreviewTests(unittest.TestCase):
             with self.subTest(opts=opts),self.assertRaises(ValueError):
                 self.verify(page(EVENT,**values))
 
+    def test_generic_event_with_own_genre_reaches_full_ordinary_replay(self):
+        self.assertEqual(self.verify(page(EVENT,names=["Fixture Durable Band"],
+                                          genres=True,music=False)), "ordinary_genre")
+        self.assertEqual(self.f.pub.git("status","--porcelain"),"")
+        self.assertEqual(self.f.priv.git("status","--porcelain"),"")
+
+    def test_generic_event_cannot_borrow_encyclopedia_scope_or_bypass_replay(self):
+        for opts in ({"genres":False},{"date":"2027-03-06"},
+                     {"country":"BE"},{"status":"EventCancelled"},
+                     {"names":["Other Artist"]}):
+            values={"names":["Fixture Durable Band"],"genres":True,
+                    "music":False,**opts}
+            with self.subTest(opts=opts),self.assertRaises(ValueError):
+                self.verify(page(EVENT,**values))
+
     def test_unowned_source_not_fetched(self):
         with patch.object(shadow.proposals.official_source,"official_origin",return_value=None), \
              patch.object(shadow.proposals,"_site",return_value=self.venue):
