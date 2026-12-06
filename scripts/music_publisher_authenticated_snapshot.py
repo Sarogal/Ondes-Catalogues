@@ -45,14 +45,14 @@ class Snapshot:
         self._live = historical.indexed(current["artists"])
         self.check_heads()
 
-    def name_index(self):
+    def name_index(self, *, today=None):
         """Read-only identity candidates from the same authenticated snapshots."""
         self.check_heads()
         envelope = storage.prepare(self.public, self.public_base,
                                    genre_attested=genre, allow_bootstrap=False)
         index = common_index.NameIndex(self._catalogue, envelope["registry"],
                                        self._single, self._international,
-                                       genre_attested=genre)
+                                       genre_attested=genre, today=today)
         self.check_heads()
         return index
 
