@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-06T15:25:19+01:00",
+  "updated_at": "2026-12-06T15:51:46+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -28271,6 +28271,26 @@
       "geo_precision": "venue",
       "lat": 47.218073,
       "lng": -1.556445
+    },
+    {
+      "id": "openagenda-70425130-2026-12-09",
+      "title": "Fête de fin d'année à la tour F - Espace Partagé 🍭🍪",
+      "category": "atelier-musical",
+      "category_label": "Atelier musical",
+      "date_start": "2026-12-09",
+      "date_end": "2026-12-09",
+      "time": "14:00",
+      "city": "Bègles",
+      "department": "Gironde",
+      "region": "Nouvelle-Aquitaine",
+      "venue": "La Tour F - Espace Partagé",
+      "source_url": "https://openagenda.com/estey-begles/events/70425130_gouter-de-fin-dannee-a-la-tour-f-espace-partage",
+      "source_label": "Estey — Licence Ouverte 2.0 — données mises à jour le 01/12/2026",
+      "verified_at": "2026-12-06",
+      "geo_verified_at": "2026-12-06",
+      "geo_precision": "venue",
+      "lat": 44.800204,
+      "lng": -0.557477
     }
   ]
 }
