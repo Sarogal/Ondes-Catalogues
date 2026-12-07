@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-07T01:19:12+01:00",
+  "updated_at": "2026-12-07T15:51:56+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -28351,6 +28351,26 @@
       "geo_precision": "venue",
       "lat": 48.787524,
       "lng": 2.228106
+    },
+    {
+      "id": "openagenda-82893393-2027-03-21",
+      "title": "Spectacle : Roule Galette",
+      "category": "conte-musical",
+      "category_label": "Conte musical",
+      "date_start": "2027-03-21",
+      "date_end": "2027-03-21",
+      "time": "16:00",
+      "city": "Issy-les-Moulineaux",
+      "department": "Hauts-de-Seine",
+      "region": "Île-de-France",
+      "venue": "École des Bords de Seine",
+      "source_url": "https://openagenda.com/clavim/events/82893393_spectacle-roule-galette",
+      "source_label": "CLAVIM — Licence Ouverte 2.0 — données mises à jour le 23/07/2026",
+      "verified_at": "2026-12-07",
+      "geo_verified_at": "2026-12-07",
+      "geo_precision": "venue",
+      "lat": 48.825708,
+      "lng": 2.260947
     }
   ]
 }
