@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-06T21:24:10+01:00",
+  "updated_at": "2026-12-07T01:19:12+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -28311,6 +28311,46 @@
       "geo_precision": "venue",
       "lat": 43.863116,
       "lng": 1.505792
+    },
+    {
+      "id": "openagenda-7630050-2027-05-22",
+      "title": "Bébés lecteurs",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2027-05-22",
+      "date_end": "2027-05-22",
+      "time": "10:30",
+      "city": "Alès",
+      "department": "Gard",
+      "region": "Occitanie",
+      "venue": "Médiathèque Alphonse Daudet - Espace Maison des contes",
+      "source_url": "https://openagenda.com/mediatheque-alphonse-daudet/events/7630050_bebes-lecteurs-6671051",
+      "source_label": "Médiathèque Alphonse Daudet — Licence Ouverte 2.0 — données mises à jour le 01/09/2026",
+      "verified_at": "2026-12-07",
+      "geo_verified_at": "2026-12-07",
+      "geo_precision": "venue",
+      "lat": 44.123987,
+      "lng": 4.083278
+    },
+    {
+      "id": "openagenda-80640930-2027-04-24",
+      "title": "Croc’histoires",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2027-04-24",
+      "date_end": "2027-04-24",
+      "time": "10:30",
+      "city": "Meudon",
+      "department": "Hauts-de-Seine",
+      "region": "Île-de-France",
+      "venue": "Médiathèque de Meudon-la-Forêt",
+      "source_url": "https://openagenda.com/mediatheques-de-meudon/events/80640930_crochistoires-6040002",
+      "source_label": "Médiathèques et des espaces numériques — Licence Ouverte 2.0 — données mises à jour le 06/12/2026",
+      "verified_at": "2026-12-07",
+      "geo_verified_at": "2026-12-07",
+      "geo_precision": "venue",
+      "lat": 48.787524,
+      "lng": 2.228106
     }
   ]
 }
