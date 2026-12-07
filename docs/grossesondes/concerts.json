@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "edition": "v0.6+cloud — vérifications officielles",
   "mode": "preview-public-unlisted",
-  "updatedAt": "2026-12-04",
+  "updatedAt": "2026-12-07",
   "source": "Catalogue v0.5 intégral + nouvelles dates sourcées des agendas officiels des salles, Ticketmaster en couche discovery future",
   "artists": [
     {
@@ -2690,6 +2690,21 @@
     {
       "id": "pleymo",
       "name": "PLEYMO",
+      "aliases": []
+    },
+    {
+      "id": "hindarfjall-witches-vikings",
+      "name": "HINDARFJÄLL - WITCHES & VIKINGS",
+      "aliases": []
+    },
+    {
+      "id": "the-monsters",
+      "name": "The Monsters",
+      "aliases": []
+    },
+    {
+      "id": "nuki",
+      "name": "NUKI",
       "aliases": []
     }
   ],
@@ -16829,6 +16844,97 @@
       "history": [
         {
           "date": "2026-12-04",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270214-villeurbanne-eihwar",
+      "title": "EIHWAR + HINDARFJÄLL - WITCHES & VIKINGS",
+      "date": "2027-02-14",
+      "artistIds": [
+        "eihwar",
+        "hindarfjall-witches-vikings"
+      ],
+      "venueId": "la-rayonne",
+      "genres": [
+        "metal"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://openagenda.com/shotgun/events/eihwar-hindarfjall-witches-and-vikings",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "La Rayonne",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-07",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-07",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270225-montreuil-the-monsters",
+      "title": "The Monsters",
+      "date": "2027-02-25",
+      "artistIds": [
+        "the-monsters"
+      ],
+      "venueId": "go-site-a4221278b655cca782f2",
+      "genres": [
+        "punk"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://openagenda.com/shotgun/events/the-monsters",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "Le Chinois",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-07",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-07",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20261213-marseille-nuki",
+      "title": "NUKI",
+      "date": "2026-12-13",
+      "artistIds": [
+        "nuki"
+      ],
+      "venueId": "le-molotov-marseille",
+      "genres": [
+        "Alt Metal",
+        "Emo",
+        "Grunge",
+        "Nu Metal"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://lemolotov.com/events/nuki/",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "Le Molotov",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-07",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-07",
           "change": "Ajout après revue des preuves officielles"
         }
       ]
