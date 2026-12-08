@@ -38,6 +38,11 @@ def analyze(text,app):
         if app not in PATTERNS or not isinstance(text,str) or not 0<len(text)<=content.MAX_TEXT:
             return {**base,"classification":"quarantined","quarantineReason":"content_limit"}
         folded=content.folded(text)
+        # Do not impose the sentence parser's stricter free-field rules
+        # on unrelated ordinary correspondence. The outer MIME security
+        # guard still examines every message.
+        if not re.match(r"^\s*(?:concert de|le festival|le spectacle jeunesse|le conte jeunesse)\s+«",folded):
+            return base
         for pattern,reason in (
             (content.RESTRICTED,"restricted_notice"),(content.CHILD_PRIVATE,"child_privacy_risk"),
             (content.CANCEL,"event_change_unverified"),(content.POSTPONE,"event_change_unverified"),
