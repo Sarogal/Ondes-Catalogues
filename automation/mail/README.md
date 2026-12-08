@@ -333,3 +333,48 @@ Les coordonnées réelles fournies par l'utilisateur seront des candidats
 à vérifier dans le futur stockage privé. Aucun accès DNS ou IMAP réel,
 aucune activation, aucune fusion. Pas encore d'authentification fiable
 des messages, de registre d'événements ou de preuve de diffusion.
+
+
+## Lot 4B — politique de provenance (simulation uniquement)
+
+Références : RFC 8601 (https://www.rfc-editor.org/rfc/rfc8601.html),
+documentation Infomaniak de sécurité des messages
+(https://news.infomaniak.com/securite-et-delivrabilite-emails/).
+La documentation consultée confirme les contrôles SPF/DKIM/DMARC,
+mais ne suffit pas à établir une frontière de confiance exploitable
+pour les en-têtes Authentication-Results reçus via IMAP.
+
+`scripts/ondes_mail_provenance.py` est une politique d'évaluation,
+pas un vérificateur SPF/DKIM/DMARC. Elle ignore les déclarations
+Authentication-Results, Received-SPF ou ARC contenues dans le mail
+comme sources d'autorité. Une attestation indépendante doit être
+authentifiée par un vérificateur externe fourni par le processus de
+confiance (jamais sélectionné par le mail). Elle doit être liée aux
+octets exacts du message, à l'application, à une adresse From unique
+et à une organisation identifiée non révoquée. La simulation impose
+un contrôle DKIM réussi, couverture du corps et du champ From,
+DMARC réussi, alignement exact des domaines et fraîcheur du contrôle
+(24 h, tolérance future 5 min). SPF seul est insuffisant.
+L'alignement souple et les cas de redirection restent à examiner.
+
+Aucun émetteur ni vérificateur d'attestations réel n'est implémenté.
+Les tests utilisent une signature HMAC fictive distincte pour
+simuler l'authentification hors bande ; ce n'est pas le choix
+cryptographique du déploiement. L'autorité réelle devra être isolée
+du collecteur, vérifier la provenance au point de réception ou
+effectuer une validation cryptographique indépendante avec une
+bibliothèque éprouvée, et fournir un résultat authentifié.
+La validation de la couverture DKIM et des résultats DNS/DMARC,
+l'anti-rejeu durable, les rotations de clés, les vérifications
+historiques et l'ancrage au registre de confiance restent à réaliser.
+Même en cas de réussite simulée, senderAuthenticated, publicUseVerified
+et publicationAllowed sont toujours faux. Aucun passage automatique
+au niveau 2, aucune publication ni preuve événementielle accordée.
+
+Neuf tests fictifs couvrent les en-têtes falsifiés, la liaison au
+message et à l'application, la modification de l'attestation, la
+fraîcheur, l'alignement, la couverture, la révocation et les erreurs.
+Aucun DNS réel, aucune lecture de boîte, aucun accès secret, aucune
+fusion. La durée de 24 h concerne l'attestation de vérification,
+pas l'âge du communiqué ; les preuves durables historiques feront
+l'objet d'un contrat séparé.
