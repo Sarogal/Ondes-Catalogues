@@ -23,11 +23,11 @@ def parse_bound(raw,app,key,db,*,now,attestation,verify_attestation):
     message=BytesParser(policy=email.policy.default).parsebytes(raw)
     leaves=pipeline.parts(message)
     require(len(leaves)==1 and not pipeline.attached(leaves[0])
-            and leaves[0].get_content_type()=="text/plain","plain_block_required")
+            and leaves[0].get_content_type() in {"text/plain","text/html"},"plain_block_required")
     report=pipeline.analyze(raw,app,key)
     require(report["classification"]=="private_review" and report["structuredCandidates"]>0,
             "message_held")
-    parsed=pipeline.structured_text(leaves[0].get_content(),app,allow_sentences=True)
+    parsed=pipeline.structured_leaf(leaves[0],app)
     require(parsed["classification"]=="structured_research"
             and len(parsed["events"])==report["structuredCandidates"],"message_held")
     return parsed["events"],decision["organizationId"]

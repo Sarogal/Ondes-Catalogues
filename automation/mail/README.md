@@ -1062,3 +1062,35 @@ compteurs. Le même répartiteur MIME/provenance limite ce profil à un
 corps texte unique sans pièce jointe. Dix tests synthétiques ajoutés.
 Aucun HTML, OCR, horaires de passage, scènes multiples, activation,
 connexion réelle, dépense ou fusion. Validation CI à obtenir.
+
+
+## Tableaux HTML explicites — premier profil sans navigateur
+
+Le collecteur reconnaît un unique tableau HTML dans un corps MIME unique
+text/html sans pièce jointe, avec en-têtes th et cellules td explicites.
+Une légende Concerts, Festivals, Sorties, Sorties jeunesse ou Lieux
+permanents définit le type, ou une colonne Type explicite sans légende.
+Les colonnes sont associées par libellé et peuvent changer d'ordre ;
+les alias existants restent admis, pas les doublons d'alias. Les formats
+tournée et programmation journalière réutilisent leurs règles existantes
+via la légende du tableau (BR explicites pour les métadonnées journalières).
+Aucune cellule vide n'hérite de la valeur précédente. Une ligne invalide
+ou un conflit de créneau retient le tableau entier. Plafond de 20 lignes
+de données et 18 colonnes, avec les limites plus strictes des profils
+spécialisés.
+
+Ce profil ne rend pas le HTML : aucune requête, navigateur, CSS, image,
+lien ou code actif. Seuls quelques conteneurs et balises de mise en forme
+sans attribut sont admis, avec scope=col sur th. Attributs de visibilité,
+rowspan/colspan, tableaux imbriqués ou multiples, commentaires, balises
+non closes, texte hors tableau et mise en page complexe sont retenus.
+Les entités sont décodées et les restrictions et contacts recherchés
+aussi dans les cellules décodées. Les alternatives MIME ne sont pas
+fusionnées et le HTML multipart ne donne pas de piste nominative dans ce
+profil. Les newsletters ordinaires complexes restent hors profil.
+
+Le même répartiteur de feuille MIME est utilisé par le rapport et par
+la relecture liée à la provenance ; le motif historique plain_block_required
+reste stable pour les formats hors profil. Onze tests synthétiques ajoutés,
+dont le cycle privé et son rejeu. Aucun nom ni texte dans les rapports,
+aucun accès réel, activation, dépense ou fusion. CI à valider.

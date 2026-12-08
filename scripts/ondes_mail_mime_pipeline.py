@@ -19,6 +19,7 @@ from scripts import ondes_mail_event_blocks as blocks
 from scripts import ondes_mail_announcement_sentences as sentences
 from scripts import ondes_mail_tour_tables as tours
 from scripts import ondes_mail_festival_daily as daily
+from scripts import ondes_mail_html_tables as html_tables
 
 MAX_BYTES=512_000
 MAX_ATTACHMENTS=4
@@ -120,6 +121,13 @@ def structured_text(text,app,*,allow_sentences=False):
     return {"classification":"unclassified","events":[]}
 
 
+def structured_leaf(part,app):
+    """The same exact sole MIME leaf is reparsed at the provenance gate."""
+    if part.get_content_type()=="text/html":
+        return html_tables.analyze(part.get_content(),app)
+    return structured_text(part.get_content(),app,allow_sentences=True)
+
+
 def analyze(raw,app,key,*,document_reader=documents.isolated_text):
     """Offline prototype; explicit invocation only, no persistence or handoff.
 
@@ -201,9 +209,12 @@ def analyze(raw,app,key,*,document_reader=documents.isolated_text):
         # Recognize an explicit labelled block only from one unambiguous
         # plain-text body. Never combine alternatives or attachment fragments.
         text_parts=[p for p in leaves if not attached(p) and p.get_content_type()=="text/plain"]
-        if len(text_parts)==1:
-            text=text_parts[0].get_content()
-            structured=structured_text(text,app,allow_sentences=len(leaves)==1 and not attachments)
+        structured=None
+        if len(leaves)==1 and not attachments and leaves[0].get_content_type() in {"text/plain","text/html"}:
+            structured=structured_leaf(leaves[0],app)
+        elif len(text_parts)==1:
+            structured=structured_text(text_parts[0].get_content(),app)
+        if structured is not None:
             if structured["classification"]=="quarantined":
                 raise Held(structured["quarantineReason"]
                            if structured["quarantineReason"] in REASONS else "structured_held")
