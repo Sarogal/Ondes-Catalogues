@@ -250,7 +250,7 @@ def purge(db,app,key,*,now):
         expired=db.execute("SELECT id,payload,tag,expires FROM fixture_feedback WHERE expires<=? "
                            "ORDER BY expires,id LIMIT ?",(current,lifecycle.MAX_PURGE)).fetchall()
         for identifier,payload,tag,expires in expired:
-            decode((payload,tag,expires),app,key)
+            decode((payload,tag,expires),app,key,identifier)
             db.execute("DELETE FROM fixture_feedback WHERE id=?",(identifier,))
         db.commit()
         return {**base,"status":"simulated","expiredDiagnosticsRemoved":len(expired)}
