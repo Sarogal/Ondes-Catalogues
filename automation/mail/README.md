@@ -694,3 +694,54 @@ lecture seule et répétition sans acquittement. Les vrais contrats
 de remise des preuves indépendantes et de retour des moteurs
 restent à construire, de même que les cas documentaires.
 Aucune activation, connexion réelle ni fusion.
+
+
+## Préflight documentaire natif — garde avant le pilote
+
+Les commandes Bubblewrap imposent désormais un espace utilisateur
+explicite, l'interdiction des espaces utilisateur imbriqués,
+la séparation réseau/PID/montages/IPC/UTS, la suppression des
+capacités, un système racine en lecture seule et un tmpfs /tmp
+de 32 Mio. Référence des options :
+https://github.com/containers/bubblewrap/blob/main/bwrap.xml.
+Le worker compare les six espaces de noms aux identifiants du
+lanceur, refuse les capacités effectives/permitted/ambient, exige
+NoNewPrivs, vérifie les montages en lecture seule, la taille et
+l'écriture du tmpfs, l'absence des chemins sensibles sélectionnés,
+la liste d'environnement et la seule interface loopback. Ce
+contrôle s'applique avant chaque analyse native, pas uniquement
+au préflight. Aucun repli hors isolation. Il ne prouve pas
+l'absence d'une faille du noyau ou des bibliothèques. Le runtime
+doit être dédié, sans secrets dans les chemins montés (notamment
+/usr), avec Bubblewrap non setuid compatible et dépendances
+système contrôlées. Les limites de processus/cgroup, la politique
+syscall et la disparition des descendants après timeout restent
+à éprouver sur l'infrastructure cible.
+
+PDF : rejet avant extraction si nombre de pages hors 1..6,
+chiffrement, JavaScript détecté, formulaire interactif ou pièce
+jointe intégrée signalée par pdfdetach. Champs absents/ambigus
+ou commande indisponible = refus. Ces indicateurs ne constituent
+pas un assainisseur exhaustif de PDF (autres actions, couches
+invisibles et contenus non restitués possibles). Aucun droit de
+diffusion déduit du texte extrait.
+
+Préflight explicite sur un environnement Linux de test propre :
+
+    python3 -m scripts.ondes_mail_document_preflight
+
+Dépendances : /usr/bin/bwrap, /usr/bin/python3 avec Pillow,
+Poppler (pdfinfo, pdfdetach, pdftotext), Tesseract avec fra+eng,
+police DejaVu Sans Bold pour les fixtures. Aucun téléchargement,
+installation ou accès réseau n'est effectué par ce préflight.
+Il vérifie le même lanceur et le même worker via un jeton fixe,
+puis teste neuf cas natifs avec documents synthétiques générés
+en mémoire : PDF texte, limite de pages, JavaScript vide à
+refuser, PDF invalide, OCR PNG/JPEG/WebP, limite raster et PNG
+invalide. Le seul résultat est un rapport booléen fixe, sans
+texte extrait ; code de sortie non nul en cas de blocage. Sans
+isolation effective, les neuf cas natifs ne sont pas exécutés.
+Le préflight est nécessaire, mais insuffisant pour certifier
+une production. Cinq nouveaux tests unitaires simulés vérifient
+le contrat des gardes et les fixtures. Aucun workflow de
+production, installation ou scheduler modifié.
