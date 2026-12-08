@@ -1002,3 +1002,38 @@ jamais le texte ou les noms. Neuf tests synthétiques ajoutés, dont
 un cycle complet hors ligne. Ce profil est un élargissement ciblé
 de la syntaxe, pas une compréhension générale de communiqués.
 Aucune activation, connexion réelle, dépense ou fusion.
+
+
+## Tournées explicites — tableau texte à portée commune déclarée
+
+`scripts/ondes_mail_tour_tables.py` reconnaît uniquement un tableau
+annonçant expressément les artistes communs à toutes les dates.
+Première ligne : Tournée — Artistes communs à toutes les dates :
+« noms séparés selon le contrat existant ». En-têtes obligatoires
+Date | Salle | Ville, suivis éventuellement des colonnes Heure,
+Invités, Tarif dans cet ordre. Chaque ligne doit préciser une date
+complète (année comprise), une salle et une commune. Une cellule
+facultative vide signifie information non renseignée, pas reprise de
+la ligne précédente. Les invités sont propres à la ligne ; aucun
+artiste n'est propagé sans déclaration explicite de portée commune.
+
+Le profil initial admet 2 à 20 lignes, sans adresse ou géographie
+déduite, ni URL ou contact. Les doublons strictement identiques sont
+dédupliqués. Plusieurs lignes divergentes à date/salle/commune
+identiques sont retenues intégralement, même si deux séances
+distinctes pourraient être légitimes. Une ligne invalide, une
+restriction, une date relative ou une structure ambiguë empêche
+la remise du tableau entier. Ce format strict ne couvre pas toutes
+les affiches ou annonces de tournée réelles, ni les tableaux HTML,
+PDF/OCR, les années implicites, ou les tournées PO.
+Pas de programme journalier de festival à ce stade.
+
+Le répartiteur commun MIME/provenance reconnaît ce format uniquement
+dans un corps texte unique sans pièce jointe. Il utilise les mêmes
+blocs transitoires, contrôles et références HMAC que les autres
+annonces. Chaque concert donne une référence indépendante ; ni
+adresse ni identité publique n'est vérifiée par l'extraction.
+Neuf tests synthétiques ajoutés, dont le cycle intégré et son
+rejeu sans duplication. Dernière base intégralement validée :
+CI 48130154839, 4227 tests, 3 ignorés, 0 échec et 20 contrôles GPS.
+Aucune activation, connexion réelle, dépense ou fusion.
