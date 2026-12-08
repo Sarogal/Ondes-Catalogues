@@ -378,3 +378,36 @@ Aucun DNS réel, aucune lecture de boîte, aucun accès secret, aucune
 fusion. La durée de 24 h concerne l'attestation de vérification,
 pas l'âge du communiqué ; les preuves durables historiques feront
 l'objet d'un contrat séparé.
+
+
+## Lot 4C — mémoire des reçus et révisions calendaires (simulation)
+
+`scripts/ondes_mail_evidence.py` conserve localement, dans l'état SQLite
+privé lié à l'application, une empreinte de message exact, une empreinte
+d'organisation, une empreinte d'attestation et le dernier numéro de
+révision ICS par couple organisation/UID. Les revendications substantielles
+du calendrier (dont titre et lieu) sont liées à une empreinte HMAC,
+sans restitution de texte. Seul un message ayant passé la politique
+de provenance simulée et la chaîne MIME avec des calendriers explicites
+peut être enregistré. Le registre d'identité est revérifié dans la
+transaction, notamment en cas de révocation concurrente.
+
+Le même message exact est un doublon ; une nouvelle transmission de
+la même revendication au même numéro de version est distinguée d'une
+révision supérieure. Un numéro inférieur ou un contenu substantiel
+contradictoire au même numéro retient le message entier, sans écriture
+partielle. Deux organisations peuvent utiliser le même UID sans être
+confondues. Aucune révision supérieure ne vaut approbation d'un report,
+d'une annulation ou d'une modification du catalogue.
+
+Les tables ne contiennent ni mail brut, ni nom d'événement, ni lieu,
+ni adresse d'expéditeur, ni dates de spectacle en clair. Les empreintes
+pseudonymisées sont des données privées. Les tags d'intégrité vérifient
+les lignes utilisées, pas la suppression ou la restauration complète de
+la base. Cette étape n'est pas encore un registre complet des preuves
+publiques : l'attestation réelle, le rapprochement avec les catalogues,
+les révisions non ICS, la conservation de références publiques vérifiées,
+les dates de rétention, l'ancrage externe et la purge restent à faire.
+Les documents mixtes PDF/images sont retenus dans cette simulation.
+Neuf tests fictifs ajoutés, sans réseau ni accès aux boîtes.
+Aucune intégration aux Publishers ni activation de production.
