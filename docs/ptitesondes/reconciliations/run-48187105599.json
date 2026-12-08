@@ -1,0 +1,34 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-09",
+  "slot": 3,
+  "source_series_checked": 30,
+  "total_source_series": 287,
+  "before_count": 1388,
+  "after_count": 1390,
+  "source_summary": {
+    "official_new_session_admitted": 1,
+    "official_new_session_held": 4,
+    "official_unavailable": 1,
+    "official_unchanged": 28
+  },
+  "catalogue_before_sha256": "d984c8c4fe91fbb5f0aa2f61963a242735a67678ed8cdfc23583f752942156ec",
+  "catalogue_after_sha256": "05e6a107b722ad60ae02c62f8d440aaaf7aa8ffb66f3c8338abe163026de72e0",
+  "operations": [
+    {
+      "id": "openagenda-40178945-2026-12-22",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/vie-associative-nantes-ville-et-metropole/events/40178945_stages-artistiques-des-vacances-de-noel-2026-a-latelier-o-pigmentee",
+      "new_event_sha256": "56535537388f1fe2ff3930a62f653fbf329c9972ff01360539fe00680fbb95d9"
+    },
+    {
+      "id": "openagenda-40178945-2026-12-23",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/vie-associative-nantes-ville-et-metropole/events/40178945_stages-artistiques-des-vacances-de-noel-2026-a-latelier-o-pigmentee",
+      "new_event_sha256": "85fc6e99aaa1e11f1b2c63678338969ee6e7c230c35306f4ccb30872ec4a2be9"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}

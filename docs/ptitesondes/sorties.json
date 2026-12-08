@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-08T19:56:54+01:00",
+  "updated_at": "2026-12-09T00:29:51+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -28471,6 +28471,46 @@
       "geo_precision": "venue",
       "lat": 47.216581,
       "lng": -1.551474
+    },
+    {
+      "id": "openagenda-40178945-2026-12-22",
+      "title": "Stages artistiques des vacances de Noël 2026 à l'atelier O Pigmentée",
+      "category": "eveil-musical",
+      "category_label": "Éveil musical",
+      "date_start": "2026-12-22",
+      "date_end": "2026-12-22",
+      "time": "09:00 ; 14:00",
+      "city": "Nantes",
+      "department": "Loire-Atlantique",
+      "region": "Pays de la Loire",
+      "venue": "Atelier d'Arts Plastiques O Pigmentée",
+      "source_url": "https://openagenda.com/vie-associative-nantes-ville-et-metropole/events/40178945_stages-artistiques-des-vacances-de-noel-2026-a-latelier-o-pigmentee",
+      "source_label": "Vie associative Nantes ville et métropole — Licence Ouverte 2.0 — données mises à jour le 30/11/2026",
+      "verified_at": "2026-12-09",
+      "geo_verified_at": "2026-12-09",
+      "geo_precision": "venue",
+      "lat": 47.218886,
+      "lng": -1.56271
+    },
+    {
+      "id": "openagenda-40178945-2026-12-23",
+      "title": "Stages artistiques des vacances de Noël 2026 à l'atelier O Pigmentée",
+      "category": "eveil-musical",
+      "category_label": "Éveil musical",
+      "date_start": "2026-12-23",
+      "date_end": "2026-12-23",
+      "time": "09:00 ; 14:00",
+      "city": "Nantes",
+      "department": "Loire-Atlantique",
+      "region": "Pays de la Loire",
+      "venue": "Atelier d'Arts Plastiques O Pigmentée",
+      "source_url": "https://openagenda.com/vie-associative-nantes-ville-et-metropole/events/40178945_stages-artistiques-des-vacances-de-noel-2026-a-latelier-o-pigmentee",
+      "source_label": "Vie associative Nantes ville et métropole — Licence Ouverte 2.0 — données mises à jour le 30/11/2026",
+      "verified_at": "2026-12-09",
+      "geo_verified_at": "2026-12-09",
+      "geo_precision": "venue",
+      "lat": 47.218886,
+      "lng": -1.56271
     }
   ]
 }
