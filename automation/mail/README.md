@@ -531,3 +531,43 @@ réelle. Le chemin de remise minimisé, la qualification indépendante,
 le traitement de prose libre et des documents et les tests de sécurité
 de production restent nécessaires. Aucun scheduler ni publication,
 aucune fusion autorisée.
+
+
+## Lot 5B/6B — contrat commun de remise privée (simulation)
+
+`scripts/ondes_mail_referrals.py` crée une file SQLite locale par
+application, avec les routes concerts/festivals ou sorties/lieux.
+Le contrat v1 de simulation conserve seulement des références UID/UIDVALIDITY,
+des empreintes HMAC de message exact, d'organisation et de revendication,
+la route, la création et l'expiration. Les champs libres, noms, lieux,
+dates d'événements, liens, adresses et contenus originaux ne sont pas
+recopiés. L'inscription rejoue le garde commun de provenance simulée
+et l'analyse des blocs explicites, exige un reçu courant déjà collecté
+et revérifie le registre dans la transaction. Aucun objet prétendument
+approuvé ne peut être fourni directement à l'API.
+
+Les revendications exactement identiques du même organisateur et de
+la même route ne créent pas de deuxième référence. Une nouvelle
+attestation conforme et un reçu courant peuvent renouveler une
+référence devenue inaccessible après changement d'UIDVALIDITY.
+Ce n'est pas une identité événementielle inter-sources : une variante
+de texte ou un autre organisateur peut produire une piste distincte.
+Les lignes ont un tag HMAC ; la suppression/restauration complète
+de la base n'est pas couverte. L'audit agrégé exclut les références
+expirées, indisponibles ou provenant d'organisations révoquées.
+Le plafond provisoire est 10 000 lignes, 40 pistes par inscription ;
+la purge explicite et bornée supprime les références expirées,
+sans toucher aux originaux ni aux empreintes du collecteur.
+La fenêtre de conservation ne dépasse pas celle du reçu/observation.
+
+Cette file est une file de découverte à qualifier, pas une file
+d'admissions. Le type annoncé ne prouve pas l'admissibilité éditoriale.
+Les passerelles de simulation GO/PO restent des diagnostics distincts :
+aucun consommateur du registre privé des moteurs, aucun transfert
+de champs ni publication n'est raccordé. L'analyse de prose libre,
+les formats documentaires, les preuves réelles d'usage public et
+de provenance, l'authentification des instantanés, les contrôles
+indépendants existants, la réconciliation inter-sources et la
+sécurisation du stockage restent des prérequis. Les neuf tests
+supplémentaires utilisent des données fictives, sans accès réseau
+ni boîte réelle, sans fusion ou planification.
