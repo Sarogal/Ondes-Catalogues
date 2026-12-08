@@ -917,3 +917,46 @@ doit être demandé dans la conversation. Le pilote réel demeure
 interdit sans accord explicite et ne sera pas un workflow de
 publication. Les limites de stockage et la liste des types de
 montage sont des hypothèses techniques provisoires.
+
+
+## Retours durables de diagnostic — simulation seulement
+
+`scripts/ondes_mail_fixture_feedback.py` enregistre une disposition
+de diagnostic par référence dans la base de fixture explicitement
+initialisée. Il reprend le consommateur individuel : relecture des
+octets, contrôle d'empreinte, provenance simulée, sélection du bloc
+exact, réutilisation des diagnostics GO/PO. Les dispositions sont
+past, editorial_held, potential_existing, identity_review et
+research_needed. Elles ne constituent ni une admission, ni un
+doublon confirmé, ni une publication. Aucune décision externe
+de moteur n'est acceptée par evaluate.
+
+Le résultat est lié au HMAC de la référence, à son identifiant,
+au moteur et à une empreinte des données de l'instantané fictif
+et de la date éditoriale. Cette empreinte ne certifie pas la
+provenance de l'instantané, ni le code ou la fonction de
+qualification. Un résultat identique est idempotent ; un autre
+instantané ou résultat peut remplacer le diagnostic précédent.
+Le stockage conserve seulement des codes, empreintes et dates
+techniques, sans contenu de mail ou données événementielles
+nominatives. La transaction revérifie l'identité de
+l'organisation et la disponibilité de la référence avant
+écriture. La validité du tag HMAC ne protège pas contre
+la restauration complète de la base ni un hôte compromis.
+
+Le rapport d'activité expose un stock séparé fixtureDiagnostics :
+les diagnostics liés à une référence modifiée, révoquée,
+expirée ou indisponible sont exclus des compteurs actifs.
+L'instantané éditorial peut être obsolète ; aucune fraîcheur
+n'est certifiée. Purge explicite des diagnostics expirés
+(200 par passage), sans acquittement ni suppression de la
+référence. Plafond de 10 000 lignes par application. Pagination
+fictive du consommateur, pas encore curseur durable de moteur.
+Les KPI de nouveaux événements admissibles exclusivement
+découverts par mail, mises à jour, doublons inter-sources et
+publications restent null. Pour mesurer ces résultats il
+faudra les vrais contrats de qualification et d'identité,
+les preuves de diffusion, les instantanés authentifiés et les
+retours des moteurs de production. Neuf tests synthétiques
+ajoutés. Aucun vrai registre de moteur écrit, aucune
+publication, connexion réelle, activation ou fusion.
