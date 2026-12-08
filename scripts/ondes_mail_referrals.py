@@ -173,44 +173,60 @@ def enqueue(raw,db,app,key,*,now,attestation,verify_attestation):
         return {**base,"reason":"referral_held"}
 
 
+def audit_base(app):
+    return {"status":"held","pending":0,"expired":0,"unavailable":0,"revokedOrUnknown":0,
+            "routes":{r:0 for r in sorted(ROUTES.get(app,{}).values())},
+            "publicationAllowed":False,"simulationOnly":True}
+
+
+def audit_snapshot(db,app,key,*,current,state):
+    """Reuse the referral checks inside an already bound read transaction.
+
+    The caller must load the registry from this same transaction. No
+    transaction management or writes here; an invalid row aborts the report.
+    """
+    gate.require(db.in_transaction,"referral_integrity")
+    organizers.binding(db,app,key)
+    base=audit_base(app)
+    owners={mac(key,app,b"referral-organization",oid)
+            for oid,row in state.items() if not row["revoked"] and row["identityLevel"]==1}
+    counts=dict(base["routes"])
+    expired=unavailable=revoked=pending=0
+    for n,(identifier,payload,tag,expires) in enumerate(db.execute(
+            "SELECT id,payload,tag,expires FROM mail_referrals"),1):
+        gate.require(n<=MAX_PENDING,"referral_limit")
+        row=validate(payload,app,key,tag)
+        gate.require(row_id(key,app,row)==identifier and expires==row["expires"],"referral_integrity")
+        if expires<=current:
+            expired+=1
+            continue
+        if row["organization"] not in owners:
+            revoked+=1
+            continue
+        try:
+            ref,available_until=reference(db,app,key,row["message"],current,expected=row["reference"])
+            gate.require(ref==row["reference"] and expires<=available_until,"receipt_unavailable")
+        except gate.Held:
+            unavailable+=1
+            continue
+        pending+=1
+        counts[row["route"]]+=1
+    return {**base,"status":"simulated","pending":pending,"expired":expired,
+            "unavailable":unavailable,"revokedOrUnknown":revoked,"routes":counts}
+
+
 def audit(db,app,key,*,now):
     """Count eligible references, never hand fields or messages to a motor."""
-    base={"status":"held","pending":0,"expired":0,"unavailable":0,"revokedOrUnknown":0,
-          "routes":{r:0 for r in sorted(ROUTES.get(app,{}).values())},
-          "publicationAllowed":False,"simulationOnly":True}
     try:
         current=clock(now)
         db.execute("BEGIN")
         state,_,_=organizers.load(db,app,key)
-        owners={mac(key,app,b"referral-organization",oid)
-                for oid,row in state.items() if not row["revoked"] and row["identityLevel"]==1}
-        counts=dict(base["routes"])
-        expired=unavailable=revoked=pending=0
-        for n,(identifier,payload,tag,expires) in enumerate(db.execute(
-                "SELECT id,payload,tag,expires FROM mail_referrals"),1):
-            gate.require(n<=MAX_PENDING,"referral_limit")
-            row=validate(payload,app,key,tag)
-            gate.require(row_id(key,app,row)==identifier and expires==row["expires"],"referral_integrity")
-            if expires<=current:
-                expired+=1
-                continue
-            if row["organization"] not in owners:
-                revoked+=1
-                continue
-            try:
-                ref,available_until=reference(db,app,key,row["message"],current,expected=row["reference"])
-                gate.require(ref==row["reference"] and expires<=available_until,"receipt_unavailable")
-            except gate.Held:
-                unavailable+=1
-                continue
-            pending+=1
-            counts[row["route"]]+=1
+        result=audit_snapshot(db,app,key,current=current,state=state)
         db.commit()
-        return {**base,"status":"simulated","pending":pending,"expired":expired,
-                "unavailable":unavailable,"revokedOrUnknown":revoked,"routes":counts}
+        return result
     except Exception:
         db.rollback()
-        return base
+        return audit_base(app)
 
 
 def purge(db,app,key,*,now):
