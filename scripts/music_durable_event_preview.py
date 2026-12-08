@@ -22,6 +22,54 @@ verified = proposals.verified
 CHECK_STAGES = ("candidate_identity", "openagenda_ids", "openagenda_fetch", "openagenda_event", "openagenda_genre_or_names", "openagenda_bill", "source_ownership", "official_fetch", "structured_event", "ordinary_replay", "named_bill", "event_identity", "durable_scope", "local_identity", "existing_event", "snapshot_heads")
 
 
+# Exact fixed diagnostic codes only; never expose exception text, URLs or names.
+ORDINARY_VISIBLE_REASONS = {
+    "invalid_date": "ordinary_visible_date",
+    "invalid_html": "ordinary_visible_html",
+    "html_parse_error": "ordinary_visible_html",
+    "city_or_exact_footer_address_missing": "ordinary_visible_address",
+    "single_h1_missing": "ordinary_visible_heading",
+    "festival_heading": "ordinary_visible_nonconcert",
+    "invalid_artist_heading": "ordinary_visible_heading",
+    "cancellation_word_in_section": "ordinary_visible_nonconcert",
+    "presenter_heading_missing": "ordinary_visible_heading",
+    "primary_date_missing_or_ambiguous": "ordinary_visible_date",
+    "artist_heading_date_mismatch": "ordinary_visible_date",
+    "unique_date_bill_genre_room_card_missing": "ordinary_visible_card",
+}
+ORDINARY_CONTENT_REASONS = {
+    "invalid_node": "ordinary_structured_event",
+    "event_type": "ordinary_structured_event",
+    "cancelled_or_postponed": "ordinary_visible_nonconcert",
+    "festival_or_nonconcert_title": "ordinary_visible_nonconcert",
+    "canonical_url_mismatch": "ordinary_structured_identity",
+    "event_date_mismatch": "ordinary_structured_identity",
+    "venue_name_or_location_mismatch": "ordinary_structured_identity",
+    "named_bill_missing_or_ambiguous": "ordinary_structured_bill",
+    "multiple_matching_events": "ordinary_structured_event",
+    "no_structured_event": "ordinary_structured_event",
+}
+ORDINARY_REPLAY_STAGES = tuple(sorted(set(ORDINARY_VISIBLE_REASONS.values()) |
+                                     set(ORDINARY_CONTENT_REASONS.values()) |
+                                     {"ordinary_publisher_recheck", "ordinary_headliner"}))
+CHECK_STAGES += ORDINARY_REPLAY_STAGES
+
+
+def ordinary_replay_stage(exc):
+    message = str(exc)
+    visible = "official_event_content: Source admission: visible detail: "
+    structured = "official_event_content: Source admission: unique first-party music event not found: "
+    if message.startswith(visible):
+        return ORDINARY_VISIBLE_REASONS.get(message[len(visible):], "ordinary_replay")
+    if message.startswith(structured):
+        return ORDINARY_CONTENT_REASONS.get(message[len(structured):], "ordinary_replay")
+    if message.startswith("publisher_recheck: "):
+        return "ordinary_publisher_recheck"
+    if message == "fresh bill does not contain the observed headliner or verified tour title":
+        return "ordinary_headliner"
+    return "ordinary_replay"
+
+
 def check(row, snapshot, today, *, fetch=verified.safe_fetch,
           observe_stage=lambda _: None):
     """Recheck a selected row using fresh official evidence and pinned state.
@@ -86,8 +134,10 @@ def check(row, snapshot, today, *, fetch=verified.safe_fetch,
             try:
                 proposals.propose(row, catalogue, today, fetch=fetch)
             except ValueError as exc:
-                scope.require(str(exc) ==
-                    "official_event_content: Source admission: unique first-party music event not found: relevant_artist_or_event_genre_missing")
+                if str(exc) != (
+                    "official_event_content: Source admission: unique first-party music event not found: relevant_artist_or_event_genre_missing"):
+                    observe_stage(ordinary_replay_stage(exc))
+                    raise
                 observe_stage("structured_event")
                 # Original JSON-LD only; no synthetic performers, joined cards
                 # or microdata/visible reconstruction in the durable route.
