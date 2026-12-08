@@ -14,6 +14,9 @@ from scripts import ondes_mail_content as content
 MAX_BYTES=512_000  # same cap as current message transport
 MAX_OUTPUT=100_000
 TIMEOUT=40
+TMPFS_BYTES=32*1024*1024
+NAMESPACES=("user","mnt","pid","net","ipc","uts")
+PROBE_TOKEN="ondes-document-isolation-probe-v1"
 SUPPORTED={"application/pdf","image/jpeg","image/png","image/webp"}
 ROOT=Path(__file__).resolve().parents[1]
 WORKER_FILES=(
@@ -40,29 +43,30 @@ def signature_matches(mime,body):
 
 def sandbox_command(input_path,mime):
     """Fixed mount allowlist. No home, repo tree, credentials or network."""
-    cmd=["/usr/bin/bwrap","--unshare-all","--die-with-parent","--new-session",
+    if mime not in SUPPORTED|{"--probe"}:
+        raise ValueError("unsupported_document")
+    namespaces=",".join(os.readlink("/proc/self/ns/"+name) for name in NAMESPACES)
+    cmd=["/usr/bin/bwrap","--unshare-all","--unshare-user","--disable-userns",
+         "--die-with-parent","--new-session",
          "--cap-drop","ALL","--clearenv","--setenv","PATH","/usr/bin:/bin",
          "--setenv","LANG","C.UTF-8","--setenv","OMP_THREAD_LIMIT","1",
+         "--setenv","ONDES_PARENT_NAMESPACES",namespaces,
          "--ro-bind","/usr","/usr",
          "--ro-bind-try","/lib","/lib","--ro-bind-try","/lib64","/lib64",
          "--ro-bind-try","/bin","/bin","--ro-bind-try","/etc/fonts","/etc/fonts",
-         "--proc","/proc","--dev","/dev","--tmpfs","/tmp",
+         "--proc","/proc","--dev","/dev","--size",str(TMPFS_BYTES),"--tmpfs","/tmp",
          "--dir","/work","--dir","/work/code",
          "--ro-bind",str(input_path),"/work/input"]
     for path in WORKER_FILES:
         cmd.extend(["--ro-bind",str(ROOT/path),"/work/code/"+Path(path).name])
-    return cmd+["--chdir","/work","/usr/bin/python3","-I",
+    return cmd+["--remount-ro","/","--chdir","/work","/usr/bin/python3","-I",
                 "/work/code/ondes_mail_document_worker.py",mime]
 
 
-def isolated_text(mime,body):
-    """Prototype Linux sandbox; refuses unavailable isolation or parser errors.
-
-    The deployment image and namespace enforcement must still be verified
-    before processing any real mail. Files exist only in a private tempdir.
-    """
-    if not signature_matches(mime,body):
-        raise ValueError("document_signature")
+def sandbox_output(mode,body):
+    """Fixed worker launcher, no shell or host parser fallback."""
+    if mode not in SUPPORTED|{"--probe"}:
+        raise ValueError("unsupported_document")
     if not Path("/usr/bin/bwrap").is_file():
         raise ValueError("sandbox_unavailable")
     try:
@@ -72,7 +76,7 @@ def isolated_text(mime,body):
             path.chmod(0o600)
             out=Path(directory)/"result"
             with out.open("xb") as handle:
-                completed=subprocess.run(sandbox_command(path,mime),
+                completed=subprocess.run(sandbox_command(path,mode),
                     stdin=subprocess.DEVNULL,stdout=handle,stderr=subprocess.DEVNULL,
                     env={"PATH":"/usr/bin:/bin"},timeout=TIMEOUT,check=False,
                     shell=False)
@@ -85,6 +89,25 @@ def isolated_text(mime,body):
             return data.decode("utf-8",errors="strict")
     except (OSError,ValueError,UnicodeError,subprocess.SubprocessError):
         raise ValueError("document_worker_held") from None
+
+
+def isolation_probe():
+    """Execute the very same sandbox and worker guards using only a fixture."""
+    if sandbox_output("--probe",b"ondes synthetic isolation fixture")!=PROBE_TOKEN:
+        raise ValueError("sandbox_probe_held")
+    return True
+
+
+def isolated_text(mime,body):
+    """Refuse absent or failed isolation, never run native parser on host.
+
+    Worker checks actual namespace separation, capabilities, mount flags,
+    temporary filesystem size and network interfaces before extraction.
+    Deployment image and real native-parser tests still need certification.
+    """
+    if not signature_matches(mime,body):
+        raise ValueError("document_signature")
+    return sandbox_output(mime,body)
 
 
 def analyze(mime,body,app,*,reader=isolated_text):
