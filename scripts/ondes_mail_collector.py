@@ -4,7 +4,6 @@ Only run on a trusted host with a persistent, private directory per mailbox.
 No raw message, subject, sender address, URL or attachment is persisted.
 Mail observations are discovery hints, never event or sender authorization.
 """
-import datetime as dt
 from contextlib import contextmanager
 import fcntl
 import email.policy
@@ -20,6 +19,8 @@ import sqlite3
 import ssl
 import stat
 
+from scripts import ondes_mail_content as content
+
 ACCOUNTS = {
     "grossesondes": "contact@grosses-ondes.fr",
     "ptitesondes": "contact@ptitesondes.fr",
@@ -30,11 +31,6 @@ MAX_BYTES = 512_000
 MAX_UID_SPAN = 200
 MAX_MESSAGES = 40
 MAX_UID = 2**32-1
-KEYWORDS = {
-    "grossesondes": r"\b(concerts?|festivals?|metal|métal|punk|hardcore|rock)\b",
-    "ptitesondes": r"\b(enfants?|jeunesse|familles?|contes?|éveil|spectacles?|ateliers?|bébés?)\b",
-}
-DATE_RE = re.compile(r"(?<!\d)(?:(\d{4})-(\d{2})-(\d{2})|(\d{1,2})/(\d{1,2})/(\d{4}))(?!\d)")
 
 
 class CollectorError(RuntimeError):
@@ -52,7 +48,7 @@ def fingerprint(key, app, purpose, raw):
 
 
 def inspect(raw, app, key):
-    """Conservative text-only research hints. No links opened, no attachment read."""
+    """Conservative text/HTML research hints. No links opened or attachments decoded."""
     require(app in ACCOUNTS and isinstance(raw, bytes) and 0 < len(raw) <= MAX_BYTES)
     message = BytesParser(policy=email.policy.default).parsebytes(raw)
     sender = message["From"]
@@ -62,34 +58,11 @@ def inspect(raw, app, key):
         address = addresses[0].addr_spec
         if "@" in address and len(address) <= 320:
             sender_id = fingerprint(key, app, b"sender", address.casefold().encode())
-    has_attachments = any(part.get_content_disposition() == "attachment"
-                          or part.get_filename() is not None
-                          for part in message.walk())
-    body = message.get_body(preferencelist=("plain",))
-    text = ""
-    if (body is not None and not body.get_filename()
-            and body.get_content_disposition() != "attachment"):
-        decoded = body.get_content()
-        if isinstance(decoded, str):
-            text = decoded[:100_000]
-    # Do not interpret forwarded headers, authentication-results, URLs or
-    # claims in mail as authority. A keyword/date pair is only a research lead.
-    text = str(message["Subject"] or "")[:2000]+"\n"+text
-    dates = set()
-    for match in DATE_RE.finditer(text):
-        y,m,d,dd,mm,yy = match.groups()
-        try:
-            dates.add(dt.date(int(y or yy), int(m or mm), int(d or dd)).isoformat())
-        except ValueError:
-            continue
-        if len(dates) >= 20:
-            break
-    candidate = bool(dates and re.search(KEYWORDS[app], text, re.I))
-    return {"classification": "discovery_hint" if candidate else
-            "attachment_review" if has_attachments else "unclassified",
-            "dates": sorted(dates) if candidate else [],
-            "senderFingerprint": sender_id,
-            "hasAttachments": has_attachments,
+    hint = content.analyze(message,app)
+    # Quarantined or irrelevant messages need no sender identifier.
+    return {**hint,
+            "senderFingerprint": sender_id if hint["classification"] in
+                 ("discovery_hint","attachment_review") else None,
             "senderAuthenticated": False, "publicationAllowed": False}
 
 
@@ -242,7 +215,8 @@ def collect(source, db, app, key, *, bootstrap):
     require(bootstrap in ("history","new_only") and app in ACCOUNTS
             and isinstance(key,bytes) and len(key)>=32)
     report = dict(scanned=0, duplicates=0, discoveryHints=0, attachmentReview=0,
-                  oversizedHeld=0, unclassified=0, uidValidityChanged=False,
+                  oversizedHeld=0, unclassified=0, ignored=0, quarantined=0,
+                  uidValidityChanged=False,
                   publicationAllowed=False)
     try:
         db.execute("BEGIN IMMEDIATE")
@@ -290,7 +264,8 @@ def collect(source, db, app, key, *, bootstrap):
                         db.execute("INSERT INTO observations VALUES (?,?)",
                                    (digest,json.dumps(hint,sort_keys=True)))
                         report[{"discovery_hint":"discoveryHints","attachment_review":"attachmentReview",
-                                "unclassified":"unclassified"}[status]]+=1
+                                "unclassified":"unclassified","ignored":"ignored",
+                                "quarantined":"quarantined"}[status]]+=1
                 db.execute("INSERT INTO receipts VALUES (?,?,?,?)",(current,uid,status,digest))
                 cursor=uid
             if len(found)<=MAX_MESSAGES:
