@@ -17,6 +17,7 @@ from scripts import ondes_mail_documents as documents
 from scripts import ondes_mail_calendar as calendar
 from scripts import ondes_mail_event_blocks as blocks
 from scripts import ondes_mail_announcement_sentences as sentences
+from scripts import ondes_mail_tour_tables as tours
 
 MAX_BYTES=512_000
 MAX_ATTACHMENTS=4
@@ -110,6 +111,8 @@ def structured_text(text,app,*,allow_sentences=False):
     if isinstance(text,str) and re.match(r"^\s*type\s*:",content.folded(text)):
         return blocks.analyze(text,app)
     if allow_sentences:
+        if isinstance(text,str) and tours.PREFIX.match(content.folded(text)):
+            return tours.analyze(text,app)
         return sentences.analyze(text,app)
     return {"classification":"unclassified","events":[]}
 
