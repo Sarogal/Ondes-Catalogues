@@ -659,3 +659,38 @@ de la file et le cycle ne transmet rien aux vrais registres.
 Les authentifications, preuves de diffusion, qualification indépendante,
 stockage persistant et isolation documentaire réels restent non validés.
 Aucune activation, fusion ou connexion réelle.
+
+
+## Consommateur privé des références (simulation en lecture seule)
+
+`scripts/ondes_mail_referral_consumer.py` relie la file locale aux
+diagnostics des passerelles GO/PO. Il ne fonctionne qu'avec le faux
+serveur en mémoire de la répétition intégrée et les instantanés
+fictifs fournis au test. Il vérifie la référence authentifiée, sa
+disponibilité, son expiration et la non-révocation de l'organisation.
+Il relit les octets exacts et rejoue la provenance simulée et le
+garde commun. Le candidat doit être l'unique bloc dont l'empreinte
+de revendication, l'organisation et la route correspondent.
+Les autres blocs du même message ne sont pas transmis à cette route.
+
+Les contrôles réutilisent les fonctions existantes des passerelles
+et le vrai NameIndex GO ou le classificateur éditorial PO, sans
+créer d'autre politique d'admission. La référence et le registre
+sont revérifiés après le diagnostic ; un changement concurrent
+invalide ce résultat. Seuls des compteurs agrégés sont retournés.
+Les références restent en attente : aucun acquittement ni état
+d'admission, aucune écriture dans les registres, aucun Publisher,
+aucune preuve de diffusion ou de publication. Les pages sont
+limitées à dix références par défaut avec offset, uniquement pour
+une file fictive stable ; une modification entre pages peut déplacer
+des lignes, et aucune couverture exhaustive n'est garantie.
+Ce n'est pas encore le curseur durable de consommation en production.
+
+Neuf tests synthétiques supplémentaires : liaison individuelle
+des blocs d'un communiqué, séparation GO/PO, diagnostics éditoriaux,
+pagination, référence corrompue, revendication absente malgré
+un tag valide, modification des octets, révocation, expiration,
+lecture seule et répétition sans acquittement. Les vrais contrats
+de remise des preuves indépendantes et de retour des moteurs
+restent à construire, de même que les cas documentaires.
+Aucune activation, connexion réelle ni fusion.
