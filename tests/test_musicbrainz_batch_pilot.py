@@ -115,3 +115,47 @@ class BatchPilotTests(unittest.TestCase):
         self.assertEqual(len(state["attempts"]),200)
         self.assertTrue(all(v["status"]=="reserved" for v in state["attempts"].values()))
         self.assertIsNone(self.reserve(state,NOW+3601)[1])
+
+
+    def test_service_hold_reduces_next_daily_lot_then_normal_completion_restores_cap(self):
+        import uuid
+        pool = [{"wikidataId":"Q"+str(i),
+                 "musicbrainzId":str(uuid.UUID(int=i))}
+                for i in range(1,301)]
+
+        class Held:
+            def fetch_entities(self, qids):
+                raise client.ServiceHeld("wikidata", "api_maxlag", 7200)
+
+        class Healthy:
+            def fetch_entities(self, qids):
+                self.qids = qids
+                return {}
+
+        with patch.object(pilot.selection, "select", return_value=pool) as select, \
+                patch.object(pilot.dump, "digest", return_value=self.f.sha):
+            state, ticket = self.reserve()
+            self.assertEqual(len(ticket["keys"]), 200)
+            state, report = pilot.execute(state, ticket, now=NOW, archive=Path("fixture.tar.xz"),
+                    archive_date=DAY, expected_sha=self.f.sha, genre_attested=bool, transport=Held())
+            self.assertIsNone(report)
+            self.assertIsNone(self.reserve(state, NOW+1)[1])
+            self.assertEqual(state["dailyRequests"], 1)
+
+            next_day = NOW+86400
+            state, ticket = self.reserve(state, next_day)
+            self.assertEqual(select.call_args.kwargs["limit"], 50)
+            self.assertEqual(len(ticket["keys"]), 50)
+            self.assertEqual(state["dailyRequests"], 1)
+            transport = Healthy()
+            with patch.object(pilot.batch, "qualify", return_value={"privateProofs":[]}):
+                state, report = pilot.execute(state, ticket, now=next_day,
+                        archive=Path("fixture.tar.xz"), archive_date=pilot.scheduler.day_for(next_day),
+                        expected_sha=self.f.sha, genre_attested=bool, transport=transport)
+            self.assertEqual(len(transport.qids), 50)
+            self.assertIsNotNone(report)
+            state, ticket = self.reserve(state, next_day+86400)
+            self.assertEqual(select.call_args.kwargs["limit"], 200)
+            self.assertEqual(len(ticket["keys"]), 200)
+            self.assertEqual(state["dailyRequests"], 1)
+            self.assertFalse(state["eventPublicationAllowed"])
