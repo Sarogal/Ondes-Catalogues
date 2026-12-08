@@ -16,6 +16,7 @@ from scripts import ondes_mail_content as content
 from scripts import ondes_mail_documents as documents
 from scripts import ondes_mail_calendar as calendar
 from scripts import ondes_mail_event_blocks as blocks
+from scripts import ondes_mail_announcement_sentences as sentences
 
 MAX_BYTES=512_000
 MAX_ATTACHMENTS=4
@@ -104,6 +105,15 @@ def decode_attachment(part):
     return data
 
 
+def structured_text(text,app,*,allow_sentences=False):
+    """Single shared dispatcher; sentence profile only for sole plain body."""
+    if isinstance(text,str) and re.match(r"^\s*type\s*:",content.folded(text)):
+        return blocks.analyze(text,app)
+    if allow_sentences:
+        return sentences.analyze(text,app)
+    return {"classification":"unclassified","events":[]}
+
+
 def analyze(raw,app,key,*,document_reader=documents.isolated_text):
     """Offline prototype; explicit invocation only, no persistence or handoff.
 
@@ -187,12 +197,11 @@ def analyze(raw,app,key,*,document_reader=documents.isolated_text):
         text_parts=[p for p in leaves if not attached(p) and p.get_content_type()=="text/plain"]
         if len(text_parts)==1:
             text=text_parts[0].get_content()
-            if isinstance(text,str) and re.match(r"^\s*type\s*:",content.folded(text)):
-                structured=blocks.analyze(text,app)
-                if structured["classification"]=="quarantined":
-                    raise Held(structured["quarantineReason"]
-                               if structured["quarantineReason"] in REASONS else "structured_held")
-                counts["structuredCandidates"]=len(structured["events"])
+            structured=structured_text(text,app,allow_sentences=len(leaves)==1 and not attachments)
+            if structured["classification"]=="quarantined":
+                raise Held(structured["quarantineReason"]
+                           if structured["quarantineReason"] in REASONS else "structured_held")
+            counts["structuredCandidates"]=len(structured["events"])
         classification = ("private_review" if attachments or counts["textHints"] or
                           counts["structuredCandidates"] else "unclassified")
         return {**base,**counts,"classification":classification}
