@@ -42,8 +42,15 @@ import os, sqlite3, sys
 db=sqlite3.connect(sys.argv[1],timeout=5)
 db.execute("PRAGMA journal_mode=DELETE")
 db.execute("PRAGMA synchronous=FULL")
+db.execute("PRAGMA cache_size=4")
+db.execute("PRAGMA cache_spill=ON")
 db.execute("BEGIN IMMEDIATE")
 db.execute("INSERT INTO fixture_probe VALUES (2)")
+db.execute("CREATE TABLE fixture_uncommitted (payload BLOB)")
+db.executemany("INSERT INTO fixture_uncommitted VALUES (?)",[(b"x"*8192,)]*64)
+# Verify a real rollback journal exists before abrupt process exit.
+if os.path.getsize(sys.argv[1]+"-journal")<=512:
+    os._exit(38)
 os._exit(37)
 """
 
@@ -178,7 +185,8 @@ def storage_probe(root):
             db=collector.open_state(go,"grossesondes",key)
             try:
                 checks["crashRollback"]=crashed and db.execute(
-                    "SELECT value FROM fixture_probe ORDER BY value").fetchall()==[(1,)]
+                    "SELECT value FROM fixture_probe ORDER BY value").fetchall()==[(1,)] and not db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE name='fixture_uncommitted'").fetchall()
                 checks["reopenIntegrity"]=db.execute("PRAGMA integrity_check").fetchall()==[("ok",)]
             finally:
                 db.close()
