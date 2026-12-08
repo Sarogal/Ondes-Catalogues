@@ -5,15 +5,12 @@ a concert approval, a festival patch or an authenticated production proof.
 Only aggregate diagnostics leave this rehearsal. No writes or network.
 """
 import datetime as dt
-import email.policy
-from email.parser import BytesParser
 import re
 
 from scripts import concert_artist_scope_contract as scope
 from scripts import music_common_name_index as common
-from scripts import ondes_mail_event_blocks as blocks
 from scripts import ondes_mail_mime_pipeline as pipeline
-from scripts import ondes_mail_provenance as provenance
+from scripts import ondes_mail_bridge_common as gate
 
 APP="grossesondes"
 MAX_CATALOGUE_ROWS=100000
@@ -21,13 +18,8 @@ STATUSES={"accepted_identity_candidate","ambiguous","known_not_accepted",
           "needs_identity_review","unknown","invalid"}
 
 
-class Held(ValueError):
-    pass
-
-
-def require(ok,reason="bridge_held"):
-    if not ok:
-        raise Held(reason)
+Held=gate.Held
+require=gate.require
 
 
 def rows(doc,key):
@@ -168,19 +160,8 @@ def simulate(raw,db,key,*,now,attestation,verify_attestation,current,history,
                 independentEventVerificationRequired=True)
     try:
         require(type(today) is dt.date and callable(genre_attested),"invalid_context")
-        decision=provenance.evaluate(raw,APP,key,db,now=now,attestation=attestation,
-                                     verify_attestation=verify_attestation)
-        require(decision["simulatedPolicyPassed"] is True,"provenance_held")
-        message=BytesParser(policy=email.policy.default).parsebytes(raw)
-        leaves=pipeline.parts(message)
-        require(len(leaves)==1 and not pipeline.attached(leaves[0])
-                and leaves[0].get_content_type()=="text/plain","plain_block_required")
-        report=pipeline.analyze(raw,APP,key)
-        require(report["classification"]=="private_review" and report["structuredCandidates"]>0,
-                "message_held")
-        parsed=blocks.analyze(leaves[0].get_content(),APP)
-        require(parsed["classification"]=="structured_research"
-                and len(parsed["events"])==report["structuredCandidates"],"message_held")
+        candidates,oid=gate.parse_bound(raw,APP,key,db,now=now,attestation=attestation,
+                                       verify_attestation=verify_attestation)
         # Reuse actual existing NameIndex, including archive and international
         # admissions, homonym protection and revocations.
         index=common.NameIndex(current,history,single_state,international_state,
@@ -189,7 +170,7 @@ def simulate(raw,db,key,*,now,attestation,verify_attestation,current,history,
         events=indexed(rows(current,"events"))
         published_festivals=rows(festivals,"festivals")
         metrics={**base,"artistStatuses":dict(base["artistStatuses"])}
-        for row in parsed["events"]:
+        for row in candidates:
             if dt.date.fromisoformat(row.get("endDate",row["date"]))<today:
                 metrics["pastCandidates"]+=1
                 continue
@@ -200,9 +181,7 @@ def simulate(raw,db,key,*,now,attestation,verify_attestation,current,history,
             else:
                 raise Held("wrong_application")
         # Recheck organizer after read-only research; still no promotion.
-        state=provenance.organizers.lookup(db,APP,key,attestation["fromAddress"])
-        require(state["identityStatus"]=="identified" and
-                state["organizationId"]==decision["organizationId"],"provenance_held")
+        gate.recheck(db,APP,key,attestation,oid)
         return {**metrics,"status":"simulated"}
     except Held as exc:
         return {**base,"reason":str(exc)}
