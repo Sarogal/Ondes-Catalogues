@@ -18,6 +18,7 @@ import re
 import sqlite3
 import ssl
 import stat
+import time
 
 from scripts import ondes_mail_content as content
 
@@ -31,6 +32,8 @@ MAX_BYTES = 512_000
 MAX_UID_SPAN = 200
 MAX_MESSAGES = 40
 MAX_UID = 2**32-1
+MAX_TIMESTAMP = 4102444800
+REVIEW_DELAY = 3600
 
 
 class CollectorError(RuntimeError):
@@ -185,11 +188,15 @@ def open_state(path, app, key):
     try:
         db.execute("PRAGMA journal_mode=DELETE")
         db.execute("PRAGMA synchronous=FULL")
+        db.execute("PRAGMA secure_delete=ON")
         db.execute("BEGIN IMMEDIATE")
         db.execute("CREATE TABLE IF NOT EXISTS meta (name TEXT PRIMARY KEY, value TEXT NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS epochs (epoch INTEGER PRIMARY KEY)")
         db.execute("CREATE TABLE IF NOT EXISTS observations (digest TEXT PRIMARY KEY, hint TEXT NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS receipts (epoch INTEGER NOT NULL, uid INTEGER NOT NULL, status TEXT NOT NULL, digest TEXT, PRIMARY KEY(epoch,uid))")
+        db.execute("CREATE TABLE IF NOT EXISTS observation_retention (digest TEXT PRIMARY KEY, created INTEGER NOT NULL)")
+        db.execute("CREATE TABLE IF NOT EXISTS receipt_retention (epoch INTEGER NOT NULL, uid INTEGER NOT NULL, created INTEGER NOT NULL, PRIMARY KEY(epoch,uid))")
+        db.execute("CREATE TABLE IF NOT EXISTS mail_review_queue (digest TEXT PRIMARY KEY, created INTEGER NOT NULL, due INTEGER NOT NULL, attempts INTEGER NOT NULL, status TEXT NOT NULL, reason TEXT NOT NULL)")
         binding = fingerprint(key,app,b"state",b"v1")
         old = dict(db.execute("SELECT name,value FROM meta"))
         if not old:
@@ -205,7 +212,7 @@ def open_state(path, app, key):
         raise
 
 
-def collect(source, db, app, key, *, bootstrap):
+def collect(source, db, app, key, *, bootstrap, observed_at=None):
     """One bounded transaction; errors roll back cursor and observations together.
 
     First use requires explicit 'history' or 'new_only'. On UIDVALIDITY change
@@ -214,6 +221,8 @@ def collect(source, db, app, key, *, bootstrap):
     """
     require(bootstrap in ("history","new_only") and app in ACCOUNTS
             and isinstance(key,bytes) and len(key)>=32)
+    observed_at = int(time.time()) if observed_at is None else observed_at
+    require(type(observed_at) is int and 0 <= observed_at <= MAX_TIMESTAMP-REVIEW_DELAY)
     report = dict(scanned=0, duplicates=0, discoveryHints=0, attachmentReview=0,
                   oversizedHeld=0, unclassified=0, ignored=0, quarantined=0,
                   uidValidityChanged=False,
@@ -263,10 +272,17 @@ def collect(source, db, app, key, *, bootstrap):
                         status=hint["classification"]
                         db.execute("INSERT INTO observations VALUES (?,?)",
                                    (digest,json.dumps(hint,sort_keys=True)))
+                        db.execute("INSERT INTO observation_retention VALUES (?,?)",
+                                   (digest,observed_at))
+                        if status=="attachment_review":
+                            db.execute("INSERT INTO mail_review_queue VALUES (?,?,?,0,'pending','attachment_review')",
+                                       (digest,observed_at,observed_at+REVIEW_DELAY))
                         report[{"discovery_hint":"discoveryHints","attachment_review":"attachmentReview",
                                 "unclassified":"unclassified","ignored":"ignored",
                                 "quarantined":"quarantined"}[status]]+=1
                 db.execute("INSERT INTO receipts VALUES (?,?,?,?)",(current,uid,status,digest))
+                db.execute("INSERT INTO receipt_retention VALUES (?,?,?)",
+                           (current,uid,observed_at))
                 cursor=uid
             if len(found)<=MAX_MESSAGES:
                 cursor=last  # gaps only after successful bounded search
