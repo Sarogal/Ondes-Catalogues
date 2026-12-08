@@ -172,3 +172,52 @@ class MailTransportTests(unittest.TestCase):
         conn.uid.return_value=("OK",[b"1 (UID 9 RFC822.SIZE 12)"])
         with self.assertRaises(mail.CollectorError):
             source.read(1)
+
+
+class MailCycleLockTests(unittest.TestCase):
+    def test_busy_cycle_does_not_connect_and_other_mailbox_can_run(self):
+        with tempfile.TemporaryDirectory() as folder:
+            go=Path(folder)/"go.sqlite"
+            po=Path(folder)/"po.sqlite"
+            fake=Fake(8,{1:CHILD})
+            fake.close=Mock()
+            with mail.cycle_lock(go), patch.object(mail,"ImapSource",return_value=fake) as source:
+                with self.assertRaisesRegex(mail.CollectorError,"^mail_cycle_busy$"):
+                    mail.run(GO,"fixture",KEY,go,bootstrap="history")
+                source.assert_not_called()
+                report=mail.run(PO,"fixture",OTHER,po,bootstrap="history")
+                source.assert_called_once_with(PO,"fixture")
+                self.assertEqual(report["discoveryHints"],1)
+                self.assertFalse(go.exists())
+            with mail.cycle_lock(go):
+                self.assertTrue(go.with_name("go.sqlite.lock").exists())
+
+    def test_lock_released_after_exception(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/"mail.sqlite"
+            with self.assertRaises(RuntimeError):
+                with mail.cycle_lock(path):
+                    raise RuntimeError("fixture")
+            with mail.cycle_lock(path):
+                pass
+
+    def test_symlink_lock_refused_before_imap(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/"mail.sqlite"
+            target=Path(folder)/"target"
+            target.write_bytes(b"untouched")
+            path.with_name("mail.sqlite.lock").symlink_to(target)
+            with patch.object(mail,"ImapSource") as source:
+                with self.assertRaisesRegex(mail.CollectorError,"^mail_cycle_held$"):
+                    mail.run(GO,"fixture",KEY,path,bootstrap="history")
+                source.assert_not_called()
+            self.assertEqual(target.read_bytes(),b"untouched")
+
+    def test_connection_failure_releases_lock_and_hides_exception(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/"mail.sqlite"
+            with patch.object(mail,"ImapSource",side_effect=RuntimeError("secret fixture")):
+                with self.assertRaisesRegex(mail.CollectorError,"^mail_cycle_held$"):
+                    mail.run(GO,"fixture",KEY,path,bootstrap="history")
+            with mail.cycle_lock(path):
+                pass
