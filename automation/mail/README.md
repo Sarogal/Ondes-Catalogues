@@ -960,3 +960,45 @@ les preuves de diffusion, les instantanés authentifiés et les
 retours des moteurs de production. Neuf tests synthétiques
 ajoutés. Aucun vrai registre de moteur écrit, aucune
 publication, connexion réelle, activation ou fusion.
+
+
+## Extraction des annonces en phrases explicites — premier profil français
+
+Le correctif du registre de diagnostics transmet désormais l'identifiant
+de ligne à la validation HMAC lors de la purge. Le test de corruption
+attend le refus de tout le préflight avant sélection des pistes, sans
+écrasement de la ligne altérée. La CI 48127878892 avait signalé ces
+deux échecs ; une nouvelle validation est nécessaire.
+
+`scripts/ondes_mail_announcement_sentences.py` reconnaît trois
+familles étroites de phrases françaises entièrement délimitées :
+concert avec artistes entre guillemets français, jour explicite
+(année obligatoire), heure éventuellement annoncée et salle/commune ;
+festival avec nom, deux dates complètes et lieu/commune ; spectacle
+ou conte jeunesse avec titre, date, lieu/commune et âge éventuellement
+explicite. Exemples fictifs dans les tests. Aucune adresse, heure,
+programmation, tranche d'âge ou autre champ absent n'est inventé.
+Le classificateur éditorial aval reste nécessaire, notamment si un
+titre jeunesse ne suffit pas à établir l'activité principale.
+
+Une phrase par paragraphe, maximum 40 paragraphes et 500 caractères
+par phrase. Un paragraphe non reconnu empêche la remise de tous les
+blocs ; les annonces ordinaires hors profil restent des indices de
+recherche, pas des événements nominatifs. Aucune résolution des dates
+relatives, héritage de champs, grille de tournée, résumé automatique,
+interprétation d'un programme journalier ou extraction d'un lieu
+permanent en prose. Les restrictions de diffusion, risques de données
+personnelles, changements non vérifiés et champs ambigus restent
+retenus. Le parseur de phrases n'est appelé que pour un corps texte
+unique et sans pièce jointe. Les autres MIME ne bénéficient pas de
+ce nouveau chemin.
+
+Le résultat transitoire utilise le contrat de blocs existant. Un
+dispatcheur commun au pipeline MIME et au garde de provenance
+rejoue la même extraction ; il n'accepte pas un candidat fourni
+directement par le mail. Le rapport MIME ne contient que le nombre
+de candidats. La file privée conserve les mêmes références et HMAC,
+jamais le texte ou les noms. Neuf tests synthétiques ajoutés, dont
+un cycle complet hors ligne. Ce profil est un élargissement ciblé
+de la syntaxe, pas une compréhension générale de communiqués.
+Aucune activation, connexion réelle, dépense ou fusion.
