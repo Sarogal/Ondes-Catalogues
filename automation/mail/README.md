@@ -411,3 +411,42 @@ les dates de rétention, l'ancrage externe et la purge restent à faire.
 Les documents mixtes PDF/images sont retenus dans cette simulation.
 Neuf tests fictifs ajoutés, sans réseau ni accès aux boîtes.
 Aucune intégration aux Publishers ni activation de production.
+
+
+## Lot 4D — cycle de vie local, réexamen et purge technique (simulation)
+
+Le socle de collecte enregistre désormais les dates techniques des reçus
+et observations dans la même transaction que le checkpoint. Les seules
+observations de type attachment_review sont inscrites dans une file
+locale de réexamen. Les restrictions explicites et messages en
+quarantaine ne sont jamais libérés automatiquement par écoulement du
+temps. Le module `scripts/ondes_mail_lifecycle.py` est une répétition
+hors ligne avec source et lecteur de documents fictifs injectés ; il
+refuse le connecteur IMAP réel et le lecteur natif par défaut.
+Le réexamen utilise exclusivement une référence de reçu du UIDVALIDITY
+courant déjà enregistré. Le contenu relu doit avoir exactement la même
+empreinte ; après changement d'époque une nouvelle observation du même
+message peut fournir un nouveau reçu. Aucun corps ou document copié
+dans la file. Premier réexamen après 1 h, délais exponentiels et trois
+tentatives maximum. Dix réexamens par passage. Une réussite ne donne
+qu'un état private_review_only, ne modifie pas l'observation originale
+et ne produit aucun candidat ou permission de publication. Les raisons
+persistées sont des codes fixes. Les erreurs techniques sont retenues
+ou différées ; les restrictions révélées par un document sont terminales.
+
+Politique provisoire à valider avant pilote : après 30 jours, purge
+logique locale des détails des observations, références de reçus et
+lignes de réexamen, dans des transactions bornées à 200 observations
+et 200 reçus par passage. Les empreintes HMAC de message deviennent
+des tombstones afin de préserver la déduplication même après un
+changement d'UIDVALIDITY. Le checkpoint et les époques restent intacts.
+Les tables d'identité et de preuves ne sont pas modifiées. Les lignes
+anciennes sans date de création explicite sont laissées en attente
+d'une migration. SQLite secure_delete est activé ; cela ne garantit pas
+la disparition des copies, sauvegardes, journaux historiques ou blocs
+du support. La durée de conservation des tombstones et preuves, la
+gestion de la capacité totale et des sauvegardes, la purge vérifiable
+et la politique de réexamen des contenus confidentiels après preuve
+indépendante restent à définir. Aucun original n'est supprimé ou
+modifié sur le serveur de messagerie. Aucun accès réel, aucune
+planification, aucune fusion. Neuf tests synthétiques supplémentaires.
