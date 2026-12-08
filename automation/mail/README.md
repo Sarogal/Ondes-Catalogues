@@ -571,3 +571,43 @@ indépendants existants, la réconciliation inter-sources et la
 sécurisation du stockage restent des prérequis. Les neuf tests
 supplémentaires utilisent des données fictives, sans accès réseau
 ni boîte réelle, sans fusion ou planification.
+
+
+## Rapport d'activité et de qualité (simulation)
+
+`scripts/ondes_mail_reporting.py` produit un instantané agrégé privé
+par application, sans écriture ni réseau. Il réutilise le contrôle
+d'intégrité et de disponibilité des références dans la même transaction
+de lecture SQLite que les compteurs d'identité et de collecte.
+Fenêtre de 7 jours par défaut, configurable de 1 à 30 jours :
+reçus techniques conservés (y compris les doublons exacts lors des
+rescans), nouvelles observations uniques, classifications initiales,
+observations en attente de documents. Le stock courant de réexamen
+et de références disponibles, expirées, indisponibles ou révoquées
+est distingué des flux de la période. Les références sont ventilées
+par moteur. Les reçus anciens sans date de conservation et tombstones
+de déduplication restent signalés séparément. La période ne garantit
+pas une couverture historique complète : la purge peut avoir retiré
+les détails et un rescan peut compter de nouveau un reçu.
+Les totaux de durée de vie ne sont pas reconstruits.
+
+Le nombre d'organisations identifiées ne vaut pas nombre de sources
+professionnelles authentifiées. Le nombre de documents réellement
+analysés, les incidents de confidentialité confirmés et les résultats
+des moteurs ne sont pas encore mesurables : ils sont représentés par
+null et non par un zéro trompeur. En particulier, chaque route conserve
+des champs distincts pour les événements admissibles exclusivement
+découverts par mail, mises à jour admissibles, événements déjà au
+catalogue, doublons inter-sources évités et publications. Aucun de
+ces résultats n'est déduit des références en attente. Il faudra
+des retours fiables des moteurs, un identifiant événementiel vérifié
+et une attribution de découverte documentée pour renseigner ces KPI.
+
+Le rapport consolidé maintient GO et PO séparés. Une application
+indisponible ou en erreur est signalée comme telle sans effacer
+les résultats de l'autre. Aucun identifiant, contenu de mail, nom,
+adresse, URL, UID ou empreinte ne sort du rapport. Neuf tests
+synthétiques vérifient les compteurs, les bornes temporelles,
+la purge, la révocation, l'intégrité, le caractère lecture seule
+et l'isolation. Pas de journal d'activité durable supplémentaire,
+ni de planification, de transmission aux moteurs ou de publication.
