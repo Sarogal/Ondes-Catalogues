@@ -99,20 +99,27 @@ class GeometryTests(unittest.TestCase):
     def test_worker_emits_geometry_not_flat_text(self):
         from pathlib import Path
         import tempfile
-        from PIL import Image
+        from types import ModuleType
         with tempfile.TemporaryDirectory() as folder:
             original=Path(folder)/"input"
             original.write_bytes(PNG)
             def normalize(mime,body,target):
-                Image.new("L",(1000,500)).save(target)
+                target.write_bytes(b"synthetic normalized raster")
             fake=Mock()
-            fake.normalized_image=normalize
+            fake.normalized_image=Mock(side_effect=normalize)
             fake.parse_tsv.return_value=pair()
+            image=Mock()
+            image.open.return_value.__enter__.return_value.size=(1000,500)
+            pil=ModuleType("PIL")
+            pil.Image=image
             with patch.object(worker,"INPUT",str(original)), \
-                 patch.dict(worker.sys.modules,{"grossesondes_official_poster_ocr":fake}), \
+                 patch.dict(worker.sys.modules,{"grossesondes_official_poster_ocr":fake,"PIL":pil}), \
                  patch.object(worker,"command",return_value="fixture TSV"):
                 value=json.loads(worker.raster_text("image/png",folder))
             self.assertEqual(value,payload(pair()))
+            fake.normalized_image.assert_called_once_with("image/png",PNG,Path(folder)/"normalized.png")
+            image.open.assert_called_once_with(Path(folder)/"normalized.png")
+            fake.parse_tsv.assert_called_once_with("fixture TSV")
 
     def test_mime_counts_only_single_image_and_late_embargo(self):
         msg=message()
