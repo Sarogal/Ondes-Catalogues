@@ -489,3 +489,45 @@ existantes. Le raccordement ICS/PDF, la réconciliation inter-sources
 et le traitement des changements restent à réaliser.
 Neuf tests synthétiques ajoutés, aucun réseau ni écriture de registre
 de production, aucun Publisher, aucune fusion ou planification.
+
+
+## Lot 6A — passerelle de recherche P'tites Ondes (simulation)
+
+`scripts/ondes_mail_bridge_common.py` mutualise la relecture du
+message exact, le contrôle simulé de provenance, le garde MIME,
+l'extraction des blocs et la revérification de non-révocation pour
+GO et PO. Aucun message réel ni pièce jointe n'est traité par
+ces passerelles. Les règles GO restent inchangées.
+
+`scripts/ondes_mail_po_bridge.py` réutilise le véritable
+`ptitesondes_family_activity_classification.propose_family_activity`,
+y compris le veto sur l'activité principale. Les âges explicitement
+annoncés sont des revendications, non des preuves d'audience.
+Les activités musicales sont orientées vers leur circuit historique ;
+seules les propositions de lecture et spectacle jeunesse reconnues
+par le classificateur sont comptées dans les pistes non musicales.
+Les exclusions et contradictions d'audience ne sont pas levées.
+Les sorties passées sont écartées. La comparaison avec les sorties
+existantes utilise le normalisateur PO, titre/commune/lieu,
+date de début/fin et heure ; une séance ressemblante n'est jamais
+supprimée, et une plage de dates ne crée pas de séances intermédiaires.
+
+Les lieux permanents sont des pistes distinctes sans date ou horaire.
+Rapprochement nom/commune avec vérification des catégories du catalogue
+`ptitesondes_places.CATEGORIES` et détection de conflits d'adresse
+lorsqu'elle est fournie. L'identité, l'accès public, la catégorie,
+le GPS et la destination jeunesse doivent toujours être corroborés
+par les preuves indépendantes déjà requises par le moteur.
+Aucune catégorie n'est attribuée à un lieu nouveau sur la foi du mail.
+
+Neuf tests avec messages et catalogues fictifs : lecture, spectacle,
+musique, veto éditorial, âge, séances distinctes, lieux permanents,
+provenance et séparation des applications. Le rapport est agrégé
+et ne transmet aucun nom, adresse, événement ou données d'enfant.
+Les entrées du futur pilote devront provenir d'instantanés authentifiés.
+Aucun adaptateur d'écriture dans les dossiers privés n'est encore créé,
+ni preuve d'usage public, ni vérification GPS ou de source officielle
+réelle. Le chemin de remise minimisé, la qualification indépendante,
+le traitement de prose libre et des documents et les tests de sécurité
+de production restent nécessaires. Aucun scheduler ni publication,
+aucune fusion autorisée.
