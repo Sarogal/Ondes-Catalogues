@@ -803,3 +803,52 @@ fiables issues du point de réception. L'attestation de provenance
 simulée existante n'est pas alimentée par ce module. Il ne fait
 partie d'aucun cycle de production ou workflow de publication.
 Aucune activation, fusion ni connexion réelle.
+
+
+## Contrat DNS et DMARC — répétition hors ligne
+
+`scripts/ondes_mail_dns_dmarc.py` introduit un contrat borné pour
+des réponses DNS TXT fictives. Références : RFC 9989 (mai 2026,
+https://www.rfc-editor.org/rfc/rfc9989.html), RFC 4035
+(https://www.rfc-editor.org/rfc/rfc4035.html). La RFC 9989
+remplace le cadre RFC 7489 ; cette première répétition n'est pas
+une implémentation DMARC complète ni un validateur DNSSEC.
+
+Un instantané doit être authentifié intégralement par un vérificateur
+de fixture distinct, lié à l'application, aux octets du message et à
+l'heure de capture. Deux noms TXT exacts seulement : le sélecteur DKIM
+dérivé de la signature et _dmarc du domaine From. Les fragments TXT
+d'un même enregistrement sont concaténés dans l'ordre, les
+enregistrements restent distincts. Limites de nombre et de taille,
+TTL positif, fraîcheur plafonnée à une heure, pas de capture future.
+Pas de réseau, pas de résolveur externe ni de preuve DNSSEC réelle.
+Le statut secure d'une fixture ne prouve rien en dehors de ce test.
+Le futur résolveur devra assurer sa validation DNSSEC ou utiliser
+un validateur de confiance via un canal authentifié ; le bit AD seul
+n'est pas une preuve suffisante. Les statuts insecure, bogus,
+indeterminate, absence de clé, absence de politique, réponses
+multiples ambiguës ou erreurs temporaires sont retenus. Les CNAME,
+résolutions indirectes, domaines non signés et TTL nuls restent
+hors de ce profil conservateur.
+
+Le contrôle DMARC exige une politique directe unique, un tag p
+explicite valide, et recalcule la vérification DKIM avec la clé
+exacte du même instantané. Le résultat p=none/quarantine/reject
+est une préférence de traitement des échecs, pas une preuve
+d'authenticité ; aucune règle de livraison n'est appliquée.
+Aucun Tree Walk, héritage, alignement relâché, voie SPF, rapport
+DMARC ou envoi de mail. Les politiques valides hors profil sont
+retenues. La clé révoquée est refusée par le garde DKIM existant.
+Même un succès de fixture laisse dmarcVerified, spfVerified,
+senderAuthenticated, publicUseVerified et publicationAllowed faux.
+
+Neuf tests avec instantanés synthétiques et appel cryptographique
+mocké vérifient liaison, authentification de la fixture, TTL,
+statuts négatifs, ambiguïtés, fragments TXT, politique et
+recalcul du contrôle DKIM. La validation cryptographique native,
+la source DNS authentifiée, la rotation des clés et les limites
+des preuves historiques, la compatibilité des domaines légitimes
+sans DNSSEC, la politique complète RFC 9989 et la preuve de
+réception SPF demeurent des travaux distincts. Aucun raccordement
+à l'attestation de provenance réelle, aucune lecture de boîte,
+aucune activation ou fusion.
