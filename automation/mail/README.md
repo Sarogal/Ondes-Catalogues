@@ -114,3 +114,38 @@ les données personnelles des enfants dans le flux MIME. Elle ne doit donc
 pas être exécutée sur les boîtes réelles. Le futur parseur devra écarter
 ces contenus sans persistance, et n'autoriser que les champs événementiels
 publics explicitement vérifiés vers les adaptateurs.
+
+
+## Lot 3A — classification et extraction textuelle (branche de développement)
+
+`scripts/ondes_mail_content.py` est indépendant d'IMAP et des Publishers.
+Il analyse les parties texte et HTML dans une enveloppe MIME bornée, sans
+accès réseau ni rendu de contenu actif. Les textes HTML visibles sont
+extraits sans attributs, scripts, styles, ressources distantes ou URL.
+Les alternatives MIME sont examinées aussi pour détecter les restrictions.
+Les dates ISO, JJ/MM/AAAA et françaises explicites (année obligatoire),
+ainsi que les horaires, restent des indices non appariés : ni date de
+concert certifiée, ni preuve d'artiste, de salle ou de publication.
+
+Classification : `discovery_hint`, `unclassified`, `ignored`,
+`attachment_review`, `quarantined`. Réponses automatiques et spam
+signalé sont ignorés ; conversation/renvoi ambigu, embargo explicite,
+indicateur de confidentialité enfant, modification d'événement non vérifiée,
+MIME imbriqué, document non supporté et dépassement des limites sont retenus.
+Les marqueurs textuels sont conservateurs mais incomplets : leur absence
+ne prouve jamais le caractère public d'un message. La quarantaine ne
+conserve que des codes fixes, sans dates, horaires ni identifiant expéditeur.
+
+Les PDF, JPEG/PNG/WebP et ICS ne sont pour l'instant qu'inventoriés par MIME.
+Une pièce jointe non analysée empêche toute promotion en piste issue du
+texte. Les archives/exécutables sont retenus sans décompression ni exécution.
+Le traitement sécurisé des documents (signatures réelles, limites, sandbox,
+OCR, événements ICS et réexamen des reçus) reste à réaliser.
+
+L'état reste local et non activable en production ; aucun corps de mail
+ou extrait libre n'est persisté. Les empreintes HMAC sont des identifiants
+pseudonymisés, pas une anonymisation irréversible. Les rapports restent
+agrégés. Aucun lien suivi, aucune approbation, aucun accès réel.
+Tests uniquement sur fixtures synthétiques. Le lot 3A ne constitue pas
+encore une qualification événementielle, une politique de purge complète,
+ou un registre de confiance. Les restrictions de fusion restent absolues.
