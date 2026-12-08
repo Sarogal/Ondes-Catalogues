@@ -745,3 +745,61 @@ Le préflight est nécessaire, mais insuffisant pour certifier
 une production. Cinq nouveaux tests unitaires simulés vérifient
 le contrat des gardes et les fixtures. Aucun workflow de
 production, installation ou scheduler modifié.
+
+
+## Vérification cryptographique DKIM indépendante — profil de fixture
+
+`scripts/ondes_mail_dkim.py` introduit un appel au véritable
+vérificateur DKIM de dkimpy 1.1.8 (https://pypi.org/project/dkimpy/1.1.8/).
+Références : RFC 6376 et RFC 8301. Pas de cryptographie DKIM maison,
+aucune substitution si la bibliothèque manque, aucune installation
+automatique. La version est un choix provisoire à revoir avec
+l'audit des dépendances, leurs empreintes et le runtime cible.
+La distribution source publiée sur PyPI n'a pas d'attestation
+de provenance de publication ; sa seule présence sur PyPI n'est
+pas une validation de sécurité.
+
+Le profil initial est volontairement étroit : une signature unique,
+transport CRLF sans ambiguïté, RSA-SHA256, clé d'au moins 2048 bits
+(minkey transmis à dkimpy), domaine d= exactement aligné sur le
+From unique, sélecteur DNS borné, corps simple entièrement signé
+sans l=, en-têtes essentiels signés et non dupliqués, contrôle des
+tags de clé. Le corps est vérifié sous canonicalisation DKIM, pas
+octet par octet (les lignes vides finales peuvent notamment être
+neutralisées). Les signatures multiples, corps relaxed et clés
+hors profil sont retenus, même s'ils peuvent être légitimes.
+Les déclarations Authentication-Results ne sont pas une preuve.
+La bibliothèque reçoit les octets originaux et un seul callback
+de résolution DNS explicitement limité à une clé TXT fictive
+du domaine .invalid ; aucun DNS réel ni requête réseau. Une
+signature de domaine valide ne prouve pas l'usage de la boîte
+mail exacte ni la vérité de l'annonce. Ne fabrique aucun résultat
+SPF/DMARC, aucune attestation de provenance de production.
+Même le succès cryptographique de fixture laisse
+senderAuthenticated, publicUseVerified et publicationAllowed faux.
+
+Préflight autonome, explicitement sur un environnement de test :
+
+    python3 -m scripts.ondes_mail_dkim_preflight
+
+Nécessite dkimpy 1.1.8 et /usr/bin/openssl. Il génère deux clés
+RSA éphémères en mémoire, signe un message synthétique et
+vérifie la signature, les modifications du corps et du sujet,
+l'ajout de texte, l'en-tête MIME non signé, le paramètre l=,
+la mauvaise clé, les en-têtes d'authentification forgés et le
+profil de canonicalisation refusé. Seuls des booléens sont
+affichés. Aucune clé privée committée ou écrite par le code,
+aucun message réel. Dépendance absente : rapport bloqué et
+code de sortie non nul avant les essais cryptographiques.
+Neuf tests unitaires simulent les interactions avec dkimpy ;
+ils ne remplacent pas le préflight cryptographique effectif.
+
+Restent à réaliser : validation native de la bibliothèque,
+résolution DNS contrôlée et authentifiée selon une politique
+définie (DNS historique, rotations, révocations, erreurs et
+limites), support prudent des signatures courantes hors profil,
+vérification DMARC indépendante et éventuelles preuves SPF
+fiables issues du point de réception. L'attestation de provenance
+simulée existante n'est pas alimentée par ce module. Il ne fait
+partie d'aucun cycle de production ou workflow de publication.
+Aucune activation, fusion ni connexion réelle.
