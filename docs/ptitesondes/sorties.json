@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-07T15:51:56+01:00",
+  "updated_at": "2026-12-08T15:52:02+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -28371,6 +28371,46 @@
       "geo_precision": "venue",
       "lat": 48.825708,
       "lng": 2.260947
+    },
+    {
+      "id": "openagenda-99240508-2026-12-28",
+      "title": "Pas si sages ! – spectacle jeune public",
+      "category": "spectacle-jeunesse",
+      "category_label": "Spectacle jeune public",
+      "date_start": "2026-12-28",
+      "date_end": "2026-12-28",
+      "time": "15:00",
+      "city": "Nantes",
+      "department": "Loire-Atlantique",
+      "region": "Pays de la Loire",
+      "venue": "Théâtre des Variétés",
+      "source_url": "https://openagenda.com/vie-associative-nantes-ville-et-metropole/events/99240508_pas-si-sages-spectacle-jeune-public",
+      "source_label": "Vie associative Nantes ville et métropole — Licence Ouverte 2.0 — données mises à jour le 07/12/2026",
+      "verified_at": "2026-12-08",
+      "geo_verified_at": "2026-12-08",
+      "geo_precision": "venue",
+      "lat": 47.195042,
+      "lng": -1.538752
+    },
+    {
+      "id": "openagenda-99240508-2026-12-29",
+      "title": "Pas si sages ! – spectacle jeune public",
+      "category": "spectacle-jeunesse",
+      "category_label": "Spectacle jeune public",
+      "date_start": "2026-12-29",
+      "date_end": "2026-12-29",
+      "time": "15:00",
+      "city": "Nantes",
+      "department": "Loire-Atlantique",
+      "region": "Pays de la Loire",
+      "venue": "Théâtre des Variétés",
+      "source_url": "https://openagenda.com/vie-associative-nantes-ville-et-metropole/events/99240508_pas-si-sages-spectacle-jeune-public",
+      "source_label": "Vie associative Nantes ville et métropole — Licence Ouverte 2.0 — données mises à jour le 07/12/2026",
+      "verified_at": "2026-12-08",
+      "geo_verified_at": "2026-12-08",
+      "geo_precision": "venue",
+      "lat": 47.195042,
+      "lng": -1.538752
     }
   ]
 }
