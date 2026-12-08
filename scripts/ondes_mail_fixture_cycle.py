@@ -198,7 +198,7 @@ def replay(db,app,key,source,*,now,attest_fixture):
 
 
 def run(state_path,app,key,*,epoch,messages,now,bootstrap,attest_fixture,
-        document_reader=None,next_uid=None):
+        document_reader=None,next_uid=None,pdf_snapshots=None,pdf_today=None):
     """One explicit fixture cycle under the existing per-state local lock.
 
     Collection, optional mocked document review, replay and report are
@@ -207,7 +207,7 @@ def run(state_path,app,key,*,epoch,messages,now,bootstrap,attest_fixture,
     reporting snapshot is the source of queue stock, not a lifetime KPI.
     """
     base={"status":"held","stage":"setup","collection":None,"review":None,
-          "replay":None,"report":None,"simulationOnly":True,
+          "replay":None,"pdf":None,"report":None,"simulationOnly":True,
           "publicationAllowed":False,"productionWrites":0}
     result=dict(base)
     db=None
@@ -216,12 +216,19 @@ def run(state_path,app,key,*,epoch,messages,now,bootstrap,attest_fixture,
                      (document_reader is None or callable(document_reader)
                       and document_reader is not pipeline.documents.isolated_text),
                      "invalid_fixture")
+        pdf_enabled=pdf_snapshots is not None or pdf_today is not None
+        if pdf_enabled:
+            gate.require(document_reader is not None and pdf_snapshots is not None and
+                         pdf_today is not None,"invalid_fixture")
+            from scripts import ondes_mail_pdf_cycle as pdf_cycle
         source=FixtureSource(epoch,messages,next_uid=next_uid)
         current=referrals.clock(now)
         with collector.cycle_lock(state_path):
             db=collector.open_state(state_path,app,key)
             try:
                 preflight(db,app,key,now)
+                if pdf_enabled:
+                    pdf_cycle.preflight(db,app,key,today=pdf_today,snapshots=pdf_snapshots)
                 result["stage"]="collection"
                 result["collection"]=collector.collect(source,db,app,key,
                                            bootstrap=bootstrap,observed_at=current)
@@ -234,6 +241,12 @@ def run(state_path,app,key,*,epoch,messages,now,bootstrap,attest_fixture,
                 result["stage"]="replay"
                 result["replay"]=replay(db,app,key,source,now=now,
                                          attest_fixture=attest_fixture)
+                if pdf_enabled:
+                    result["stage"]="pdf"
+                    result["pdf"]=pdf_cycle.run_locked(db,app,key,source,now=now,today=pdf_today,
+                                     snapshots=pdf_snapshots,attest_fixture=attest_fixture,
+                                     document_reader=document_reader)
+                    gate.require(result["pdf"]["status"]=="simulated","fixture_pdf_held")
                 result["stage"]="report"
                 result["report"]=reporting.snapshot(db,app,key,now=now)
                 gate.require(result["report"]["status"]=="simulated","fixture_snapshot_held")

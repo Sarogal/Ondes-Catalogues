@@ -1277,3 +1277,36 @@ ni code du callback genre ne sont attestés par le HMAC de snapshot.
 Les compteurs de production restent non mesurés. Onze tests ajoutés,
 CI requise. Aucun changement du cycle automatique, aucune activation,
 aucune connexion réelle, dépense ou fusion.
+
+
+## Cycle PDF opt-in — répétition de bout en bout
+
+CI 48181476505 réussie. Initialiser explicitement la file, les
+diagnostics et la progression avec ondes_mail_pdf_cycle.initialize
+sur un état de fixture déjà initialisé. Les paramètres optionnels
+pdf_snapshots et pdf_today de fixture_cycle.run activent la seule
+étape documentaire de simulation, avec lecteur injecté obligatoire.
+Sans ces paramètres, le comportement historique reste inchangé.
+Le verrou de cycle existant couvre les nouvelles étapes.
+
+Après collecte, revue et replay historique, un balayage indépendant
+de cinq reçus revus maximum par invocation reprend aussi les anciens
+documentReviewOnly ; le dernier UID par empreinte dans l'epoch
+courant est sélectionné. Les PDF uniques seulement sont proposés à
+la file, avec vérification exacte du message et provenance simulée.
+Les autres pièces restent en revue privée. Les motifs de refus
+attendus sont comptés et revisités lors d'un balayage suivant ;
+les erreurs d'intégrité/capacité non reconnues arrêtent l'étape.
+Chaque route qualifie au plus une page de cinq lots par invocation.
+Les compteurs de chaque étape sont séparés du stock durable.
+
+Une ligne HMAC de progression par compte conserve l'epoch, le dernier
+UID et les offsets par route ; remise à zéro lors d'un changement
+d'epoch et parcours rotatif. Le checkpoint n'est enregistré qu'après
+les transactions en aval. Une interruption rejoue donc les étapes
+déjà commises, sans dupliquer les entrées. La pagination n'est pas
+un instantané stable : aucune garantie de couverture entre pages si
+la file évolue, et les sweeps suivants réexaminent les pistes.
+La revue initiale ne constitue pas une attestation indépendante de
+l'extraction. Dix tests synthétiques ajoutés, CI requise. Aucun
+scheduler, pilote réel, certification native, activation ou fusion.
