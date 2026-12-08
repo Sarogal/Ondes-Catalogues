@@ -254,3 +254,36 @@ d'âges complexes, les liens publics attestés et l'enrichissement des
 inter-sources, l'authentification et le stockage durable restent séparés.
 Tests exclusivement fictifs ; aucune nouvelle dépendance payante.
 Aucun déploiement, scheduler ni fusion autorisés.
+
+
+## Lot 3E — orchestration MIME (simulation synthétique)
+
+`scripts/ondes_mail_mime_pipeline.py` assemble les analyseurs texte/HTML,
+PDF/images, ICS et blocs événementiels explicites. Entrée maximale
+512 kB, profondeur MIME 12, 64 parties, quatre pièces jointes au maximum,
+384 kB cumulés après décodage. Contrôle des en-têtes MIME, refus des
+messages imbriqués et multipart inconnus, vérification des encodages
+Base64/quoted-printable et 7bit/8bit/binary, des noms de fichiers et
+signatures avant tout appel à un parseur documentaire. Les doublons
+binaires sont évités au sein du message seulement ; un même contenu
+déclaré avec deux types incompatibles est retenu.
+
+Une restriction du corps, un document non analysable, une annulation
+non vérifiée ou un embargo dans une pièce jointe bloque toute restitution
+partielle des autres éléments. Les messages ignorés ne déclenchent
+pas les parseurs. Le résultat ne contient que des compteurs et des
+codes fixes, aucun nom d'artiste, adresse, expéditeur, URL, UID brut
+ou extrait libre. Le texte en présence de documents conserve la
+prudence de l'analyseur initial : il n'est pas promu en piste textuelle
+simple. L'extracteur nominatif n'est utilisé que sur un unique corps
+texte commençant par un champ Type explicite ; aucun croisement entre
+alternatives ou fragments. La chaîne ne démontre ni l'authenticité,
+ni la publicité des annonces, ni l'absence de données personnelles.
+
+Les neuf tests de cette étape utilisent exclusivement des fixtures
+synthétiques et des appels documentaires simulés. Le prototype
+n'est pas raccordé à IMAP ni à un stockage persistant. Il ne transmet
+aucun candidat aux moteurs. Les tests natifs d'isolement documentaire,
+la prise en charge des PDF scannés, l'extraction en prose, la déduplication
+inter-messages et la requalification durable des pièces jointes restent
+à réaliser. Les restrictions de fusion et de production sont inchangées.
