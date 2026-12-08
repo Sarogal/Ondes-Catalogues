@@ -96,6 +96,32 @@ def festival_name(value,year):
     return re.sub(r" "+str(year)+r"$","",label)
 
 
+def festival_daily_report(row,old,metrics):
+    if "lineupByDate" not in row:
+        return
+    existing=old.get("lineupByDate",{})
+    require(isinstance(existing,dict) and
+            all(isinstance(d,str) and isinstance(v,list)
+                and all(isinstance(n,str) and scope.exact(n) for n in v)
+                for d,v in existing.items()),"catalogue_held")
+    mode=row["dailyLineupScope"]
+    require(mode in {"partial","complete","additions"},"catalogue_held")
+    for day,names in row["lineupByDate"].items():
+        proposed={scope.exact(n) for n in names}
+        if day not in existing or not existing[day]:
+            metrics["festivalDailyNewDateReview"]+=1
+            continue
+        known={scope.exact(n) for n in existing[day]}
+        if mode=="complete" and known-proposed:
+            metrics["festivalDailyConflict"]+=1
+        elif proposed-known:
+            metrics["festivalDailyAdditionsReview"]+=1
+        elif proposed==known:
+            metrics["festivalDailySameHint"]+=1
+        else:
+            metrics["festivalDailyPartialHint"]+=1
+
+
 def festival_report(row,festivals,metrics):
     metrics["festivalCandidates"]+=1
     year=dt.date.fromisoformat(row["date"]).year
@@ -138,6 +164,7 @@ def festival_report(row,festivals,metrics):
         metrics["festivalLineupChangeReview"]+=1
     elif proposed and proposed==existing:
         metrics["festivalSameLineupHint"]+=1
+    festival_daily_report(row,old,metrics)
 
 
 def empty_report():
@@ -146,7 +173,9 @@ def empty_report():
           "concertNoSlotMatch","concertExactBillSlotHints","concertSlotReview",
           "festivalEditionAmbiguous","festivalPriorEditionHint","festivalNoEditionMatch",
           "festivalExistingEditionHint","festivalDateConflict","festivalPartialLineupHeld",
-          "festivalLineupChangeReview","festivalSameLineupHint","pastCandidates")}
+          "festivalLineupChangeReview","festivalSameLineupHint","pastCandidates",
+          "festivalDailyNewDateReview","festivalDailyConflict","festivalDailyAdditionsReview",
+          "festivalDailySameHint","festivalDailyPartialHint")}
     base.update(status="held",reason=None,artistStatuses={s:0 for s in sorted(STATUSES)},
                 publicationAllowed=False,senderAuthenticated=False,publicUseVerified=False,
                 simulationOnly=True,registryWrites=0,publisherCalls=0,

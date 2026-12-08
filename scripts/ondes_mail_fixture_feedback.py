@@ -60,7 +60,9 @@ def classify(route,metrics):
         if metrics["pastCandidates"]:
             return "past"
         if (metrics["festivalEditionAmbiguous"] or metrics["festivalDateConflict"]
-                or metrics["festivalLineupChangeReview"] or metrics["festivalPartialLineupHeld"]):
+                or metrics["festivalLineupChangeReview"] or metrics["festivalPartialLineupHeld"]
+                or metrics.get("festivalDailyNewDateReview",0) or metrics.get("festivalDailyConflict",0)
+                or metrics.get("festivalDailyAdditionsReview",0) or metrics.get("festivalDailyPartialHint",0)):
             return "identity_review"
         if metrics["festivalExistingEditionHint"]:
             return "potential_existing"

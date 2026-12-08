@@ -1037,3 +1037,28 @@ Neuf tests synthétiques ajoutés, dont le cycle intégré et son
 rejeu sans duplication. Dernière base intégralement validée :
 CI 48130154839, 4227 tests, 3 ignorés, 0 échec et 20 contrôles GPS.
 Aucune activation, connexion réelle, dépense ou fusion.
+
+
+## Programmations journalières de festival — profil texte explicite
+
+Une annonce « Programmation journalière du festival : partielle »,
+« complète » ou « nouvelles annonces » précise le nom du festival,
+les deux dates complètes, la salle et la commune. Une programmation
+ générale facultative précède le tableau Date | Artistes. Une seule
+piste festival conserve une liste journalière transitoire distincte :
+aucune propagation de la liste générale, aucune création de concert.
+Chaque date de passage doit être explicitement située dans l’édition.
+La déclaration complète exige une ligne pour chaque jour calendaire ;
+les festivals non consécutifs restent hors de ce profil complet.
+Maximum 18 lignes, année obligatoire, doublons identiques réduits,
+conflits de ligne et restrictions retenus sans remise partielle.
+Les annonces partielles ou additions ne retirent jamais un artiste.
+Le pont compare en lecture seule lineupByDate de la même édition :
+accord, sous-ensemble, date non documentée, ajout ou conflit si une
+liste complète omet des noms connus. Aucun rapprochement entre éditions,
+aucune correction automatique ni preuve de publication. Les diagnostics
+nouveaux ou partiels sont à revoir ; le rapport ne contient que des
+compteurs. Le même répartiteur MIME/provenance limite ce profil à un
+corps texte unique sans pièce jointe. Dix tests synthétiques ajoutés.
+Aucun HTML, OCR, horaires de passage, scènes multiples, activation,
+connexion réelle, dépense ou fusion. Validation CI à obtenir.
