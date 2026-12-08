@@ -1190,3 +1190,38 @@ le prochain contrat devra lier durablement la version du lecteur,
 la sortie extraite et le reçu, gérer le rejeu et l'expiration sans
 élargir les permissions de la file de corps de mail. Aucun accès
 réel, publication, dépense, activation ou fusion.
+
+
+## File documentaire durable — répétition explicite
+
+Le correctif OCR utilise MagicMock pour le gestionnaire de contexte
+Pillow simulé (CI 48158328992 : 4288 tests, une erreur de fixture,
+trois ignorés ; les dix tests PDF ont réussi).
+
+ondes_mail_pdf_queue.initialize et enqueue restent des commandes
+de fixture explicites ; aucun changement du cycle automatique.
+Une table séparée fixture_pdf_batches conserve un lot par empreinte
+de message, lié à l'application, à l'organisation et à un reçu
+documentaire revu. Seuls HMAC de message, PDF, extraction exacte,
+revendications et métadonnées techniques sont conservés. Le profil
+du lecteur est une constante de contrat de fixture, pas une preuve
+de version binaire ou de fidélité de la lecture native. Aucun texte,
+nom, date événementielle ou pièce jointe dans le lot.
+
+Insertion atomique après nouvelle vérification de la provenance,
+du reçu et de la revue. Rejeu exact idempotent ; tout changement
+de sortie même sans changement des champs entraîne un conflit.
+Un lot indisponible peut être rattaché à un reçu courant seulement
+pour la même extraction et organisation. Les lots sont bornés à
+10 000, les revendications à 40 par lot et la durée aux 30 jours
+de rétention du reçu le plus ancien lié. Le rapport expose
+fixturePDFQueue séparément de referrals, sans les additionner :
+une même revendication peut exister dans les deux files.
+Les lots expirés, révoqués ou indisponibles ne comptent pas dans
+les pistes actives. Purge explicite et bornée, sans effacer les
+mails. Un HMAC ne prouve pas l'absence de rollback de la base.
+
+Dix tests synthétiques ajoutés. Pas encore de consommateur
+individuel de lot PDF ni de preuve d'extraction signée indépendante,
+pas d'intégration au cycle, pas de certification native, activation,
+connexion réelle, dépense ou fusion. CI nécessaire.
