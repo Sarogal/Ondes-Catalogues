@@ -15,6 +15,52 @@ MAX_OUTPUT=100_000
 MAX_PAGES=6
 INPUT="/work/input"
 MIMES={"application/pdf","image/jpeg","image/png","image/webp"}
+NAMESPACES=("user","mnt","pid","net","ipc","uts")
+TMPFS_BYTES=32*1024*1024
+PROBE_TOKEN="ondes-document-isolation-probe-v1"
+ENV_KEYS={"PATH","LANG","OMP_THREAD_LIMIT","ONDES_PARENT_NAMESPACES","PWD","LC_CTYPE"}
+READONLY_PATHS=("/","/usr","/work/input","/work/code",
+                "/work/code/ondes_mail_document_worker.py",
+                "/work/code/grossesondes_official_poster_ocr.py",
+                "/work/code/dns_pinned_https.py")
+
+
+def isolation_checks():
+    """Check observable runtime invariants before touching any native parser.
+
+    This is defense in depth, not a proof of kernel/parser security.
+    Bubblewrap must be a trusted executable in a dedicated clean runtime.
+    """
+    parent=os.environ.get("ONDES_PARENT_NAMESPACES","").split(",")
+    if len(parent)!=len(NAMESPACES) or set(os.environ)-ENV_KEYS:
+        raise ValueError("sandbox_environment_held")
+    for name,outer in zip(NAMESPACES,parent):
+        current=os.readlink("/proc/self/ns/"+name)
+        if (not re.fullmatch(re.escape(name)+r":\[\d+\]",outer)
+                or not re.fullmatch(re.escape(name)+r":\[\d+\]",current)
+                or outer==current):
+            raise ValueError("sandbox_namespace_held")
+    status={}
+    with open("/proc/self/status",encoding="ascii") as handle:
+        for line in handle:
+            if ":" in line:
+                key,value=line.split(":",1)
+                status[key]=value.strip()
+    if (status.get("NoNewPrivs")!="1" or
+            any(int(status.get(name,"1"),16)!=0 for name in ("CapEff","CapPrm","CapAmb"))):
+        raise ValueError("sandbox_capability_held")
+    if any(not (os.statvfs(path).f_flag & os.ST_RDONLY) for path in READONLY_PATHS):
+        raise ValueError("sandbox_mount_held")
+    tmp=os.statvfs("/tmp")
+    if tmp.f_flag & os.ST_RDONLY or not 0<tmp.f_frsize*tmp.f_blocks<=TMPFS_BYTES:
+        raise ValueError("sandbox_tmpfs_held")
+    if any(os.path.exists(path) for path in ("/home","/root","/run","/mnt","/etc/passwd")):
+        raise ValueError("sandbox_mount_held")
+    with open("/proc/net/dev",encoding="ascii") as handle:
+        interfaces={line.split(":",1)[0].strip() for line in handle if ":" in line}
+    if interfaces!={"lo"}:
+        raise ValueError("sandbox_network_held")
+
 
 
 def limits():
@@ -73,10 +119,14 @@ def raster_text(mime,directory):
 
 
 def main():
-    if len(sys.argv)!=2 or sys.argv[1] not in MIMES:
+    if len(sys.argv)!=2 or sys.argv[1] not in MIMES|{"--probe"}:
         return 1
     try:
         limits()
+        isolation_checks()
+        if sys.argv[1]=="--probe":
+            sys.stdout.write(PROBE_TOKEN)
+            return 0
         with tempfile.TemporaryDirectory(dir="/tmp",prefix="work-") as directory:
             text=pdf_text(directory) if sys.argv[1]=="application/pdf" else raster_text(sys.argv[1],directory)
             raw=text.encode("utf-8")
