@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 
 from scripts import ondes_mail_content as content
+from scripts import ondes_mail_pdf_research as pdf_research
 
 MAX_BYTES=512_000  # same cap as current message transport
 MAX_OUTPUT=100_000
@@ -117,7 +118,7 @@ def analyze(mime,body,app,*,reader=isolated_text):
     Reader injection is for synthetic offline tests only.
     """
     result={"classification":"attachment_review","documentKind":None,
-            "dates":[],"times":[],"quarantineReason":None,
+            "dates":[],"times":[],"quarantineReason":None,"structuredResearchCount":0,
             "documentAnalyzed":False,"publicUseVerified":False,
             "senderAuthenticated":False,"publicationAllowed":False}
     def held(reason,analyzed=False):
@@ -139,11 +140,17 @@ def analyze(mime,body,app,*,reader=isolated_text):
             return held("child_privacy_risk",True)
         if content.CANCEL.search(text) or content.POSTPONE.search(text):
             return held("event_change_unverified",True)
+        count=0
+        if mime=="application/pdf":
+            research=pdf_research.analyze(raw,app)
+            if research["classification"]=="quarantined":
+                return held(research["quarantineReason"],True)
+            count=len(research["events"])
         if not re.search(content.KEYWORDS[app],text):
-            return {**result,"documentAnalyzed":True}
+            return {**result,"documentAnalyzed":True,"structuredResearchCount":count}
         dates=content.date_hints(text)
         times=content.time_hints(text)
-        return {**result,"documentAnalyzed":True,"dates":dates if dates else [],
+        return {**result,"documentAnalyzed":True,"structuredResearchCount":count,"dates":dates if dates else [],
                 "times":times if dates else []}
     except Exception:
         return held("document_worker_held")

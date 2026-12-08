@@ -1094,3 +1094,28 @@ la relecture liée à la provenance ; le motif historique plain_block_required
 reste stable pour les formats hors profil. Onze tests synthétiques ajoutés,
 dont le cycle privé et son rejeu. Aucun nom ni texte dans les rapports,
 aucun accès réel, activation, dépense ou fusion. CI à valider.
+
+
+## Recherche structurée dans le texte PDF — agrégats uniquement
+
+Un PDF textuel d'une seule page peut contenir des blocs Type explicites,
+une tournée ou une programmation journalière déjà couverts par les
+profils conservateurs. La sortie du lecteur isolé reste non fiable ;
+le nouveau module ondes_mail_pdf_research ne recolle ni pages, ni
+lignes, ni colonnes visuelles, ni corps et pièce jointe. Il refuse
+les séparateurs de page internes pour un profil reconnu, les caractères
+de contrôle/invisibles, les contacts, les restrictions, les conflits
+de créneau et les champs incomplets. La sortie OCR d'une image ne passe
+jamais par ce module. Les PDF sans profil reconnu restent des indices.
+
+La lecture documentaire appelle le lecteur une seule fois et retourne
+uniquement un compteur structuredResearchCount, sans aucun champ
+nominatif. Le pipeline MIME expose documentStructuredCandidates dans
+un compteur séparé de structuredCandidates, uniquement lorsqu'il y a
+une seule pièce jointe PDF. Une erreur ou restriction ultérieure retient
+l'ensemble et efface les compteurs. Aucun candidat documentaire n'est
+encore transmis à la file nominative privée ; le cycle de fixture garde
+documentReviewOnly. Ni certification native ni preuve de mise en page
+visuelle, d'identité ou de diffusion. Onze tests synthétiques ajoutés,
+incluant un cycle de revue sans nouvelle référence. La CI doit confirmer
+la révision. Aucun accès réel, activation, dépense ou fusion.

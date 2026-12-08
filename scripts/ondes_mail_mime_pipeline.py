@@ -137,7 +137,7 @@ def analyze(raw,app,key,*,document_reader=documents.isolated_text):
     base={"classification":"quarantined","quarantineReason":None,
           "attachmentsDetected":0,"attachmentsAnalyzed":0,
           "duplicateAttachments":0,"calendarEvents":0,"calendarRelevantEvents":0,
-          "documentHints":0,"textHints":0,"structuredCandidates":0,**FLAGS}
+          "documentHints":0,"documentStructuredCandidates":0,"textHints":0,"structuredCandidates":0,**FLAGS}
     try:
         require(app in content.KEYWORDS and isinstance(key,bytes) and len(key)>=32,
                 "invalid_binding")
@@ -191,7 +191,7 @@ def analyze(raw,app,key,*,document_reader=documents.isolated_text):
                 "duplicateAttachments":duplicates,"calendarEvents":0,
                 "calendarRelevantEvents":0,"documentHints":0,
                 "textHints":int(body["classification"]=="discovery_hint"),
-                "structuredCandidates":0}
+                "structuredCandidates":0,"documentStructuredCandidates":0}
         for mime,data in jobs:
             if mime=="text/calendar":
                 result=calendar.analyze(data,app,key)
@@ -206,6 +206,8 @@ def analyze(raw,app,key,*,document_reader=documents.isolated_text):
                 counts["calendarRelevantEvents"]+=result["relevantEventCount"]
             else:
                 counts["documentHints"]+=int(bool(result["dates"]))
+                if len(attachments)==1 and mime=="application/pdf":
+                    counts["documentStructuredCandidates"]=result.get("structuredResearchCount",0)
         # Recognize an explicit labelled block only from one unambiguous
         # plain-text body. Never combine alternatives or attachment fragments.
         text_parts=[p for p in leaves if not attached(p) and p.get_content_type()=="text/plain"]
