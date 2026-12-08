@@ -182,3 +182,37 @@ traiter des données réelles. Un PDF scanné sans texte reste retenu ;
 l'OCR des PDF scannés, le décodage MIME borné des pièces jointes,
 le réexamen des reçus et la déduplication documentaire restent à faire.
 L'IMAP ne déclenche pas ce prototype. Aucun changement de production.
+
+
+## Lot 3C — prototype calendrier ICS (non raccordé à IMAP)
+
+`scripts/ondes_mail_calendar.py` accepte un sous-ensemble strict d'iCalendar
+2.0 : événements VEVENT explicites, dates entières et horaires UTC ou
+Europe/Paris, DTEND cohérent, UID pseudonymisé par application et clé HMAC,
+SEQUENCE non négatif. La date de fin d'un événement sur la journée entière
+reste exclusive ; aucune heure fictive n'est créée. Les heures locales
+ambiguës ou inexistantes lors d'un changement d'heure sont retenues.
+Une programmation peut contenir jusqu'à 40 événements distincts, dans
+128 kB et 2000 lignes au maximum.
+
+Les invitations, informations de participants, récurrences et exceptions,
+fuseaux personnalisés, alarmes, pièces jointes intégrées, calendriers privés,
+annulations ou reports non vérifiés sont retenus. Aucun lien suivi,
+aucune expansion de récurrence ni modification de calendrier ou de catalogue.
+Un seul événement présentant une restriction met l'ensemble du document
+en quarantaine sans restituer de dates. Les champs libres, UID brut,
+lieux, titres, descriptions et URLs ne sortent pas du parseur.
+Les événements hors périmètre éditorial sont comptés sans restituer leur
+identifiant ou dates. Le statut PUBLIC ou CONFIRMED n'est pas une preuve
+d'autorité ni une autorisation de diffusion.
+
+L'empreinte UID et SEQUENCE permettent une future comparaison des versions,
+mais l'UID est fourni par une source non authentifiée : il ne peut servir
+seul à rapprocher deux organisateurs ou modifier un événement existant.
+Le futur registre devra lier l'identité à l'organisation authentifiée,
+vérifier les versions et traiter les conflits ou régressions sans publication.
+Ce prototype ne construit pas encore de candidats complets : extraction
+nominative et géographique, liens officiels vérifiés, tournées textuelles,
+déduplication inter-sources et raccordement MIME sont toujours à réaliser.
+Les tests utilisent exclusivement des calendriers fictifs. Aucun changement
+de production ni activation de collecte.
