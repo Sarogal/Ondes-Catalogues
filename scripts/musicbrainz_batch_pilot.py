@@ -84,8 +84,16 @@ def reserve(state, memory, checkpoint, reciprocal, single, *, now, expected_sha,
     # Otherwise a growing history can hide all remaining fresh candidates.
     excluded = {k for k,row in result["attempts"].items()
                 if row["status"] == "qualified" or now < row["retryAt"]}
+    # A service hold (or an abandoned reservation) ends the previous lot.
+    # Its held rows share the persisted cooldown deadline. Reduce the next
+    # lot to a single request; a normally completed lot restores full size.
+    # No extra daily attempt, no retry in the same reservation, no new state.
+    previous_held = any(row["status"] == "held" and
+                        row["retryAt"] == state["nextAllowedAt"]
+                        for row in state["attempts"].values())
+    limit = batch.MAX_REQUEST_IDS if previous_held else batch.MAX_BATCH_IDS
     pool = selection.select(memory, checkpoint, reciprocal, single, now=now,
-                            expected_sha=expected_sha, limit=batch.MAX_BATCH_IDS,
+                            expected_sha=expected_sha, limit=limit,
                             intake=intake, excluded_keys=excluded)
     keys = []
     for row in pool:
@@ -94,7 +102,7 @@ def reserve(state, memory, checkpoint, reciprocal, single, *, now, expected_sha,
         if old is not None and (old["status"] == "qualified" or now < old["retryAt"]):
             continue
         keys.append(key)
-        if len(keys) == batch.MAX_BATCH_IDS:
+        if len(keys) == limit:
             break
     if not keys:
         return result, None
