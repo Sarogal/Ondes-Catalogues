@@ -149,3 +149,36 @@ agrégés. Aucun lien suivi, aucune approbation, aucun accès réel.
 Tests uniquement sur fixtures synthétiques. Le lot 3A ne constitue pas
 encore une qualification événementielle, une politique de purge complète,
 ou un registre de confiance. Les restrictions de fusion restent absolues.
+
+
+## Lot 3B — prototype PDF et images (non raccordé à IMAP)
+
+`scripts/ondes_mail_documents.py` vérifie les signatures PDF, JPEG, PNG
+et WebP et le plafond actuel de 512 kB avant toute invocation. Un document
+est traité exclusivement par le worker local `ondes_mail_document_worker.py`,
+via une commande Bubblewrap fixe (namespace réseau isolé, environnement
+effacé, fichiers d'entrée et code sélectionné en lecture seule, sans montage
+du dépôt complet, du home ou des secrets). Pas de repli sur le parseur hôte.
+
+PDF : Poppler pdfinfo/pdftotext, document non chiffré, maximum six pages.
+Image : réutilisation des fonctions de validation raster et parsing TSV du
+moteur Festivals, Tesseract local fra+eng, une passe, sans cache OCR.
+Le worker limite mémoire, CPU, taille des fichiers et des résultats ; le
+lanceur impose un délai total de 40 secondes. Les erreurs sont réduites
+à des codes fixes. Le texte transitoire n'est ni retourné dans le résultat
+ni conservé dans l'état ; seuls des indices non appariés restent possibles
+en statut attachment_review. Tout indice de restriction, confidentialité
+enfant ou modification d'événement reste retenu. OCR de confiance faible
+retenu. Aucun résultat n'autorise une publication.
+
+Les tests du lot portent sur des fixtures synthétiques et des appels
+simulés, pas sur l'exécution effective du sandbox ou des outils natifs.
+La disponibilité de Bubblewrap, Poppler, Pillow, Tesseract et des modèles
+fra/eng reste à vérifier dans une image Linux minimale sans secrets dans
+les répertoires système montés. Vérifier réellement l'isolement réseau,
+système de fichiers et processus, les limites et le comportement face à
+des PDF actifs ou malformés, aux images et aux interruptions avant de
+traiter des données réelles. Un PDF scanné sans texte reste retenu ;
+l'OCR des PDF scannés, le décodage MIME borné des pièces jointes,
+le réexamen des reçus et la déduplication documentaire restent à faire.
+L'IMAP ne déclenche pas ce prototype. Aucun changement de production.
