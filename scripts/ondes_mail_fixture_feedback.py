@@ -20,7 +20,7 @@ from scripts import ondes_mail_lifecycle as lifecycle
 SCHEMA="ondes.mail.diagnostic-feedback.fixture.v1"
 MAX_ROWS=10000
 OUTCOMES={"past","editorial_held","potential_existing","identity_review","research_needed"}
-FIELDS={"schema","app","route","referenceTag","snapshot","day","outcome","checked","expires"}
+FIELDS={"schema","app","route","referral","referenceTag","snapshot","day","outcome","checked","expires"}
 
 
 def initialize(db,app,key):
@@ -85,7 +85,7 @@ def classify(route,metrics):
     return "research_needed"
 
 
-def decode(dbrow,app,key):
+def decode(dbrow,app,key,identifier):
     payload,tag,expires=dbrow
     gate.require(type(payload) is bytes and len(payload)<=2048
                  and type(tag) is str and hmac.compare_digest(tag,
@@ -96,7 +96,8 @@ def decode(dbrow,app,key):
                  and organizers.canonical(value)==payload
                  and value["schema"]==SCHEMA and value["app"]==app
                  and value["route"] in referrals.ROUTES[app].values()
-                 and value["outcome"] in OUTCOMES
+                 and value["outcome"] in OUTCOMES and value["referral"]==identifier
+                 and type(identifier) is str and referrals.HEX.fullmatch(identifier)
                  and all(type(value[k]) is str and referrals.HEX.fullmatch(value[k])
                          for k in ("referenceTag","snapshot"))
                  and type(value["checked"]) is int and type(expires) is int
@@ -123,7 +124,7 @@ def store(db,app,key,item,*,oid,pin,day,outcome,current):
         old=db.execute("SELECT payload,tag,expires FROM fixture_feedback WHERE id=?",
                        (identifier,)).fetchone()
         if old is not None:
-            prior=decode(old,app,key)
+            prior=decode(old,app,key,identifier)
             gate.require(prior["route"]==row["route"] and prior["checked"]<=current,
                          "feedback_integrity")
             if (prior["referenceTag"]==tag and prior["snapshot"]==pin
@@ -133,7 +134,7 @@ def store(db,app,key,item,*,oid,pin,day,outcome,current):
         else:
             gate.require(db.execute("SELECT count(*) FROM fixture_feedback").fetchone()[0]<MAX_ROWS,
                          "feedback_limit")
-        value={"schema":SCHEMA,"app":app,"route":row["route"],"referenceTag":tag,
+        value={"schema":SCHEMA,"app":app,"route":row["route"],"referral":identifier,"referenceTag":tag,
                "snapshot":pin,"day":day,"outcome":outcome,"checked":current,"expires":expires}
         encoded=organizers.canonical(value)
         mac=collector.fingerprint(key,app,b"fixture-feedback-row",encoded)
@@ -200,7 +201,7 @@ def audit_snapshot(db,app,key,*,current,state):
     for n,(identifier,payload,tag,expires) in enumerate(db.execute(
             "SELECT id,payload,tag,expires FROM fixture_feedback"),1):
         gate.require(n<=MAX_ROWS,"feedback_limit")
-        value=decode((payload,tag,expires),app,key)
+        value=decode((payload,tag,expires),app,key,identifier)
         current_row=db.execute("SELECT payload,tag,expires FROM mail_referrals WHERE id=?",
                                (identifier,)).fetchone()
         if (expires<=current or value["checked"]>current or current_row is None
