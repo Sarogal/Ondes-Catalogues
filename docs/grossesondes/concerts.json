@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "edition": "v0.6+cloud — vérifications officielles",
   "mode": "preview-public-unlisted",
-  "updatedAt": "2026-12-07",
+  "updatedAt": "2026-12-08",
   "source": "Catalogue v0.5 intégral + nouvelles dates sourcées des agendas officiels des salles, Ticketmaster en couche discovery future",
   "artists": [
     {
@@ -2705,6 +2705,26 @@
     {
       "id": "nuki",
       "name": "NUKI",
+      "aliases": []
+    },
+    {
+      "id": "piss",
+      "name": "PISS",
+      "aliases": []
+    },
+    {
+      "id": "lipsilk",
+      "name": "LIPSILK",
+      "aliases": []
+    },
+    {
+      "id": "loic-tran",
+      "name": "LOÏC TRAN",
+      "aliases": []
+    },
+    {
+      "id": "princess-og",
+      "name": "PRINCESS OG",
       "aliases": []
     }
   ],
@@ -16935,6 +16955,66 @@
       "history": [
         {
           "date": "2026-12-07",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270310-paris-piss",
+      "title": "PISS",
+      "date": "2027-03-10",
+      "artistIds": [
+        "piss"
+      ],
+      "venueId": "le-trabendo-paris",
+      "genres": [
+        "Punk Rock"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://www.letrabendo.net/programmation/piss/",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "Le Trabendo",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-08",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-08",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270115-toulouse-lipsilk",
+      "title": "LIPSILK + LOÏC TRAN + PRINCESS OG",
+      "date": "2027-01-15",
+      "artistIds": [
+        "lipsilk",
+        "loic-tran",
+        "princess-og"
+      ],
+      "venueId": "le-metronum",
+      "genres": [
+        "Punk"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://lemetronum.fr/evenement/lipsilk-loic-tran-princess-og/",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "Le Metronum",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-08",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-08",
           "change": "Ajout après revue des preuves officielles"
         }
       ]
