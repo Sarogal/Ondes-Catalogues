@@ -7,6 +7,7 @@ the parser. All events remain review-only, even CLASS:PUBLIC / CONFIRMED.
 import datetime as dt
 import hashlib
 import hmac
+import json
 import re
 from zoneinfo import ZoneInfo
 
@@ -166,7 +167,15 @@ def event(fields,app,key):
     text=content.folded(unescape(fields["SUMMARY"][1])+" "+
                         unescape(fields.get("DESCRIPTION",({},""))[1]))
     relevant=bool(re.search(content.KEYWORDS[app],text))
-    return {"uidFingerprint":identity(key,app,uid),"sequence":int(seq),
+    # Retain no free fields, but detect conflicting claims about title,
+    # location, description or other substantive properties at equal version.
+    claim_fields={name:value for name,value in fields.items()
+                  if name not in {"UID","SEQUENCE","DTSTAMP","CREATED","LAST-MODIFIED"}}
+    payload=json.dumps(claim_fields,ensure_ascii=True,sort_keys=True,
+                       separators=(",",":")).encode("ascii")
+    claim=hmac.new(key,app.encode()+b"\0calendar-claim\0"+payload,
+                   hashlib.sha256).hexdigest()
+    return {"uidFingerprint":identity(key,app,uid),"claimFingerprint":claim,"sequence":int(seq),
             "startDate":start_date,"startTime":start_time,"startUtc":start_utc,
             "endDate":end_date,"endTime":end_time,"endUtc":end_utc,
             "endDateExclusive":end_date_exclusive,"allDay":start_kind=="date",
