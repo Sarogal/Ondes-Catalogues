@@ -45,7 +45,7 @@ def snapshot(db,app,key,*,now,days=7):
     base={"schema":SCHEMA,"app":app if app in referrals.ROUTES else None,
           "status":"held","simulationOnly":True,"publicationAllowed":False,
           "window":None,"activity":None,"organizations":None,"reviewQueue":None,
-          "referrals":None,"outcomesByMotor":unmeasured_routes(app),
+          "referrals":None,"fixtureDiagnostics":None,"outcomesByMotor":unmeasured_routes(app),
           "attachmentFilesAnalyzed":None,"confirmedPrivacyIncidents":None,
           "motorOutcomesMeasured":False,"lifetimeTotalsMeasured":False}
     try:
@@ -92,6 +92,11 @@ def snapshot(db,app,key,*,now,days=7):
             "messagesAwaitingAttachmentAnalysisAtCollection":observations["attachment_review"],
             "retainedLegacyReceiptsWithoutTimestamp":legacy,
             "deduplicationTombstones":tombstones}
+        fixture_diagnostics=None
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='fixture_feedback'").fetchone():
+            # Lazy import: reporting is also used by the fixture cycle.
+            from scripts import ondes_mail_fixture_feedback as feedback
+            fixture_diagnostics=feedback.audit_snapshot(db,app,key,current=current,state=state)
         gate.require(deferred<=review["pending"],"report_integrity")
         db.commit()
         return {**base,"status":"simulated",
@@ -100,6 +105,7 @@ def snapshot(db,app,key,*,now,days=7):
                           "days":days,"retainedRecordsOnly":True,
                           "completeHistoryGuaranteed":False},
                 "activity":activity,"organizations":organizations,
+                "fixtureDiagnostics":fixture_diagnostics,
                 "reviewQueue":{**review,"due":deferred,"expiredAwaitingPurge":expired},
                 "referrals":{"pending":referrals_report["pending"],
                              "expired":referrals_report["expired"],
