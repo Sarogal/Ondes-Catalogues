@@ -3,6 +3,7 @@
 No mail or publisher imports, no credentials. Fixed arguments, bounded
 resources, no shell. Output is transient untrusted text, never an approval.
 """
+import json
 import os
 from pathlib import Path
 import re
@@ -123,7 +124,12 @@ def raster_text(mime,directory):
     words=parse_tsv(tsv)
     if not words or any(w["confidence"]<60 for w in words):
         raise ValueError("ocr_uncertain")
-    return " ".join(w["text"] for w in words)
+    from PIL import Image
+    with Image.open(image) as normalized:
+        width,height=normalized.size
+    return json.dumps({"schema":"ondes.mail.ocr-geometry.v1","width":width,
+                       "height":height,"words":words},ensure_ascii=False,
+                      allow_nan=False,separators=(",",":"))
 
 
 def main():

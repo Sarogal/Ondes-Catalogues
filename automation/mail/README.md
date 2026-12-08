@@ -1119,3 +1119,36 @@ documentReviewOnly. Ni certification native ni preuve de mise en page
 visuelle, d'identité ou de diffusion. Onze tests synthétiques ajoutés,
 incluant un cycle de revue sans nouvelle référence. La CI doit confirmer
 la révision. Aucun accès réel, activation, dépense ou fusion.
+
+
+## Géométrie OCR — revue privée, sans association extrapolée
+
+Le worker isolé conserve les mots TSV du moteur d’affiches existant,
+leurs boîtes et confiances et les dimensions de l’image normalisée
+dans une enveloppe JSON versionnée et bornée. Aucun cache OCR partagé,
+aucun téléchargement ni second moteur. Le parent vérifie le schéma,
+les types, la confiance (minimum 60), la taille, les coordonnées
+strictement dans l’image et les boîtes dupliquées. Les chevauchements
+ambigus sont retenus ; chaque mot d’une ligne doit avoir un recouvrement
+vertical d’au moins la moitié de la plus grande hauteur avec les autres.
+Les espacements de plus de deux hauteurs minimales séparent des segments.
+Ces seuils sont provisoires et ne certifient pas la structure visuelle.
+
+Une association de revue GO exige sur un seul segment contigu la forme
+explicite Date : date complète | Artistes : noms, avec confiance
+minimale 85 pour tous les mots. Aucun rapprochement entre colonnes,
+lignes, pièces jointes ou avec la programmation générale. Le compteur
+ocrExplicitPairReviewCount n’est ni une piste événementielle structurée
+ni une référence durable. Les dates et heures OCR générales sont
+cherchées par segment, jamais par assemblage de colonnes. Les deux
+ordres de texte sont contrôlés pour restrictions et contacts ; les
+rapports ne gardent aucune boîte, nom, texte ou paire nominative.
+Le compteur MIME est limité à une pièce jointe image unique et annulé
+en cas de restriction. Les anciennes chaînes OCR injectées restent
+compatibles pour les fixtures uniquement.
+
+Dix tests synthétiques ajoutés, dont le contrat JSON du worker simulé.
+Les affiches non explicitement structurées, dates implicites, scènes,
+logos, colonnes graphiques et ambiguïtés de lecture ne donnent pas
+de paire. Aucune certification native, preuve d’identité, transmission
+nominative, activation, connexion réelle, dépense ou fusion.

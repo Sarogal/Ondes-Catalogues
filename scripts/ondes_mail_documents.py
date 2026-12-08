@@ -11,6 +11,8 @@ import tempfile
 
 from scripts import ondes_mail_content as content
 from scripts import ondes_mail_pdf_research as pdf_research
+from scripts import ondes_mail_ocr_geometry as geometry
+from scripts import ondes_mail_event_blocks as blocks
 
 MAX_BYTES=512_000  # same cap as current message transport
 MAX_OUTPUT=100_000
@@ -108,7 +110,8 @@ def isolated_text(mime,body):
     """
     if not signature_matches(mime,body):
         raise ValueError("document_signature")
-    return sandbox_output(mime,body)
+    raw=sandbox_output(mime,body)
+    return raw if mime=="application/pdf" else geometry.decode(raw)
 
 
 def analyze(mime,body,app,*,reader=isolated_text):
@@ -118,7 +121,7 @@ def analyze(mime,body,app,*,reader=isolated_text):
     Reader injection is for synthetic offline tests only.
     """
     result={"classification":"attachment_review","documentKind":None,
-            "dates":[],"times":[],"quarantineReason":None,"structuredResearchCount":0,
+            "dates":[],"times":[],"quarantineReason":None,"structuredResearchCount":0,"ocrExplicitPairReviewCount":0,
             "documentAnalyzed":False,"publicUseVerified":False,
             "senderAuthenticated":False,"publicationAllowed":False}
     def held(reason,analyzed=False):
@@ -131,9 +134,19 @@ def analyze(mime,body,app,*,reader=isolated_text):
         return held("document_signature_or_size")
     try:
         raw=reader(mime,body)
-        if not isinstance(raw,str) or not raw.strip() or len(raw)>MAX_OUTPUT:
-            return held("document_text_unavailable")
-        text=content.folded(raw)
+        spatial=None
+        if mime!="application/pdf" and type(raw) is dict:
+            try:
+                spatial=geometry.analyze(raw,app)
+            except blocks.Held as exc:
+                return held(str(exc),True)
+            text=content.folded(spatial["safetyText"])
+        else:
+            # Plain strings for raster are retained solely for old injected
+            # fixtures; the native reader requires a geometry envelope.
+            if not isinstance(raw,str) or not raw.strip() or len(raw)>MAX_OUTPUT:
+                return held("document_text_unavailable")
+            text=content.folded(raw)
         if content.RESTRICTED.search(text):
             return held("restricted_notice",True)
         if content.CHILD_PRIVATE.search(text):
@@ -146,11 +159,20 @@ def analyze(mime,body,app,*,reader=isolated_text):
             if research["classification"]=="quarantined":
                 return held(research["quarantineReason"],True)
             count=len(research["events"])
+        pair_count=spatial["explicitPairReviewCount"] if spatial else 0
         if not re.search(content.KEYWORDS[app],text):
-            return {**result,"documentAnalyzed":True,"structuredResearchCount":count}
-        dates=content.date_hints(text)
-        times=content.time_hints(text)
-        return {**result,"documentAnalyzed":True,"structuredResearchCount":count,"dates":dates if dates else [],
+            return {**result,"documentAnalyzed":True,"structuredResearchCount":count,
+                    "ocrExplicitPairReviewCount":pair_count}
+        if spatial:
+            dates=sorted({d for line in spatial["segments"] for d in content.date_hints(content.folded(line))})
+            times=sorted({t for line in spatial["segments"] for t in content.time_hints(content.folded(line))})
+            if len(dates)>content.MAX_DATES or len(times)>content.MAX_TIMES:
+                return held("content_limit",True)
+        else:
+            dates=content.date_hints(text)
+            times=content.time_hints(text)
+        return {**result,"documentAnalyzed":True,"structuredResearchCount":count,
+                "ocrExplicitPairReviewCount":pair_count,"dates":dates if dates else [],
                 "times":times if dates else []}
     except Exception:
         return held("document_worker_held")
