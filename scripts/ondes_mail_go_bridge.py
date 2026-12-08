@@ -140,14 +140,7 @@ def festival_report(row,festivals,metrics):
         metrics["festivalSameLineupHint"]+=1
 
 
-def simulate(raw,db,key,*,now,attestation,verify_attestation,current,history,
-             single_state,international_state,festivals,genre_attested,today):
-    """Reparse the bound raw message; never accept mail-built candidates.
-
-    Only plain, explicit blocks, no attachments yet. Inputs to the real
-    music index must be independently trusted snapshots in a future pilot.
-    Here they are fixtures. No public catalogues/registries are mutated.
-    """
+def empty_report():
     base={k:0 for k in ("concertCandidates","festivalCandidates","artistLookups",
           "knownVenueHint","unknownVenue","ambiguousVenue","venueConflict",
           "concertNoSlotMatch","concertExactBillSlotHints","concertSlotReview",
@@ -158,6 +151,18 @@ def simulate(raw,db,key,*,now,attestation,verify_attestation,current,history,
                 publicationAllowed=False,senderAuthenticated=False,publicUseVerified=False,
                 simulationOnly=True,registryWrites=0,publisherCalls=0,
                 independentEventVerificationRequired=True)
+    return base
+
+
+def simulate(raw,db,key,*,now,attestation,verify_attestation,current,history,
+             single_state,international_state,festivals,genre_attested,today):
+    """Reparse the bound raw message; never accept mail-built candidates.
+
+    Only plain, explicit blocks, no attachments yet. Inputs to the real
+    music index must be independently trusted snapshots in a future pilot.
+    Here they are fixtures. No public catalogues/registries are mutated.
+    """
+    base=empty_report()
     try:
         require(type(today) is dt.date and callable(genre_attested),"invalid_context")
         candidates,oid=gate.parse_bound(raw,APP,key,db,now=now,attestation=attestation,
