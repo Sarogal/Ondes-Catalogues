@@ -216,3 +216,41 @@ nominative et géographique, liens officiels vérifiés, tournées textuelles,
 déduplication inter-sources et raccordement MIME sont toujours à réaliser.
 Les tests utilisent exclusivement des calendriers fictifs. Aucun changement
 de production ni activation de collecte.
+
+
+## Lot 3D — extraction nominative explicite (simulation privée uniquement)
+
+`scripts/ondes_mail_event_blocks.py` reconnaît les annonces dont chaque bloc
+est autonome et composé de champs explicitement étiquetés. Les blocs sont
+séparés par une ligne vide. Aucun héritage implicite d'un champ de tournée,
+aucune association par simple proximité entre dates et salles, aucun choix
+par défaut d'un artiste, d'un tarif ou d'une tranche d'âge. Un bloc
+incomplet, ambigu, dupliqué avec des valeurs contradictoires ou hors
+périmètre ne devient pas un événement approuvé. Les doublons strictement
+identiques au sein du même document sont comptés une seule fois.
+
+Champs proposés : type GO Concert/Festival ou PO Sortie/Lieu permanent,
+artistes nommés, titre, édition, date/début/fin, horaire, salle, adresse,
+commune, code postal, organisateur, tarif exact en centimes EUR, âge
+explicite en années, mode de réservation. Les liens HTTPS ne donnent
+qu'un indicateur de présence syntaxique ; URL brute non restituée,
+aucune résolution ou lecture réseau. Les données sont des revendications
+du message, pas des preuves d'identité, de genre, de géographie ni de
+publicité. Un lieu permanent ne reçoit aucune date fictive.
+
+ATTENTION : contrairement au socle IMAP minimisé, ce module de simulation
+peut retourner des noms et des champs libres transitoires. Il ne doit pas
+être branché au stockage, aux logs, aux moteurs ou aux mails réels.
+Les heuristiques de confidentialité sont incomplètes ; une vérification
+explicite des droits de diffusion et des données personnelles reste
+obligatoire. Les restrictions explicites, contacts privés détectables,
+changements d'événements et champs hors contrat mettent l'ensemble de
+l'entrée en quarantaine sans restituer de candidats.
+
+Reste à prendre en charge les communiqués rédigés en prose, les tableaux
+de tournées, les programmations journalières, les formats de tarifs et
+d'âges complexes, les liens publics attestés et l'enrichissement des
+événements ICS. Le raccordement au moteur MIME, la déduplication
+inter-sources, l'authentification et le stockage durable restent séparés.
+Tests exclusivement fictifs ; aucune nouvelle dépendance payante.
+Aucun déploiement, scheduler ni fusion autorisés.
