@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-08T15:52:02+01:00",
+  "updated_at": "2026-12-08T17:48:01+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -28411,6 +28411,26 @@
       "geo_precision": "venue",
       "lat": 47.195042,
       "lng": -1.538752
+    },
+    {
+      "id": "openagenda-30478437-2027-02-26",
+      "title": "Roberdam : Les émotions de la planète",
+      "category": "eveil-musical",
+      "category_label": "Éveil musical",
+      "date_start": "2027-02-26",
+      "date_end": "2027-02-26",
+      "time": "11:00",
+      "city": "Nantes",
+      "department": "Loire-Atlantique",
+      "region": "Pays de la Loire",
+      "venue": "La Compagnie du Café-Théâtre",
+      "source_url": "https://openagenda.com/contributions-evenements-culturels-nantes-et-metropole-nantaise/events/30478437_roberdam-les-emotions-de-la-planete",
+      "source_label": "La Compagnie du Café-Théâtre — Licence Ouverte 2.0 — données mises à jour le 07/12/2026",
+      "verified_at": "2026-12-08",
+      "geo_verified_at": "2026-12-08",
+      "geo_precision": "venue",
+      "lat": 47.216581,
+      "lng": -1.551474
     }
   ]
 }
