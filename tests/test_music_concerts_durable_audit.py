@@ -134,3 +134,35 @@ class DurableConcertAuditTests(unittest.TestCase):
         self.assertNotIn('cat "$RUNNER_TEMP/music-event-audit-error.log"',workflow)
         self.assertLess(workflow.index("group: grossesondes-concerts-public-private-intake"),
                         workflow.index("group: ondes-cloud-publication"))
+
+
+    def test_ordinary_replay_reasons_are_fixed_and_never_relax_hold(self):
+        cases = (
+            ("official_event_content: Source admission: visible detail: city_or_exact_footer_address_missing", "ordinary_visible_address"),
+            ("official_event_content: Source admission: visible detail: unique_date_bill_genre_room_card_missing", "ordinary_visible_card"),
+            ("official_event_content: Source admission: visible detail: primary_date_missing_or_ambiguous", "ordinary_visible_date"),
+            ("official_event_content: Source admission: unique first-party music event not found: event_date_mismatch", "ordinary_structured_identity"),
+            ("official_event_content: Source admission: unique first-party music event not found: named_bill_missing_or_ambiguous", "ordinary_structured_bill"),
+            ("publisher_recheck: confidential URL or name", "ordinary_publisher_recheck"),
+            ("fresh bill does not contain the observed headliner or verified tour title", "ordinary_headliner"),
+            ("official_event_content: Source admission: visible detail: confidential URL or name", "ordinary_replay"),
+        )
+        for message, reason in cases:
+            with self.subTest(reason=reason), \
+                 patch.object(audit.shadow.proposals,"eligible",side_effect=self.eligible), \
+                 patch.object(audit.shadow.proposals.official_source,"official_origin",
+                              return_value="https://nouveau-domaine-independant.fr/"), \
+                 patch.object(audit.shadow.verified,"individual_event_nodes",return_value=[]), \
+                 patch.object(audit.shadow.proposals,"propose",side_effect=ValueError(message)):
+                report=audit.run(self.snapshot,TODAY,fetch=lambda *_:"fixture")
+                self.assertEqual(report["outcomes"]["held"],1)
+                self.assertEqual(report["heldReasons"][reason],1)
+                self.assertEqual(sum(report["heldReasons"].values()),1)
+                self.assertNotIn("confidential URL or name",repr(report))
+                self.assertFalse(report["eventPublicationAllowed"])
+                self.assertFalse(report["persistencePerformed"])
+        workflow=(Path(__file__).resolve().parents[1]/".github/workflows/music-concerts-durable-audit.yml").read_text()
+        for stage in audit.shadow.ORDINARY_REPLAY_STAGES:
+            self.assertIn('"'+stage+'"',workflow)
+        self.assertEqual(self.git.priv.git("status","--porcelain"),"")
+        self.assertEqual(self.git.pub.git("status","--porcelain"),"")
