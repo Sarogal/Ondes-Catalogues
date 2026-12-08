@@ -450,3 +450,42 @@ et la politique de réexamen des contenus confidentiels après preuve
 indépendante restent à définir. Aucun original n'est supprimé ou
 modifié sur le serveur de messagerie. Aucun accès réel, aucune
 planification, aucune fusion. Neuf tests synthétiques supplémentaires.
+
+
+## Lot 5A — passerelle de recherche Grosses Ondes (simulation)
+
+`scripts/ondes_mail_go_bridge.py` rejoue la politique de provenance et
+la chaîne MIME sur les mêmes octets. Il ne traite que les blocs textuels
+explicites sans pièce jointe, et ne reçoit pas de candidats construits
+à l'extérieur. Il utilise le vrai `music_common_name_index.NameIndex`,
+avec ses entrées catalogue/historique/admissions internationales,
+ses contrôles d'homonymes et de révocations. Les instantanés fournis
+aux tests sont fictifs ; l'authentification des instantanés de production
+reste obligatoire. Les identités reconnues ne deviennent jamais
+des genres d'événement ou des preuves de programmation.
+
+Concerts : rapprochement exact nom de salle + commune, adresse et code
+postal s'ils sont présents ; comparaison en lecture seule du créneau
+date/salle et du plateau local reconnu avec le catalogue. Une concordance
+est un indice de doublon à confirmer, pas une décision de suppression.
+Aucun GPS ni preuve d'identité du lieu accordé. Festivals : nom exact
+(éventuellement suffixe année explicite retiré), commune et année ;
+distinction édition antérieure, édition potentiellement existante,
+ambiguïté et divergences de dates/programme. Une programmation partielle
+ne remplace rien ; aucune programmation journalière ni lieu repris de
+l'édition précédente. Ce rapprochement minimal ne remplace pas le
+contrat actuel de qualification des éditions.
+
+Le rapport ne contient que des compteurs et des statuts fixes.
+Aucun identifiant de catalogue, URL, nom, adresse, événement, approval,
+patch, ou candidat prêt à publier n'est restitué. Les modules actuels
+exigeant une nouvelle lecture indépendante d'une page officielle
+ne sont pas alimentés par de faux objets de preuve web.
+La passerelle est un diagnostic d'intégration, pas encore un adaptateur
+d'écriture au registre Concerts/Festivals. Un futur contrat privé de
+piste mail devra porter les références minimisées, la preuve de diffusion
+et le chemin de vérification indépendante, sans modifier les règles
+existantes. Le raccordement ICS/PDF, la réconciliation inter-sources
+et le traitement des changements restent à réaliser.
+Neuf tests synthétiques ajoutés, aucun réseau ni écriture de registre
+de production, aucun Publisher, aucune fusion ou planification.
