@@ -5,6 +5,8 @@ No raw message, subject, sender address, URL or attachment is persisted.
 Mail observations are discovery hints, never event or sender authorization.
 """
 import datetime as dt
+from contextlib import contextmanager
+import fcntl
 import email.policy
 from email.parser import BytesParser
 import hashlib
@@ -162,6 +164,35 @@ class ImapSource:
         return raw
 
 
+@contextmanager
+def cycle_lock(state_path):
+    """Linux local filesystem lock covering connection through durable commit.
+
+    Never unlink the lock file: another process may already hold its inode.
+    OS releases the lease on exit/crash. A future remote deployment must
+    additionally serialize its durable state writers across hosts.
+    """
+    path = Path(state_path)
+    parent = path.parent
+    require(parent.is_dir() and not parent.is_symlink() and
+            not (parent.stat().st_mode & 0o077), "private_directory_required")
+    lock_path = path.with_name(path.name+".lock")
+    fd = None
+    try:
+        fd = os.open(lock_path, os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW, 0o600)
+        info = os.fstat(fd)
+        require(stat.S_ISREG(info.st_mode) and not(info.st_mode & 0o077)
+                and info.st_nlink==1, "private_lock_required")
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise CollectorError("mail_cycle_busy") from None
+        yield
+    finally:
+        if fd is not None:
+            os.close(fd)
+
+
 def open_state(path, app, key):
     """Private persistent SQLite, account and key bound. Never a public artifact."""
     require(app in ACCOUNTS and isinstance(key,bytes) and len(key)>=32)
@@ -275,16 +306,24 @@ def collect(source, db, app, key, *, bootstrap):
 
 def run(app, password, key, state_path, *, bootstrap):
     """Explicit invocation only, no scheduled entry point or writes to mail."""
-    db=None
-    source=None
+    require(app in ACCOUNTS and bootstrap in ("history","new_only")
+            and isinstance(key,bytes) and len(key)>=32)
     try:
-        db=open_state(state_path,app,key)
-        source=ImapSource(app,password)
-        return collect(source,db,app,key,bootstrap=bootstrap)
+        with cycle_lock(state_path):
+            db=None
+            source=None
+            try:
+                db=open_state(state_path,app,key)
+                source=ImapSource(app,password)
+                return collect(source,db,app,key,bootstrap=bootstrap)
+            finally:
+                if source is not None:
+                    source.close()
+                if db is not None:
+                    db.close()
+    except CollectorError as exc:
+        if str(exc) == "mail_cycle_busy":
+            raise CollectorError("mail_cycle_busy") from None
+        raise CollectorError("mail_cycle_held") from None
     except Exception:
         raise CollectorError("mail_cycle_held") from None
-    finally:
-        if source is not None:
-            source.close()
-        if db is not None:
-            db.close()
