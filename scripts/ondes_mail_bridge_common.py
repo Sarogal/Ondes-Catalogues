@@ -27,7 +27,7 @@ def parse_bound(raw,app,key,db,*,now,attestation,verify_attestation):
     report=pipeline.analyze(raw,app,key)
     require(report["classification"]=="private_review" and report["structuredCandidates"]>0,
             "message_held")
-    parsed=blocks.analyze(leaves[0].get_content(),app)
+    parsed=pipeline.structured_text(leaves[0].get_content(),app,allow_sentences=True)
     require(parsed["classification"]=="structured_research"
             and len(parsed["events"])==report["structuredCandidates"],"message_held")
     return parsed["events"],decision["organizationId"]
