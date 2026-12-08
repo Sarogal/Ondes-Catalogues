@@ -5,7 +5,6 @@ event names, URLs, dates of performances or attachments are persisted.
 The queue is local to the account-bound private state. No network or
 Publisher access. A future adapter must independently re-read and qualify.
 """
-import datetime as dt
 import hmac
 import json
 import re
@@ -48,7 +47,7 @@ def clock(now):
     return value
 
 
-def reference(db,app,key,digest,now):
+def reference(db,app,key,digest,now,expected=None):
     """Derive a currently usable receipt, never accept UID supplied by mail."""
     epoch=lifecycle.bound(db,app,key,now)
     row=db.execute("SELECT hint FROM observations WHERE digest=?",(digest,)).fetchone()
@@ -60,10 +59,14 @@ def reference(db,app,key,digest,now):
     # never override ignored, restricted, or attachment-review observations.
     gate.require(hint.get("classification") in {"discovery_hint","unclassified"}
                  and hint.get("publicationAllowed") is False,"receipt_held")
-    receipt=db.execute(
-        "SELECT r.uid,t.created FROM receipts r JOIN receipt_retention t "
-        "ON r.epoch=t.epoch AND r.uid=t.uid WHERE r.epoch=? AND r.digest=? "
-        "ORDER BY r.uid DESC LIMIT 1",(epoch,digest)).fetchone()
+    query=("SELECT r.uid,t.created FROM receipts r JOIN receipt_retention t "
+           "ON r.epoch=t.epoch AND r.uid=t.uid WHERE r.epoch=? AND r.digest=? ")
+    args=(epoch,digest)
+    if expected is not None:
+        gate.require(expected["uidValidity"]==epoch,"receipt_unavailable")
+        query+="AND r.uid=? "
+        args+=(expected["uid"],)
+    receipt=db.execute(query+"ORDER BY r.uid DESC LIMIT 1",args).fetchone()
     gate.require(epoch>0 and receipt is not None and receipt[1]<=now<
                  receipt[1]+lifecycle.RETENTION_SECONDS,"receipt_unavailable")
     return {"uidValidity":epoch,"uid":receipt[0]},min(age[0],receipt[1])+lifecycle.RETENTION_SECONDS
@@ -99,7 +102,7 @@ def row_id(key,app,value):
 
 
 def enqueue(raw,db,app,key,*,now,attestation,verify_attestation):
-    base={"status":"held","reason":None,"enqueued":0,"duplicates":0,
+    base={"status":"held","reason":None,"enqueued":0,"duplicates":0,"refreshed":0,
           "routes":{r:0 for r in sorted(ROUTES.get(app,{}).values())},
           "publicationAllowed":False,"senderAuthenticated":False,
           "publicUseVerified":False,"simulationOnly":True,"productionWrites":0}
@@ -117,6 +120,8 @@ def enqueue(raw,db,app,key,*,now,attestation,verify_attestation):
         ref,expires=reference(db,app,key,digest,current)
         pending=[]
         duplicates=0
+        refreshed=0
+        replacements=[]
         counts=dict(base["routes"])
         for row in candidates:
             gate.require(row["app"]==app and row["kind"] in ROUTES[app],"wrong_application")
@@ -133,6 +138,18 @@ def enqueue(raw,db,app,key,*,now,attestation,verify_attestation):
                 gate.require(row_id(key,app,previous)==identifier and previous["expires"]==old[2],
                              "referral_integrity")
                 duplicates+=1
+                try:
+                    _,old_until=reference(db,app,key,previous["message"],current,
+                                          expected=previous["reference"])
+                    gate.require(previous["expires"]>current and previous["expires"]<=old_until,
+                                 "receipt_unavailable")
+                except gate.Held:
+                    # Renew only after freshly bound simulated provenance and
+                    # the exact same scoped claim. Never create a second lead.
+                    payload=organizers.canonical(value)
+                    tag=collector.fingerprint(key,app,b"referral-row",payload)
+                    replacements.append((payload,tag,expires,identifier))
+                    refreshed+=1
                 continue
             payload=organizers.canonical(value)
             tag=collector.fingerprint(key,app,b"referral-row",payload)
@@ -141,9 +158,10 @@ def enqueue(raw,db,app,key,*,now,attestation,verify_attestation):
         gate.require(db.execute("SELECT count(*) FROM mail_referrals").fetchone()[0]+len(pending)<=MAX_PENDING,
                      "referral_limit")
         db.executemany("INSERT INTO mail_referrals VALUES (?,?,?,?)",pending)
+        db.executemany("UPDATE mail_referrals SET payload=?,tag=?,expires=? WHERE id=?",replacements)
         db.commit()
         return {**base,"status":"simulated","enqueued":len(pending),
-                "duplicates":duplicates,"routes":counts}
+                "duplicates":duplicates,"refreshed":refreshed,"routes":counts}
     except gate.Held as exc:
         db.rollback()
         reasons={"invalid_clock","provenance_held","plain_block_required","message_held",
@@ -180,7 +198,7 @@ def audit(db,app,key,*,now):
                 revoked+=1
                 continue
             try:
-                ref,available_until=reference(db,app,key,row["message"],current)
+                ref,available_until=reference(db,app,key,row["message"],current,expected=row["reference"])
                 gate.require(ref==row["reference"] and expires<=available_until,"receipt_unavailable")
             except gate.Held:
                 unavailable+=1
@@ -190,6 +208,34 @@ def audit(db,app,key,*,now):
         db.commit()
         return {**base,"status":"simulated","pending":pending,"expired":expired,
                 "unavailable":unavailable,"revokedOrUnknown":revoked,"routes":counts}
+    except Exception:
+        db.rollback()
+        return base
+
+
+def purge(db,app,key,*,now):
+    """Remove expired local reference rows only; never mail or evidence.
+
+    No permanent new claim tombstones: subsequent rediscovery can occur
+    and must be checked against the existing motors. Original message
+    fingerprint tombstones are maintained by the collector lifecycle.
+    """
+    base={"status":"held","expiredReferencesRemoved":0,"mailDeleted":0,
+          "publicationAllowed":False,"simulationOnly":True}
+    try:
+        current=clock(now)
+        db.execute("PRAGMA secure_delete=ON")
+        db.execute("BEGIN IMMEDIATE")
+        organizers.binding(db,app,key)
+        expired=db.execute("SELECT id,payload,tag,expires FROM mail_referrals WHERE expires<=? "
+                           "ORDER BY expires,id LIMIT ?",(current,lifecycle.MAX_PURGE)).fetchall()
+        for identifier,payload,tag,expires in expired:
+            row=validate(payload,app,key,tag)
+            gate.require(row_id(key,app,row)==identifier and expires==row["expires"],
+                         "referral_integrity")
+            db.execute("DELETE FROM mail_referrals WHERE id=?",(identifier,))
+        db.commit()
+        return {**base,"status":"simulated","expiredReferencesRemoved":len(expired)}
     except Exception:
         db.rollback()
         return base
