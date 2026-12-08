@@ -1225,3 +1225,25 @@ Dix tests synthétiques ajoutés. Pas encore de consommateur
 individuel de lot PDF ni de preuve d'extraction signée indépendante,
 pas d'intégration au cycle, pas de certification native, activation,
 connexion réelle, dépense ou fusion. CI nécessaire.
+
+
+## Consommateur individuel des lots PDF — simulation en lecture seule
+
+Les CI 48160659430 et 48160930558 sont réussies. Le nouveau module
+ondes_mail_pdf_consumer.preview sélectionne une route explicite par
+appel, avec cinq lots maximum par page, sans curseur durable.
+Les lots sans revendication de la route, expirés, révoqués ou
+indisponibles sont écartés avant lecture. Le reçu courant et le HMAC
+des octets du message sont vérifiés avant une nouvelle attestation
+simulée. Une seule lecture du PDF par lot sélectionné ; comparaison
+de l'empreinte du PDF, du profil et de la sortie exacte, puis de
+l'ensemble des revendications, y compris celles des autres routes.
+Seules les revendications de la route choisie entrent dans le
+comparateur existant. Le reçu, le lot et l'organisateur sont revérifiés
+avant d'exposer les agrégats ; une erreur de liaison retient toutes les
+pistes de cette route dans le lot. Aucun acquittement ni mutation.
+Pagination par lots sur fixture stable, sans garantie de couverture
+si les lots changent entre pages. Les diagnostics ne sont pas des
+résultats d'admission. Onze tests synthétiques ajoutés. Pas encore
+de retour durable par piste PDF ni d'intégration automatique, pas de
+certification native ou d'attestation d'extraction indépendante.
