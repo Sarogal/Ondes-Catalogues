@@ -1,7 +1,7 @@
 """Geometry review using synthetic OCR words only, no native parser."""
 import json
 import unittest
-from unittest.mock import patch, Mock
+from unittest.mock import patch, Mock, MagicMock
 
 from scripts import ondes_mail_ocr_geometry as geo
 from scripts import ondes_mail_documents as docs
@@ -108,7 +108,7 @@ class GeometryTests(unittest.TestCase):
             fake=Mock()
             fake.normalized_image=Mock(side_effect=normalize)
             fake.parse_tsv.return_value=pair()
-            image=Mock()
+            image=MagicMock()
             image.open.return_value.__enter__.return_value.size=(1000,500)
             pil=ModuleType("PIL")
             pil.Image=image
