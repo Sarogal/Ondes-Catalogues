@@ -1152,3 +1152,41 @@ Les affiches non explicitement structurées, dates implicites, scènes,
 logos, colonnes graphiques et ambiguïtés de lecture ne donnent pas
 de paire. Aucune certification native, preuve d’identité, transmission
 nominative, activation, connexion réelle, dépense ou fusion.
+
+
+## Passerelle PDF privée — prévisualisation de qualification
+
+Le correctif du test OCR remplace Pillow par un module de fixture
+et vérifie les appels du worker, sans installation ni changement de
+l'isolation native. La CI 48151156031 comptait 4278 tests, une erreur
+d'import Pillow et trois ignorés. Une nouvelle CI est nécessaire.
+
+ondes_mail_pdf_bridge.preview est un point d'entrée explicite,
+strictement réservé au type FixtureSource, à une base de répétition
+initialisée et à un lecteur injecté de fixture (jamais le lecteur natif).
+La référence doit appartenir à l'UIDVALIDITY courant, être retenue,
+avoir un reçu et une observation non expirés et une revue documentaire
+private_review_only achevée. Les octets exacts sont vérifiés par HMAC,
+puis une attestation simulée de provenance complète est exigée avant
+la lecture. Un seul PDF, aucun autre document, au plus un corps texte
+simple ; aucune piste structurée du corps en parallèle. Le pipeline
+MIME entier est vérifié avec une seule lecture liée aux octets de la
+pièce jointe. Les champs sont reparsés depuis la même sortie transitoire.
+
+Une identité de répétition de piste lie le HMAC du message, du PDF,
+de l'organisation, de la route et de la revendication ; aucun de ces
+identifiants n'est exporté ou écrit. Les diagnostics réutilisent
+exactement les comparateurs GO/PO existants. Une revendication
+identique déjà stockée par la file de corps de mail est un indice,
+pas un doublon inter-sources confirmé. Le registre d'organisation
+et le reçu/revue sont revérifiés dans une transaction de lecture avant
+de retourner les agrégats. Toute révocation, altération ou expiration
+retient le résultat. Les sorties de fixture ne démontrent ni la
+fidélité visuelle du PDF ni la certification du lecteur.
+
+Dix tests synthétiques ajoutés. Cette prévisualisation ne crée aucune
+référence durable documentaire et ne modifie pas le cycle automatique :
+le prochain contrat devra lier durablement la version du lecteur,
+la sortie extraite et le reçu, gérer le rejeu et l'expiration sans
+élargir les permissions de la file de corps de mail. Aucun accès
+réel, publication, dépense, activation ou fusion.
