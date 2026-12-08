@@ -193,7 +193,9 @@ def analyze(raw,app,key,*,document_reader=documents.isolated_text):
                     raise Held(structured["quarantineReason"]
                                if structured["quarantineReason"] in REASONS else "structured_held")
                 counts["structuredCandidates"]=len(structured["events"])
-        return {**base,**counts,"classification":"private_review"}
+        classification = ("private_review" if attachments or counts["textHints"] or
+                          counts["structuredCandidates"] else "unclassified")
+        return {**base,**counts,"classification":classification}
     except Held as exc:
         return {**base,"quarantineReason":str(exc)}
     except Exception:
