@@ -133,8 +133,11 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual(feedback.audit(self.db,GO,KEY,now=NOW)["status"],"held")
         self.assertEqual(reporting.snapshot(self.db,GO,KEY,now=NOW)["status"],"held")
         result=self.evaluate(source)
-        self.assertEqual(result["held"],1)
+        # Whole-state preflight refuses corrupted feedback before selecting work.
+        self.assertEqual(result["status"],"held")
+        self.assertEqual(result["examined"],0)
         self.assertEqual(result["revised"],0)
+        self.assertEqual(self.db.execute("SELECT tag FROM fixture_feedback").fetchone()[0],"0"*64)
 
     def test_mid_diagnostic_revocation_prevents_write(self):
         source=self.populate(raw_mail(LOCAL))
