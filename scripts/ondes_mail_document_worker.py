@@ -93,8 +93,16 @@ def pdf_text(directory):
     info=command(["/usr/bin/pdfinfo",INPUT],directory,"info",5)
     pages=re.findall(r"^Pages:\s+(\d+)\s*$",info,re.M)
     encrypted=re.findall(r"^Encrypted:\s+no\s*$",info,re.M)
-    if len(pages)!=1 or not encrypted or not 1<=int(pages[0])<=MAX_PAGES:
+    javascript=re.findall(r"^JavaScript:\s+(\S+)\s*$",info,re.M)
+    forms=re.findall(r"^Form:\s+(\S+)\s*$",info,re.M)
+    if (len(pages)!=1 or len(encrypted)!=1 or not 1<=int(pages[0])<=MAX_PAGES
+            or javascript!=["no"] or forms!=["none"]):
         raise ValueError("pdf_held")
+    embedded=command(["/usr/bin/pdfdetach","-list",INPUT],directory,"embedded",5)
+    if embedded.strip()!="0 embedded files":
+        raise ValueError("pdf_held")
+    # pdfinfo/pdfdetach are conservative indicators, not a complete PDF
+    # sanitizer. Other hidden content/actions may still be present.
     return command(["/usr/bin/pdftotext","-enc","UTF-8","-f","1",
                     "-l",pages[0],INPUT,"-"],directory,"text",12)
 
