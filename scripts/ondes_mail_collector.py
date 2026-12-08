@@ -142,7 +142,7 @@ class ImapSource:
         data = self._ok(self.conn.uid("FETCH", str(uid), "(UID RFC822.SIZE)"))
         require(len(data)==1 and isinstance(data[0],bytes), "imap_size_held")
         found = re.findall(rb"\bUID (\d+)\b", data[0])
-        sizes = re.findall(rb"\bRFC822.SIZE (\d+)\b", data[0])
+        sizes = re.findall(rb"\bRFC822\.SIZE (\d+)\b", data[0])
         require(found == [str(uid).encode()] and len(sizes)==1, "imap_size_held")
         size = int(sizes[0])
         require(size > 0, "imap_size_held")
@@ -183,6 +183,7 @@ def open_state(path, app, key):
         db.execute("PRAGMA synchronous=FULL")
         db.execute("BEGIN IMMEDIATE")
         db.execute("CREATE TABLE IF NOT EXISTS meta (name TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        db.execute("CREATE TABLE IF NOT EXISTS epochs (epoch INTEGER PRIMARY KEY)")
         db.execute("CREATE TABLE IF NOT EXISTS observations (digest TEXT PRIMARY KEY, hint TEXT NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS receipts (epoch INTEGER NOT NULL, uid INTEGER NOT NULL, status TEXT NOT NULL, digest TEXT, PRIMARY KEY(epoch,uid))")
         binding = fingerprint(key,app,b"state",b"v1")
@@ -227,11 +228,13 @@ def collect(source, db, app, key, *, bootstrap):
         elif epoch!=current:
             report["uidValidityChanged"]=True
             # Reuse of an old epoch is unsafe: receipts must not be overwritten.
-            require(not db.execute("SELECT 1 FROM receipts WHERE epoch=? LIMIT 1",
+            require(not db.execute("SELECT 1 FROM epochs WHERE epoch=? LIMIT 1",
                                   (current,)).fetchone(), "imap_epoch_reused")
             cursor=0
         else:
             require(cursor<next_uid, "imap_uid_regressed")
+        if epoch!=current:
+            db.execute("INSERT INTO epochs VALUES (?)",(current,))
         last = min(next_uid-1,cursor+MAX_UID_SPAN)
         if last>cursor:
             found = source.uids(cursor+1,last)
