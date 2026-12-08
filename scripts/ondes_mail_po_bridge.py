@@ -131,12 +131,17 @@ def permanent(row,current,metrics):
     metrics["permanentPlaceExistingHints"]+=1
 
 
-def simulate(raw,db,key,*,now,attestation,verify_attestation,outings,permanent_places,today):
+def empty_report():
     base={k:0 for k in COUNTERS}
     base.update(status="held",reason=None,editorialDecisions={s:0 for s in sorted(DECISIONS)},
                 publicationAllowed=False,senderAuthenticated=False,publicUseVerified=False,
                 simulationOnly=True,registryWrites=0,publisherCalls=0,
                 independentEventVerificationRequired=True)
+    return base
+
+
+def simulate(raw,db,key,*,now,attestation,verify_attestation,outings,permanent_places,today):
+    base=empty_report()
     try:
         gate.require(type(today) is dt.date,"invalid_context")
         candidates,oid=gate.parse_bound(raw,APP,key,db,now=now,attestation=attestation,
