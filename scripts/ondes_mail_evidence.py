@@ -8,7 +8,6 @@ The trusted verifier is a fixture interface, not a production trust root.
 import email.policy
 from email.parser import BytesParser
 import hmac
-import sqlite3
 
 from scripts import ondes_mail_collector as collector
 from scripts import ondes_mail_organizers as organizers
@@ -126,8 +125,9 @@ def record_calendar_mail(db,app,key,raw,*,now,attestation=None,verify_attestatio
         for row in rows:
             identity=mac(key,app,b"evidence-identity",[oid,row["uidFingerprint"]])
             sequence=row["sequence"]
-            # This is an exact fingerprint of extracted calendar timing,
-            # not a complete event identity or an artist/venue comparison.
+            # The parser binds substantive calendar fields, including
+            # title and location, without exposing their text. This remains
+            # a source claim, not a verified cross-source event identity.
             claim=mac(key,app,b"evidence-claim",
                       {k:v for k,v in row.items() if k not in {"sequence","uidFingerprint"}})
             previous=db.execute("SELECT sequence,claim,receipt,tag FROM mail_evidence_revisions WHERE identity=?",(identity,)).fetchone()
