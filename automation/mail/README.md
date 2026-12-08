@@ -611,3 +611,51 @@ synthétiques vérifient les compteurs, les bornes temporelles,
 la purge, la révocation, l'intégrité, le caractère lecture seule
 et l'isolation. Pas de journal d'activité durable supplémentaire,
 ni de planification, de transmission aux moteurs ou de publication.
+
+
+## Répétition intégrée hors ligne
+
+`scripts/ondes_mail_fixture_cycle.py` est une entrée explicite réservée
+aux fixtures synthétiques sur un état SQLite privé jetable, initialisé
+administrativement. Elle n'instancie aucun connecteur IMAP, ne connaît
+aucun mot de passe, n'exécute pas de parser natif par défaut et ne contient
+aucun scheduler. Le faux serveur est construit à partir d'un dictionnaire
+borné en mémoire (2 000 messages, 32 Mio cumulés). Les signatures et
+lecteurs de documents injectés dans les tests sont fictifs, jamais
+des autorités de production. Le marqueur de fixture exige une
+initialisation distincte ; il ne constitue pas un contrôle d'accès
+de production.
+
+Un cycle utilise le verrou local existant, vérifie l'état, collecte,
+réexamine éventuellement les pièces jointes arrivées à échéance avec
+lecteur simulé, rejoue les reçus conservés, puis produit le rapport.
+Le checkpoint de qualification est distinct du curseur de collecte.
+Au maximum dix reçus sont rejoués par cycle ; une erreur de provenance
+ou une référence momentanément indisponible peut donner lieu à trois
+tentatives bornées. L'empreinte du contenu relu est comparée au reçu.
+Les restrictions et incohérences ne sont pas levées. Une erreur
+d'intégrité ou de capacité interrompt la répétition au lieu de déclarer
+le reçu traité. La file de références reçoit les blocs texte ; les
+calendriers explicites alimentent uniquement la mémoire de révisions.
+Les autres documents restent en revue privée sans remise nominative.
+La réussite d'un cycle ne signifie pas que toutes les pistes sont
+admissibles ni que les moteurs les ont consommées.
+
+En cas d'arrêt après une transaction de remise mais avant le checkpoint
+de replay, la répétition s'appuie sur la déduplication du registre de
+références ou de preuves, sans recréer la même entrée. Les compteurs
+par invocation peuvent être incomplets en cas d'interruption ; le
+rapport d'état durable ne prétend pas restituer un flux exhaustif.
+La progression de cette répétition est propre à une base de test
+jetable ; sa rétention/intégrité et la coordination inter-hôtes devront
+être redéfinies pour un véritable orchestrateur.
+
+Neuf tests ajoutés pour le cycle, le redémarrage après remise,
+la reprise différée, les références renouvelées, les limites,
+le refus d'un faux contenu, le bootstrap et l'isolation GO/PO.
+Les diagnostics éditoriaux des passerelles GO/PO restent des
+composants séparés : ils ne constituent pas encore des consommateurs
+de la file et le cycle ne transmet rien aux vrais registres.
+Les authentifications, preuves de diffusion, qualification indépendante,
+stockage persistant et isolation documentaire réels restent non validés.
+Aucune activation, fusion ou connexion réelle.
