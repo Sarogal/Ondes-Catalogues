@@ -287,3 +287,49 @@ aucun candidat aux moteurs. Les tests natifs d'isolement documentaire,
 la prise en charge des PDF scannés, l'extraction en prose, la déduplication
 inter-messages et la requalification durable des pièces jointes restent
 à réaliser. Les restrictions de fusion et de production sont inchangées.
+
+
+## Lot 4A — registre d'identité des organisateurs (simulation privée)
+
+`scripts/ondes_mail_organizers.py` utilise l'état SQLite local lié à
+l'application et à sa clé. Initialisation administrative explicite,
+transactions atomiques, historique ordonné avec chaînage HMAC et tête
+de registre, vérification à chaque lecture/écriture. Cela détecte
+notamment une modification non authentifiée ou une troncature dont la
+tête n'a pas été modifiée ; ne protège pas contre la suppression,
+la restauration d'un ancien état complet ou la compromission du secret
+et de l'administrateur. Une ancre externe et la politique de rétention
+restent à concevoir avant production.
+
+Contrat : identifiant, nom, alias, site HTTPS, domaines exacts,
+adresses exactes, type adapté à GO/PO, périmètre et sources officielles.
+L'inscription crée uniquement un candidat de niveau 0. Une opération
+administrative distincte consigne une vérification indépendante
+(méthode, date, empreinte de référence) et permet un niveau d'identité 1.
+Le vérificateur doit couvrir l'identité et l'ensemble des coordonnées
+déclarées ; ce module ne démontre pas la véracité de la référence.
+Révocation persistante, pas de réactivation automatique, pas de
+changement de coordonnées implicite, pas de partage entre applications,
+pas de collision d'adresses exactes entre organisations.
+Le registre ne possède pas d'interface de modification accessible aux
+analyseurs mail ; l'API d'administration est réservée au futur processus
+de confiance, dont les droits effectifs restent à isoler au déploiement.
+
+Une correspondance From exacte est seulement une piste d'identité :
+ni la lecture du registre, ni un en-tête Authentication-Results
+ne produisent senderAuthenticated=true. Aucun niveau 2/3 implémenté.
+Les futurs contrôles de provenance devront partir d'une attestation
+fiable du point de réception, liée au message et à l'identité,
+avec SPF/DKIM/DMARC alignés lorsque disponibles et fiables.
+Ne jamais croire un en-tête fourni arbitrairement par l'expéditeur.
+Le registre reste séparé des autorisations de diffusion et des preuves
+d'événement, et toutes les sorties interdisent la publication.
+
+Neuf tests avec organisations fictives couvrent notamment l'inscription,
+la distinction identité/authenticité, la révocation après réouverture,
+la séparation GO/PO, les collisions, les preuves invalides et la
+corruption de l'historique. Aucun contact réel n'est committé ni inscrit.
+Les coordonnées réelles fournies par l'utilisateur seront des candidats
+à vérifier dans le futur stockage privé. Aucun accès DNS ou IMAP réel,
+aucune activation, aucune fusion. Pas encore d'authentification fiable
+des messages, de registre d'événements ou de preuve de diffusion.
