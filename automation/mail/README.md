@@ -11,6 +11,7 @@ connexion réelle, aucun envoi, aucune écriture dans la boîte ou le Publisher.
 - Premier démarrage explicitement choisi : historique ou nouveaux messages.
 - UIDVALIDITY changé : reparcours borné, empreintes antérieures conservées.
 - Transaction atomique observations + reçus + curseur ; aucune avance sur erreur.
+- Verrou Linux non bloquant par fichier d'état, couvrant connexion, collecte et commit ; libération à la fermeture ou après crash. Pas de verrou distribué à ce stade.
 - Déduplication exacte des octets MIME, même après changement d'UID.
 - Indices éditoriaux texte/date, expéditeur pseudonymisé (non authentifié).
 - Aucun corps, objet, adresse expéditeur, URL ou pièce jointe conservé dans
@@ -59,3 +60,57 @@ réinitialiser le registre ni la clé en cas d'erreur.
 Les premiers contacts presse GO (Bigorre In Hell Production, Xtreme Fest /
 Pollux Asso, Victoire 2 et Rocksea) constituent des pistes d'amorçage, pas
 des autorisations de confiance. Aucun registre de confiance actif à ce stade.
+
+
+## Audit des interfaces existantes (8 décembre 2026)
+
+- GO Concerts : `Sarogal/GrossesOndes:main`, registre
+  `automation/concerts/intake/registry.json`, approbations
+  `automation/concerts/approved.json`. Le nouveau canal doit produire des
+  pistes privées séparées, pas des approbations ; réutiliser les contrôles
+  d'identité, de genre, de provenance, de salle et de déduplication.
+- GO Festivals : `Sarogal/GrossesOndes:automation/grossesondes-intake`,
+  `automation-intake/grossesondes/` (état, révisions et propositions).
+  Réutiliser le rapprochement des éditions et la qualification des preuves ;
+  le garde `scripts/grossesondes_festival_intake_trust.py` reste inchangé.
+- PO : `Sarogal/PtitesOndes:automation/ptitesondes-intake`,
+  `automation-intake/ptitesondes/` (backlog sorties, lieux, dossiers et
+  patches). Réutiliser `scripts/ptitesondes_open_world_private_dossier_intake.py`
+  et les qualifications privées. Aucun patch de publication émis par le mail.
+- OCR : `scripts/grossesondes_official_poster_ocr.py` fournit des limites
+  d'octets, pixels et texte et un traitement d'images ; son hypothèse de
+  provenance officielle ne doit jamais être héritée par une pièce jointe.
+- Les workflows existants ont leurs propres groupes de concurrence.
+  Le futur collecteur aura un groupe distinct par boîte, sans prendre les
+  verrous Publisher pendant une lecture IMAP ; seuls les adaptateurs de
+  remise utiliseront les verrous et contrats existants.
+
+## Décision de stockage à valider avant pilote
+
+SQLite est durable sur un volume Linux privé persistant, pas sur un runner
+GitHub éphémère. Préférer un stockage mutable isolé pour les preuves,
+la quarantaine et les durées de rétention, avec sauvegardes chiffrées et
+restauration testée. Les branches privées Git existantes conviennent aux
+pistes d'événements déjà explicitement publiques et minimisées, pas aux
+mails bruts ou données à purge obligatoire (historique Git). Ne pas
+committer la base SQLite, ses journaux ni les pièces jointes. Aucun serveur
+persistant adapté n'a encore été validé ; aucune dépense engagée. Si une
+solution de checkpoint distant est retenue, tester les mises à jour
+atomiques conditionnelles, les conflits, la reprise et la purge avant accès
+réel. La purge inclura aussi sauvegardes et journaux selon leur rétention.
+
+## Restrictions de développement
+
+Le cahier des charges complet impose : branche dédiée et fixtures uniquement ;
+pas de fusion sans autorisation explicite, même si les tests sont verts ;
+pas de scheduler, variable, workflow existant désactivé, publication,
+modification d'application ou de tâche automatique, ni dépense. Aucun accès
+réel avant le lot 7 et la configuration séparée des secrets d'appareil.
+
+La phase 1 ne conserve que des indices de dates et empreintes ; elle ne
+qualifie pas encore un communiqué, n'authentifie pas l'expéditeur, ne
+garantit pas la reconnaissance des embargos et ne sait pas isoler toutes
+les données personnelles des enfants dans le flux MIME. Elle ne doit donc
+pas être exécutée sur les boîtes réelles. Le futur parseur devra écarter
+ces contenus sans persistance, et n'autoriser que les champs événementiels
+publics explicitement vérifiés vers les adaptateurs.
