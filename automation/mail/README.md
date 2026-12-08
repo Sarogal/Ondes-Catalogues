@@ -1247,3 +1247,33 @@ si les lots changent entre pages. Les diagnostics ne sont pas des
 résultats d'admission. Onze tests synthétiques ajoutés. Pas encore
 de retour durable par piste PDF ni d'intégration automatique, pas de
 certification native ou d'attestation d'extraction indépendante.
+
+
+## Diagnostics documentaires durables — fixture uniquement
+
+CI 48179225650 réussie. ondes_mail_pdf_feedback.evaluate réutilise
+la sélection par route et la relecture exacte du consommateur PDF.
+Chaque revendication produit une disposition du classificateur
+existant ; potential_enrichment est réservé à une édition existante
+avec nouvelle date ou ajouts journaliers explicites, sans conflit
+ni signal de changement global ou de programmation partielle.
+Aucune admission ni preuve d'enrichissement réel.
+
+La table séparée fixture_pdf_feedback lie le HMAC du lot, de sa
+version (tag), de la piste, de la route, et l'empreinte des données
+de comparaison et du jour de référence. Une seule disposition
+par piste et lot, révisable, sans texte ni champ événementiel.
+Les résultats sont recalculés, jamais fournis par un appelant externe.
+Tous les diagnostics d'une route dans un lot sont écrits atomiquement
+après revérification du reçu, du lot, de l'organisateur et des données
+de comparaison. Rejeu idempotent, capacité 10 000 lignes, expiration
+alignée sur le lot. Un changement de version invalide le diagnostic
+précédent jusqu'à nouvelle qualification. Purge bornée indépendante.
+
+Le rapport fixturePDFDiagnostics expose les dispositions encore
+liées à des références disponibles et distingue les diagnostics
+obsolètes ou indisponibles. Ni fraîcheur des données de catalogue
+ni code du callback genre ne sont attestés par le HMAC de snapshot.
+Les compteurs de production restent non mesurés. Onze tests ajoutés,
+CI requise. Aucun changement du cycle automatique, aucune activation,
+aucune connexion réelle, dépense ou fusion.

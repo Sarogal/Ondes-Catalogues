@@ -45,7 +45,7 @@ def snapshot(db,app,key,*,now,days=7):
     base={"schema":SCHEMA,"app":app if app in referrals.ROUTES else None,
           "status":"held","simulationOnly":True,"publicationAllowed":False,
           "window":None,"activity":None,"organizations":None,"reviewQueue":None,
-          "referrals":None,"fixtureDiagnostics":None,"fixturePDFQueue":None,"outcomesByMotor":unmeasured_routes(app),
+          "referrals":None,"fixtureDiagnostics":None,"fixturePDFQueue":None,"fixturePDFDiagnostics":None,"outcomesByMotor":unmeasured_routes(app),
           "attachmentFilesAnalyzed":None,"confirmedPrivacyIncidents":None,
           "motorOutcomesMeasured":False,"lifetimeTotalsMeasured":False}
     try:
@@ -101,6 +101,10 @@ def snapshot(db,app,key,*,now,days=7):
         if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='fixture_pdf_batches'").fetchone():
             from scripts import ondes_mail_pdf_queue as documents
             pdf_queue=documents.audit_snapshot(db,app,key,current=current,state=state)
+        pdf_diagnostics=None
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='fixture_pdf_feedback'").fetchone():
+            from scripts import ondes_mail_pdf_feedback as pdf_feedback
+            pdf_diagnostics=pdf_feedback.audit_snapshot(db,app,key,current=current,state=state)
         gate.require(deferred<=review["pending"],"report_integrity")
         db.commit()
         return {**base,"status":"simulated",
@@ -109,7 +113,7 @@ def snapshot(db,app,key,*,now,days=7):
                           "days":days,"retainedRecordsOnly":True,
                           "completeHistoryGuaranteed":False},
                 "activity":activity,"organizations":organizations,
-                "fixtureDiagnostics":fixture_diagnostics,"fixturePDFQueue":pdf_queue,
+                "fixtureDiagnostics":fixture_diagnostics,"fixturePDFQueue":pdf_queue,"fixturePDFDiagnostics":pdf_diagnostics,
                 "reviewQueue":{**review,"due":deferred,"expiredAwaitingPurge":expired},
                 "referrals":{"pending":referrals_report["pending"],
                              "expired":referrals_report["expired"],
