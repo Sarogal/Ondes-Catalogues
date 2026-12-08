@@ -852,3 +852,68 @@ sans DNSSEC, la politique complète RFC 9989 et la preuve de
 réception SPF demeurent des travaux distincts. Aucun raccordement
 à l'attestation de provenance réelle, aucune lecture de boîte,
 aucune activation ou fusion.
+
+
+## Qualification de l'hôte et du stockage avant pilote
+
+Architecture proposée, non déployée : un hôte Linux dédié ou une
+machine virtuelle existante autorisée, avec deux identités système
+non privilégiées distinctes et un stockage local persistant par
+application. Deux répertoires privés de mode 0700, bases SQLite
+et verrous de mode 0600, clés HMAC distinctes, mots de passe
+d'application distincts, lecture IMAPS seule. L'isolation des
+identités doit être réellement vérifiée ; deux bases sous le
+même UID ne suffisent pas. Aucun état de messagerie dans Git,
+les caches/artifacts publics de CI ou le répertoire web.
+Aucune souscription, création de serveur, installation de
+service ou configuration de production à ce stade.
+
+`scripts/ondes_mail_host_preflight.py` est une commande explicite
+pour un répertoire de test jetable existant et privé :
+
+    python3 -m scripts.ondes_mail_host_preflight --scratch-root /chemin/fixture-prive
+    python3 -m scripts.ondes_mail_host_preflight --scratch-root /chemin/fixture-prive --native
+
+Le chemin doit être absolu, possédé par l'identité courante, sans
+composants symlinks et inaccessible aux autres utilisateurs.
+Le programme crée uniquement un sous-répertoire temporaire,
+avec deux bases et des clés de test éphémères. Il n'ouvre
+aucune base existante. Il vérifie l'espace libre (profil initial
+256 Mio minimum), le type de montage (ext4/xfs/btrfs retenus
+pour le profil initial, overlay/tmpfs/NFS ou inconnu non validés),
+les modes privés et la liaison compte/clé, l'exclusion entre
+processus et la libération du verrou. Un processus enfant écrit
+une transaction synthétique avec un journal de rollback réel,
+puis quitte brutalement sans commit ; réouverture, rollback,
+integrity_check et fsync du répertoire sont vérifiés.
+Le répertoire jetable est supprimé en sortie normale. Cela
+ne démontre pas la persistance après redémarrage de l'hôte,
+une panne électrique, une restauration de sauvegarde ou
+l'absence de fuite dans des snapshots du système.
+
+Le rapport recense les binaires système, Pillow dans
+/usr/bin/python3, la version dkimpy retenue, les langues OCR
+et la police de fixture. Les préflights document et DKIM ne
+sont lancés qu'avec --native et les dépendances requises.
+Aucune installation ou résolution DNS externe. Aucun chemin
+privé, contenu, identifiant, clé ou exception dans le rapport.
+Le statut local_checks_passed ne donne aucune autorisation :
+productionReady, realMailAuthorized, trustedDnsVerified,
+rebootPersistenceVerified, separateServiceIdentitiesVerified
+et backupRestoreVerified restent faux. Sept tests ajoutés,
+incluant de vrais processus et des bases jetables.
+
+Conditions supplémentaires avant toute demande de pilote :
+choix et autorisation explicite de l'hôte et de son coût,
+audit de l'image et dépendances (versions/empreintes et correctifs),
+préflights natifs réussis, deux identités système distinctes et
+tests de non-accès croisé, disque persistant et essai de
+redémarrage/restauration chiffrée, quotas et rétention des
+sauvegardes, gestion des secrets hors dépôt et rotation/révocation,
+source DNS et attestation de réception de confiance, accès
+IMAPS borné et TLS vérifié, preuve de diffusion publique,
+consommateurs et retours fiables des moteurs. Aucun secret ne
+doit être demandé dans la conversation. Le pilote réel demeure
+interdit sans accord explicite et ne sera pas un workflow de
+publication. Les limites de stockage et la liste des types de
+montage sont des hypothèses techniques provisoires.
