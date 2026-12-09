@@ -264,18 +264,20 @@ def purge(db,app,key,*,now):
         organizers.load(db,app,key)
         require(db.execute("SELECT marker FROM fixture_cycle_marker").fetchall()==[(fixture.MARKER,)],
                 "fixture_setup_required")
+        # Stream each sealed payload instead of materializing a potentially
+        # multi-gigabyte registry; hold before deleting on any integrity error.
         records=db.execute("SELECT id,payload,tag,expires FROM fixture_spreadsheet_proofs "
-                           "ORDER BY expires,id LIMIT ?",(MAX_BATCHES+1,)).fetchall()
-        require(len(records)<=MAX_BATCHES,"spreadsheet_proof_limit")
+                           "ORDER BY expires,id LIMIT ?",(MAX_BATCHES+1,))
         expired=[]
-        for record in records:
+        for number,record in enumerate(records,1):
+            require(number<=MAX_BATCHES,"spreadsheet_proof_limit")
             value=decode(record,app,key)
-            if value["expires"]<=current:
+            if value["expires"]<=current and len(expired)<lifecycle.MAX_PURGE:
                 expired.append(record[0])
-        for ident in expired[:lifecycle.MAX_PURGE]:
+        for ident in expired:
             db.execute("DELETE FROM fixture_spreadsheet_proofs WHERE id=?",(ident,))
         db.commit()
-        return {**base,"status":"simulated","removed":min(len(expired),lifecycle.MAX_PURGE)}
+        return {**base,"status":"simulated","removed":len(expired)}
     except Exception:
         db.rollback()
         return base

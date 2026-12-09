@@ -3,6 +3,7 @@ from email.message import EmailMessage
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from scripts import ondes_mail_collector as collector
 from scripts import ondes_mail_organizers as organizers
@@ -138,6 +139,19 @@ class SpreadsheetProofTests(unittest.TestCase):
         self.assertEqual(r["removed"],1)
         self.assertEqual(r["mailDeleted"],0)
         self.assertEqual(self.rows(),[])
+
+    def test_purge_limit_and_integrity_before_any_deletion(self):
+        for i in range(3):
+            self.put(self.source(mail(subject="Fixture "+str(i))))
+        self.assertEqual(len(self.rows()),3)
+        later=NOW+dt.timedelta(days=30)
+        with patch.object(proof.lifecycle,"MAX_PURGE",1):
+            self.assertEqual(proof.purge(self.db,GO,KEY,now=later)["removed"],1)
+            self.assertEqual(len(self.rows()),2)
+            self.db.execute("UPDATE fixture_spreadsheet_proofs SET tag=? WHERE id=(SELECT max(id) FROM fixture_spreadsheet_proofs)",("0"*64,))
+            self.db.commit()
+            self.assertEqual(proof.purge(self.db,GO,KEY,now=later)["status"],"held")
+            self.assertEqual(len(self.rows()),2)
 
     def test_nonfixture_and_missing_marker(self):
         self.assertEqual(self.put(object())["status"],"held")

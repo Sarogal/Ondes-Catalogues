@@ -1852,3 +1852,5 @@ dans la base privée, et les preuves ne protègent pas contre un
 opérateur possédant la clé ou une restauration intégrale de la
 base. CI à confirmer. Aucune activation, connexion réelle,
 fusion, dépense ou modification de scheduler.
+
+Correctif de relecture : purge par curseur, conservation d'au plus MAX_PURGE identifiants en mémoire, contrôle de chaque sceau avant toute suppression. Un test supplémentaire vérifie la limite et le rollback sur corruption. CI à confirmer.
