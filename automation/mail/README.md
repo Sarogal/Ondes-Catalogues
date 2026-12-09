@@ -1943,3 +1943,26 @@ Les gardes individuels et autres contrôles restent inchangés.
 Un test supplémentaire couvre trois dates, les dates invalides,
 les cellules de texte et un numéro adjacent à une paire de dates.
 CI à confirmer ; aucun accès réel, activation, fusion ou scheduler.
+
+
+## Répétition inter-étapes multiformats — cohérence des contrats
+
+CI 48355164748 : 4620 tests exécutés, 3 ignorés, aucun échec ;
+contrôle GPS P'tites Ondes 20 tests. Le correctif dates est validé.
+Nouveau module de tests test_ondes_mail_spreadsheet_cross_stage :
+matrice de 24 cas positifs (quatre formats et six profils :
+concert, festival, sortie, lieu permanent, report GO, annulation
+PO), trois cas négatifs dédiés aux restrictions, indisponibilité
+du worker, mauvais périmètre et mauvais mode. Compare sur le même
+message fixture les compteurs du protocole worker, les preuves
+scellées, le rejeu, la répétition de rapprochement, les routes,
+l'idempotence et l'absence de mutation catalogue/referrals.
+Ne pas confondre cette répétition avec une admission de bout en
+bout réellement isolée : sandbox_output est doublé dans les tests,
+le registre et la qualification reparsent indépendamment les
+fixtures sur l'hôte. L'égalité des compteurs n'atteste pas l'égalité
+du contenu extrait. Liaison cryptographique worker/preuve,
+reçu authentifié et certification d'un hôte Bubblewrap restent
+des prérequis, ainsi que des fichiers bureautiques représentatifs.
+Neuf méthodes de test ajoutées ; CI à confirmer. Aucun changement
+du code de production, activation, fusion, accès mail ou scheduler.
