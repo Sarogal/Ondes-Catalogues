@@ -7,9 +7,10 @@ it is not proof of isolation. No cell values leave the worker protocol.
 """
 import hashlib
 import json
+import re
 
-SCHEMA="ondes.mail.spreadsheet.worker.v1"
-PROFILE="spreadsheet-research-contract-v1"
+SCHEMA="ondes.mail.spreadsheet.worker.v2"
+PROFILE="spreadsheet-research-contract-v2"
 FORMATS=("csv","xlsx","ods","xls")
 APPS=("grossesondes","ptitesondes")
 PURPOSES=("discovery","changes")
@@ -40,7 +41,7 @@ MAX_EVENTS=200
 MAX_PROOFS=2000
 SAFE_REASONS={"restricted_notice","child_privacy_risk","personal_contact_risk",
               "event_change_unverified"}
-FIELDS={"schema","profile","mode","digest","status","reason","claims","fieldProofs",
+FIELDS={"schema","profile","mode","digest","extractionDigest","status","reason","claims","fieldProofs",
         "publicationAllowed","senderAuthenticated","publicUseVerified","mutationAllowed"}
 
 
@@ -53,10 +54,17 @@ def base(mode,data):
     if mode not in MODES or type(data) is not bytes or not 0<len(data)<=MAX_INPUT:
         raise ValueError("spreadsheet_worker_context")
     return {"schema":SCHEMA,"profile":PROFILE,"mode":mode,
-            "digest":hashlib.sha256(data).hexdigest(),"status":"held",
+            "digest":hashlib.sha256(data).hexdigest(),"extractionDigest":None,"status":"held",
             "reason":"spreadsheet_research_held","claims":0,"fieldProofs":0,
             "publicationAllowed":False,"senderAuthenticated":False,
             "publicUseVerified":False,"mutationAllowed":False}
+
+
+def extraction_digest(mode,data,result):
+    """Ephemeral commitment to exact canonical research, never persisted raw."""
+    header=base(mode,data)
+    material=[SCHEMA,PROFILE,mode,header["digest"],result]
+    return hashlib.sha256(encode(material).encode("ascii")).hexdigest()
 
 
 def research(mode,data):
@@ -81,7 +89,8 @@ def research(mode,data):
     count=sum(len(origin) for group in origins for origin in group)
     if not 0<len(claims)==len(origins)<=MAX_EVENTS or not 0<count<=MAX_PROOFS:
         return report
-    return {**report,"status":"review","reason":None,"claims":len(claims),"fieldProofs":count}
+    return {**report,"status":"review","reason":None,"claims":len(claims),"fieldProofs":count,
+            "extractionDigest":extraction_digest(mode,data,result)}
 
 
 def validate(raw,mode,data):
@@ -92,17 +101,19 @@ def validate(raw,mode,data):
     report=json.loads(raw)
     if (type(report) is not dict or set(report)!=FIELDS or encode(report)!=raw or
             any(type(report[k]) is not type(expected[k]) or report[k]!=expected[k]
-                for k in FIELDS-{"status","reason","claims","fieldProofs"}) or
+                for k in FIELDS-{"status","reason","claims","fieldProofs","extractionDigest"}) or
             type(report["claims"]) is not int or type(report["fieldProofs"]) is not int):
         raise ValueError("spreadsheet_worker_response")
     if report["status"]=="review":
-        if (report["reason"] is not None or not 1<=report["claims"]<=MAX_EVENTS or
+        if (report["reason"] is not None or type(report["extractionDigest"]) is not str or
+                not re.fullmatch(r"[0-9a-f]{64}",report["extractionDigest"]) or
+                not 1<=report["claims"]<=MAX_EVENTS or
                 not report["claims"]<=report["fieldProofs"]<=MAX_PROOFS):
             raise ValueError("spreadsheet_worker_response")
     elif report["status"]=="held":
         if (type(report["reason"]) is not str or
                 report["reason"] not in SAFE_REASONS|{"spreadsheet_research_held"} or
-                report["claims"]!=0 or report["fieldProofs"]!=0):
+                report["extractionDigest"] is not None or report["claims"]!=0 or report["fieldProofs"]!=0):
             raise ValueError("spreadsheet_worker_response")
     else:
         raise ValueError("spreadsheet_worker_response")

@@ -2,7 +2,8 @@
 
 Use the existing account-bound HMAC and private SQLite state. Re-extract
 from exact synthetic MIME bytes, never accept caller-supplied cell claims.
-No trusted receipt, sender attestation, native worker, referral or Publisher.
+No trusted receipt, sender attestation, referral or Publisher.
+Worker-bound mode is an explicit fixture-only comparison, not attestation.
 No raw event values, names, filenames, URLs, mail or document bytes stored.
 """
 import email.policy
@@ -126,9 +127,22 @@ def coordinate(origin):
     return origin
 
 
-def _build_with_research(raw,app,key,mode,reference,created):
+def _build_with_research(raw,app,key,mode,reference,created,*,worker_bound=False):
     require(mode in READERS,"spreadsheet_proof_mode")
     kind,data=attachment(raw)
+    require(type(worker_bound) is bool,"spreadsheet_proof_mode")
+    report=None
+    if worker_bound:
+        from scripts import ondes_mail_documents as documents
+        from scripts import ondes_mail_spreadsheet_worker as protocol
+        worker_mode="spreadsheet:"+kind+":"+app+":"+mode
+        try:
+            report=protocol.validate(documents.sandbox_output(worker_mode,data),worker_mode,data)
+        except Exception:
+            raise gate.Held("spreadsheet_worker_held") from None
+        require(report["status"]=="review","spreadsheet_worker_held")
+    # This host reader remains strictly a synthetic-fixture comparison.
+    # No host reader runs on a failed worker response in bound mode.
     result=READERS[mode][kind](data,app)
     expected="structured_research" if mode=="discovery" else "private_change_research"
     require(result.get("classification")==expected and result.get("publicationAllowed") is False,
@@ -160,20 +174,31 @@ def _build_with_research(raw,app,key,mode,reference,created):
                                "proof":mac(key,app,b"spreadsheet-cell",[binding,digest,field,coord])})
             entries.append(fields)
         rows.append({"claim":digest,"origins":entries})
-    return {"schema":SCHEMA,"profile":PROFILE,"app":app,"mode":mode,"format":kind,
+    value={"schema":SCHEMA,"profile":PROFILE,"app":app,"mode":mode,"format":kind,
             "message":message,"attachment":document,"reference":reference,
             "extraction":mac(key,app,b"spreadsheet-extraction",[binding,result]),
             "claims":rows,"proofCount":count,"created":created,
-            "expires":created+lifecycle.RETENTION_SECONDS},result
+            "expires":created+lifecycle.RETENTION_SECONDS}
+    if worker_bound:
+        require(report["claims"]==len(claims) and report["fieldProofs"]==count and
+                hmac.compare_digest(report["extractionDigest"],
+                    protocol.extraction_digest(worker_mode,data,result)),
+                "spreadsheet_worker_extraction_conflict")
+        # Only the keyed commitment leaves transient scope. Never store
+        # the worker report or its unkeyed content/attachment digest.
+        value["workerBinding"]=mac(key,app,b"spreadsheet-worker-binding",
+                                   [binding,value["extraction"],report])
+    return value,result
 
 
-def build(raw,app,key,mode,reference,created):
-    value,_=_build_with_research(raw,app,key,mode,reference,created)
+def build(raw,app,key,mode,reference,created,*,worker_bound=False):
+    value,_=_build_with_research(raw,app,key,mode,reference,created,worker_bound=worker_bound)
     return value
 
 
 def identifier(key,app,value):
-    return mac(key,app,b"spreadsheet-proof-id",[value["message"],value["mode"]])
+    purpose=b"spreadsheet-worker-proof-id" if "workerBinding" in value else b"spreadsheet-proof-id"
+    return mac(key,app,purpose,[value["message"],value["mode"]])
 
 
 def seal(key,app,payload):
@@ -193,22 +218,26 @@ def decode(record,app,key):
             type(value["created"]) is int and type(expires) is int and
             value["created"]+lifecycle.RETENTION_SECONDS==expires==value["expires"],
             "spreadsheet_proof_integrity")
+    if "workerBinding" in value:
+        require(type(value["workerBinding"]) is str and
+                bool(re.fullmatch(r"[0-9a-f]{64}",value["workerBinding"])),
+                "spreadsheet_proof_integrity")
     return value
 
 
-def record(db,app,key,source,*,uid,mode,now):
+def record(db,app,key,source,*,uid,mode,now,worker_bound=False):
     base={"status":"held","reason":None,"newBatches":0,"duplicateBatches":0,
-          "fieldProofs":0,**FLAGS}
+          "fieldProofs":0,"workerConcordanceVerified":False,**FLAGS}
     try:
         context(db,app,key,source,uid)
         current=refs.clock(now)
         raw=source.read(uid)
         ref={"uidValidity":source.uidvalidity,"uid":uid}
-        value=build(raw,app,key,mode,ref,current)
+        value=build(raw,app,key,mode,ref,current,worker_bound=worker_bound)
         ident=identifier(key,app,value)
         db.execute("BEGIN IMMEDIATE")
         context(db,app,key,source,uid)
-        require(source.read(uid)==raw,"spreadsheet_fixture_changed")
+        require(source.uidvalidity==ref["uidValidity"] and source.read(uid)==raw,"spreadsheet_fixture_changed")
         previous=db.execute("SELECT id,payload,tag,expires FROM fixture_spreadsheet_proofs WHERE id=?",
                             (ident,)).fetchone()
         if previous is not None:
@@ -217,7 +246,7 @@ def record(db,app,key,source,*,uid,mode,now):
             require(old=={**value,"created":old["created"],"expires":old["expires"]},
                     "spreadsheet_proof_conflict")
             db.commit()
-            return {**base,"status":"simulated","duplicateBatches":1}
+            return {**base,"status":"simulated","duplicateBatches":1,"workerConcordanceVerified":worker_bound}
         require(db.execute("SELECT count(*) FROM fixture_spreadsheet_proofs").fetchone()[0]<MAX_BATCHES,
                 "spreadsheet_proof_limit")
         payload=organizers.canonical(value)
@@ -225,7 +254,7 @@ def record(db,app,key,source,*,uid,mode,now):
         db.execute("INSERT INTO fixture_spreadsheet_proofs VALUES (?,?,?,?)",
                    (ident,payload,seal(key,app,payload),value["expires"]))
         db.commit()
-        return {**base,"status":"simulated","newBatches":1,"fieldProofs":value["proofCount"]}
+        return {**base,"status":"simulated","newBatches":1,"fieldProofs":value["proofCount"],"workerConcordanceVerified":worker_bound}
     except gate.Held as exc:
         db.rollback()
         return {**base,"reason":str(exc)}
@@ -234,14 +263,14 @@ def record(db,app,key,source,*,uid,mode,now):
         return {**base,"reason":"spreadsheet_proof_held"}
 
 
-def replay(db,app,key,source,*,uid,mode,now):
-    base={"status":"held","verifiedFields":0,**FLAGS}
+def replay(db,app,key,source,*,uid,mode,now,worker_bound=False):
+    base={"status":"held","verifiedFields":0,"workerConcordanceVerified":False,**FLAGS}
     try:
         context(db,app,key,source,uid)
         current=refs.clock(now)
         raw=source.read(uid)
         ref={"uidValidity":source.uidvalidity,"uid":uid}
-        value=build(raw,app,key,mode,ref,current)
+        value=build(raw,app,key,mode,ref,current,worker_bound=worker_bound)
         ident=identifier(key,app,value)
         db.execute("BEGIN")
         context(db,app,key,source,uid)
@@ -249,12 +278,12 @@ def replay(db,app,key,source,*,uid,mode,now):
                           (ident,)).fetchone()
         require(stored is not None,"spreadsheet_proof_missing")
         old=decode(stored,app,key)
-        require(old["created"]<=current<old["expires"] and source.read(uid)==raw,
+        require(old["created"]<=current<old["expires"] and source.uidvalidity==ref["uidValidity"] and source.read(uid)==raw,
                 "spreadsheet_proof_expired")
         require(old=={**value,"created":old["created"],"expires":old["expires"]},
                 "spreadsheet_proof_conflict")
         db.commit()
-        return {**base,"status":"simulated","verifiedFields":old["proofCount"]}
+        return {**base,"status":"simulated","verifiedFields":old["proofCount"],"workerConcordanceVerified":worker_bound}
     except Exception:
         db.rollback()
         return base

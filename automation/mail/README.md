@@ -1966,3 +1966,24 @@ reçu authentifié et certification d'un hôte Bubblewrap restent
 des prérequis, ainsi que des fichiers bureautiques représentatifs.
 Neuf méthodes de test ajoutées ; CI à confirmer. Aucun changement
 du code de production, activation, fusion, accès mail ou scheduler.
+
+
+## Liaison cryptographique worker/preuve — répétition synthétique
+
+CI 48358229082 réussie. Protocole worker v2 : engagement SHA-256
+transitoire du résultat canonique complet (y compris les coordonnées),
+lié au format, application, finalité, profil et digest du fichier.
+Le mode explicite worker_bound exige l'appel au launcher, valide
+la réponse, puis compare les compteurs ET l'engagement à la relecture
+locale strictement fixture. Aucun fallback si le worker est retenu.
+Le registre ne conserve qu'un HMAC du rapport lié à l'extraction
+et au message ; aucun digest non clé du contenu ni rapport brut.
+Identifiants distincts des preuves historiques ; aucun accès à la
+clé HMAC par le worker. Le rejeu et le rapprochement liés exigent
+à nouveau la concordance et la preuve scellée ; ne peuvent utiliser
+une preuve historique seule. Sept tests synthétiques ajoutés, CI
+à confirmer. Ceci ne prouve ni l'isolation réelle ni la sincérité
+d'un worker compromis ; aucune attestation de binaire, ni lecture
+réelle autorisée. La relecture hôte reste limitée à ces fixtures ;
+une chaîne de production devra éviter cette relecture hors sandbox.
+Aucune activation, fusion, accès mail, dépense ou scheduler.

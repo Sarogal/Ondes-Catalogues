@@ -37,13 +37,13 @@ def classify_change(app,metrics):
     return bool(metrics["outingSameSessionHints"])
 
 
-def preview(db,app,key,source,*,uid,mode,now,today,snapshots):
+def preview(db,app,key,source,*,uid,mode,now,today,snapshots,worker_bound=False):
     base={"status":"held","reason":None,"diagnosed":0,"changesReviewed":0,
           "changeIdentityHints":0,"changeIdentityUnresolved":0,
           "diagnostics":None,"diagnosedByMotor":{r:0 for r in sorted(refs.ROUTES.get(app,{}).values())},
           "independentEventVerificationRequired":True,"catalogueWrites":0,
           "publisherCalls":0,"duplicateDecisionAllowed":False,
-          "snapshotCoverageGuaranteed":False,**proof.FLAGS}
+          "snapshotCoverageGuaranteed":False,"workerConcordanceVerified":False,**proof.FLAGS}
     try:
         gate.require(type(today) is dt.date and type(snapshots) is dict and mode in proof.READERS,
                      "invalid_context")
@@ -51,7 +51,7 @@ def preview(db,app,key,source,*,uid,mode,now,today,snapshots):
         current=refs.clock(now)
         raw=source.read(uid)
         reference={"uidValidity":source.uidvalidity,"uid":uid}
-        value,research=proof._build_with_research(raw,app,key,mode,reference,current)
+        value,research=proof._build_with_research(raw,app,key,mode,reference,current,worker_bound=worker_bound)
         claims=research["events" if mode=="discovery" else "changes"]
         gate.require(0<len(claims)<=MAX_CLAIMS,"spreadsheet_qualification_limit")
         db.execute("BEGIN")
@@ -82,6 +82,7 @@ def preview(db,app,key,source,*,uid,mode,now,today,snapshots):
         db.commit()
         count=len(claims) if mode=="changes" else 0
         return {**base,"status":"simulated","diagnosed":len(claims),
+                "workerConcordanceVerified":worker_bound,
                 "changesReviewed":count,"changeIdentityHints":hints,
                 "changeIdentityUnresolved":count-hints,"diagnosedByMotor":routes,
                 "diagnostics":{k:v for k,v in totals.items() if type(v) is int or isinstance(v,dict)}}
@@ -91,7 +92,8 @@ def preview(db,app,key,source,*,uid,mode,now,today,snapshots):
         allowed={"invalid_context","spreadsheet_proof_missing","spreadsheet_proof_expired",
                  "spreadsheet_proof_conflict","spreadsheet_proof_integrity",
                  "spreadsheet_qualification_limit","spreadsheet_research_held",
-                 "catalogue_held","fixture_source_required","wrong_application"}
+                 "catalogue_held","fixture_source_required","wrong_application",
+                 "spreadsheet_worker_held","spreadsheet_worker_extraction_conflict"}
         return {**base,"reason":str(exc) if str(exc) in allowed else "spreadsheet_qualification_held"}
     except Exception:
         db.rollback()
