@@ -8,6 +8,7 @@ import datetime as dt
 import email.policy
 from email.parser import BytesParser
 import hmac
+import json
 import re
 
 from scripts import ondes_mail_collector as collector
@@ -15,6 +16,7 @@ from scripts import ondes_mail_organizers as organizers
 
 SCHEMA="ondes.mail.receipt.attestation.v1"
 MAX_AGE=dt.timedelta(hours=24)
+MAX_ATTESTATION_BYTES=8192
 MAX_FUTURE=dt.timedelta(minutes=5)
 RESULTS={"pass","fail","none","neutral","softfail","temperror","permerror"}
 FIELDS={"schema","app","messageFingerprint","fromAddress","checkedAt",
@@ -70,8 +72,12 @@ def evaluate(raw,app,key,db,*,now,attestation=None,verify_attestation=None):
                                                             "organizer_unknown"))
         if attestation is None or verify_attestation is None:
             return held("trusted_receipt_unavailable",1)
-        if not isinstance(attestation,dict) or set(attestation)!=FIELDS:
+        if type(attestation) is not dict or set(attestation)!=FIELDS:
             return held("attestation_invalid",1)
+        encoded=organizers.canonical(attestation)
+        if not 0<len(encoded)<=MAX_ATTESTATION_BYTES:
+            return held("attestation_invalid",1)
+        attestation=json.loads(encoded)
         # Exact byte binding, application and normalized From address.
         digest=collector.fingerprint(key,app,b"message",raw)
         if (attestation["schema"]!=SCHEMA or attestation["app"]!=app

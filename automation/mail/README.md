@@ -1339,3 +1339,28 @@ absents de l'environnement disponible. Pas de fallback hôte.
 Un succès sur fixtures n'établit ni sécurité exhaustive du
 parseur, ni fidélité visuelle des PDF, ni certification de l'hôte,
 ni permission de connecter un compte ou publier.
+
+
+## Porte de confiance combinée — simulation
+
+CI 48192552428 réussie. ondes_mail_auth_chain.evaluate exige une
+attestation de reçu externe et un instantané DNS de fixture signé,
+liés au même message et compte ; vérifie le reçu et l'identité avant
+la vérification cryptographique DKIM sur le TXT exact, puis revérifie
+le registre après ce contrôle. Observation DNS <= date de l'attestation
+<= maintenant ; TTL DNS encore valable. SPF absent possible, jamais
+inventé. Une politique DMARC p=reject seule ne suffit pas. Les copies
+canoniques bornées du reçu et de l'instantané préviennent les mutations
+des données appelantes pendant les callbacks de vérification, aussi
+dans les deux modules autonomes. Douze tests ajoutés (dix combinés,
+deux de mutation). CI requise.
+
+Les deux callbacks restent des composants de confiance injectés de
+fixture ; la séparation effective de leurs autorités et de leurs clés,
+la validation DNSSEC indépendante, la résolution DNS réelle, la
+vérification native sur l'hôte cible, et la liaison à une réception
+IMAP réelle ne sont pas établies. La porte ne délivre aucun jeton de
+production, ne s'intègre pas automatiquement aux cycles et ne retourne
+aucun identifiant nominatif. Un succès indique uniquement la
+concordance du contrat de simulation, non l'identité de la boîte,
+le droit de publication ni la vérité de l'annonce.

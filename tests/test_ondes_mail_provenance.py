@@ -130,3 +130,14 @@ class ProvenanceTests(unittest.TestCase):
         result=self.check(attestation=value,verify=Mock(side_effect=RuntimeError("secret fixture")))
         self.assertEqual(result["reason"],"provenance_held")
         self.assertNotIn("secret fixture",repr(result))
+
+
+    def test_receipt_callback_cannot_change_signed_authentication_result(self):
+        value=receipt(dkim="fail")
+        verifier=signed(value)
+        def mutate(payload):
+            value["dkim"]="pass"
+            return verifier(payload)
+        result=self.check(attestation=value,verify=mutate)
+        self.assertFalse(result["simulatedPolicyPassed"])
+        self.assertEqual(result["reason"],"authentication_or_alignment_insufficient")

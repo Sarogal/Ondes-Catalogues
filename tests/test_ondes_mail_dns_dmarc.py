@@ -137,3 +137,15 @@ class DnsDmarcTests(unittest.TestCase):
         self.assertEqual(result["status"],"fixture_pass")
         self.value["answers"][DMARC_NAME]["records"]=[["not-base64!"]]
         self.held("dns_record_held")
+
+
+    def test_callback_mutation_cannot_change_signed_dns_policy(self):
+        original=signed(self.value)
+        def mutate(payload):
+            self.value["answers"][DKIM_NAME]["security"]="bogus"
+            self.value["answers"][DKIM_NAME]["records"]=[chunks(b"v=DKIM1; p=AAAA")]
+            return original(payload)
+        result,crypto=self.evaluate(verify=mutate)
+        self.assertEqual(result["status"],"fixture_pass")
+        crypto.assert_called_once_with(self.raw,{QUERY:DNS_KEY})
+        self.held("dns_security_held")

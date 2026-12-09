@@ -7,6 +7,7 @@ out of band by the test caller, never by a header or a DNS AD flag alone.
 import base64
 import datetime as dt
 import hmac
+import json
 import re
 
 from scripts import ondes_mail_collector as collector
@@ -16,6 +17,7 @@ from scripts import ondes_mail_dkim as dkim
 
 SCHEMA="ondes.mail.dns.fixture.v1"
 MAX_TTL=3600
+MAX_SNAPSHOT_BYTES=128*1024
 MAX_RECORDS=8
 MAX_TXT=4096
 MAX_CHUNKS=32
@@ -100,6 +102,10 @@ def evaluate(raw,app,key,*,now,snapshot,verify_fixture_snapshot):
     try:
         require(app in collector.ACCOUNTS and isinstance(key,bytes) and len(key)>=32,
                 "dns_binding_held")
+        require(type(snapshot) is dict,"dns_binding_held")
+        encoded=organizers.canonical(snapshot)
+        require(0<len(encoded)<=MAX_SNAPSHOT_BYTES,"dns_binding_held")
+        snapshot=json.loads(encoded)
         domain,query=dkim.inspect(raw)
         names={query.decode("ascii"),"_dmarc."+domain+"."}
         now=provenance.now_utc(now)
