@@ -1310,3 +1310,32 @@ la file évolue, et les sweeps suivants réexaminent les pistes.
 La revue initiale ne constitue pas une attestation indépendante de
 l'extraction. Dix tests synthétiques ajoutés, CI requise. Aucun
 scheduler, pilote réel, certification native, activation ou fusion.
+
+
+## Préflight natif documentaire v2
+
+CI 48188599121 : 4 330 tests généraux (3 ignorés), 298 tests
+spécifiques mail réussis ; puis 20 tests complémentaires réussis.
+Le worker exige maintenant que le nombre de séparateurs de pages
+Poppler corresponde exactement au nombre annoncé par pdfinfo,
+avec séparateur final obligatoire. Aucun assemblage de pages pour
+la recherche structurée.
+
+Le préflight natif v2 ajoute cinq cas : restitution exacte et
+répétable de blocs concert GO et sortie PO, refus des blocs
+multipages, embargo et validation de la géométrie OCR réelle.
+Le rapport ne contient que des booléens ; un échec bloque le
+préflight. Cinq tests unitaires nouveaux vérifient le contrat,
+pas les exécutables natifs. Le préflight hôte utilise déjà ce module.
+
+Exécuter sur l'hôte Linux dédié, sans secrets, sous l'identité
+de service non-root, après mise à disposition indépendante des
+dépendances système (Bubblewrap, Poppler, Tesseract fra+eng,
+Pillow système, police de fixture) :
+    python3 -m scripts.ondes_mail_document_preflight
+Aucun installateur ni workflow de déploiement ajouté. Le test
+natif n'a pas été exécuté ici : Bubblewrap et Pillow système
+absents de l'environnement disponible. Pas de fallback hôte.
+Un succès sur fixtures n'établit ni sécurité exhaustive du
+parseur, ni fidélité visuelle des PDF, ni certification de l'hôte,
+ni permission de connecter un compte ou publier.

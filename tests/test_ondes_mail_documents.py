@@ -117,8 +117,8 @@ class WorkerContractTests(unittest.TestCase):
                     worker.pdf_text("/tmp/fixture")
                 self.assertEqual(cmd.call_count,1)
         with patch.object(worker,"command",side_effect=[
-            clean,"0 embedded files\n","Synthetic extracted text"]) as cmd:
-            self.assertEqual(worker.pdf_text("/tmp/fixture"),"Synthetic extracted text")
+            clean,"0 embedded files\n","Synthetic first page\fSynthetic second page\f"]) as cmd:
+            self.assertEqual(worker.pdf_text("/tmp/fixture"),"Synthetic first page\fSynthetic second page\f")
             self.assertEqual(cmd.call_args.args[0],
                  ["/usr/bin/pdftotext","-enc","UTF-8","-f","1",
                   "-l","2",worker.INPUT,"-"])
@@ -211,3 +211,59 @@ class IsolationRuntimeContractTests(unittest.TestCase):
         self.assertIn(b"/Count 7",preflight.pdf_fixture(7))
         with self.assertRaises(ValueError):
             preflight.pdf_fixture(8)
+
+
+class NativeBoundaryPreflightTests(unittest.TestCase):
+    def test_native_pdf_page_boundaries_fail_closed(self):
+        info="Pages: 2\nEncrypted: no\nJavaScript: no\nForm: none\n"
+        for text in ("one page\f","two\fpages","two\fpages\fextra\f","no markers"):
+            with self.subTest(text=text),patch.object(worker,"command",side_effect=[
+                    info,"0 embedded files\n",text]):
+                with self.assertRaisesRegex(ValueError,"pdf_page_binding_held"):
+                    worker.pdf_text("/tmp/fixture")
+        with patch.object(worker,"command",side_effect=[info,"0 embedded files\n","one\f\f"]):
+            self.assertEqual(worker.pdf_text("/tmp/fixture"),"one\f\f")
+
+    def test_structured_fixtures_are_ascii_bounded_and_deterministic(self):
+        for lines in (preflight.GO_LINES,preflight.PO_LINES):
+            data=preflight.pdf_fixture(lines=lines)
+            self.assertEqual(data,preflight.pdf_fixture(lines=lines))
+            self.assertIn(b"Type :",data)
+        for lines in (["fixture"],("bad (syntax)",),("bad\nline",),("x"*71,),("é",),()):
+            with self.assertRaises(ValueError):
+                preflight.pdf_fixture(lines=lines)
+
+    def test_structured_check_exact_repeat_and_expected_fields(self):
+        text="\n".join(preflight.GO_LINES)+"\n\f"
+        for pair,expected in (((text,text),True),((text,text+"\n"),False),
+                              ((text.replace("Fixture Metal","Other"),)*2,False),
+                              ((text.rstrip("\f"),)*2,False)):
+            with patch.object(docs,"isolated_text",side_effect=pair) as reader:
+                self.assertEqual(preflight.structured_pdf(GO,preflight.GO_LINES,"concert",
+                                 "artists",["Fixture Metal"]),expected)
+                self.assertEqual(reader.call_count,2)
+
+    def test_multipage_check_requires_all_boundaries_and_quarantine(self):
+        text="\n".join(preflight.GO_LINES)+"\n\f"
+        with patch.object(docs,"isolated_text",return_value=text+text):
+            self.assertTrue(preflight.multipage_boundary())
+        with patch.object(docs,"isolated_text",return_value=text):
+            self.assertFalse(preflight.multipage_boundary())
+
+    def test_preflight_reports_new_cases_and_blocks_any_failure(self):
+        with patch.object(docs,"isolation_probe",return_value=True), \
+             patch.object(preflight,"accepted",return_value=True), \
+             patch.object(preflight,"refused",return_value=True), \
+             patch.object(preflight,"image_fixture",return_value=PNG), \
+             patch.object(preflight,"too_wide_png",return_value=PNG), \
+             patch.object(preflight,"structured_pdf",return_value=True), \
+             patch.object(preflight,"multipage_boundary",return_value=True), \
+             patch.object(preflight,"restricted_pdf",return_value=True), \
+             patch.object(preflight,"raster_geometry",return_value=False):
+            report=preflight.run()
+        self.assertEqual(report["status"],"blocked")
+        self.assertFalse(report["checks"]["png_geometry"])
+        self.assertTrue(report["checks"]["pdf_structured_go_exact"])
+        self.assertTrue(report["checks"]["pdf_structured_po_exact"])
+        self.assertFalse(report["productionReady"])
+        self.assertEqual(len(report["checks"]),15)

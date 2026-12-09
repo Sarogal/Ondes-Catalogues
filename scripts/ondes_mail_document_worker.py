@@ -104,8 +104,14 @@ def pdf_text(directory):
         raise ValueError("pdf_held")
     # pdfinfo/pdfdetach are conservative indicators, not a complete PDF
     # sanitizer. Other hidden content/actions may still be present.
-    return command(["/usr/bin/pdftotext","-enc","UTF-8","-f","1",
-                    "-l",pages[0],INPUT,"-"],directory,"text",12)
+    text=command(["/usr/bin/pdftotext","-enc","UTF-8","-f","1",
+                  "-l",pages[0],INPUT,"-"],directory,"text",12)
+    # Poppler's default page separator is form feed. Never trust a
+    # single-page interpretation if the independently counted pages
+    # and extraction boundaries disagree, including empty pages.
+    if text.count("\f")!=int(pages[0]) or not text.endswith("\f"):
+        raise ValueError("pdf_page_binding_held")
+    return text
 
 
 def raster_text(mime,directory):
