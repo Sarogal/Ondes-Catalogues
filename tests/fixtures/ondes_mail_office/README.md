@@ -58,3 +58,26 @@ with xlsxwriter.Workbook("fixture.xlsx") as book:
 Dix membres ZIP, aucun fichier tiers ou mail. Les octets sont conservés
 sans réécriture. Parité, intégrité, protocole worker synthétique et refus
 PO à vérifier en CI.
+
+
+## Classeur synthétique produit par LibreOffice 25.2.3.2
+
+Fichier source : libreoffice-25.2.3.2-go.xlsx.b64.
+Taille décodée : 5678 octets.
+SHA-256 : a22b6e50ad1572b060152b87f870aae383ae26e533381d0b3387537f4ffd1124
+
+Dix membres ZIP avec descripteurs signés, chaînes partagées et
+date native B2 de valeur 46508. Génération locale depuis un CSV
+UTF-8 contenant exactement les deux lignes :
+
+```csv
+Type,Date,Groupe,Salle,Ville
+Concert,2027-05-01,Fixture Alpha,Salle A,Ville A
+```
+
+Export headless avec profil temporaire distinct et filtre XLSX.
+Les métadonnées et horodatages peuvent varier selon le logiciel,
+sa version et sa configuration. L'archive est conservée sans
+réécriture ; aucun fichier tiers ou mail. Les quatre tests
+vérifient son intégrité, sa parité avec le CSV, le protocole
+worker synthétique et le refus PO. Validation CI à confirmer.

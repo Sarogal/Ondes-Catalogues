@@ -2143,3 +2143,18 @@ CI à confirmer. Ce profil d'impression volontairement étroit
 ne valide pas tous les réglages bureautiques. Classeur LibreOffice
 complet encore à intégrer aux tests. Aucun accès mail, fusion,
 activation, scheduler ou dépense.
+
+
+## Classeur LibreOffice XLSX intégral
+
+CI 48397940346 réussie : paramètres d'impression et dates
+natives validés sur fixtures ciblées. Ajout du véritable fichier
+fictif local LibreOffice 25.2.3.2 (5678 octets), sans réécriture,
+SHA-256 a22b6e50ad1572b060152b87f870aae383ae26e533381d0b3387537f4ffd1124.
+Dix membres ZIP, flags 0x808, chaînes partagées et date B2 native.
+Quatre tests sur les octets originaux : intégrité, parité
+événement/coordonnées, protocole worker synthétique, refus PO.
+Aucun garde modifié ni dépendance ajoutée. Admission complète
+à confirmer en CI ; pas de certification d'isolation réelle
+ni de compatibilité universelle. Aucun merge, activation,
+accès mail, scheduler ou dépense.
