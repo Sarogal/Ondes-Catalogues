@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-09T19:50:52+01:00",
+  "updated_at": "2026-12-10T00:25:44+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -28971,6 +28971,66 @@
       "geo_precision": "venue",
       "lat": 45.768033,
       "lng": 4.887698
+    },
+    {
+      "id": "openagenda-37047810-2027-05-16",
+      "title": "Ciné Kid - Patouille et Momo, les Contes de la Foret",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2027-05-16",
+      "date_end": "2027-05-16",
+      "time": "11:00",
+      "city": "Pontarlier",
+      "department": "Doubs",
+      "region": "Bourgogne-Franche-Comté",
+      "venue": "Cinema olympia",
+      "source_url": "https://openagenda.com/agenda-cinema-olympia-pontarlier/events/37047810_cine-kid-patouille-et-momo-les-contes-de-la-foret",
+      "source_label": "Agenda Cinéma Olympia Pontarlier — Licence Ouverte 2.0 — données mises à jour le 29/08/2026",
+      "verified_at": "2026-12-10",
+      "geo_verified_at": "2026-12-10",
+      "geo_precision": "venue",
+      "lat": 46.901614,
+      "lng": 6.345258
+    },
+    {
+      "id": "openagenda-37047810-2027-05-23",
+      "title": "Ciné Kid - Patouille et Momo, les Contes de la Foret",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2027-05-23",
+      "date_end": "2027-05-23",
+      "time": "11:00",
+      "city": "Pontarlier",
+      "department": "Doubs",
+      "region": "Bourgogne-Franche-Comté",
+      "venue": "Cinema olympia",
+      "source_url": "https://openagenda.com/agenda-cinema-olympia-pontarlier/events/37047810_cine-kid-patouille-et-momo-les-contes-de-la-foret",
+      "source_label": "Agenda Cinéma Olympia Pontarlier — Licence Ouverte 2.0 — données mises à jour le 29/08/2026",
+      "verified_at": "2026-12-10",
+      "geo_verified_at": "2026-12-10",
+      "geo_precision": "venue",
+      "lat": 46.901614,
+      "lng": 6.345258
+    },
+    {
+      "id": "openagenda-43224526-2027-06-12",
+      "title": "Eveil musical et conté",
+      "category": "eveil-musical",
+      "category_label": "Éveil musical",
+      "date_start": "2027-06-12",
+      "date_end": "2027-06-12",
+      "time": "10:15",
+      "city": "Lille",
+      "department": "Nord",
+      "region": "Hauts-de-France",
+      "venue": "médiathèque Lille-Moulins",
+      "source_url": "https://openagenda.com/bml/events/43224526_eveil-musical-et-conte-4913941",
+      "source_label": "Bibliothèque municipale de Lille — Licence Ouverte 2.0 — données mises à jour le 22/09/2026",
+      "verified_at": "2026-12-10",
+      "geo_verified_at": "2026-12-10",
+      "geo_precision": "venue",
+      "lat": 50.627842,
+      "lng": 3.065241
     }
   ]
 }

@@ -1,0 +1,41 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-10",
+  "slot": 3,
+  "source_series_checked": 30,
+  "total_source_series": 280,
+  "before_count": 1413,
+  "after_count": 1416,
+  "source_summary": {
+    "official_new_session_admitted": 2,
+    "official_new_session_held": 18,
+    "official_unchanged": 27,
+    "official_venue_gps_unconfirmed": 1
+  },
+  "catalogue_before_sha256": "cecf9b27404774883fb1de52b78fb10832766a72e4b4a1d8c86870c0220f6b35",
+  "catalogue_after_sha256": "26de3963f5dbc74d850f6409b0b63e495afea86f62b1e28da379aa2f7179896d",
+  "operations": [
+    {
+      "id": "openagenda-37047810-2027-05-16",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/agenda-cinema-olympia-pontarlier/events/37047810_cine-kid-patouille-et-momo-les-contes-de-la-foret",
+      "new_event_sha256": "f83ff9e6ed880e23d4773d6615bef1e6ed82285e1424359dc8cc7b13d4794b38"
+    },
+    {
+      "id": "openagenda-37047810-2027-05-23",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/agenda-cinema-olympia-pontarlier/events/37047810_cine-kid-patouille-et-momo-les-contes-de-la-foret",
+      "new_event_sha256": "0458835c35255a77ba473b9a3625f6cf15c3f8e92042ebc168706cd9418acbed"
+    },
+    {
+      "id": "openagenda-43224526-2027-06-12",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/bml/events/43224526_eveil-musical-et-conte-4913941",
+      "new_event_sha256": "f5da4e49f809c103076a7504ef3054b50043fb4682765997d6b58e2cb704eaeb"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}
