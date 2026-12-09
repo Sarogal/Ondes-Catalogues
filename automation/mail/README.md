@@ -1819,3 +1819,36 @@ Aucune modification de catalogue, autorité d'identité ou preuve
 durable. Pas de report sans date, changement de lieu, horaire,
 programmation ou qualification des fichiers réels à ce stade.
 Aucune connexion, activation, fusion, dépense ou scheduler.
+
+
+## Provenance durable des cellules — répétition locale scellée
+
+La CI 48296739783 des changements multiformats est réussie.
+ondes_mail_spreadsheet_proofs réutilise le HMAC par application,
+la sérialisation canonique et le stockage SQLite privé existants.
+Le module exige FixtureSource exact et le marqueur de répétition.
+Une enveloppe synthétique multipart/mixed à deux parties (texte
+simple + unique tableur explicitement nommé et typé) est relue ;
+aucune revendication ni coordonnée fournie de l'extérieur. Les
+lecteurs sont choisis selon un mode explicite discovery/changes.
+Le manifeste scellé conserve profil versionné, empreintes message,
+pièce jointe et extraction, référence fixture, empreintes des
+revendications et des champs avec coordonnées ancre/cible, et
+expiration. Pas de valeur de cellule, nom, date événementielle,
+adresse, URL, nom de fichier ou octet de document dans la base.
+Le rejeu réextrait les mêmes octets et compare l'intégralité du
+manifeste et son HMAC ; pas d'actualisation silencieuse des
+preuves. Durée 30 jours et purge bornée (suppression logique
+SQLite ; aucune suppression mail). Onze tests synthétiques ajoutés.
+
+Ce n'est pas encore un reçu IMAP : receiptVerified=False,
+senderAuthenticated=False, publicationAllowed=False. Pas de
+preuve d'identité organisateur, de liaison aux reçus collectés,
+de certification du worker, d'intégration MIME générale, de
+registre public ou de rapprochement catalogue. Profil versionné
+à incrémenter à chaque changement sémantique ; pas de hash de
+binaire ou attestation du code. Les coordonnées sont conservées
+dans la base privée, et les preuves ne protègent pas contre un
+opérateur possédant la clé ou une restauration intégrale de la
+base. CI à confirmer. Aucune activation, connexion réelle,
+fusion, dépense ou modification de scheduler.
