@@ -1512,3 +1512,33 @@ précédente était encore en cours au début de cette révision.
 La lecture native isolée, les styles et dates Excel, la normalisation
 des tables et la provenance durable restent à développer. Aucun
 MIME, compte réel, Publisher, activation, fusion, dépense ou scheduler.
+
+
+## Styles et dates XLSX — normalisation privée hors ligne
+
+Les CI XML 48240003800 et cellules XLSX 48240388025 sont réussies.
+ondes_mail_xlsx_typed.read réutilise le lecteur sur les octets exacts,
+puis vérifie les index de style et une liste fermée de formats natifs
+et personnalisés. Les formats inconnus de valeurs numériques,
+durées, dates partielles, conflits de type et héritages de styles
+ambigus sont retenus ; aucun chiffre n'est interprété par magnitude.
+Les styles de lignes/colonnes non triviaux restent hors profil.
+Les nombres et pourcentages restent lexicaux ; seule une devise EUR
+explicite dans un format reconnu permet la conversion exacte en
+centimes, sans arrondi. Aucun tarif déduit d'un nombre seul.
+
+Systèmes 1900 et 1904 : rejet du jour fictif 60 de 1900, dates
+hors calendrier, fractions dans une date seule, heures hors jour.
+Les dates ISO typées sont validées calendriquement, sans fuseau
+implicite. Les heures/dates-heures doivent tomber sur une minute ;
+tolérance d'une milliseconde pour la sérialisation décimale, sans
+report au jour suivant ni troncature des secondes. Les coordonnées
+et l'identifiant de format sont conservés dans le résultat privé
+transitoire. Une anomalie retient tout le classeur.
+
+Quinze tests synthétiques ajoutés ; CI à confirmer. Ce profil ne
+reproduit pas le rendu Excel, n'atteste pas les polices/visibilité
+complète et n'interprète ni toutes les chaînes de format ni les
+styles hérités complexes. Aucun parseur de tableaux événementiels,
+preuve durable, worker isolé ou raccord MIME à ce stade. Aucun
+accès réel, activation, fusion, dépense ou scheduler.
