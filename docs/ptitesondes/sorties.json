@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-09T08:52:05+01:00",
+  "updated_at": "2026-12-09T11:52:28+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -28871,6 +28871,26 @@
       "geo_precision": "venue",
       "lat": 47.657999,
       "lng": -2.763286
+    },
+    {
+      "id": "openagenda-63553893-2027-05-12",
+      "title": "HEURE DU CONTE",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2027-05-12",
+      "date_end": "2027-05-12",
+      "time": "11:00",
+      "city": "Wervicq-Sud",
+      "department": "Nord",
+      "region": "Hauts-de-France",
+      "venue": "Médiathèque municipale de Wervicq-Sud",
+      "source_url": "https://openagenda.com/mediatheque-municipale-de-wervicq-sud/events/63553893_heure-du-conte-5669012",
+      "source_label": "Médiathèque municipale de WERVICQ-SUD — Licence Ouverte 2.0 — données mises à jour le 28/08/2026",
+      "verified_at": "2026-12-09",
+      "geo_verified_at": "2026-12-09",
+      "geo_precision": "venue",
+      "lat": 50.773013,
+      "lng": 3.048191
     }
   ]
 }
