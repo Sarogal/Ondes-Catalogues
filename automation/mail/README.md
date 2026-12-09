@@ -2036,3 +2036,18 @@ externes, protection non vide et autres extensions restent
 refusés. CI à confirmer. Pas encore de mesure d'admission
 sur un classeur complet généré ; aucun accès mail, activation,
 fusion, dépense ou scheduler.
+
+
+## Premier classeur XLSX complet de producteur
+
+CI 48380964422 réussie. Échantillon généré localement avec openpyxl
+3.1.5 : un concert fictif, neuf membres ZIP natifs, 4940 octets.
+Archive exacte encodée en Base64 et accompagnée de la procédure
+de génération, de la taille et du SHA-256. Aucun fichier réel
+d'organisateur. Quatre tests vérifient l'intégrité, la parité
+événement/coordonnées avec le CSV, le protocole worker synthétique
+et le refus du périmètre PO. Aucun changement de garde, aucune
+nouvelle dépendance et aucun scheduler. Le clone local reste
+indisponible (DNS) ; les résultats d'admission sont à confirmer
+dans la CI. Ce cas ne valide pas Microsoft Excel, XlsxWriter,
+LibreOffice, le worker isolé ou tous les fichiers openpyxl.
