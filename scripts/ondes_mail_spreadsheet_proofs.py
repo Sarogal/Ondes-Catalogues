@@ -126,7 +126,7 @@ def coordinate(origin):
     return origin
 
 
-def build(raw,app,key,mode,reference,created):
+def _build_with_research(raw,app,key,mode,reference,created):
     require(mode in READERS,"spreadsheet_proof_mode")
     kind,data=attachment(raw)
     result=READERS[mode][kind](data,app)
@@ -164,7 +164,12 @@ def build(raw,app,key,mode,reference,created):
             "message":message,"attachment":document,"reference":reference,
             "extraction":mac(key,app,b"spreadsheet-extraction",[binding,result]),
             "claims":rows,"proofCount":count,"created":created,
-            "expires":created+lifecycle.RETENTION_SECONDS}
+            "expires":created+lifecycle.RETENTION_SECONDS},result
+
+
+def build(raw,app,key,mode,reference,created):
+    value,_=_build_with_research(raw,app,key,mode,reference,created)
+    return value
 
 
 def identifier(key,app,value):

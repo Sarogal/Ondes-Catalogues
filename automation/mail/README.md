@@ -1882,3 +1882,27 @@ du worker déployé, les tests de compatibilité bureautique réelle
 et le raccordement des preuves aux reçus restent obligatoires.
 Aucune modification de la collecte réelle, activation, fusion,
 dépense, scheduler ni accès mail.
+
+
+## Rapprochement tableurs/catalogues — répétition en lecture seule
+
+La CI 48323181179 du commit fc65b8d5 est réussie. Le nouveau
+module ondes_mail_spreadsheet_qualification réutilise le contrat
+de preuve local et les diagnostics existants referral_consumer,
+GO (NameIndex, lieux, concerts, festivals) et PO (qualification
+éditoriale, sorties et lieux). Relecture des octets MIME exacts,
+recalcul du manifeste scellé, comparaison HMAC, expiration et
+relecture finale de la référence. Aucun champ de revendication
+fourni par l'appelant, aucun résultat nominatif, aucune mutation.
+Les correspondances sont uniquement des indices de collision ;
+pas de décision de doublon ni suppression, pas de fusion de
+sources ou de qualification web effective. Le mode changements
+reste séparé et rapporte seulement des indices de correspondance
+de l'identité initiale. Un résultat PO sans horaire explicite
+ne peut pas être un indice de séance exacte.
+Limite 40 revendications par répétition. Dix tests ajoutés,
+CI à confirmer. Ce chemin utilise exclusivement les fixtures
+locales et les instantanés synthétiques fournis par le caller ;
+le manifeste n'est pas encore lié au worker isolé ou au reçu
+authentifié. Aucune exécution réelle, activation, fusion,
+accès mail, dépense ou scheduler.
