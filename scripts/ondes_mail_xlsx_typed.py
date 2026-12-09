@@ -60,10 +60,12 @@ def uint(value,maximum,minimum=0):
     return cells.uint(value,maximum,minimum)
 
 
-def counted(node,tag,maximum):
+def counted(node,tag,maximum,*,allow_empty=False):
     cells.attrs(node,{"count"})
     cells.no_text(node)
-    require(0<len(node)<=maximum and all(x.tag==S+tag for x in node))
+    require((0<len(node)<=maximum or
+             (allow_empty and len(node)==0 and node.get("count")=="0")) and
+            all(x.tag==S+tag for x in node))
     if "count" in node.attrib:
         require(uint(node.attrib["count"],maximum)==len(node))
     return list(node)
@@ -112,7 +114,7 @@ def style_table(archive):
         "cellStyleXfs","cellXfs","cellStyles","dxfs","tableStyles","colors")})
     custom={}
     if S+"numFmts" in nodes:
-        for node in counted(nodes[S+"numFmts"],"numFmt",MAX_FORMATS):
+        for node in counted(nodes[S+"numFmts"],"numFmt",MAX_FORMATS,allow_empty=True):
             cells.attrs(node,{"numFmtId","formatCode"},{"numFmtId","formatCode"})
             cells.no_text(node)
             require(len(node)==0)

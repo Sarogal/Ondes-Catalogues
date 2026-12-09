@@ -144,9 +144,16 @@ def sheet_binding(archive,budget):
             paths[node.attrib["Id"]]=target[1:] if target.startswith("/") else posixpath.join("xl",target)
     root=ET.fromstring(archive.read("xl/workbook.xml"))
     attrs(root,{"conformance"})
-    allowed={S+x for x in ("fileVersion","workbookPr","bookViews","sheets","calcPr")}
+    allowed={S+x for x in ("fileVersion","workbookPr","bookViews","sheets","calcPr",
+                           "definedNames","workbookProtection")}
     nodes=children(root,allowed)
     require(S+"sheets" in nodes)
+    for name in ("definedNames","workbookProtection"):
+        if S+name in nodes:
+            node=nodes[S+name]
+            attrs(node,())
+            no_text(node)
+            require(len(node)==0)
     date1904=False
     if S+"workbookPr" in nodes:
         props=nodes[S+"workbookPr"]

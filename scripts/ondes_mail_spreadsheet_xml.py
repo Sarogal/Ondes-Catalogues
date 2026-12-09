@@ -116,6 +116,9 @@ def parse_xml(raw,root,namespaces,budget,metadata=False):
     depth=0
     children=[]
     root_attrs=None
+    empty_workbook_tags={S+"|definedNames",S+"|workbookProtection"}
+    seen_empty=set()
+    empty_depth=None
     def xml_decl(version,encoding,standalone):
         require(version=="1.0" and (encoding is None or encoding.lower()=="utf-8"),
                 "spreadsheet_xml_encoding")
@@ -124,14 +127,23 @@ def parse_xml(raw,root,namespaces,budget,metadata=False):
         require(budget["namespaces"]<=MAX_NAMESPACES,"spreadsheet_xml_limit")
         # Unused declarations are harmless; actual expanded names are checked.
     def start(name,attrs):
-        nonlocal depth,root_attrs
+        nonlocal depth,root_attrs,empty_depth
         depth+=1
         budget["elements"]+=1
         require(depth<=MAX_DEPTH and budget["elements"]<=MAX_ELEMENTS and
                 len(attrs)<=MAX_ATTRS and all(len(v)<=MAX_ATTR_LENGTH for v in attrs.values()),
                 "spreadsheet_xml_limit")
-        require(namespace(name) in namespaces and local(name) not in BLOCK_TAGS,
-                "spreadsheet_xml_active")
+        require(empty_depth is None,"spreadsheet_xml_active")
+        # openpyxl writes empty placeholders for these workbook elements.
+        # Only the exact empty, attribute-free direct child is allowed.
+        if name in empty_workbook_tags:
+            require(root==S+"|workbook" and depth==2 and not attrs and
+                    name not in seen_empty,"spreadsheet_xml_active")
+            seen_empty.add(name)
+            empty_depth=depth
+        else:
+            require(namespace(name) in namespaces and local(name) not in BLOCK_TAGS and
+                    local(name)!="workbookprotection","spreadsheet_xml_active")
         for key in attrs:
             require(namespace(key) in namespaces|{""} and local(key) not in BLOCK_ATTRS,
                     "spreadsheet_xml_active")
@@ -142,9 +154,13 @@ def parse_xml(raw,root,namespaces,budget,metadata=False):
             require(depth==2)
             children.append((name,dict(attrs)))
     def end(name):
-        nonlocal depth
+        nonlocal depth,empty_depth
+        if empty_depth==depth:
+            empty_depth=None
         depth-=1
     def chars(value):
+        if empty_depth is not None:
+            require(not value.strip(),"spreadsheet_xml_active")
         if metadata:
             require(not value.strip())
     parser.XmlDeclHandler=xml_decl

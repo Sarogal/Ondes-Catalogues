@@ -2017,3 +2017,22 @@ Aucun garde affaibli. Microsoft Excel non testé. Les bibliothèques
 optionnelles ne sont pas des dépendances de production et le
 banc d'essai ne certifie pas Bubblewrap. Aucun accès mail,
 activation, fusion, dépense ou scheduler.
+
+
+## Compatibilité XLSX — métadonnées passives strictement vides
+
+CI 48363659959 du banc d'essai réussie. Inspection locale de
+fichiers synthétiques générés par openpyxl 3.1.5 et XlsxWriter
+3.2.9 : openpyxl écrit definedNames, workbookProtection et
+numFmts count="0" vides ; XlsxWriter ne présente pas les deux
+premiers. Exception XML uniquement pour les noms exacts
+definedNames/workbookProtection dans le namespace OOXML attendu,
+enfant direct du workbook, unique, sans attribut ni enfant ni
+texte non blanc. Le lecteur de cellules contrôle également
+ces contraintes. La collection numFmts vide n'est admise
+qu'avec count="0" explicite ; autres comptages inchangés.
+Cinq tests ciblés ajoutés. Plages nommées, formules, liens
+externes, protection non vide et autres extensions restent
+refusés. CI à confirmer. Pas encore de mesure d'admission
+sur un classeur complet généré ; aucun accès mail, activation,
+fusion, dépense ou scheduler.
