@@ -1659,3 +1659,26 @@ contrôle du graphe CFB et extraction unique Workbook liée aux octets,
 validation des payloads BIFF et lecteur isolé, fixtures représentatives.
 Aucun XLS réel, aucune dépendance nouvelle, aucune intégration MIME,
 connexion, activation, fusion, dépense ou changement de scheduler.
+
+
+## Extraction CFB v3 liée au préflight BIFF8
+
+ondes_mail_xls_cfb relie les contrôles binaires sur les mêmes octets.
+Profil strict : répertoire Root Entry + Workbook unique, sans autre
+entrée (même inaccessible), sans stockage incorporé ni flux de
+métadonnées. Vérification des secteurs FAT, chaînes de répertoire,
+flux normal et mini-stream/MiniFAT, bornes, cycles, chevauchements,
+tailles exactes, marqueurs et secteurs orphelins. Les secteurs libres
+et marges de flux doivent être nuls. Aucun accès disque ni extraction
+native. Le flux Workbook extrait en mémoire est immédiatement soumis
+au contrôle BIFF8 ; seul un rapport agrégé est destiné au diagnostic.
+La fonction interne workbook_bytes ne doit jamais journaliser ou
+persister ses octets. Quinze tests synthétiques ajoutés.
+
+Ce profil peut refuser la plupart des XLS de bureautique qui incluent
+SummaryInformation ou DocumentSummaryInformation, des entrées inutilisées
+non nulles ou des marges non nulles. Il ne valide pas les payloads BIFF
+autorisés, les styles, les cellules ou la fidélité de rendu ; aucun
+lecteur réel ni bibliothèque externe approuvés. Les deux CI précédentes
+étaient en cours au début du lot. Nouvelle CI à confirmer. Aucune
+intégration MIME, accès réel, activation, fusion, dépense ou scheduler.
