@@ -1987,3 +1987,33 @@ d'un worker compromis ; aucune attestation de binaire, ni lecture
 réelle autorisée. La relecture hôte reste limitée à ces fixtures ;
 une chaîne de production devra éviter cette relecture hors sandbox.
 Aucune activation, fusion, accès mail, dépense ou scheduler.
+
+
+## Audit de compatibilité bureautique — vrais producteurs, données fictives
+
+CI 48360272041 réussie (liaison worker/preuve). Nouveau outil
+explicite python -m scripts.ondes_mail_spreadsheet_office_audit :
+douze cas, deux applications, CSV stdlib, XLSX openpyxl et
+XlsxWriter, XLSX/ODS/XLS LibreOffice. Génère uniquement les lignes
+fixes synthétiques dans des répertoires temporaires, puis vérifie
+les gates ZIP/XML/CFB/BIFF, la lecture typée et la parité exacte
+des événements ET des coordonnées par rapport au CSV. Diagnostic
+agrégé par étape, sortie non nulle si held/unavailable/mismatch.
+Aucune installation ni appel automatique ; six tests unitaires
+sur fixtures et doubles de générateurs ajoutés, CI à confirmer.
+
+Constats structurels locaux du 9 décembre 2026 : cinq classeurs
+fictifs générés avec openpyxl 3.1.5, XlsxWriter 3.2.9 et LibreOffice
+25.2.3.2. Le XLSX openpyxl contient definedNames vide, interdit
+actuellement par le gate XML. LibreOffice XLSX utilise des flags
+ZIP 0x808 (data descriptor) hors profil et extLst dans workbook.
+LibreOffice ODS contient des entrées répertoire et des membres
+hors allowlist ; XLS contient des flux auxiliaires CompObj/Ole
+hors profil CFB à flux unique. XlsxWriter : aucun de ces obstacles
+identifié à l'inspection, admission exacte non mesurée.
+Le clonage GitHub local a échoué (DNS) : ces constats ne sont
+pas une exécution des lecteurs exacts sur les fichiers générés.
+Aucun garde affaibli. Microsoft Excel non testé. Les bibliothèques
+optionnelles ne sont pas des dépendances de production et le
+banc d'essai ne certifie pas Bubblewrap. Aucun accès mail,
+activation, fusion, dépense ou scheduler.
