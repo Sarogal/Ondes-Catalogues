@@ -128,9 +128,9 @@ def guards(value):
 def spreadsheet_guards(values,*,allow_change_status=False):
     """Check original cells and joined privacy text without ISO-date artifacts.
 
-    Only an independently validated, complete ISO date cell is replaced
-    for the aggregate phone-number scan. Never mask a date substring,
-    a malformed date, free text, or any individual-cell privacy check.
+    Only a match entirely within two adjacent, independently validated
+    ISO date cells may be exempted from the aggregate phone scan.
+    No text is replaced and individual-cell checks remain unchanged.
     """
     values=list(values)
     exact_status={"annule","annulee","reporte","reportee"}
@@ -140,18 +140,39 @@ def spreadsheet_guards(values,*,allow_change_status=False):
     require(not content.CHILD_PRIVATE.search(folded),"child_privacy_risk")
     for value in values:
         require(not blocks.PERSONAL.search(value),"personal_contact_risk")
-    # Keep separators between cells, but use a nonnumeric boundary for
-    # a real ISO calendar date so adjacent dates cannot form a phone.
-    def phone_value(value):
-        if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}",value.strip()):
+    # Keep the original text intact. Exempt only a match crossing the
+    # separator of two adjacent, independently validated ISO date cells.
+    # A match involving any other cell remains suspicious, even when it
+    # overlaps an exempt match. Bound work by the original text length.
+    spans=[]
+    offset=0
+    for value in values:
+        valid=False
+        if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}",value):
             try:
-                if blocks.day(value.strip())==value.strip():
-                    return " [date] "
+                valid=blocks.day(value)==value
             except blocks.Held:
                 pass
-        return value
-    require(not blocks.PERSONAL.search(" ".join(phone_value(v) for v in values)),
-            "personal_contact_risk")
+        spans.append((offset,offset+len(value),valid))
+        offset+=len(value)+1
+    exempt={}
+    for (left_start,left_end,left_valid),(right_start,right_end,right_valid) in zip(spans,spans[1:]):
+        if left_valid and right_valid:
+            # Search only inside the fixed-length date pair, then bind
+            # exact offsets. No change to matches outside these dates.
+            for pos in range(left_start,left_end):
+                match=blocks.PERSONAL.match(original,pos)
+                if match is not None and right_start<match.end()<=right_end:
+                    exempt[pos]=match.end()
+    # The combined regex may have overlapping telephone matches. Resume
+    # after the start of an exempt match, not its end, to inspect them too.
+    pos=0
+    while True:
+        match=blocks.PERSONAL.search(original,pos)
+        if match is None:
+            break
+        require(exempt.get(match.start())==match.end(),"personal_contact_risk")
+        pos=match.start()+1
     scan=" ".join(v if not allow_change_status or
                   content.folded(v.strip()) not in exact_status else " [status] "
                   for v in values)

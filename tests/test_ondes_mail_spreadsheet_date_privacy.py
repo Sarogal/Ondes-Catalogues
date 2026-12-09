@@ -36,6 +36,18 @@ class SpreadsheetDatePrivacyTests(unittest.TestCase):
             with self.assertRaisesRegex(blocks.Held,"personal_contact_risk"):
                 html.spreadsheet_guards(values)
 
+    def test_valid_date_pairs_and_overlapping_phone_matches(self):
+        for values in (["2027-06-01","2027-06-03"],
+                       ["2027-06-01","2027-06-03","2027-06-05"]):
+            html.spreadsheet_guards(values)
+        for values in (["2027-06-01","2027-06-03","06","12","34","56","78"],
+                       ["2027-06-01","2027-06-31"],
+                       ["2027-06-01","2027-06-03 note"],
+                       ["2027-06-01","06","12","34"]):
+            with self.subTest(values=values):
+                with self.assertRaisesRegex(blocks.Held,"personal_contact_risk"):
+                    html.spreadsheet_guards(values)
+
     def test_privacy_and_change_guards_unchanged(self):
         for values,reason in ((["sous","embargo"],"restricted_notice"),
                               (["liste","des enfants"],"child_privacy_risk"),

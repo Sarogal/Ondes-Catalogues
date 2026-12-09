@@ -1926,3 +1926,20 @@ Réutilisation CSV, lecteurs classeurs et circuit changements.
 Six tests ciblés ajoutés, CI à confirmer. Aucun assouplissement
 des exigences de correspondance festival, aucun accès réel,
 activation, fusion, dépense ou scheduler.
+
+
+## Correctif du contrôle de confidentialité — correspondances bornées
+
+CI 48352307287 : 4619 tests exécutés, 1 échec, 3 ignorés.
+Le test festival initial passe, mais la substitution d'une date valide
+masquait une correspondance traversant une date invalide voisine.
+Le texte agrégé n'est désormais jamais modifié pour la recherche de
+contacts. Seules les correspondances entièrement contenues dans deux
+cellules ISO valides adjacentes et traversant leur séparation sont
+exemptées ; toute correspondance impliquant une autre cellule est
+refusée. Reprise de la recherche après le début de chaque correspondance
+exemptée pour contrôler aussi les correspondances qui se chevauchent.
+Les gardes individuels et autres contrôles restent inchangés.
+Un test supplémentaire couvre trois dates, les dates invalides,
+les cellules de texte et un numéro adjacent à une paire de dates.
+CI à confirmer ; aucun accès réel, activation, fusion ou scheduler.
