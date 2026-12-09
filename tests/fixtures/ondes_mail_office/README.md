@@ -29,3 +29,32 @@ le test porte sur les octets archivés et leur empreinte, pas sur une reproducti
 bit à bit par une autre version d'openpyxl. Le test utilise uniquement la
 bibliothèque standard et les lecteurs du dépôt. Aucune certification de sandbox
 ou de document réel n'est déduite de ce cas.
+
+
+## Classeur synthétique produit par XlsxWriter 3.2.9
+
+Fichier source : xlsxwriter-3.2.9-go.xlsx.b64.
+Taille décodée : 5385 octets.
+SHA-256 : 96f9fb5a9d96ce9c822606b10a6d27c22a6bcbea1728d63470adbd96a51f771d
+
+Génération locale avec les mêmes deux lignes fictives que la fixture
+openpyxl, cette fois avec table de chaînes partagées native.
+
+```python
+import datetime
+import xlsxwriter
+
+with xlsxwriter.Workbook("fixture.xlsx") as book:
+    book.set_properties({"author":"ONDES synthetic fixture",
+                         "created":datetime.datetime(2026,1,1)})
+    sheet=book.add_worksheet()
+    for i,row in enumerate([
+        ["Type","Date","Groupe","Salle","Ville"],
+        ["Concert","2027-05-01","Fixture Alpha","Salle A","Ville A"],
+    ]):
+        sheet.write_row(i,0,row)
+```
+
+Dix membres ZIP, aucun fichier tiers ou mail. Les octets sont conservés
+sans réécriture. Parité, intégrité, protocole worker synthétique et refus
+PO à vérifier en CI.

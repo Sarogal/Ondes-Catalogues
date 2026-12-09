@@ -2071,3 +2071,16 @@ Un test ciblé couvre les deux branches et les contournements.
 Les tests du classeur complet sont conservés sans changement.
 CI à confirmer ; pas de certification d'isolation ni d'accès
 réel aux mails. Aucun merge, activation, scheduler ou dépense.
+
+
+## Deuxième classeur XLSX complet : XlsxWriter
+
+CI 48386686587 réussie, incluant la parité et le protocole worker
+du fichier openpyxl intégral. Nouveau classeur fictif local
+généré par XlsxWriter 3.2.9, 5385 octets, dix membres ZIP,
+table de chaînes partagées native (contrairement à openpyxl).
+Quatre tests sur les octets originaux avec taille et SHA-256,
+parité événement/coordonnées, protocole et refus PO.
+Aucun garde modifié, aucune dépendance ajoutée. Validation CI
+à confirmer. Les essais ne certifient ni Microsoft Excel ni
+l'isolation réelle. Aucun merge, activation, scheduler ou dépense.
