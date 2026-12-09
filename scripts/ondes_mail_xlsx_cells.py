@@ -313,14 +313,46 @@ def vertical_merges(node,items,budget):
     return sorted(ranges,key=lambda m:(m["firstRow"],m["column"],m["lastRow"]))
 
 
+# Exact passive default print profile observed in a LibreOffice XLSX export.
+# Do not interpret or render arbitrary header/footer format codes or text.
+PRINT_DEFAULTS={
+    "printOptions":{"headings":"false","gridLines":"false","gridLinesSet":"true",
+                    "horizontalCentered":"false","verticalCentered":"false"},
+    "pageSetup":{"paperSize":"9","scale":"100","fitToWidth":"1","fitToHeight":"1",
+                 "pageOrder":"downThenOver","orientation":"portrait","blackAndWhite":"false",
+                 "draft":"false","cellComments":"none","firstPageNumber":"1",
+                 "useFirstPageNumber":"true","horizontalDpi":"300","verticalDpi":"300","copies":"1"},
+}
+PRINT_HEADER='&C&"Times New Roman,Regular"&12&A'
+PRINT_FOOTER='&C&"Times New Roman,Regular"&12Page &P'
+
+
+def passive_print(nodes):
+    for name,expected in PRINT_DEFAULTS.items():
+        node=nodes.get(S+name)
+        if node is not None:
+            require(node.attrib==expected and len(node)==0,"xlsx_print_profile")
+            no_text(node)
+    footer=nodes.get(S+"headerFooter")
+    if footer is not None:
+        require(footer.attrib=={"differentFirst":"false","differentOddEven":"false"}
+                and len(footer)==2,"xlsx_print_profile")
+        no_text(footer)
+        for node,tag,value in zip(footer,("oddHeader","oddFooter"),(PRINT_HEADER,PRINT_FOOTER)):
+            require(node.tag==S+tag and not node.attrib and len(node)==0 and
+                    node.text==value,"xlsx_print_profile")
+
+
 def worksheet(archive,path,strings,budget):
     root=ET.fromstring(archive.read(path))
     attrs(root,())
-    # Only bounded vertical merge geometry; no tables, comments or print headers.
+    # Bounded vertical merges and one exact passive print profile; no tables or comments.
     allowed={S+x for x in ("sheetPr","dimension","sheetViews","sheetFormatPr",
-                           "cols","sheetData","pageMargins","mergeCells")}
+                           "cols","sheetData","pageMargins","mergeCells",
+                           "printOptions","pageSetup","headerFooter")}
     nodes=children(root,allowed)
     require(S+"sheetData" in nodes)
+    passive_print(nodes)
     for name,allowed_children in (
             ("sheetPr",{"outlinePr","pageSetUpPr"}),
             ("sheetViews",{"sheetView"}),("dimension",set()),

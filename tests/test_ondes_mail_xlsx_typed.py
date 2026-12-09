@@ -102,6 +102,43 @@ class TypedTests(unittest.TestCase):
         r=self.get(styled(cells(num("A1",1)),[xf(0,'xfId="0" applyNumberFormat="1"')],base=base))
         self.assertEqual(r[0]["kind"],"number")
 
+    def test_libreoffice_native_date_with_custom_general_parent(self):
+        custom=(r'<numFmts count="2"><numFmt numFmtId="164" formatCode="General"/>'
+                r'<numFmt numFmtId="165" formatCode="yyyy\-mm\-dd"/></numFmts>')
+        base='<cellStyleXfs count="1"><xf numFmtId="164"/></cellStyleXfs>'
+        r=self.get(styled(cells(num("A1",46508)),[xf(165,'xfId="0"')],custom,base))
+        self.assertEqual((r[0]["kind"],r[0]["value"]),("date","2027-05-01"))
+        self.held(styled(cells(num("A1",46508)),[xf(165,'xfId="0" applyNumberFormat="false"')],
+                         custom,base),"xlsx_style_inheritance")
+        for code in ("0","0.00","dd/mm/yyyy"):
+            self.held(styled(cells(num("A1",46508)),[xf(165,'xfId="0"')],
+                             custom.replace("General",code),base),"xlsx_style_inheritance")
+        self.held(styled(cells(num("A1","46508.5")),[xf(165,'xfId="0"')],
+                         custom,base),"xlsx_date_fraction")
+
+    def test_libreoffice_exact_passive_print_profile(self):
+        options='<printOptions headings="false" gridLines="false" gridLinesSet="true" horizontalCentered="false" verticalCentered="false"/>'
+        setup=('<pageSetup paperSize="9" scale="100" fitToWidth="1" fitToHeight="1" '
+               'pageOrder="downThenOver" orientation="portrait" blackAndWhite="false" draft="false" '
+               'cellComments="none" firstPageNumber="1" useFirstPageNumber="true" '
+               'horizontalDpi="300" verticalDpi="300" copies="1"/>')
+        footer=('<headerFooter differentFirst="false" differentOddEven="false">'
+                '<oddHeader>&amp;C&amp;&quot;Times New Roman,Regular&quot;&amp;12&amp;A</oddHeader>'
+                '<oddFooter>&amp;C&amp;&quot;Times New Roman,Regular&quot;&amp;12Page &amp;P</oddFooter>'
+                '</headerFooter>')
+        printing=options+setup+footer
+        r=self.get(styled(cells(num("A1",46508))+printing,[xf(14)]))
+        self.assertEqual(r[0]["value"],"2027-05-01")
+        for altered in (printing.replace("copies=", "unknown="),
+                        printing.replace('orientation="portrait"','orientation="landscape"'),
+                        printing.replace("Page &amp;P","Embargo"),
+                        printing.replace("&amp;A</oddHeader>","&amp;G</oddHeader>"),
+                        printing.replace("</headerFooter>","<evenFooter/></headerFooter>"),
+                        printing.replace('differentFirst="false"','differentFirst="true"'),
+                        printing+options):
+            with self.subTest(altered=altered):
+                self.held(styled(cells(num("A1",46508))+altered,[xf(14)]))
+
     def test_row_column_inheritance_and_zero_width(self):
         for sheet in ('<sheetData><row r="1" s="1"><c r="A1"><v>1</v></c></row></sheetData>',
                       '<cols><col min="1" max="1" style="1"/></cols>'+cells(num("A1",1))):

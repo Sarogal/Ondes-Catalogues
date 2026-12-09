@@ -2122,3 +2122,24 @@ variantes invalides ; CI à confirmer. Les réglages d'impression
 et les styles/dates natifs observés dans le fichier LibreOffice
 restent à traiter. Aucun merge, activation, accès mail, scheduler
 ou dépense.
+
+
+## LibreOffice XLSX — impression passive et date native
+
+CI 48395429201 réussie. Inspection du fichier local généré
+avec LibreOffice : paramètres printOptions/pageSetup par défaut
+et headerFooter avec deux modèles exacts (nom de feuille et
+numéro de page). Admission limitée à ces valeurs observées,
+sans texte libre, code image, relation, enfant ou attribut
+supplémentaire ; aucun rendu ni interprétation.
+Le format yyyy\-mm\-dd est reconnu explicitement comme date.
+Un parent de format personnalisé exactement General est
+équivalent au format général intégré pour la règle d'héritage
+sans indicateur explicite. Un parent numérique 0/0.00, une
+date différente ou applyNumberFormat=false contradictoire
+restent refusés. Les dates fractionnaires restent refusées.
+Deux méthodes de test couvrent les cas légitimes et invalides.
+CI à confirmer. Ce profil d'impression volontairement étroit
+ne valide pas tous les réglages bureautiques. Classeur LibreOffice
+complet encore à intégrer aux tests. Aucun accès mail, fusion,
+activation, scheduler ou dépense.

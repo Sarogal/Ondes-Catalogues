@@ -29,7 +29,7 @@ BUILTIN={0:"number",1:"number",2:"number",3:"number",4:"number",
          21:"time",22:"datetime",37:"number",38:"number",39:"number",
          40:"number",45:"time",46:"duration",47:"duration",48:"number",49:"text"}
 CUSTOM={
-    "yyyy-mm-dd":"date","dd/mm/yyyy":"date","d/m/yyyy":"date",
+    "yyyy-mm-dd":"date",r"yyyy\-mm\-dd":"date","dd/mm/yyyy":"date","d/m/yyyy":"date",
     "dd/mm/yy":"date","d/m/yy":"date","mm/dd/yyyy":"date",
     "m/d/yy":"date","dd-mm-yyyy":"date","d-mmm-yy":"date",
     "dd.mm.yyyy":"date","dd/mm":"partialDate","dd-mmm":"partialDate",
@@ -71,7 +71,7 @@ def counted(node,tag,maximum,*,allow_empty=False):
     return list(node)
 
 
-def xf_format(node,custom,parents=None):
+def xf_format(node,custom,parents=None,*,general_ids=frozenset()):
     cells.attrs(node,{"numFmtId","fontId","fillId","borderId","xfId",
                       "applyNumberFormat","applyFont","applyFill","applyBorder",
                       "applyAlignment","applyProtection","quotePrefix","pivotButton"})
@@ -100,7 +100,8 @@ def xf_format(node,custom,parents=None):
         # A differing direct format with no flag is a common OOXML producer
         # convention; explicit false or an ambiguous nondefault base is held.
         require(apply is not False or ident==parent,"xlsx_style_inheritance")
-        require(apply is True or parent==0 or ident==parent,"xlsx_style_inheritance")
+        require(apply is True or parent==0 or parent in general_ids or ident==parent,
+                "xlsx_style_inheritance")
     return ident
 
 
@@ -113,6 +114,7 @@ def style_table(archive):
     nodes=cells.children(root,{S+x for x in ("numFmts","fonts","fills","borders",
         "cellStyleXfs","cellXfs","cellStyles","dxfs","tableStyles","colors")})
     custom={}
+    general_ids=set()
     if S+"numFmts" in nodes:
         for node in counted(nodes[S+"numFmts"],"numFmt",MAX_FORMATS,allow_empty=True):
             cells.attrs(node,{"numFmtId","formatCode"},{"numFmtId","formatCode"})
@@ -122,12 +124,14 @@ def style_table(archive):
             code=node.attrib["formatCode"]
             require(ident not in custom and 0<len(code)<=128)
             custom[ident]=CUSTOM.get(code.casefold(),"unsupported")
+            if code.casefold()=="general":
+                general_ids.add(ident)
     parents=[]
     if S+"cellStyleXfs" in nodes:
         parents=[xf_format(node,custom) for node in
                  counted(nodes[S+"cellStyleXfs"],"xf",MAX_STYLES)]
     require(S+"cellXfs" in nodes)
-    ids=[xf_format(node,custom,parents) for node in
+    ids=[xf_format(node,custom,parents,general_ids=general_ids) for node in
          counted(nodes[S+"cellXfs"],"xf",MAX_STYLES)]
     return [(ident,custom.get(ident,BUILTIN.get(ident,"unsupported"))) for ident in ids]
 
