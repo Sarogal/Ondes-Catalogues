@@ -1481,3 +1481,34 @@ retournent seulement des compteurs. Des classeurs ordinaires peuvent
 ODS, namespaces ou parties hors profil). La lecture de cellules et
 l'intégration au worker isolé restent obligatoires ; aucun appel
 MIME, aucune connexion, fusion, activation, dépense ou scheduler.
+
+
+## Lecteur de cellules XLSX — répétition hors ligne
+
+ondes_mail_xlsx_cells.read exige les deux préflights sur les mêmes
+octets immuables avant la lecture XML des cellules. Résolution des
+relations de feuilles, ordre du classeur (pas celui des noms de
+fichiers), identifiants et noms uniques, couverture des relations.
+Les noms de feuilles ne sortent pas ; indices de feuille et coordonnées
+de ligne/colonne explicites, sans remplissage implicite. Chaînes
+simples inline et partagées, nombres conservés sous forme lexicale,
+booléens, cellules vides et dates ISO typées sous forme lexicale.
+Index de style et système 1900/1904 conservés, sans interprétation
+de style ni conversion de date ou d'heure. Les index de style ne sont
+pas encore validés contre la table de styles. Refus des cellules de
+formule (même avec cache), erreurs, rich text, valeurs échappées
+OOXML, champs inconnus, feuilles/lignes/colonnes masquées, fusions et
+coordonnées dupliquées ou non croissantes. Les restrictions et
+contacts détectés dans les chaînes retenues bloquent tout le classeur.
+La détection n'est pas exhaustive (métadonnées et formats hors profil).
+
+Plafonds provisoires : 12 feuilles, coordonnées jusqu'à 250 lignes
+et 64 colonnes, 4000 cellules et chaînes partagées, 500 caractères
+par valeur et 100 000 caractères cumulés. Un classeur légitime peut
+être retenu. Sortie nominative transitoire privée uniquement, aucune
+journalisation ni persistance, aucune association événementielle.
+Quatorze tests synthétiques ajoutés ; CI à confirmer. La CI XML
+précédente était encore en cours au début de cette révision.
+La lecture native isolée, les styles et dates Excel, la normalisation
+des tables et la provenance durable restent à développer. Aucun
+MIME, compte réel, Publisher, activation, fusion, dépense ou scheduler.
