@@ -27,6 +27,7 @@ RK=0x027e
 BLANK=0x0201
 BOOLERR=0x0205
 DIMENSIONS=0x0200
+MERGECELLS=0x00e5
 
 
 def require(ok,reason="xls_cell_structure"):
@@ -143,6 +144,43 @@ def cell_record(code,payload,styles,shared,budget,epoch):
                             "kind":kind,"value":value},styles,epoch)
 
 
+def merge_ranges(payload,bounds,budget):
+    """Decode one bounded BIFF8 MergeCells record; inclusive zero-based Ref8."""
+    require(bounds is not None and len(payload)>=2,"xls_merge_structure")
+    count=struct.unpack_from("<H",payload)[0]
+    require(1<=count<=cells.MAX_MERGES and len(payload)==2+8*count,
+            "xls_merge_structure")
+    claimed=set()
+    ranges=[]
+    for first,last,col,end_col in struct.iter_unpack("<4H",payload[2:]):
+        require(col==end_col and bounds[0]<=first<last<bounds[1] and
+                bounds[2]<=col<bounds[3],"xls_merge_geometry")
+        height=last-first+1
+        require(height<=cells.MAX_MERGE_HEIGHT,"xls_merge_limit")
+        budget["merged"]=budget.get("merged",0)+height
+        require(budget["merged"]<=cells.MAX_MERGED_COORDINATES,"xls_merge_limit")
+        coords={(row,col) for row in range(first,last+1)}
+        require(not claimed&coords,"xls_merge_overlap")
+        claimed.update(coords)
+        ranges.append({"column":col+1,"firstRow":first+1,"lastRow":last+1})
+    return sorted(ranges,key=lambda m:(m["firstRow"],m["column"],m["lastRow"]))
+
+
+def validate_merges(ranges,items):
+    """Preserve geometry only; never manufacture a physical cell."""
+    occupied={(item["row"],item["column"]):item for item in items}
+    for merge in ranges:
+        col,first,last=(merge[k] for k in ("column","firstRow","lastRow"))
+        anchor=occupied.get((first,col))
+        require(anchor is not None and anchor["kind"]!="blank" and
+                (anchor["kind"]!="text" or bool(anchor["value"].strip())),
+                "xls_merge_anchor")
+        for row in range(first+1,last+1):
+            target=occupied.get((row,col))
+            require(target is None or target["kind"]=="blank",
+                    "xls_merge_covered_value")
+
+
 def read(body):
     base={"schema":SCHEMA,"classification":"quarantined","quarantineReason":None,
           "sheets":[],"date1904":None,"privateTransientOnly":True,"publicationAllowed":False}
@@ -152,6 +190,7 @@ def read(body):
         budget={"cells":0,"text":0,"references":0}
         declared=[]
         sheets={}
+        merges={}
         custom={}
         styles=[]
         shared=[]
@@ -167,6 +206,7 @@ def read(body):
                 current=pos
                 if globals_done:
                     sheets[pos]=[]
+                    merges[pos]=[]
                     coords=set()
                     bounds=None
                 continue
@@ -176,6 +216,7 @@ def read(body):
                     globals_done=True
                 else:
                     require(bounds is not None,"xls_dimensions")
+                    validate_merges(merges[current],sheets[current])
                 current=None
                 continue
             if not globals_done:
@@ -208,6 +249,11 @@ def read(body):
                             and reserved==0,"xls_dimensions")
                     bounds=(r0,r1,c0,c1)
                     continue
+                if code==MERGECELLS:
+                    require(not merges[current],"xls_merge_duplicate_record")
+                    merges[current]=merge_ranges(payload,bounds,budget)
+                    continue
+                require(not merges[current],"xls_merge_record_order")
                 require(code in {LABELSST,NUMBER,RK,BLANK,BOOLERR},
                         "xls_record_outside_cell_profile")
                 require(bounds is not None,"xls_dimensions")
@@ -223,7 +269,10 @@ def read(body):
         for index,offset in enumerate(declared,1):
             values=sorted(sheets[offset],key=lambda item:(item["row"],item["column"]))
             html.guards(" ".join(item["value"] for item in values if item["kind"]=="text"))
-            ordered.append({"sheetIndex":index,"cells":values})
+            sheet={"sheetIndex":index,"cells":values}
+            if merges[offset]:
+                sheet["verticalMerges"]=merges[offset]
+            ordered.append(sheet)
         return {**base,"classification":"private_typed_cell_research",
                 "sheets":ordered,"date1904":epoch}
     except (gate.Held,cells.Held,typed.Held,blocks.Held) as exc:

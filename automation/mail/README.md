@@ -1755,3 +1755,20 @@ cible conservée. Dix tests synthétiques ajoutés ; CI à confirmer.
 Le profil ODS reste très restrictif, XLS fusionné hors profil.
 Aucune activation, fusion Git, connexion réelle, dépense ou
 modification de scheduler.
+
+
+## Fusions verticales XLS — sous-ensemble BIFF8
+
+Le lecteur XLS accepte un seul enregistrement MergeCells (0x00E5)
+par feuille après ses cellules, avec compte et longueur exacts,
+Ref8 bornées aux Dimensions, plages verticales disjointes, ancre
+non vide et aucune valeur dans les positions couvertes. Une cellule
+Blank explicite est admise. Les limites communes s'appliquent
+(32 plages par feuille, hauteur 32, 256 coordonnées au total).
+Aucune copie dans le lecteur ; verticalMerges est interprété par
+la couche commune avec les mêmes restrictions date/salle/commune
+et la preuve ancre/cible. Ref8 et MergeCells : spécifications
+MS-XLS 2.5.208 et 2.4.168 (Microsoft Learn). Douze tests synthétiques
+ajoutés, CI à confirmer. Les classeurs réels et plusieurs records
+MergeCells ne sont pas encore qualifiés. Aucun accès réel,
+activation, fusion Git, dépense ou modification de scheduler.
