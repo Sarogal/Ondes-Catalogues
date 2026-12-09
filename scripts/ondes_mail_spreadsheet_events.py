@@ -92,6 +92,46 @@ def value_fields(key,item):
     raise blocks.Held("spreadsheet_cell_type")
 
 
+# Only independent contextual fields can be shared in this first profile.
+# Artist/title, time, tariff, status and links never propagate.
+MERGE_FIELDS={"date","venue","city"}
+MAX_MERGED_ROWS=256
+
+
+def apply_vertical_merges(sheet,rows,numbers,keys,header_number,app):
+    merges=sheet.get("verticalMerges",[])
+    if not merges:
+        return {}
+    # Do not let a merge manufacture event rows or substitute for an
+    # independently stated artist/title. Decide eligibility on raw rows.
+    identities={}
+    for number in numbers:
+        row=rows[number]
+        identities[number]={keys.get(col) for col,item in row.items()
+                            if item["kind"]=="text" and item["value"].strip()}
+    copied={}
+    for merge in merges:
+        col,first,last=(merge[k] for k in ("column","firstRow","lastRow"))
+        require(first>header_number and keys.get(col) in MERGE_FIELDS,
+                "spreadsheet_merge_field")
+        require(first in identities and col in rows[first],"spreadsheet_merge_anchor")
+        anchor=rows[first][col]
+        # All rows must already exist and have independently stated
+        # identity. A caption cannot substitute for an event identity.
+        for number in range(first,last+1):
+            require(number in identities and
+                    bool(identities[number]&{"artists","title"}),
+                    "spreadsheet_merge_missing_identity")
+            if number==first:
+                continue
+            require(col not in rows[number],"spreadsheet_merge_conflict")
+            require(len(copied)<MAX_MERGED_ROWS,"spreadsheet_merge_limit")
+            rows[number][col]=anchor
+            copied[(number,col)]={"targetRow":number,"targetColumn":col,
+                                  "mergeFirstRow":first,"mergeLastRow":last}
+    return copied
+
+
 def sheet_rows(sheet,app):
     index=sheet["sheetIndex"]
     rows={}
@@ -124,6 +164,7 @@ def sheet_rows(sheet,app):
         expanded.update(targets)
         keys[col]=key
     require(("kind" in expanded)==(caption is None),"spreadsheet_kind_required")
+    copied=apply_vertical_merges(sheet,rows,numbers[1:],keys,numbers[0],app)
     result=[]
     for number in numbers[1:]:
         row=rows[number]
@@ -138,7 +179,7 @@ def sheet_rows(sheet,app):
             require(not (set(fields)&set(values)),"spreadsheet_header_ambiguous")
             for key,value in fields.items():
                 values[key]=value
-                provenance[key]=coordinate(index,item)
+                provenance[key]={**coordinate(index,item),**copied.get((number,col),{})}
         lines=[LABELS[k]+" : "+v for k,v in values.items()]
         event=blocks.parse_block(lines,app)
         # Provenance names match the normalized event, not the input aliases.

@@ -1710,3 +1710,28 @@ indispensables avant d'élargir ou de qualifier ce format.
 Documentation Microsoft MS-XLS : SST, XLUnicodeRichExtendedString,
 LabelSst, Format et XF. Aucune intégration MIME ou worker réel,
 aucun accès réel, activation, fusion, dépense ou scheduler.
+
+
+## Fusions verticales XLSX — premier profil explicite
+
+La CI du lecteur XLS 48266934295 est réussie. Le lecteur XLSX
+retient désormais la géométrie des fusions verticales vérifiées,
+sans copier les cellules à la lecture. Plafonds : 32 fusions par
+feuille, hauteur 32, 256 coordonnées cumulées par classeur.
+Refus des fusions horizontales, chevauchements, limites invalides,
+ancres absentes et valeurs dissimulées sous une fusion. Le lecteur
+typé conserve la géométrie sans changer les coordonnées.
+
+Seul le moteur commun applique ensuite les fusions, pour les
+colonnes date, salle/lieu et ville/commune, sous les en-têtes.
+Chaque ligne couverte doit déjà exister et déclarer un artiste
+ou titre textuel indépendant ; aucune ligne n'est générée.
+Les autres colonnes, en particulier artiste, titre, tarif, horaire,
+statut et lien, ne sont jamais propagées. L'origine du champ
+copié reste la cellule d'ancrage et inclut les coordonnées cibles
+ainsi que les bornes de la fusion. Aucun remplissage de cellule
+vide hors fusion. Les conflits et anomalies retiennent tout le
+classeur. Douze tests synthétiques ajoutés ; CI à confirmer.
+ODS et XLS conservent le refus des fusions. Aucun changement de
+provenance durable, accès réel, MIME, activation, fusion Git,
+dépense ou scheduler.

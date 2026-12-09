@@ -223,12 +223,59 @@ def cell(node,row,strings,budget):
     return {"row":row,"column":col,"styleIndex":style,"kind":kind,"value":value}
 
 
+MAX_MERGES=32
+MAX_MERGE_HEIGHT=32
+MAX_MERGED_COORDINATES=256
+
+
+def vertical_merges(node,items,budget):
+    """Retain explicit geometry only, never fill cells in the raw reader."""
+    if node is None:
+        return []
+    attrs(node,{"count"})
+    no_text(node)
+    require(1<=len(node)<=MAX_MERGES,"xlsx_merge_limit")
+    if "count" in node.attrib:
+        require(uint(node.attrib["count"],MAX_MERGES)==len(node),"xlsx_merge_structure")
+    occupied={(item["row"],item["column"]):item for item in items}
+    claimed=set()
+    ranges=[]
+    for child in node:
+        require(child.tag==S+"mergeCell" and len(child)==0,"xlsx_merge_structure")
+        attrs(child,{"ref"},{"ref"})
+        no_text(child)
+        parts=child.attrib["ref"].split(":")
+        require(len(parts)==2,"xlsx_merge_structure")
+        start,end=[ADDRESS.fullmatch(part) for part in parts]
+        require(start is not None and end is not None,"xlsx_merge_structure")
+        col=column(start[1])
+        first,last=int(start[2]),int(end[2])
+        require(start[1]==end[1] and 1<=first<last<=MAX_ROW,
+                "xlsx_merge_geometry")
+        require(last-first+1<=MAX_MERGE_HEIGHT,"xlsx_merge_limit")
+        coords={(row,col) for row in range(first,last+1)}
+        require(not claimed&coords,"xlsx_merge_overlap")
+        claimed.update(coords)
+        budget["merged"] = budget.get("merged",0)+len(coords)
+        require(budget["merged"]<=MAX_MERGED_COORDINATES,"xlsx_merge_limit")
+        anchor=occupied.get((first,col))
+        require(anchor is not None and anchor["kind"]!="blank" and
+                (anchor["kind"]!="text" or bool(anchor["value"].strip())),
+                "xlsx_merge_anchor")
+        for coordinate in coords-{(first,col)}:
+            target=occupied.get(coordinate)
+            require(target is None or target["kind"]=="blank",
+                    "xlsx_merge_covered_value")
+        ranges.append({"column":col,"firstRow":first,"lastRow":last})
+    return sorted(ranges,key=lambda m:(m["firstRow"],m["column"],m["lastRow"]))
+
+
 def worksheet(archive,path,strings,budget):
     root=ET.fromstring(archive.read(path))
     attrs(root,())
-    # No merges, tables, comments, print headers or other unseen cell sources.
+    # Only bounded vertical merge geometry; no tables, comments or print headers.
     allowed={S+x for x in ("sheetPr","dimension","sheetViews","sheetFormatPr",
-                           "cols","sheetData","pageMargins")}
+                           "cols","sheetData","pageMargins","mergeCells")}
     nodes=children(root,allowed)
     require(S+"sheetData" in nodes)
     for name,allowed_children in (
@@ -276,7 +323,8 @@ def worksheet(archive,path,strings,budget):
             require(result["column"]>last_col,"xlsx_coordinate")
             last_col=result["column"]
             cells.append(result)
-    return cells
+    merges=vertical_merges(nodes.get(S+"mergeCells"),cells,budget)
+    return cells,merges
 
 
 def read(body):
@@ -289,8 +337,13 @@ def read(body):
         with zipfile.ZipFile(io.BytesIO(body),"r",allowZip64=False) as archive:
             date1904,paths=sheet_binding(archive,budget)
             strings=shared_strings(archive,budget)
-            sheets=[{"sheetIndex":index,"cells":worksheet(archive,path,strings,budget)}
-                    for index,path in enumerate(paths,1)]
+            sheets=[]
+            for index,path in enumerate(paths,1):
+                values,merges=worksheet(archive,path,strings,budget)
+                sheet={"sheetIndex":index,"cells":values}
+                if merges:
+                    sheet["verticalMerges"]=merges
+                sheets.append(sheet)
         # Recheck normalized text across adjacent cells without inventing fields.
         for sheet in sheets:
             tables.guards(" ".join(c["value"] for c in sheet["cells"] if c["kind"]=="text"))

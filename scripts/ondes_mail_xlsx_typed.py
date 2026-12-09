@@ -245,7 +245,8 @@ def read(body):
             sheet_defaults(archive)
         date1904=result["date1904"]
         sheets=[{"sheetIndex":sheet["sheetIndex"],
-                 "cells":[normalize(item,styles,date1904) for item in sheet["cells"]]}
+                 "cells":[normalize(item,styles,date1904) for item in sheet["cells"]],
+                 **({"verticalMerges":sheet["verticalMerges"]} if "verticalMerges" in sheet else {})}
                 for sheet in result["sheets"]]
         return {**base,"classification":"private_typed_cell_research","date1904":date1904,
                 "sheets":sheets}
