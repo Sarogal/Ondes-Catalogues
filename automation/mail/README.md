@@ -1418,3 +1418,32 @@ Une source organisateur web doit être évaluée en lecture seule et
 indépendamment du registre de confiance mail. Un échange positif
 n'accorde ni statut maximal ni droit de publication. La surveillance
 automatique reste en lecture seule.
+
+
+## Préflight conteneurs ZIP XLSX/ODS — recherche hors ligne
+
+ondes_mail_spreadsheet_zip contrôle les octets exacts avant tout futur
+parseur XML. Plafonds provisoires : 384 000 octets compressés (transport
+existant), 128 membres, 2 Mo décompressés par membre, 8 Mo cumulés,
+ratio maximal 100 par membre. Vérifie le répertoire central borné,
+les en-têtes locaux, tailles, CRC, ordre physique contigu sans
+recouvrement, fin exacte du flux DEFLATE avec sortie bornée. Aucun
+fichier extrait sur disque. Refuse chemins ambigus, doublons même
+avec casse différente, liens symboliques, entrées spéciales, archives
+multi-disques, ZIP64, commentaires, préfixes/suffixes, champs extra,
+data descriptors, chiffrement et méthodes autres que STORE/DEFLATE.
+Filtre les noms de membres actifs connus, exige les marqueurs minimaux
+XLSX ou ODS (mimetype ODS exact, premier et stocké sans compression).
+
+Seuls format, nombre de membres et taille décompressée retournés ;
+diagnostics fixes sans nom ni contenu. Ce profil conservateur peut
+refuser des fichiers légitimes, notamment des archives comportant
+des entrées de répertoire ou des champs extra. Il ne valide ni XML,
+DTD/entités, relations externes, manifestes, formules, contenu actif
+dans le XML, ni intégrité sémantique du classeur. Ne pas considérer
+un succès comme autorisation de lecture native ou de publication.
+Le contrôle XML et l'intégration dans le worker isolé sont requis.
+Le module ne traite ni XLS binaire ni CSV, n'est pas branché à MIME
+et n'exécute aucun fichier réel. Seize tests synthétiques ajoutés ;
+CI à confirmer. Aucun service payant, connexion, activation, fusion
+ou changement de scheduler.
