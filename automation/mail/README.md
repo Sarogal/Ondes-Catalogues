@@ -2051,3 +2051,23 @@ nouvelle dépendance et aucun scheduler. Le clone local reste
 indisponible (DNS) ; les résultats d'admission sont à confirmer
 dans la CI. Ce cas ne valide pas Microsoft Excel, XlsxWriter,
 LibreOffice, le worker isolé ou tous les fichiers openpyxl.
+
+
+## Classeur openpyxl complet — police et système d'écriture
+
+CI 48383665689 : 4651 tests, 2 échecs (parité et protocole worker
+du même classeur), 3 ignorés. Intégrité de la fixture validée.
+Le rejet est au gate XML. Inspection d'un thème openpyxl 3.1.5
+local, CRC 239c5c99, taille 10140 octets, concordant avec le membre
+du classeur archivé : 58 éléments DrawingML font possèdent les
+attributs script et typeface. script représente le système
+d'écriture (Jpan, Arab, etc.), pas un script exécutable.
+Exception bornée au chemin exact theme/themeElements/fontScheme/
+majorFont|minorFont/font, namespace DrawingML, deux attributs
+non qualifiés script/typeface, code de quatre lettres et police
+non vide bornée. Aucun enfant ni texte non blanc. Le blocage
+global des scripts, attributs actifs et ressources reste intact.
+Un test ciblé couvre les deux branches et les contournements.
+Les tests du classeur complet sont conservés sans changement.
+CI à confirmer ; pas de certification d'isolation ni d'accès
+réel aux mails. Aucun merge, activation, scheduler ou dépense.

@@ -150,6 +150,32 @@ class XMLGateTests(unittest.TestCase):
         p[path]=p[path].replace("worksheets/sheet1.xml","/xl/worksheets/sheet1.xml")
         self.assertTrue(gate.preflight(pack(p),"xlsx")["xmlPreflightOnly"])
 
+    def test_theme_font_writing_system_attribute_exact_context(self):
+        def theme(leaf,branch="majorFont"):
+            return (f'<a:theme xmlns:a="{gate.A}"><a:themeElements><a:fontScheme>'
+                    f'<a:{branch}>{leaf}</a:{branch}></a:fontScheme></a:themeElements></a:theme>').encode()
+        def parse(raw):
+            return gate.parse_xml(raw,gate.A+"|theme",gate.XLSX_NAMESPACES,
+                                  {"elements":0,"namespaces":0})
+        for branch in ("majorFont","minorFont"):
+            parse(theme('<a:font script="Jpan" typeface="Fixture Font"/>',branch))
+        for leaf in ('<a:font script="javascript:fixture" typeface="Fixture"/>',
+                     '<a:font script="Jpan"/>',
+                     '<a:font script="Jpan" typeface="Fixture" href="https://example.invalid"/>',
+                     '<a:font script="Jpan" typeface="Fixture">hidden</a:font>',
+                     '<a:font script="Jpan" typeface="Fixture"><a:script/></a:font>',
+                     '<a:other script="Jpan" typeface="Fixture"/>'):
+            with self.subTest(leaf=leaf):
+                with self.assertRaisesRegex(gate.Held,"spreadsheet_xml_active"):
+                    parse(theme(leaf))
+        with self.assertRaisesRegex(gate.Held,"spreadsheet_xml_active"):
+            parse(theme('<a:font script="Jpan" typeface="Fixture"/>',"other"))
+        p=xlsx()
+        path="xl/workbook.xml"
+        p[path]=p[path].replace("</workbook>",
+            f'<a:font xmlns:a="{gate.A}" script="Jpan" typeface="Fixture"/></workbook>')
+        self.held(p,reason="spreadsheet_xml_active")
+
     def test_plain_ticket_text_not_fetched(self):
         p=xlsx()
         path="xl/worksheets/sheet1.xml"

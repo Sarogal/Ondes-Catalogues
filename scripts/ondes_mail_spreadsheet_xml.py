@@ -119,6 +119,7 @@ def parse_xml(raw,root,namespaces,budget,metadata=False):
     empty_workbook_tags={S+"|definedNames",S+"|workbookProtection"}
     seen_empty=set()
     empty_depth=None
+    stack=[]
     def xml_decl(version,encoding,standalone):
         require(version=="1.0" and (encoding is None or encoding.lower()=="utf-8"),
                 "spreadsheet_xml_encoding")
@@ -144,9 +145,23 @@ def parse_xml(raw,root,namespaces,budget,metadata=False):
         else:
             require(namespace(name) in namespaces and local(name) not in BLOCK_TAGS and
                     local(name)!="workbookprotection","spreadsheet_xml_active")
+        # DrawingML's font/@script is a four-letter writing-system code,
+        # not executable script. Permit only the exact leaf in a theme's
+        # major/minor font scheme. Do not relax the general attribute block.
+        font_script=(root==A+"|theme" and name==A+"|font" and
+                     tuple(stack) in (
+                         (A+"|theme",A+"|themeElements",A+"|fontScheme",A+"|majorFont"),
+                         (A+"|theme",A+"|themeElements",A+"|fontScheme",A+"|minorFont")) and
+                     set(attrs)=={"script","typeface"} and
+                     bool(re.fullmatch(r"[A-Z][a-z]{3}",attrs["script"])) and
+                     0<len(attrs["typeface"])<=128)
+        if font_script:
+            empty_depth=depth
         for key in attrs:
-            require(namespace(key) in namespaces|{""} and local(key) not in BLOCK_ATTRS,
+            require(namespace(key) in namespaces|{""} and
+                    (local(key) not in BLOCK_ATTRS or (key=="script" and font_script)),
                     "spreadsheet_xml_active")
+        stack.append(name)
         if depth==1:
             require(name==root)
             root_attrs=dict(attrs)
@@ -157,6 +172,7 @@ def parse_xml(raw,root,namespaces,budget,metadata=False):
         nonlocal depth,empty_depth
         if empty_depth==depth:
             empty_depth=None
+        stack.pop()
         depth-=1
     def chars(value):
         if empty_depth is not None:
