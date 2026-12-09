@@ -1,0 +1,147 @@
+import struct
+import unittest
+
+from scripts import ondes_mail_xls_cells as xls
+from scripts import ondes_mail_spreadsheet_events as events
+from tests.test_ondes_mail_xls_preflight import rec,bof,bound
+from tests.test_ondes_mail_xls_cfb import pack
+
+
+def text(s):
+    raw=s.encode("utf-16-le")
+    return struct.pack("<HB",len(raw)//2,1)+raw
+
+
+def xf(fmt=0,parent=False):
+    return rec(xls.XF,struct.pack("<HHH",0,fmt,0xfff5 if parent else 1)+
+               bytes(3)+bytes([4 if fmt else 0])+bytes(10))
+
+
+def dim():
+    return rec(xls.DIMENSIONS,struct.pack("<IIHHH",0,250,0,64,0))
+
+
+def label(r,c,i,style=1):
+    return rec(xls.LABELSST,struct.pack("<HHHI",r,c,style,i))
+
+
+def num(r,c,v,style=1):
+    return rec(xls.NUMBER,struct.pack("<HHHd",r,c,style,v))
+
+
+def rk(r,c,v,style=1):
+    return rec(xls.RK,struct.pack("<HHHI",r,c,style,v))
+
+
+def book(sheets,shared=(),total=None,extra=b"",styles=None,epoch=0,reverse=False):
+    g=bof(5)+rec(xls.CODEPAGE,b"\xb0\x04")+rec(xls.DATEMODE,struct.pack("<H",epoch))
+    g+=extra+(xf(parent=True)+xf() if styles is None else styles)
+    if shared or total is not None:
+        g+=rec(xls.SST,struct.pack("<II",len(shared) if total is None else total,len(shared))
+               +b"".join(text(s) for s in shared))
+    names=["Fixture"+str(i) for i in range(len(sheets))]
+    start=len(g)+sum(len(bound(0,n)) for n in names)+4
+    offsets=[]
+    chunks=[]
+    for sheet in sheets:
+        offsets.append(start)
+        chunk=bof(0x10)+dim()+sheet+rec(0x000a)
+        chunks.append(chunk)
+        start+=len(chunk)
+    pairs=list(zip(offsets,names))
+    if reverse:
+        pairs.reverse()
+    g+=b"".join(bound(offset,name) for offset,name in pairs)+rec(0x000a)
+    return pack(g+b"".join(chunks),mini=False)
+
+
+class XLSCellsTests(unittest.TestCase):
+    def get(self,b):
+        r=xls.read(b)
+        self.assertEqual(r["classification"],"private_typed_cell_research",r["quarantineReason"])
+        self.assertFalse(r["publicationAllowed"])
+        return r
+
+    def held(self,b,reason=None):
+        r=xls.read(b)
+        self.assertEqual(r["classification"],"quarantined")
+        self.assertEqual(r["sheets"],[])
+        if reason:
+            self.assertEqual(r["quarantineReason"],reason)
+
+    def test_text_numbers_boolean_blank(self):
+        sheet=label(0,0,0)+num(0,1,15.5)+rec(xls.BOOLERR,struct.pack("<HHHBB",0,2,1,1,0))+rec(xls.BLANK,struct.pack("<HHH",0,3,1))
+        r=self.get(book([sheet],["Fixture Alpha"]))["sheets"][0]["cells"]
+        self.assertEqual([x["value"] for x in r],["Fixture Alpha","15.5",True,None])
+
+    def test_rk_integer_and_scaled(self):
+        r=self.get(book([rk(0,0,(42<<2)|2)+rk(0,1,(1550<<2)|3)]))["sheets"][0]["cells"]
+        self.assertEqual([x["value"] for x in r],["42","15.5"])
+
+    def test_date_time_and_epoch(self):
+        styles=xf(parent=True)+xf(14)+xf(20)+xf(22)
+        r=self.get(book([num(0,0,46000)+num(0,1,.75,2)+num(0,2,46000.75,3)],styles=styles))
+        self.assertEqual([x["value"] for x in r["sheets"][0]["cells"]],["2025-12-09","18:00","2025-12-09T18:00"])
+        r=self.get(book([num(0,0,0)],styles=styles,epoch=1))
+        self.assertEqual(r["sheets"][0]["cells"][0]["value"],"1904-01-01")
+        self.held(book([num(0,0,60)],styles=styles),"xlsx_1900_leap")
+
+    def test_explicit_currency(self):
+        fmt=rec(xls.FORMAT,struct.pack("<H",164)+text('0.00 "€"'))
+        r=self.get(book([num(0,0,15.5)],styles=xf(parent=True)+xf(164),extra=fmt))
+        self.assertEqual(r["sheets"][0]["cells"][0]["value"],1550)
+
+    def test_sheet_order_from_bound_records(self):
+        r=self.get(book([label(0,0,0),label(0,0,1)],["Fixture A","Fixture B"],reverse=True))
+        self.assertEqual([s["cells"][0]["value"] for s in r["sheets"]],["Fixture B","Fixture A"])
+
+    def test_coordinates_sorted_and_duplicates_held(self):
+        r=self.get(book([num(0,3,4)+num(0,0,1)]))
+        self.assertEqual([x["column"] for x in r["sheets"][0]["cells"]],[1,4])
+        self.held(book([num(0,0,1)+num(0,0,2)]),"xls_coordinate")
+        self.held(book([num(250,0,1)]),"xls_cell_limit")
+
+    def test_bad_string_index_and_count(self):
+        self.held(book([label(0,0,1)],["Fixture"]),"xls_string_index")
+        self.held(book([label(0,0,0)],["Fixture"],total=2),"xls_string_count")
+
+    def test_rich_string_and_continuation_rejected(self):
+        rich=rec(xls.SST,struct.pack("<IIHBH",1,1,1,8,1)+b"A")
+        self.held(book([num(0,0,1)],extra=rich),"xls_string")
+        self.held(book([num(0,0,1)],extra=rec(0x003c,b"abc")),"xls_biff_unknown_record")
+
+    def test_unrecognized_passive_record_held(self):
+        self.held(book([rec(0x0208,bytes(16))]),"xls_record_outside_cell_profile")
+
+    def test_formula_and_cell_error(self):
+        self.held(book([rec(0x0006,bytes(24))]),"xls_biff_active_record")
+        self.held(book([rec(xls.BOOLERR,struct.pack("<HHHBB",0,0,1,7,1))]),"xls_cell_error")
+
+    def test_bad_style_and_nonfinite(self):
+        self.held(book([num(0,0,1,0)]),"xls_style_index")
+        self.held(book([num(0,0,1,2)]),"xls_style_index")
+        self.held(book([num(0,0,float("inf"))]),"xls_number")
+
+    def test_restricted_text_and_all_or_nothing(self):
+        for value in ("embargo","usage interne","fixture@example.org","=Fixture"):
+            self.held(book([num(0,0,1),label(0,0,0)],[value]))
+
+    def test_go_common_adapter_and_coordinates(self):
+        values=["Type","Date","Groupe","Salle","Ville","Concert","2027-05-01","Fixture Alpha","Salle A","Ville A"]
+        body=book([b"".join(label(i//5,i%5,i) for i in range(10))],values)
+        r=events.analyze_xls(body,"grossesondes")
+        self.assertEqual(r["classification"],"structured_research",r["quarantineReason"])
+        self.assertEqual(r["events"][0]["artists"],["Fixture Alpha"])
+        self.assertEqual(r["fieldProvenance"][0][0]["artists"],{"sheetIndex":1,"row":2,"column":3})
+        self.assertEqual(events.analyze_xls(body,"ptitesondes")["events"],[])
+
+    def test_po_common_adapter(self):
+        values=["Type","Date","Spectacle","Lieu","Commune","Sortie","2027-05-01","Fixture jeunesse","Salle A","Ville A"]
+        body=book([b"".join(label(i//5,i%5,i) for i in range(10))],values)
+        r=events.analyze_xls(body,"ptitesondes")
+        self.assertEqual(r["classification"],"structured_research",r["quarantineReason"])
+        self.assertEqual(r["events"][0]["kind"],"outing")
+
+
+if __name__=="__main__":
+    unittest.main()

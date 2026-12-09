@@ -1682,3 +1682,31 @@ autorisés, les styles, les cellules ou la fidélité de rendu ; aucun
 lecteur réel ni bibliothèque externe approuvés. Les deux CI précédentes
 étaient en cours au début du lot. Nouvelle CI à confirmer. Aucune
 intégration MIME, accès réel, activation, fusion, dépense ou scheduler.
+
+
+## Lecteur BIFF8 synthétique — premier adaptateur XLS
+
+Les CI de préflight 48246850695 et CFB 48247492257 sont réussies.
+ondes_mail_xls_cells exige l'extraction CFB puis le contrôle BIFF8
+sur le flux exact. Profil sémantique fermé : CODEPAGE 1200, Date1904,
+BoundSheet, SST simple sans continuation/rich text, Format et XF
+très restrictifs (parent neutre, aucun style visuel complexe),
+Dimensions, Number, RK, LabelSst, Blank et BoolErr sans erreur.
+Tout autre enregistrement, même autorisé au préflight, est retenu.
+Coordonnées bornées, unicité, compte de références SST et ordre
+BoundSheet vérifiés. Réutilise la normalisation numérique et temporelle
+XLSX, et les gardes de confidentialité. Aucune conversion par magnitude,
+aucun calcul de formule ni lecture de cache. analyze_xls transmet
+le résultat au contrat événementiel commun, sans autorité publique.
+Quatorze tests synthétiques ajoutés ; CI à confirmer.
+
+Attention : ce sous-ensemble ne représente pas encore un XLS
+bureautique ordinaire. Les enregistrements Font, Row, ColInfo,
+MulRK, Continue, styles normaux complexes et flux de métadonnées
+CFB restent hors profil. Aucune compatibilité Excel/LibreOffice
+réelle revendiquée, aucune bibliothèque externe adoptée. Revue
+des spécifications, dépendances maintenues et corpus représentatif
+indispensables avant d'élargir ou de qualifier ce format.
+Documentation Microsoft MS-XLS : SST, XLUnicodeRichExtendedString,
+LabelSst, Format et XF. Aucune intégration MIME ou worker réel,
+aucun accès réel, activation, fusion, dépense ou scheduler.
