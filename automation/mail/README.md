@@ -1602,3 +1602,28 @@ analyze_ods raccorde la sortie typée au même contrat de lignes que
 XLSX, sans nouvelle règle éditoriale. Quatorze tests synthétiques
 ajoutés, CI à confirmer. Aucune connexion, aucune intégration MIME
 ou worker réel, aucune fusion, dépense ou activation.
+
+
+## Mutualisation CSV — contrat événementiel commun
+
+La CI de la reconnaissance XLSX 48244638635 est réussie ; celle du
+lecteur ODS 48245334214 était en cours au début de ce lot.
+ondes_mail_csv_research conserve son contrôle UTF-8, les trois
+séparateurs, les limites 100 kB/20 lignes/18 colonnes, l'en-tête
+Type obligatoire, les lignes rectangulaires et les protections
+historiques. Les cellules CSV restent toutes textuelles. Les alias
+et les conflits d'en-têtes réutilisent désormais la couche commune ;
+plus de seconde extraction des événements via HTML. Le contrat
+CSV v1 conserve rowProvenance, duplicateBlocks et le diagnostic
+historique de conflit ; fieldProvenance ajoute feuille logique 1,
+ligne et colonne par champ, en conservant toutes les origines.
+L'en-tête EUR explicite autorise seulement les décimaux textuels
+simples en euros ; aucun nombre sans devise n'est interprété.
+Date et heure textuelle combinée : ISO local explicite validé,
+sans secondes significatives ni fuseau. Ces règles sont communes
+aux trois formats. Dix tests synthétiques ajoutés, dont parité
+exacte des événements et preuves CSV/XLSX/ODS ; CI à confirmer.
+Le plafond CSV historique n'est pas élargi. Aucun raccord MIME,
+preuve durable, lecteur XLS ou élargissement de compatibilité ODS
+réelle dans ce lot. Aucune fusion, activation, connexion, dépense
+ou changement de scheduler.

@@ -1,7 +1,7 @@
 """CSV table research, synthetic/offline only; not connected to MIME or IMAP.
 
 No network, spreadsheet engine, formula evaluation or persistent fields.
-Return private transient claims and physical row positions only; never log.
+Return private transient claims and physical row/column positions; never log.
 Native document isolation and production provenance must precede integration.
 """
 import csv
@@ -11,6 +11,7 @@ import unicodedata
 from scripts import ondes_mail_content as content
 from scripts import ondes_mail_event_blocks as blocks
 from scripts import ondes_mail_html_tables as tables
+from scripts import ondes_mail_spreadsheet_events as events
 
 MAX_BYTES=100_000
 MAX_ROWS=21
@@ -48,13 +49,21 @@ def header_matches(text,delimiter):
         labels=next(csv.reader(io.StringIO(text,newline=""),delimiter=delimiter,strict=True))
     except (csv.Error,StopIteration):
         return False
-    keys=[blocks.ALIASES.get(content.folded(s.strip().replace("’","'"))) for s in labels]
-    return 2<=len(keys)<=MAX_COLUMNS and all(keys) and len(keys)==len(set(keys)) and "kind" in keys
+    keys=[events.ALIASES.get(events.label(s)) for s in labels]
+    if not (2<=len(keys)<=MAX_COLUMNS and all(keys) and "kind" in keys):
+        return False
+    expanded=set()
+    for key in keys:
+        targets=events.header_targets(key)
+        if targets&expanded:
+            return False
+        expanded.update(targets)
+    return True
 
 
 def analyze(body,app):
     base={"schema":SCHEMA,"classification":"quarantined","quarantineReason":None,
-          "events":[],"rowProvenance":[],"privateTransientOnly":True,**blocks.FLAGS}
+          "events":[],"rowProvenance":[],"fieldProvenance":[],"privateTransientOnly":True,**blocks.FLAGS}
     try:
         require(app in blocks.KINDS,"csv_scope")
         require(type(body) is bytes and 0<len(body)<=MAX_BYTES,"csv_limit")
@@ -70,16 +79,29 @@ def analyze(body,app):
         require(len(formats)==1,"csv_header_held")
         rows=read_rows(text,formats[0])
         tables.guards("\n".join(" ".join(row) for row in rows))
-        # Reuse the HTML table profile's exact scope, completeness, duplicate
-        # and conflict handling; do not inherit values from adjacent rows.
-        events,duplicates=tables.generic("",rows,app)
-        provenance=[[] for _ in events]
-        for number,values in enumerate(rows[1:],2):
-            single,_=tables.generic("",[rows[0],values],app)
-            require(len(single)==1)
-            provenance[events.index(single[0])].append(number)
-        return {**base,"classification":"structured_research","events":events,
-                "rowProvenance":provenance,"duplicateBlocks":duplicates}
+        # CSV has no intrinsic numeric or temporal cell types. Preserve every
+        # field as text and let only the shared explicit field rules interpret it.
+        result=events.analyze_typed({
+            "classification":"private_typed_cell_research",
+            "publicationAllowed":False,
+            "sheets":[{"sheetIndex":1,"cells":[
+                {"row":number,"column":column,"kind":"text","value":value,
+                 "formatMeaning":"text"}
+                for number,row in enumerate(rows,1)
+                for column,value in enumerate(row,1)]}],
+        },app)
+        if result["classification"]!="structured_research":
+            # Preserve the previous conflict diagnostic for legacy CSV clients.
+            reason=result["quarantineReason"]
+            if reason=="spreadsheet_slot_conflict":
+                reason="html_slot_conflict"
+            return {**base,"quarantineReason":reason}
+        provenance=result["fieldProvenance"]
+        return {**base,"classification":"structured_research",
+                "events":result["events"],"fieldProvenance":provenance,
+                "rowProvenance":[[origin["kind"]["row"] for origin in group]
+                                 for group in provenance],
+                "duplicateBlocks":result["duplicateRows"]}
     except blocks.Held as exc:
         return {**base,"quarantineReason":str(exc)}
     except (UnicodeError,csv.Error,ValueError,TypeError,OverflowError,KeyError,IndexError):

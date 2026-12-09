@@ -37,6 +37,10 @@ def label(value):
     return content.folded(value.strip().replace("’","'"))
 
 
+def header_targets(key):
+    return {"date","time"} if key=="dateTime" else {"price" if key=="priceEUR" else key}
+
+
 def coordinate(sheet,item):
     return {"sheetIndex":sheet,"row":item["row"],"column":item["column"]}
 
@@ -56,10 +60,18 @@ def value_fields(key,item):
         # A status column is not an authority to publish.
         return {}
     if key=="dateTime":
+        if kind=="text":
+            kind,value=typed.iso_value(value.strip())
         require(kind=="datetime","spreadsheet_datetime")
         day,time=value.split("T")
         return {"date":day,"time":time}
     if key=="priceEUR":
+        # Explicit currency in the header is sufficient only for a plain
+        # non-negative decimal amount (no thousands separators or inference).
+        if kind=="text" and re.fullmatch(r"[0-9]{1,4}(?:[.,][0-9]{1,2})?",value.strip()):
+            amount=typed.numeric(value.strip().replace(",","."))*100
+            require(amount.denominator==1,"spreadsheet_price_range")
+            return {"price":money(int(amount))}
         if kind=="number" and item["formatMeaning"]=="number":
             amount=typed.numeric(value)*100
             require(amount.denominator==1,"spreadsheet_price_range")
@@ -107,7 +119,7 @@ def sheet_rows(sheet,app):
         require(item["kind"]=="text","spreadsheet_header_unknown")
         key=ALIASES.get(label(item["value"]))
         require(key is not None,"spreadsheet_header_unknown")
-        targets={"date","time"} if key=="dateTime" else {"price" if key=="priceEUR" else key}
+        targets=header_targets(key)
         require(not (targets&expanded),"spreadsheet_header_ambiguous")
         expanded.update(targets)
         keys[col]=key
