@@ -1,0 +1,161 @@
+import io
+import unittest
+import zipfile
+from unittest.mock import patch
+
+from scripts import ondes_mail_spreadsheet_xml as gate
+from scripts import ondes_mail_spreadsheet_zip as envelope
+
+
+def pack(parts):
+    out=io.BytesIO()
+    with zipfile.ZipFile(out,"w") as archive:
+        for path,body in parts.items():
+            archive.writestr(path,body)
+    return out.getvalue()
+
+
+def xlsx():
+    root=gate.P
+    r=gate.R
+    s=gate.S
+    p={
+        "_rels/.rels":f'<Relationships xmlns="{root}"><Relationship Id="rId1" Type="{r}/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+        "xl/workbook.xml":f'<workbook xmlns="{s}" xmlns:r="{r}"><sheets><sheet name="Fixture" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        "xl/_rels/workbook.xml.rels":f'<Relationships xmlns="{root}"><Relationship Id="rId1" Type="{r}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+        "xl/worksheets/sheet1.xml":f'<worksheet xmlns="{s}"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Fixture</t></is></c></row></sheetData></worksheet>',
+    }
+    overrides="".join(f'<Override PartName="/{n}" ContentType="{gate.xlsx_part(n)[2]}"/>'
+                      for n in p if n.endswith(".xml"))
+    p["[Content_Types].xml"]=f'<Types xmlns="{gate.C}"><Default Extension="rels" ContentType="{gate.PACKAGE}relationships+xml"/>{overrides}</Types>'
+    return p
+
+
+def ods():
+    m=gate.M
+    return {"mimetype":envelope.ODS_MIME,
+            "content.xml":f'<office:document-content xmlns:office="{gate.O}" xmlns:table="{gate.T}"><office:body><office:spreadsheet><table:table table:name="Fixture"/></office:spreadsheet></office:body></office:document-content>',
+            "META-INF/manifest.xml":f'<manifest:manifest xmlns:manifest="{m}" manifest:version="1.2"><manifest:file-entry manifest:full-path="/" manifest:media-type="{envelope.ODS_MIME.decode()}"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>'}
+
+
+class XMLGateTests(unittest.TestCase):
+    def held(self,p,kind="xlsx",reason=None):
+        with self.assertRaises((gate.Held,envelope.Held)) as err:
+            gate.preflight(pack(p),kind)
+        if reason:
+            self.assertEqual(str(err.exception),reason)
+
+    def test_xlsx_and_ods_aggregates(self):
+        for kind,p in (("xlsx",xlsx()),("ods",ods())):
+            r=gate.preflight(pack(p),kind)
+            self.assertTrue(r["xmlPreflightOnly"])
+            self.assertFalse(r["publicationAllowed"])
+            self.assertNotIn("Fixture",str(r))
+        self.assertEqual(gate.preflight(pack(xlsx()),"xlsx")["relationshipCount"],2)
+
+    def test_xml_dtd_entity_and_pi(self):
+        path="xl/workbook.xml"
+        for prefix in ('<!DOCTYPE workbook>','<!DOCTYPE workbook [<!ENTITY x "x">]>',
+                       '<!DOCTYPE workbook SYSTEM "file:///etc/passwd">','<?fixture test?>'):
+            p=xlsx()
+            p[path]=prefix+p[path]
+            self.held(p,reason="spreadsheet_xml_active")
+
+    def test_formula_and_cached_value(self):
+        p=xlsx()
+        path="xl/worksheets/sheet1.xml"
+        p[path]=p[path].replace("<is><t>Fixture</t></is>","<f>1+2</f><v>3</v>")
+        self.held(p,reason="spreadsheet_xml_active")
+
+    def test_ods_formula_and_href(self):
+        for attr in ('table:formula="of:=1+2"','table:href="https://example.org"'):
+            p=ods()
+            p["content.xml"]=p["content.xml"].replace('table:name="Fixture"',attr)
+            self.held(p,"ods","spreadsheet_xml_active")
+
+    def test_unsupported_part(self):
+        p=xlsx()
+        p["xl/unknown.xml"]="<fixture/>"
+        self.held(p,reason="spreadsheet_xml_member")
+        p=ods()
+        p["settings.xml"]="<fixture/>"
+        self.held(p,"ods","spreadsheet_xml_member")
+
+    def test_external_relationship(self):
+        path="xl/_rels/workbook.xml.rels"
+        for target in ("https://example.org/x","//example.org/x","../sheet1.xml",
+                       "worksheets/sheet1.xml?x","worksheets/%73heet1.xml"):
+            p=xlsx()
+            p[path]=p[path].replace("worksheets/sheet1.xml",target)
+            self.held(p,reason="spreadsheet_xml_external")
+        p=xlsx()
+        p[path]=p[path].replace('Target="','TargetMode="External" Target="')
+        self.held(p,reason="spreadsheet_xml_external")
+
+    def test_missing_and_wrong_relationship(self):
+        path="xl/_rels/workbook.xml.rels"
+        p=xlsx()
+        p[path]=p[path].replace("/worksheet\"", "/styles\"")
+        self.held(p,reason="spreadsheet_xml_relationship")
+        p=xlsx()
+        p[path]=f'<Relationships xmlns="{gate.P}"/>'
+        self.held(p,reason="spreadsheet_xml_relationship")
+
+    def test_duplicate_relationship(self):
+        p=xlsx()
+        path="xl/_rels/workbook.xml.rels"
+        rel=p[path].split(">",1)[1].split("</Relationships>")[0]
+        p[path]=p[path].replace("</Relationships>",rel+"</Relationships>")
+        self.held(p)
+
+    def test_content_type_mismatch(self):
+        p=xlsx()
+        path="[Content_Types].xml"
+        p[path]=p[path].replace("sheet.main+xml","sheet.macroEnabled.main+xml")
+        self.held(p,reason="spreadsheet_xml_content_type")
+
+    def test_manifest_mismatch_and_encryption(self):
+        p=ods()
+        path="META-INF/manifest.xml"
+        p[path]=p[path].replace('full-path="content.xml"','full-path="unknown.xml"')
+        self.held(p,"ods")
+        p=ods()
+        p[path]=p[path].replace("</manifest:manifest>","<manifest:encryption-data/></manifest:manifest>")
+        self.held(p,"ods","spreadsheet_xml_active")
+
+    def test_encoding_malformed_and_wrong_root(self):
+        path="xl/workbook.xml"
+        for data in (b"\xff",b"<workbook",xlsx()[path].encode("utf-16"),
+                     '<?xml version="1.0" encoding="ISO-8859-1"?>'+xlsx()[path],
+                     xlsx()[path].replace("workbook","other")):
+            p=xlsx()
+            p[path]=data
+            self.held(p)
+
+    def test_limits(self):
+        for name,limit in (("MAX_DEPTH",2),("MAX_ELEMENTS",4),("MAX_ATTRS",1),
+                           ("MAX_NAMESPACES",1),("MAX_ATTR_LENGTH",5)):
+            with patch.object(gate,name,limit):
+                self.held(xlsx(),reason="spreadsheet_xml_limit")
+
+    def test_unknown_namespace(self):
+        p=xlsx()
+        path="xl/workbook.xml"
+        p[path]=p[path].replace("</workbook>",'<x:f xmlns:x="urn:fixture"/></workbook>')
+        self.held(p,reason="spreadsheet_xml_active")
+
+    def test_absolute_internal_target(self):
+        p=xlsx()
+        path="xl/_rels/workbook.xml.rels"
+        p[path]=p[path].replace("worksheets/sheet1.xml","/xl/worksheets/sheet1.xml")
+        self.assertTrue(gate.preflight(pack(p),"xlsx")["xmlPreflightOnly"])
+
+    def test_plain_ticket_text_not_fetched(self):
+        p=xlsx()
+        path="xl/worksheets/sheet1.xml"
+        p[path]=p[path].replace("Fixture","https://example.org/ticket")
+        self.assertTrue(gate.preflight(pack(p),"xlsx")["xmlPreflightOnly"])
+
+
+if __name__=="__main__":
+    unittest.main()

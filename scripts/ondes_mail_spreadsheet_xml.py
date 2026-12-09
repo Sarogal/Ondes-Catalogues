@@ -1,0 +1,267 @@
+"""Restrictive XML package gate for offline spreadsheet research.
+
+No workbook calculation, URL fetching, disk extraction or event claims.
+A successful gate is not proof of safe native parsing or valid sheet data.
+Only the exact immutable bytes passed to ZIP preflight may be inspected.
+"""
+import io
+import posixpath
+import re
+import zipfile
+from xml.parsers import expat
+
+from scripts import ondes_mail_spreadsheet_zip as envelope
+
+MAX_DEPTH=40
+MAX_ELEMENTS=100_000
+MAX_ATTRS=32
+MAX_ATTR_LENGTH=4096
+MAX_NAMESPACES=512
+S="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+R="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+P="http://schemas.openxmlformats.org/package/2006/relationships"
+C="http://schemas.openxmlformats.org/package/2006/content-types"
+A="http://schemas.openxmlformats.org/drawingml/2006/main"
+CORE="http://schemas.openxmlformats.org/package/2006/metadata/core-properties"
+APP="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"
+DC="http://purl.org/dc/elements/1.1/"
+DCT="http://purl.org/dc/terms/"
+XSI="http://www.w3.org/2001/XMLSchema-instance"
+XML="http://www.w3.org/XML/1998/namespace"
+VT="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"
+O="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+T="urn:oasis:names:tc:opendocument:xmlns:table:1.0"
+M="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"
+ODF_NAMESPACES={O,T,M,DC,XML}|{
+    "urn:oasis:names:tc:opendocument:xmlns:"+n+":1.0"
+    for n in ("text","style","number","meta","xsl-fo-compatible","svg-compatible")}
+# ODF number namespace uses the datastyle prefix in its URI.
+ODF_NAMESPACES.add("urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0")
+XLSX_NAMESPACES={S,R,P,C,A,CORE,APP,DC,DCT,XSI,XML,VT}
+BASE="application/vnd.openxmlformats-officedocument."
+SHEET="application/vnd.openxmlformats-officedocument.spreadsheetml."
+PACKAGE="application/vnd.openxmlformats-package."
+# Part category, required root, exact content type.
+PARTS={
+    "[Content_Types].xml":("types",C+"|Types",None),
+    "_rels/.rels":("root_rels",P+"|Relationships",PACKAGE+"relationships+xml"),
+    "xl/workbook.xml":("workbook",S+"|workbook",SHEET+"sheet.main+xml"),
+    "xl/_rels/workbook.xml.rels":("workbook_rels",P+"|Relationships",PACKAGE+"relationships+xml"),
+    "xl/styles.xml":("styles",S+"|styleSheet",SHEET+"styles+xml"),
+    "xl/sharedStrings.xml":("sharedStrings",S+"|sst",SHEET+"sharedStrings+xml"),
+    "xl/theme/theme1.xml":("theme",A+"|theme",BASE+"theme+xml"),
+    "docProps/core.xml":("core",CORE+"|coreProperties",PACKAGE+"core-properties+xml"),
+    "docProps/app.xml":("app",APP+"|Properties",BASE+"extended-properties+xml"),
+}
+ODF_PARTS={"content.xml":O+"|document-content","styles.xml":O+"|document-styles",
+           "meta.xml":O+"|document-meta","META-INF/manifest.xml":M+"|manifest"}
+BLOCK_TAGS={
+    "f","formula","definedname","definednames","externalreference","externalreferences",
+    "externalbook","externaldata","externallink","hyperlink","hyperlinks","dde",
+    "ddelink","olelink","oleobject","oleobjects","control","controls","drawing",
+    "legacydrawing","legacydrawinghf","picture","webpublishitems","webpublishitem",
+    "connections","querytable","pivotcache","pivotcaches","pivottable",
+    "conditionalformatting","datavalidations","datavalidation","extlst","ext",
+    "script","scripts","event-listener","event-listeners","table-source",
+    "cell-range-source","dde-link","dde-links","database-range","database-ranges",
+    "data-pilot-table","data-pilot-tables","object","object-ole","image",
+    "plugin","applet","floating-frame","a","encryption-data","algorithm",
+    "key-derivation","start-key-generation","binary-data","named-expressions",
+    "named-expression","named-range","tracked-changes","change-track-table-cell",
+}
+BLOCK_ATTRS={"formula","href","src","source","target-frame-name","macro-name",
+             "script","onload","onclick","codebase","data-source","external-source",
+             "schemalocation","nonamespaceschemalocation"}
+
+
+class Held(ValueError):
+    """Fixed diagnostic only."""
+
+
+def require(ok,reason="spreadsheet_xml_structure"):
+    if not ok:
+        raise Held(reason)
+
+
+def xlsx_part(path):
+    if path in PARTS:
+        return PARTS[path]
+    if re.fullmatch(r"xl/worksheets/sheet[1-9][0-9]{0,3}\.xml",path):
+        return ("worksheet",S+"|worksheet",SHEET+"worksheet+xml")
+    raise Held("spreadsheet_xml_member")
+
+
+def reject(*args):
+    raise Held("spreadsheet_xml_active")
+
+
+def local(name):
+    return name.rsplit("|",1)[-1].casefold()
+
+
+def namespace(name):
+    return name.rsplit("|",1)[0] if "|" in name else ""
+
+
+def parse_xml(raw,root,namespaces,budget,metadata=False):
+    """Streaming Expat checks, with no DOM, DTD, entity or PI processing."""
+    raw.decode("utf-8-sig",errors="strict")
+    require(b"\x00" not in raw,"spreadsheet_xml_encoding")
+    parser=expat.ParserCreate(encoding="UTF-8",namespace_separator="|")
+    parser.SetParamEntityParsing(expat.XML_PARAM_ENTITY_PARSING_NEVER)
+    for attr in ("StartDoctypeDeclHandler","EntityDeclHandler","UnparsedEntityDeclHandler",
+                 "NotationDeclHandler","ExternalEntityRefHandler","ProcessingInstructionHandler",
+                 "SkippedEntityHandler"):
+        setattr(parser,attr,reject)
+    depth=0
+    children=[]
+    root_attrs=None
+    def xml_decl(version,encoding,standalone):
+        require(version=="1.0" and (encoding is None or encoding.lower()=="utf-8"),
+                "spreadsheet_xml_encoding")
+    def ns_start(prefix,uri):
+        budget["namespaces"]+=1
+        require(budget["namespaces"]<=MAX_NAMESPACES,"spreadsheet_xml_limit")
+        # Unused declarations are harmless; actual expanded names are checked.
+    def start(name,attrs):
+        nonlocal depth,root_attrs
+        depth+=1
+        budget["elements"]+=1
+        require(depth<=MAX_DEPTH and budget["elements"]<=MAX_ELEMENTS and
+                len(attrs)<=MAX_ATTRS and all(len(v)<=MAX_ATTR_LENGTH for v in attrs.values()),
+                "spreadsheet_xml_limit")
+        require(namespace(name) in namespaces and local(name) not in BLOCK_TAGS,
+                "spreadsheet_xml_active")
+        for key in attrs:
+            require(namespace(key) in namespaces|{""} and local(key) not in BLOCK_ATTRS,
+                    "spreadsheet_xml_active")
+        if depth==1:
+            require(name==root)
+            root_attrs=dict(attrs)
+        elif metadata:
+            require(depth==2)
+            children.append((name,dict(attrs)))
+    def end(name):
+        nonlocal depth
+        depth-=1
+    def chars(value):
+        if metadata:
+            require(not value.strip())
+    parser.XmlDeclHandler=xml_decl
+    parser.StartNamespaceDeclHandler=ns_start
+    parser.StartElementHandler=start
+    parser.EndElementHandler=end
+    parser.CharacterDataHandler=chars
+    parser.Parse(raw,True)
+    require(root_attrs is not None and depth==0)
+    return root_attrs,children
+
+
+def type_gate(nodes,parts):
+    defaults={}
+    overrides={}
+    for name,attrs in nodes:
+        if name==C+"|Default":
+            require(set(attrs)=={"Extension","ContentType"})
+            ext=attrs["Extension"]
+            require(ext not in defaults and ext in {"xml","rels"})
+            require(attrs["ContentType"] in ({"application/xml","text/xml"} if ext=="xml"
+                                             else {PACKAGE+"relationships+xml"}))
+            defaults[ext]=attrs["ContentType"]
+        else:
+            require(name==C+"|Override" and set(attrs)=={"PartName","ContentType"})
+            path=attrs["PartName"]
+            require(path.startswith("/") and path[1:] in parts and path[1:] not in overrides)
+            require(parts[path[1:]][2] is not None and attrs["ContentType"]==parts[path[1:]][2],
+                    "spreadsheet_xml_content_type")
+            overrides[path[1:]]=attrs["ContentType"]
+    for path,(_,_,mime) in parts.items():
+        if mime is not None:
+            require(overrides.get(path,defaults.get(path.rsplit(".",1)[-1]))==mime,
+                    "spreadsheet_xml_content_type")
+
+
+def relationship_gate(nodes,source,parts):
+    ids=set()
+    targets=set()
+    for name,attrs in nodes:
+        require(name==P+"|Relationship" and
+                set(attrs) in ({"Id","Type","Target"},{"Id","Type","Target","TargetMode"}))
+        require(attrs.get("TargetMode","Internal")=="Internal","spreadsheet_xml_external")
+        ident=attrs["Id"]
+        target=attrs["Target"]
+        require(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]{0,127}",ident) and ident not in ids)
+        require(re.fullmatch(r"/?[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*",target) and
+                all(x not in {".",".."} for x in target.lstrip("/").split("/")),
+                "spreadsheet_xml_external")
+        path=target[1:] if target.startswith("/") else posixpath.join(
+            "" if source=="root_rels" else "xl",target)
+        require(path in parts and path not in targets)
+        category=parts[path][0]
+        if source=="root_rels":
+            expected={"workbook":R+"/officeDocument","core":P+"/metadata/core-properties",
+                      "app":R+"/extended-properties"}.get(category)
+        else:
+            expected=R+"/"+category if category in {"worksheet","styles","sharedStrings","theme"} else None
+        require(expected is not None and attrs["Type"]==expected,"spreadsheet_xml_relationship")
+        ids.add(ident)
+        targets.add(path)
+    expected={p for p,(category,_,_) in parts.items()
+              if category in ({"workbook","core","app"} if source=="root_rels" else
+                              {"worksheet","styles","sharedStrings","theme"})}
+    require(targets==expected and bool(targets),"spreadsheet_xml_relationship")
+    return len(ids)
+
+
+def manifest_gate(nodes,names):
+    paths=set()
+    for name,attrs in nodes:
+        require(name==M+"|file-entry" and set(attrs)<={M+"|full-path",M+"|media-type",M+"|version"}
+                and {M+"|full-path",M+"|media-type"}<=set(attrs))
+        path=attrs[M+"|full-path"]
+        mime=attrs[M+"|media-type"]
+        require(path not in paths)
+        if path=="/":
+            require(mime==envelope.ODS_MIME.decode("ascii"))
+        else:
+            require(path in names-{"mimetype","META-INF/manifest.xml"} and mime=="text/xml")
+        paths.add(path)
+    require(paths=={"/"}|(names-{"mimetype","META-INF/manifest.xml"}),
+            "spreadsheet_xml_manifest")
+
+
+def preflight(body,kind):
+    """Aggregate only; run inside the future isolated worker before reading."""
+    try:
+        facts=envelope.preflight(body,kind)
+        budget={"elements":0,"namespaces":0}
+        with zipfile.ZipFile(io.BytesIO(body),"r",allowZip64=False) as archive:
+            names=set(archive.namelist())
+            relationships=0
+            if kind=="xlsx":
+                parts={name:xlsx_part(name) for name in names}
+                require(any(p[0]=="worksheet" for p in parts.values()))
+                for path,(category,root,_) in sorted(parts.items()):
+                    meta=category in {"types","root_rels","workbook_rels"}
+                    attrs,nodes=parse_xml(archive.read(path),root,XLSX_NAMESPACES,budget,meta)
+                    if meta:
+                        require(not attrs)
+                    if category=="types":
+                        type_gate(nodes,parts)
+                    elif category in {"root_rels","workbook_rels"}:
+                        relationships+=relationship_gate(nodes,category,parts)
+            else:
+                require(names<={"mimetype"}|set(ODF_PARTS),"spreadsheet_xml_member")
+                for path in sorted(names-{"mimetype"}):
+                    meta=path=="META-INF/manifest.xml"
+                    attrs,nodes=parse_xml(archive.read(path),ODF_PARTS[path],ODF_NAMESPACES,budget,meta)
+                    if meta:
+                        require(set(attrs)<={M+"|version"})
+                        manifest_gate(nodes,names)
+        return {**facts,"xmlPreflightOnly":True,"xmlElementCount":budget["elements"],
+                "relationshipCount":relationships,"publicationAllowed":False}
+    except (Held,envelope.Held):
+        raise
+    except (expat.ExpatError,UnicodeError,zipfile.BadZipFile,ValueError,TypeError,
+            KeyError,OverflowError,RuntimeError):
+        raise Held("spreadsheet_xml_malformed") from None

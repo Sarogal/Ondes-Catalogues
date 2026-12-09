@@ -1447,3 +1447,37 @@ Le module ne traite ni XLS binaire ni CSV, n'est pas branché à MIME
 et n'exécute aucun fichier réel. Seize tests synthétiques ajoutés ;
 CI à confirmer. Aucun service payant, connexion, activation, fusion
 ou changement de scheduler.
+
+
+## Porte XML des conteneurs tableurs — profil minimal
+
+Les CI CSV 48238115964 et ZIP 48238615598 sont réussies.
+ondes_mail_spreadsheet_xml réutilise le préflight ZIP sur les mêmes
+octets immuables, puis contrôle chaque membre autorisé. Expat de la
+bibliothèque standard, UTF-8 uniquement, sans DTD, déclarations
+d'entités, entités externes ni instructions de traitement. Limites
+cumulées de 100 000 éléments et 512 déclarations de namespaces,
+profondeur 40, 32 attributs par élément, 4096 caractères par valeur.
+Aucun DOM général, téléchargement, calcul ou extraction sur disque.
+
+XLSX : liste restrictive des parties (classeur, feuilles numérotées,
+styles, chaînes partagées, thème standard, propriétés, relations et
+types). Vérifie les racines, types de contenu, relations internes
+explicites et couverture des parties ; refuse les relations externes,
+cibles ambiguës, parties hors profil, formules même avec cache,
+noms définis, objets, connexions, extensions et autres éléments
+actifs connus. Les hyperliens structurés restent hors profil ; les
+URL écrites comme texte ne sont pas suivies. ODS : profil limité
+au contenu, styles, métadonnées et manifeste ; contrôle des entrées
+du manifeste, refus des formules, liens, scripts et chiffrement.
+Aucun contrôle de fidélité des cellules, association des identifiants
+de feuilles aux relations, styles de dates ou expansions ODS à ce stade.
+Les éléments connus sont filtrés, ce n'est pas une validation complète
+des schémas XML ni une preuve exhaustive d'absence de contenu actif.
+
+Quinze tests synthétiques ajoutés ; CI à confirmer. Les rapports
+retournent seulement des compteurs. Des classeurs ordinaires peuvent
+être retenus (hyperliens, fonctionnalités Excel avancées, paramètres
+ODS, namespaces ou parties hors profil). La lecture de cellules et
+l'intégration au worker isolé restent obligatoires ; aucun appel
+MIME, aucune connexion, fusion, activation, dépense ou scheduler.
