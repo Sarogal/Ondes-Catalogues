@@ -2103,3 +2103,22 @@ hors profil. Six tests ciblés ajoutés, CI à confirmer.
 Le classeur LibreOffice complet n'est pas encore validé par les
 lecteurs : autres obstacles XML possibles. Aucun accès aux mails,
 merge, activation, scheduler ou dépense.
+
+
+## LibreOffice XLSX — extension de syntaxe et types inutilisés
+
+CI 48391691443 réussie. Inspection locale du classeur généré par
+LibreOffice 25.2.3.2 : workbook/extLst/ext avec URI
+{7626C862-2A13-11E5-B345-FEFF819CDC9F}, et unique enfant
+loext:extCalcPr stringRefSyntax="CalcA1". Admission uniquement de
+cette arborescence exacte, unique, sans texte non blanc, attribut
+ou enfant supplémentaire. Recontrôle par le lecteur de cellules.
+Aucun moteur de calcul ne consomme cette indication. Les autres
+extensions restent refusées. Types Default PNG/JPEG exacts admis
+dans Content_Types, sans modification de l'allowlist des membres :
+aucune image, ressource ou relation externe acceptée par ce biais.
+Deux méthodes de test couvrent les formes positives et les
+variantes invalides ; CI à confirmer. Les réglages d'impression
+et les styles/dates natifs observés dans le fichier LibreOffice
+restent à traiter. Aucun merge, activation, accès mail, scheduler
+ou dépense.

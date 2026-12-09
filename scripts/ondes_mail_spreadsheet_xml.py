@@ -29,6 +29,9 @@ DCT="http://purl.org/dc/terms/"
 XSI="http://www.w3.org/2001/XMLSchema-instance"
 XML="http://www.w3.org/XML/1998/namespace"
 VT="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"
+LO="http://schemas.libreoffice.org/"
+LO_CALC_URI="{7626C862-2A13-11E5-B345-FEFF819CDC9F}"
+LO_CALC_PATH=(S+"|workbook",S+"|extLst",S+"|ext",LO+"|extCalcPr")
 O="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
 T="urn:oasis:names:tc:opendocument:xmlns:table:1.0"
 M="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"
@@ -120,6 +123,7 @@ def parse_xml(raw,root,namespaces,budget,metadata=False):
     seen_empty=set()
     empty_depth=None
     stack=[]
+    lo_seen=set()
     def xml_decl(version,encoding,standalone):
         require(version=="1.0" and (encoding is None or encoding.lower()=="utf-8"),
                 "spreadsheet_xml_encoding")
@@ -137,7 +141,20 @@ def parse_xml(raw,root,namespaces,budget,metadata=False):
         require(empty_depth is None,"spreadsheet_xml_active")
         # openpyxl writes empty placeholders for these workbook elements.
         # Only the exact empty, attribute-free direct child is allowed.
-        if name in empty_workbook_tags:
+        path=tuple(stack)+(name,)
+        # LibreOffice's exact reference-syntax extension is passive here:
+        # no evaluator consumes it. Reject any other extension payload,
+        # additional siblings, repeated nodes, attributes or nonblank text.
+        if (S+"|extLst") in path:
+            require(root==S+"|workbook" and
+                    path==LO_CALC_PATH[:len(path)] and len(path) in {2,3,4}
+                    and path not in lo_seen,"spreadsheet_xml_active")
+            expected=({},{"uri":LO_CALC_URI},{"stringRefSyntax":"CalcA1"})[len(path)-2]
+            require(attrs==expected,"spreadsheet_xml_active")
+            lo_seen.add(path)
+            if len(path)==4:
+                empty_depth=depth
+        elif name in empty_workbook_tags:
             require(root==S+"|workbook" and depth==2 and not attrs and
                     name not in seen_empty,"spreadsheet_xml_active")
             seen_empty.add(name)
@@ -175,6 +192,8 @@ def parse_xml(raw,root,namespaces,budget,metadata=False):
         stack.pop()
         depth-=1
     def chars(value):
+        if (S+"|extLst") in stack:
+            require(not value.strip(),"spreadsheet_xml_active")
         if empty_depth is not None:
             require(not value.strip(),"spreadsheet_xml_active")
         if metadata:
@@ -186,6 +205,8 @@ def parse_xml(raw,root,namespaces,budget,metadata=False):
     parser.CharacterDataHandler=chars
     parser.Parse(raw,True)
     require(root_attrs is not None and depth==0)
+    require(not lo_seen or lo_seen=={LO_CALC_PATH[:n] for n in (2,3,4)},
+            "spreadsheet_xml_active")
     return root_attrs,children
 
 
@@ -196,9 +217,13 @@ def type_gate(nodes,parts):
         if name==C+"|Default":
             require(set(attrs)=={"Extension","ContentType"})
             ext=attrs["Extension"]
-            require(ext not in defaults and ext in {"xml","rels"})
-            require(attrs["ContentType"] in ({"application/xml","text/xml"} if ext=="xml"
-                                             else {PACKAGE+"relationships+xml"}))
+            # LibreOffice advertises image defaults even for a workbook
+            # with no images. The part allowlist is unchanged.
+            allowed={"xml":{"application/xml","text/xml"},
+                     "rels":{PACKAGE+"relationships+xml"},
+                     "png":{"image/png"},"jpeg":{"image/jpeg"}}
+            require(ext not in defaults and ext in allowed and
+                    attrs["ContentType"] in allowed[ext])
             defaults[ext]=attrs["ContentType"]
         else:
             require(name==C+"|Override" and set(attrs)=={"PartName","ContentType"})

@@ -176,6 +176,45 @@ class XMLGateTests(unittest.TestCase):
             f'<a:font xmlns:a="{gate.A}" script="Jpan" typeface="Fixture"/></workbook>')
         self.held(p,reason="spreadsheet_xml_active")
 
+    def test_exact_libreoffice_reference_syntax_extension(self):
+        from tests.test_ondes_mail_xlsx_cells import fixture
+        from scripts import ondes_mail_xlsx_cells as reader
+        extension=(f'<extLst><ext xmlns:loext="{gate.LO}" uri="{gate.LO_CALC_URI}">'
+                   '<loext:extCalcPr stringRefSyntax="CalcA1"/></ext></extLst>')
+        sheets='<sheets><sheet name="Fixture" sheetId="1" r:id="first"/></sheets>'
+        data=fixture(workbook=sheets+extension)
+        gate.preflight(data,"xlsx")
+        self.assertEqual(reader.read(data)["classification"],"private_cell_research")
+        for extra in (extension.replace("CalcA1","ExcelA1"),
+                      extension.replace(gate.LO_CALC_URI,"unknown"),
+                      extension.replace(gate.LO,"urn:other"),
+                      extension.replace("<loext:extCalcPr",'<loext:extCalcPr other="1"'),
+                      extension.replace("/></ext>",">hidden</loext:extCalcPr></ext>"),
+                      extension.replace("</ext>","<loext:script/></ext>"),
+                      extension+extension,
+                      "<extLst/>",
+                      extension.replace('<loext:extCalcPr stringRefSyntax="CalcA1"/>',""),
+                      "<workbookPr>"+extension+"</workbookPr>"):
+            with self.subTest(extra=extra):
+                with self.assertRaisesRegex(gate.Held,"spreadsheet_xml_active"):
+                    gate.preflight(fixture(workbook=sheets+extra),"xlsx")
+
+    def test_unused_image_content_types_not_image_admission(self):
+        p=xlsx()
+        path="[Content_Types].xml"
+        defaults='<Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/>'
+        p[path]=p[path].replace("</Types>",defaults+"</Types>")
+        self.assertTrue(gate.preflight(pack(p),"xlsx")["xmlPreflightOnly"])
+        bad=dict(p)
+        bad[path]=bad[path].replace("image/png","application/octet-stream")
+        self.held(bad)
+        bad=dict(p)
+        bad["xl/media/image1.png"]=b"not an allowed part"
+        self.held(bad,reason="spreadsheet_xml_member")
+        bad=dict(p)
+        bad[path]=bad[path].replace("</Types>",defaults+"</Types>")
+        self.held(bad)
+
     def test_plain_ticket_text_not_fetched(self):
         p=xlsx()
         path="xl/worksheets/sheet1.xml"

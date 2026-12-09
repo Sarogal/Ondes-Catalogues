@@ -145,7 +145,7 @@ def sheet_binding(archive,budget):
     root=ET.fromstring(archive.read("xl/workbook.xml"))
     attrs(root,{"conformance"})
     allowed={S+x for x in ("fileVersion","workbookPr","bookViews","sheets","calcPr",
-                           "definedNames","workbookProtection")}
+                           "definedNames","workbookProtection","extLst")}
     nodes=children(root,allowed)
     require(S+"sheets" in nodes)
     for name in ("definedNames","workbookProtection"):
@@ -154,6 +154,20 @@ def sheet_binding(archive,budget):
             attrs(node,())
             no_text(node)
             require(len(node)==0)
+    if S+"extLst" in nodes:
+        # The XML gate already validates the exact LibreOffice extension.
+        # Independently recheck structure before ignoring it.
+        ext=nodes[S+"extLst"]
+        attrs(ext,())
+        no_text(ext)
+        require(len(ext)==1 and ext[0].tag==S+"ext")
+        node=ext[0]
+        require(node.attrib=={"uri":gate.LO_CALC_URI})
+        no_text(node)
+        require(len(node)==1 and node[0].tag=="{"+gate.LO+"}extCalcPr")
+        leaf=node[0]
+        require(leaf.attrib=={"stringRefSyntax":"CalcA1"} and len(leaf)==0)
+        no_text(leaf)
     date1904=False
     if S+"workbookPr" in nodes:
         props=nodes[S+"workbookPr"]
