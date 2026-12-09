@@ -1364,3 +1364,57 @@ production, ne s'intègre pas automatiquement aux cycles et ne retourne
 aucun identifiant nominatif. Un succès indique uniquement la
 concordance du contrat de simulation, non l'identité de la boîte,
 le droit de publication ni la vérité de l'annonce.
+
+
+## Tableurs des organisateurs — extension commune, sans activation
+
+Le cahier des charges couvre XLSX, XLS, CSV et ODS sous réserve de
+bibliothèques libres maintenues et d'une isolation native certifiée.
+Ne jamais ouvrir les fichiers dans un moteur de calcul, exécuter des
+macros/formules, suivre les liens externes, actualiser les données,
+ou exporter des cellules brutes. Les contacts et les fichiers réels
+restent hors Git, hors logs et hors artefacts publics.
+
+Premier profil CSV de recherche hors ligne : UTF-8 (BOM facultatif),
+virgule, point-virgule ou tabulation, en-têtes reconnus par alias et
+dans tout ordre, colonne Type explicite, 100 kB, 20 lignes de données
+et 18 colonnes. Aucun héritage, date implicite, cellule multiligne,
+formule ou marqueur de formule, caractère invisible ou structure
+ambiguë. Réutilise les règles de blocs et de tableaux HTML, y compris
+les restrictions, changements d'événement, règles GO/PO et conflits.
+Une annulation ou un report retient le tableau en revue : aucune
+modification du catalogue. Les doublons exacts conservent leurs
+numéros de ligne transitoires. Les liens ne sont que des indicateurs
+de présence syntaxique, jamais suivis. Aucun résultat n'est une
+autorisation de publication. Douze tests synthétiques ajoutés ; CI
+à vérifier. Le module n'est pas branché au pipeline MIME.
+
+Plan restant :
+1. Sécuriser le transport et l'identification MIME/signature, les
+   limites cumulées de taille et de décompression, le rejet des
+   archives dangereuses (entrées, ratio, doublons, chemins, chiffrement),
+   et les protections du worker isolé sans réseau ni secrets.
+2. Lecteurs XLSX puis XLS et ODS : dépendances libres épinglées après
+   revue, feuilles multiples, dates Excel 1900/1904, dates et heures
+   typées, styles utiles, détection de colonnes par alias sans profil
+   organisateur imposé. Refuser les formules (y compris leurs caches),
+   liens externes, objets actifs, cellules/feuilles masquées ou
+   fusionnées ambiguës, et les associations insuffisamment explicites.
+   Ne pas utiliser un tableur de bureau en guise de parseur.
+3. Enveloppe bornée de sortie du worker : identifiant privé de feuille,
+   ligne/colonne, provenance de chaque champ, version du parseur,
+   empreintes du message, document et extraction. Aucune valeur brute
+   ni nom de feuille dans les rapports agrégés.
+4. Adapters de qualification existants, file documentaire privée
+   versionnée, rejeu exact, séparation application/clé/registre,
+   déduplication inter-sources, enrichissements et changements
+   d'événement soumis à preuve et revue. Aucun contournement Publisher.
+5. Tests de non-régression, fixtures multi-feuilles et malveillantes,
+   limites et isolement, vérification native sur hôte dédié. Aucun
+   fichier réel en CI, aucun service payant, aucune activation,
+   fusion, modification des schedulers ou connexion réelle.
+
+Une source organisateur web doit être évaluée en lecture seule et
+indépendamment du registre de confiance mail. Un échange positif
+n'accorde ni statut maximal ni droit de publication. La surveillance
+automatique reste en lecture seule.
