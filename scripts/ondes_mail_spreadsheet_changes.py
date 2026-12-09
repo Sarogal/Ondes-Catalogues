@@ -67,7 +67,7 @@ def decode(body):
             continue
     require(len(candidates)==1,"spreadsheet_change_header")
     rows=reader.read_rows(text,candidates[0])
-    privacy("\n".join(" ".join(row) for row in rows))
+    html.spreadsheet_guards([cell for row in rows for cell in row],allow_change_status=True)
     return header(rows[0]),rows[1:]
 
 
@@ -79,7 +79,7 @@ def claim(keys,row,number,app,*,sheet_index=1,columns=None):
     require(("newDate" in values)==(change=="reschedule"),"spreadsheet_change_new_date")
     # Only the exact status field may contain change vocabulary. The
     # remainder must pass the original content guards, even when joined.
-    html.guards(" ".join(v for k,v in values.items() if k!="status"))
+    html.spreadsheet_guards([v for k,v in values.items() if k!="status"])
     old={k:v for k,v in values.items() if k not in {"status","newDate"}}
     event=blocks.parse_block([events.LABELS[k]+" : "+v for k,v in old.items()],app)
     require(event["kind"] in {"concert","festival","outing"},"spreadsheet_change_kind")

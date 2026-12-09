@@ -1906,3 +1906,23 @@ locales et les instantanés synthétiques fournis par le caller ;
 le manifeste n'est pas encore lié au worker isolé ou au reçu
 authentifié. Aucune exécution réelle, activation, fusion,
 accès mail, dépense ou scheduler.
+
+
+## Correctif du faux positif téléphone entre dates de tableur
+
+La CI 48334309304 du rapprochement a échoué sur un seul test :
+test_festival_existing_edition. 4613 tests exécutés, 1 échec,
+3 ignorés. Reproduction de la regex PERSONAL : deux cellules
+2027-06-01 et 2027-06-03 jointes par une espace produisent
+la sous-chaîne 06-01 2027-06, assimilée à un téléphone.
+Le nouveau garde spreadsheet_guards contrôle chaque cellule
+individuellement, puis le texte agrégé. Seulement pour la recherche
+agrégée de téléphone, une cellule entière ISO correspondant à une
+date valide est remplacée par une frontière non numérique.
+Les autres valeurs, dates invalides, restrictions et changements
+restent contrôlés, y compris les numéros répartis sur des cellules
+adjacentes. Le garde HTML ordinaire n'est pas modifié.
+Réutilisation CSV, lecteurs classeurs et circuit changements.
+Six tests ciblés ajoutés, CI à confirmer. Aucun assouplissement
+des exigences de correspondance festival, aucun accès réel,
+activation, fusion, dépense ou scheduler.

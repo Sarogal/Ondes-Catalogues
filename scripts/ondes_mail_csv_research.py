@@ -78,7 +78,7 @@ def analyze(body,app):
         formats=[d for d in DELIMITERS if header_matches(text,d)]
         require(len(formats)==1,"csv_header_held")
         rows=read_rows(text,formats[0])
-        tables.guards("\n".join(" ".join(row) for row in rows))
+        tables.spreadsheet_guards([cell for row in rows for cell in row])
         # CSV has no intrinsic numeric or temporal cell types. Preserve every
         # field as text and let only the shared explicit field rules interpret it.
         result=events.analyze_typed({

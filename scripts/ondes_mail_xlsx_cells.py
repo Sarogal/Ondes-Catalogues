@@ -89,11 +89,9 @@ def guard_values(values,budget):
     # All privacy guards still inspect the entire text, including statuses.
     # The change adapter must subsequently prove the column role.
     if budget.get("changeResearch") is True:
-        privacy_guard(" ".join(values))
-        tables.guards(" ".join(v for v in values
-                               if content.folded(v.strip()) not in CHANGE_STATUS))
+        tables.spreadsheet_guards(values,allow_change_status=True)
     else:
-        tables.guards(" ".join(values))
+        tables.spreadsheet_guards(values)
 
 
 def text_value(value,budget):

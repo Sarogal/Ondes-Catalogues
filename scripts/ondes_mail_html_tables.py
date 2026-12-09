@@ -125,6 +125,41 @@ def guards(value):
     require(not blocks.PERSONAL.search(value),"personal_contact_risk")
 
 
+def spreadsheet_guards(values,*,allow_change_status=False):
+    """Check original cells and joined privacy text without ISO-date artifacts.
+
+    Only an independently validated, complete ISO date cell is replaced
+    for the aggregate phone-number scan. Never mask a date substring,
+    a malformed date, free text, or any individual-cell privacy check.
+    """
+    values=list(values)
+    exact_status={"annule","annulee","reporte","reportee"}
+    original=" ".join(values)
+    folded=content.folded(original)
+    require(not content.RESTRICTED.search(folded),"restricted_notice")
+    require(not content.CHILD_PRIVATE.search(folded),"child_privacy_risk")
+    for value in values:
+        require(not blocks.PERSONAL.search(value),"personal_contact_risk")
+    # Keep separators between cells, but use a nonnumeric boundary for
+    # a real ISO calendar date so adjacent dates cannot form a phone.
+    def phone_value(value):
+        if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}",value.strip()):
+            try:
+                if blocks.day(value.strip())==value.strip():
+                    return " [date] "
+            except blocks.Held:
+                pass
+        return value
+    require(not blocks.PERSONAL.search(" ".join(phone_value(v) for v in values)),
+            "personal_contact_risk")
+    scan=" ".join(v if not allow_change_status or
+                  content.folded(v.strip()) not in exact_status else " [status] "
+                  for v in values)
+    folded_scan=content.folded(scan)
+    require(not (content.CANCEL.search(folded_scan) or content.POSTPONE.search(folded_scan)),
+            "event_change_unverified")
+
+
 def generic(caption,rows,app):
     labels=rows[0]
     keys=[blocks.ALIASES.get(content.folded(s.replace("’","'"))) for s in labels]
