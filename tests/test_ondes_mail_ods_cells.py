@@ -1,0 +1,148 @@
+import io
+import unittest
+import zipfile
+from xml.sax.saxutils import escape
+
+from scripts import ondes_mail_spreadsheet_xml as gate
+from scripts import ondes_mail_spreadsheet_zip as envelope
+from scripts import ondes_mail_ods_cells as ods
+from scripts import ondes_mail_spreadsheet_events as events
+
+
+def package(tables,extra="",root_extra="",parts=None):
+    textns="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+    content=(f'<office:document-content xmlns:office="{gate.O}" xmlns:table="{gate.T}" '
+             f'xmlns:text="{textns}" office:version="1.2" {root_extra}>'
+             f'{extra}<office:body><office:spreadsheet>{tables}</office:spreadsheet></office:body>'
+             '</office:document-content>')
+    members={"content.xml":content,**(parts or {})}
+    manifest=f'<manifest:manifest xmlns:manifest="{gate.M}" manifest:version="1.2"><manifest:file-entry manifest:full-path="/" manifest:media-type="{envelope.ODS_MIME.decode()}"/>'
+    for name in members:
+        manifest+=f'<manifest:file-entry manifest:full-path="{name}" manifest:media-type="text/xml"/>'
+    manifest+="</manifest:manifest>"
+    out=io.BytesIO()
+    with zipfile.ZipFile(out,"w") as archive:
+        archive.writestr("mimetype",envelope.ODS_MIME)
+        for name,value in members.items():
+            archive.writestr(name,value)
+        archive.writestr("META-INF/manifest.xml",manifest)
+    return out.getvalue()
+
+
+def cell(value):
+    return '<table:table-cell office:value-type="string"><text:p>'+escape(value)+'</text:p></table:table-cell>'
+
+
+def val(kind,attrs):
+    return f'<table:table-cell office:value-type="{kind}" {attrs}/>'
+
+
+def row(*values,attrs=""):
+    return f'<table:table-row {attrs}>'+"".join(values)+"</table:table-row>"
+
+
+def sheet(*rows,name="Fixture",attrs=""):
+    return f'<table:table table:name="{name}" {attrs}>'+"".join(rows)+"</table:table>"
+
+
+class ODSCellsTests(unittest.TestCase):
+    def get(self,body):
+        r=ods.read(body)
+        self.assertEqual(r["classification"],"private_typed_cell_research",r["quarantineReason"])
+        self.assertFalse(r["publicationAllowed"])
+        return r["sheets"]
+
+    def held(self,body,reason=None):
+        r=ods.read(body)
+        self.assertEqual(r["classification"],"quarantined")
+        self.assertEqual(r["sheets"],[])
+        if reason:
+            self.assertEqual(r["quarantineReason"],reason)
+
+    def test_typed_values(self):
+        r=self.get(package(sheet(row(cell("Fixture Alpha"),
+            val("date",'office:date-value="2027-05-01"'),
+            val("time",'office:time-value="PT20H30M"'),
+            val("currency",'office:value="15.50" office:currency="EUR"'),
+            val("float",'office:value="46000"'),
+            val("boolean",'office:boolean-value="true"')))))[0]["cells"]
+        self.assertEqual([x["value"] for x in r],["Fixture Alpha","2027-05-01","20:30",1550,"46000",True])
+
+    def test_multi_sheet_and_private_name(self):
+        s=self.get(package(sheet(row(cell("Fixture A")),name="PrivateOne")+
+                           sheet(row(cell("Fixture B")),name="PrivateTwo")))
+        self.assertEqual([v["sheetIndex"] for v in s],[1,2])
+        self.assertNotIn("PrivateOne",str(s))
+        self.held(package(sheet(row(cell("A")))+sheet(row(cell("B")),name="fixture")),"ods_sheet_name")
+
+    def test_empty_repeat_coordinates(self):
+        blank='<table:table-cell table:number-columns-repeated="3"/>'
+        r=self.get(package(sheet(row(blank,attrs='table:number-rows-repeated="2"'),row(blank,cell("Fixture")))))[0]["cells"]
+        self.assertEqual((r[0]["row"],r[0]["column"]),(3,4))
+
+    def test_repeat_limits_and_expansion(self):
+        blank='<table:table-cell table:number-columns-repeated="64"/>'
+        self.held(package(sheet(row(blank,attrs='table:number-rows-repeated="100"'))),"ods_cell_limit")
+        self.held(package(sheet(row('<table:table-cell table:number-columns-repeated="999999"/>'))),"ods_repeat_limit")
+        self.held(package(sheet(row(blank,attrs='table:number-rows-repeated="999999"'))),"ods_repeat_limit")
+
+    def test_no_repeated_nonempty(self):
+        c=cell("Fixture").replace("<table:table-cell ","<table:table-cell table:number-columns-repeated=\"2\" ")
+        self.held(package(sheet(row(c))),"ods_repeated_value")
+        self.held(package(sheet(row(cell("Fixture"),attrs='table:number-rows-repeated="2"'))),"ods_repeated_value")
+
+    def test_hidden_styles_and_merges(self):
+        self.held(package(sheet(row(cell("A")),attrs='table:visibility="collapse"')))
+        self.held(package(sheet(row(cell("A"),attrs='table:style-name="hidden"'))))
+        self.held(package(sheet(row('<table:covered-table-cell/>'))),"ods_merged_or_unknown_cell")
+        self.held(package(sheet(row(cell("A").replace("<table:table-cell ","<table:table-cell table:number-columns-spanned=\"2\" ")))))
+
+    def test_display_conflict(self):
+        self.held(package(sheet(row(cell("A").replace('office:value-type="string"','office:value-type="string" office:string-value="B"')))),"ods_display_conflict")
+        self.held(package(sheet(row('<table:table-cell office:value-type="float" office:value="1"><text:p>2</text:p></table:table-cell>'))),"ods_display_unsupported")
+
+    def test_date_time_currency_validation(self):
+        for c in (val("date",'office:date-value="2027-02-30"'),
+                  val("time",'office:time-value="PT24H"'),
+                  val("time",'office:time-value="PT20H1S"'),
+                  val("currency",'office:value="12.345" office:currency="EUR"'),
+                  val("currency",'office:value="12" office:currency="USD"')):
+            self.held(package(sheet(row(c))))
+
+    def test_formulas_and_private_notices(self):
+        c=val("float",'office:value="1" table:formula="of:=1"')
+        self.held(package(sheet(row(c))),"spreadsheet_xml_active")
+        for value in ("embargo","usage interne","fixture@example.org","=Fixture"):
+            self.held(package(sheet(row(cell(value)))))
+
+    def test_style_parts_and_content_styles(self):
+        self.held(package(sheet(row(cell("A"))),extra="<office:automatic-styles/>"),"ods_structure")
+        self.held(package(sheet(row(cell("A"))),parts={"styles.xml":f'<office:document-styles xmlns:office="{gate.O}"/>'}),"ods_extra_parts")
+
+    def test_event_adapter_go_and_provenance(self):
+        h=row(*map(cell,["Type","Groupe","Date","Salle","Ville","Horaire"]))
+        data=row(cell("Concert"),cell("Fixture Alpha"),val("date",'office:date-value="2027-05-01"'),
+                 cell("Salle A"),cell("Ville A"),val("time",'office:time-value="PT20H"'))
+        r=events.analyze_ods(package(sheet(h,data)),"grossesondes")
+        self.assertEqual(r["classification"],"structured_research",r["quarantineReason"])
+        self.assertEqual(r["events"][0]["time"],"20:00")
+        self.assertEqual(r["fieldProvenance"][0][0]["date"],{"sheetIndex":1,"row":2,"column":3})
+
+    def test_event_adapter_po_and_scope(self):
+        h=row(*map(cell,["Type","Spectacle","Date","Salle","Commune"]))
+        data=row(*map(cell,["Sortie","Fixture jeunesse","2027-05-01","Salle A","Ville A"]))
+        b=package(sheet(h,data))
+        self.assertEqual(events.analyze_ods(b,"ptitesondes")["events"][0]["kind"],"outing")
+        self.assertEqual(events.analyze_ods(b,"grossesondes")["events"],[])
+
+    def test_all_or_nothing_across_sheets(self):
+        self.held(package(sheet(row(cell("Fixture")))+sheet(row(val("time",'office:time-value="PT25H"')),name="Other")),"ods_time")
+
+    def test_columns_and_percent(self):
+        c='<table:table-column table:number-columns-repeated="2"/>'
+        r=self.get(package(sheet(c,row(val("percentage",'office:value="0.5"')))))[0]["cells"]
+        self.assertEqual((r[0]["kind"],r[0]["formatMeaning"]),("number","percent"))
+
+
+if __name__=="__main__":
+    unittest.main()

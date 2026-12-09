@@ -1574,3 +1574,31 @@ pas encore migré vers ce contrat ; XLS/ODS, cellules fusionnées,
 formats non reconnus, vrais changements et worker isolé restent
 à développer. Aucun MIME, accès réel, activation, fusion, dépense
 ou scheduler.
+
+
+## Lecteur ODS minimal — adaptateur événementiel commun
+
+La CI des styles Excel 48243921122 est réussie ; la CI de la
+reconnaissance XLSX 48244638635 était en cours au début du lot.
+ondes_mail_ods_cells.read exige les préflights ZIP/XML sur les
+mêmes octets et lit le sous-ensemble ODF 1.2/1.3 sans styles,
+sans moteur bureautique. Plusieurs feuilles ordonnées, coordonnées
+explicites, chaînes simples, nombres, pourcentages, booléens,
+dates et heures typées, devise EUR explicite en centimes exacts.
+Répétitions de cellules/lignes vides bornées sans matérialisation ;
+les répétitions non vides, fusions, styles, feuilles masquées et
+affichages divergents sont retenus. Limites 12 feuilles, 250 lignes,
+64 colonnes, 4000 cellules logiques, y compris les répétitions vides.
+Aucun nom de feuille dans la sortie. Les restrictions détectées
+retiennent tout le classeur.
+
+Le profil n'accepte que mimetype, content.xml et manifeste, sans
+styles, paramètres ni métadonnées supplémentaires ; les cellules
+non textuelles avec paragraphes d'affichage restent hors profil.
+Les fichiers ODS courants générés par LibreOffice sont donc
+susceptibles d'être refusés : extension sur fixtures représentatives
+obligatoire avant toute qualification de compatibilité réelle.
+analyze_ods raccorde la sortie typée au même contrat de lignes que
+XLSX, sans nouvelle règle éditoriale. Quatorze tests synthétiques
+ajoutés, CI à confirmer. Aucune connexion, aucune intégration MIME
+ou worker réel, aucune fusion, dépense ou activation.

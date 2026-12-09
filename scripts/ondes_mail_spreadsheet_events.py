@@ -181,3 +181,8 @@ def analyze_typed(result,app):
 
 def analyze_xlsx(body,app):
     return analyze_typed(typed.read(body),app)
+
+
+def analyze_ods(body,app):
+    from scripts import ondes_mail_ods_cells as ods
+    return analyze_typed(ods.read(body),app)
