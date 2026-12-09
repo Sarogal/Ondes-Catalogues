@@ -1735,3 +1735,23 @@ classeur. Douze tests synthétiques ajoutés ; CI à confirmer.
 ODS et XLS conservent le refus des fusions. Aucun changement de
 provenance durable, accès réel, MIME, activation, fusion Git,
 dépense ou scheduler.
+
+
+## Fusions verticales ODS — extension du contrat XLSX
+
+Le commit 3258046e et sa CI 48272859172 valident le premier
+profil XLSX. Le lecteur ODS réutilise maintenant la même géométrie
+verticalMerges et la même qualification événementielle. Une ancre
+number-rows-spanned doit être non vide, unique et limitée ; chaque
+position couverte doit avoir un covered-table-cell explicite, vide
+et sans attribut, sans répétition. Aucun recouvrement, cellule
+ordinaire sous une fusion, fusion horizontale, ancre vide ou
+position couverte orpheline. Plafonds communs de 32 fusions par
+feuille, hauteur 32, 256 coordonnées fusionnées par classeur.
+Les lecteurs ne propagent pas les valeurs ; la couche commune
+autorise seulement date, salle, commune, sur des lignes possédant
+déjà une identité indépendante. Provenance de l'ancre et de la
+cible conservée. Dix tests synthétiques ajoutés ; CI à confirmer.
+Le profil ODS reste très restrictif, XLS fusionné hors profil.
+Aucune activation, fusion Git, connexion réelle, dépense ou
+modification de scheduler.

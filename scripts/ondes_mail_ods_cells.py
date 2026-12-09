@@ -65,12 +65,12 @@ def time_value(raw):
 
 def decode_cell(node,budget):
     require(node.tag==T+"table-cell","ods_merged_or_unknown_cell")
-    attributes(node,{T+"number-columns-repeated",O+"value-type",O+"value",
+    attributes(node,{T+"number-columns-repeated",T+"number-rows-spanned",O+"value-type",O+"value",
                      O+"string-value",O+"date-value",O+"time-value",
                      O+"currency",O+"boolean-value"})
     cells.no_text(node)
     kind=node.get(O+"value-type")
-    keys=set(node.attrib)-{T+"number-columns-repeated",O+"value-type"}
+    keys=set(node.attrib)-{T+"number-columns-repeated",T+"number-rows-spanned",O+"value-type"}
     if kind is None:
         require(not keys and len(node)==0,"ods_cell_type")
         return "blank",None,"number"
@@ -121,6 +121,9 @@ def table(node,index,budget):
     require(bool(name.strip()) and len(name)<=100,"ods_sheet_name")
     cells.no_text(node)
     result=[]
+    merges=[]
+    expected=set()
+    covered=set()
     row_number=0
     declared_cols=0
     for row in node:
@@ -141,7 +144,33 @@ def table(node,index,budget):
         for item in row:
             count=repeat(item,"number-columns-repeated",MAX_COLUMN)
             require(column+count<=MAX_COLUMN,"ods_repeat_limit")
+            position=(row_number+1,column+1)
+            if item.tag==T+"covered-table-cell":
+                require(not item.attrib and len(item)==0 and
+                        not (item.text or "").strip() and row_count==1 and count==1,
+                        "ods_covered_cell")
+                require(position in expected and position not in covered,"ods_merged_or_unknown_cell")
+                covered.add(position)
+                column+=1
+                continue
+            require(all((r,c) not in expected
+                        for r in range(row_number+1,row_number+row_count+1)
+                        for c in range(column+1,column+count+1)),
+                    "ods_merge_covered_value")
             kind,value,meaning=decode_cell(item,budget)
+            if T+"number-rows-spanned" in item.attrib:
+                height=repeat(item,"number-rows-spanned",cells.MAX_MERGE_HEIGHT)
+                require(height>=2 and row_count==count==1 and
+                        row_number+height<=MAX_ROW and kind!="blank" and
+                        (kind!="text" or bool(value.strip())),"ods_merge_geometry")
+                require(len(merges)<cells.MAX_MERGES,"ods_merge_limit")
+                budget["merged"]=budget.get("merged",0)+height
+                require(budget["merged"]<=cells.MAX_MERGED_COORDINATES,"ods_merge_limit")
+                targets={(r,column+1) for r in range(row_number+2,row_number+height+1)}
+                require(not targets&expected,"ods_merge_overlap")
+                expected.update(targets)
+                merges.append({"column":column+1,"firstRow":row_number+1,
+                               "lastRow":row_number+height})
             if kind!="blank":
                 require(count==1 and row_count==1,"ods_repeated_value")
                 row_values.append({"row":row_number+1,"column":column+1,
@@ -153,8 +182,12 @@ def table(node,index,budget):
         require(budget["cells"]<=MAX_CELLS,"ods_cell_limit")
         row_number+=row_count
         result.extend(row_values)
+    require(expected==covered,"ods_merge_missing_covered")
     html.guards(" ".join(c["value"] for c in result if c["kind"]=="text"))
-    return name,{"sheetIndex":index,"cells":result}
+    sheet={"sheetIndex":index,"cells":result}
+    if merges:
+        sheet["verticalMerges"]=merges
+    return name,sheet
 
 
 def read(body):
