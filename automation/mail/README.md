@@ -1796,3 +1796,26 @@ programmation, ni report sans nouvelle date. XLSX/ODS/XLS restent
 en quarantaine sur les mentions de changement. Aucun raccord
 MIME, aucune mutation, authentification ou preuve durable,
 activation, fusion, dépense ou scheduler.
+
+
+## Changements événementiels multiformats — profil privé séparé
+
+La CI CSV 48294841779 est réussie. Les lecteurs XLSX/ODS/XLS
+exposent un mode interne explicite _change_research, avec une
+classification distincte private_change_typed_cell_research
+incompatible avec le moteur de découverte normal. Les gardes
+confidentialité, contacts, sécurité, limites et structure restent
+actifs. Seuls les quatre mots de statut exacts Annulé(e) / Reporté(e)
+peuvent traverser ce mode ; leur rôle de colonne est ensuite
+obligatoirement validé. Les autres champs et noms de feuilles
+gardent les protections historiques. Les lecteurs ordinaires
+restent en refus par défaut. Le circuit changes réutilise claim
+pour tous les formats, conserve feuille/ligne/colonne, accepte
+dates natives explicites et dates textuelles validées, retient
+les fusions, conflits, lignes incomplètes et champs inconnus.
+Douze tests synthétiques ajoutés (parité des quatre formats,
+non-régression des gardes, provenance, scope GO/PO), CI à confirmer.
+Aucune modification de catalogue, autorité d'identité ou preuve
+durable. Pas de report sans date, changement de lieu, horaire,
+programmation ou qualification des fichiers réels à ce stade.
+Aucune connexion, activation, fusion, dépense ou scheduler.

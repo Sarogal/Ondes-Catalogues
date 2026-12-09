@@ -181,13 +181,13 @@ def validate_merges(ranges,items):
                     "xls_merge_covered_value")
 
 
-def read(body):
+def read(body,*,_change_research=False):
     base={"schema":SCHEMA,"classification":"quarantined","quarantineReason":None,
           "sheets":[],"date1904":None,"privateTransientOnly":True,"publicationAllowed":False}
     try:
         stream,_=cfb.workbook_bytes(body)
         gate.stream_preflight(stream)
-        budget={"cells":0,"text":0,"references":0}
+        budget={"cells":0,"text":0,"references":0,"changeResearch":_change_research is True}
         declared=[]
         sheets={}
         merges={}
@@ -226,6 +226,7 @@ def read(body):
                 if code==gate.BOUND:
                     offset,name=gate.bound_sheet(payload)
                     cells.text_value(name,budget)
+                    html.guards(name)
                     declared.append(offset)
                 elif code==CODEPAGE:
                     require(payload==b"\xb0\x04","xls_codepage")
@@ -268,12 +269,12 @@ def read(body):
         ordered=[]
         for index,offset in enumerate(declared,1):
             values=sorted(sheets[offset],key=lambda item:(item["row"],item["column"]))
-            html.guards(" ".join(item["value"] for item in values if item["kind"]=="text"))
+            cells.guard_values([item["value"] for item in values if item["kind"]=="text"],budget)
             sheet={"sheetIndex":index,"cells":values}
             if merges[offset]:
                 sheet["verticalMerges"]=merges[offset]
             ordered.append(sheet)
-        return {**base,"classification":"private_typed_cell_research",
+        return {**base,"classification":("private_change_typed_cell_research" if _change_research is True else "private_typed_cell_research"),
                 "sheets":ordered,"date1904":epoch}
     except (gate.Held,cells.Held,typed.Held,blocks.Held) as exc:
         return {**base,"quarantineReason":str(exc)}

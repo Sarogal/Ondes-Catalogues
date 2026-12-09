@@ -233,11 +233,12 @@ def sheet_defaults(archive):
                     require(numeric(node.attrib["width"])>0,"xlsx_hidden")
 
 
-def read(body):
+def read(body,*,_change_research=False):
     base={"schema":SCHEMA,"classification":"quarantined","quarantineReason":None,
           "sheets":[],"date1904":None,"privateTransientOnly":True,"publicationAllowed":False}
-    result=cells.read(body)
-    if result["classification"]!="private_cell_research":
+    result=cells.read(body,_change_research=_change_research)
+    expected="private_change_cell_research" if _change_research is True else "private_cell_research"
+    if result["classification"]!=expected:
         return {**base,"quarantineReason":result["quarantineReason"]}
     try:
         with zipfile.ZipFile(io.BytesIO(body),"r",allowZip64=False) as archive:
@@ -248,7 +249,7 @@ def read(body):
                  "cells":[normalize(item,styles,date1904) for item in sheet["cells"]],
                  **({"verticalMerges":sheet["verticalMerges"]} if "verticalMerges" in sheet else {})}
                 for sheet in result["sheets"]]
-        return {**base,"classification":"private_typed_cell_research","date1904":date1904,
+        return {**base,"classification":("private_change_typed_cell_research" if _change_research is True else "private_typed_cell_research"),"date1904":date1904,
                 "sheets":sheets}
     except (Held,cells.Held) as exc:
         return {**base,"quarantineReason":str(exc)}

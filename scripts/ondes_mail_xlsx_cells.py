@@ -16,6 +16,7 @@ from scripts import ondes_mail_spreadsheet_xml as gate
 from scripts import ondes_mail_spreadsheet_zip as envelope
 from scripts import ondes_mail_html_tables as tables
 from scripts import ondes_mail_event_blocks as blocks
+from scripts import ondes_mail_content as content
 
 MAX_SHEETS=12
 MAX_ROW=250
@@ -73,6 +74,28 @@ def children(node,allowed):
     return found
 
 
+CHANGE_STATUS={"annule","annulee","reporte","reportee"}
+
+
+def privacy_guard(value):
+    folded=content.folded(value)
+    blocks.require(not content.RESTRICTED.search(folded),"restricted_notice")
+    blocks.require(not content.CHILD_PRIVATE.search(folded),"child_privacy_risk")
+    blocks.require(not blocks.PERSONAL.search(value),"personal_contact_risk")
+
+
+def guard_values(values,budget):
+    # The change-specific reader may retain exact status tokens only.
+    # All privacy guards still inspect the entire text, including statuses.
+    # The change adapter must subsequently prove the column role.
+    if budget.get("changeResearch") is True:
+        privacy_guard(" ".join(values))
+        tables.guards(" ".join(v for v in values
+                               if content.folded(v.strip()) not in CHANGE_STATUS))
+    else:
+        tables.guards(" ".join(values))
+
+
 def text_value(value,budget):
     require(isinstance(value,str) and len(value)<=MAX_VALUE and
             not ESCAPED.search(value) and
@@ -81,7 +104,7 @@ def text_value(value,budget):
     require(not value.lstrip().startswith(("=","+","-","@")),"xlsx_active_text")
     budget["text"]+=len(value)
     require(budget["text"]<=MAX_TEXT,"xlsx_limit")
-    tables.guards(value)
+    guard_values([value],budget)
     return value
 
 
@@ -156,6 +179,7 @@ def sheet_binding(archive,budget):
         attrs(node,{"name","sheetId","state",R+"id"},{"name","sheetId",R+"id"})
         require(node.get("state","visible")=="visible","xlsx_hidden")
         name=text_value(node.attrib["name"],budget)
+        tables.guards(name)
         ident=uint(node.attrib["sheetId"],2**31-1,1)
         ref=node.attrib[R+"id"]
         require(0<len(name)<=31 and name.casefold() not in names and
@@ -327,13 +351,13 @@ def worksheet(archive,path,strings,budget):
     return cells,merges
 
 
-def read(body):
+def read(body,*,_change_research=False):
     """All-or-nothing private transient fixture output. No automatic handoff."""
     base={"schema":SCHEMA,"classification":"quarantined","quarantineReason":None,
           "sheets":[],"date1904":None,"privateTransientOnly":True,"publicationAllowed":False}
     try:
         gate.preflight(body,"xlsx")
-        budget={"cells":0,"text":0}
+        budget={"cells":0,"text":0,"changeResearch":_change_research is True}
         with zipfile.ZipFile(io.BytesIO(body),"r",allowZip64=False) as archive:
             date1904,paths=sheet_binding(archive,budget)
             strings=shared_strings(archive,budget)
@@ -346,8 +370,8 @@ def read(body):
                 sheets.append(sheet)
         # Recheck normalized text across adjacent cells without inventing fields.
         for sheet in sheets:
-            tables.guards(" ".join(c["value"] for c in sheet["cells"] if c["kind"]=="text"))
-        return {**base,"classification":"private_cell_research","date1904":date1904,
+            guard_values([c["value"] for c in sheet["cells"] if c["kind"]=="text"],budget)
+        return {**base,"classification":("private_change_cell_research" if _change_research is True else "private_cell_research"),"date1904":date1904,
                 "sheets":sheets}
     except (Held,gate.Held,envelope.Held,blocks.Held) as exc:
         return {**base,"quarantineReason":str(exc)}

@@ -118,6 +118,7 @@ def decode_cell(node,budget):
 def table(node,index,budget):
     attributes(node,{T+"name"},{T+"name"})
     name=cells.text_value(node.attrib[T+"name"],budget)
+    html.guards(name)
     require(bool(name.strip()) and len(name)<=100,"ods_sheet_name")
     cells.no_text(node)
     result=[]
@@ -183,14 +184,14 @@ def table(node,index,budget):
         row_number+=row_count
         result.extend(row_values)
     require(expected==covered,"ods_merge_missing_covered")
-    html.guards(" ".join(c["value"] for c in result if c["kind"]=="text"))
+    cells.guard_values([c["value"] for c in result if c["kind"]=="text"],budget)
     sheet={"sheetIndex":index,"cells":result}
     if merges:
         sheet["verticalMerges"]=merges
     return name,sheet
 
 
-def read(body):
+def read(body,*,_change_research=False):
     base={"schema":SCHEMA,"classification":"quarantined","quarantineReason":None,
           "sheets":[],"privateTransientOnly":True,"publicationAllowed":False}
     try:
@@ -214,7 +215,7 @@ def read(body):
         attributes(spreadsheet,set())
         cells.no_text(spreadsheet)
         require(1<=len(spreadsheet)<=MAX_SHEETS,"ods_sheet_limit")
-        budget={"cells":0,"text":0}
+        budget={"cells":0,"text":0,"changeResearch":_change_research is True}
         names=set()
         sheets=[]
         for index,node in enumerate(spreadsheet,1):
@@ -223,7 +224,7 @@ def read(body):
             require(name.casefold() not in names,"ods_sheet_name")
             names.add(name.casefold())
             sheets.append(result)
-        return {**base,"classification":"private_typed_cell_research","sheets":sheets}
+        return {**base,"classification":("private_change_typed_cell_research" if _change_research is True else "private_typed_cell_research"),"sheets":sheets}
     except (Held,gate.Held,envelope.Held,cells.Held,typed.Held,blocks.Held) as exc:
         return {**base,"quarantineReason":str(exc)}
     except (ET.ParseError,zipfile.BadZipFile,ValueError,TypeError,KeyError,IndexError,
