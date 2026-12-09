@@ -13,6 +13,7 @@ from scripts import ondes_mail_content as content
 from scripts import ondes_mail_pdf_research as pdf_research
 from scripts import ondes_mail_ocr_geometry as geometry
 from scripts import ondes_mail_event_blocks as blocks
+from scripts import ondes_mail_spreadsheet_worker as spreadsheet
 
 MAX_BYTES=512_000  # same cap as current message transport
 MAX_OUTPUT=100_000
@@ -46,7 +47,7 @@ def signature_matches(mime,body):
 
 def sandbox_command(input_path,mime):
     """Fixed mount allowlist. No home, repo tree, credentials or network."""
-    if mime not in SUPPORTED|{"--probe"}:
+    if mime not in SUPPORTED|{"--probe"}|spreadsheet.MODES:
         raise ValueError("unsupported_document")
     namespaces=",".join(os.readlink("/proc/self/ns/"+name) for name in NAMESPACES)
     cmd=["/usr/bin/bwrap","--unshare-all","--unshare-user","--disable-userns",
@@ -62,13 +63,17 @@ def sandbox_command(input_path,mime):
          "--ro-bind",str(input_path),"/work/input"]
     for path in WORKER_FILES:
         cmd.extend(["--ro-bind",str(ROOT/path),"/work/code/"+Path(path).name])
+    if mime in spreadsheet.MODES:
+        cmd.extend(["--dir","/work/code/scripts"])
+        for name in spreadsheet.MODULE_FILES:
+            cmd.extend(["--ro-bind",str(ROOT/"scripts"/name),"/work/code/scripts/"+name])
     return cmd+["--remount-ro","/","--chdir","/work","/usr/bin/python3","-I",
                 "/work/code/ondes_mail_document_worker.py",mime]
 
 
 def sandbox_output(mode,body):
     """Fixed worker launcher, no shell or host parser fallback."""
-    if mode not in SUPPORTED|{"--probe"}:
+    if mode not in SUPPORTED|{"--probe"}|spreadsheet.MODES:
         raise ValueError("unsupported_document")
     if not Path("/usr/bin/bwrap").is_file():
         raise ValueError("sandbox_unavailable")

@@ -1854,3 +1854,31 @@ base. CI à confirmer. Aucune activation, connexion réelle,
 fusion, dépense ou modification de scheduler.
 
 Correctif de relecture : purge par curseur, conservation d'au plus MAX_PURGE identifiants en mémoire, contrôle de chaque sceau avant toute suppression. Un test supplémentaire vérifie la limite et le rollback sur corruption. CI à confirmer.
+
+
+## Intégration MIME tableurs — entrée fixture et worker isolé
+
+Les CI de provenance 48298763721 et de purge 48298906579 sont
+réussies. Nouvelle entrée explicite analyze_spreadsheet_fixture
+dans ondes_mail_mime_pipeline, exclusivement FixtureSource.
+Réutilise l'enveloppe étroite de spreadsheet_proofs. Le pipeline
+ordinaire et la liste DOCUMENT_TYPES du collecteur restent inchangés.
+Le launcher documentaire Bubblewrap accepte 16 modes fixes
+(format, application, discovery/changes) et monte uniquement les
+17 modules Python nécessaires au tableur, en lecture seule,
+sans état, collecteur ni registre. Le worker applique les mêmes
+vérifications namespaces/capacités/montages/réseau/limites avant
+lecture et contrôle les nouveaux montages. Aucun fallback hôte.
+Protocole JSON canonique borné à 2048 octets : empreinte SHA-256
+du fichier, mode, version, statut, compteurs, diagnostics fixes
+et autorisations toutes fausses. L'hôte contrôle ce contrat, sans
+exposer empreinte, texte ou événements. Le SHA lie le résultat
+aux octets mais ne certifie pas le worker. Pas de preuve durable
+créée depuis ce chemin, et le module de preuves existant reste
+une répétition directe sur fixtures. Quatorze tests synthétiques
+ajoutés, dont tests doubles explicites du sandbox ; CI à confirmer.
+Aucune exécution réelle de Bubblewrap revendiquée. Le préflight
+du worker déployé, les tests de compatibilité bureautique réelle
+et le raccordement des preuves aux reçus restent obligatoires.
+Aucune modification de la collecte réelle, activation, fusion,
+dépense, scheduler ni accès mail.

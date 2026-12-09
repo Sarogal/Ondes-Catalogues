@@ -138,14 +138,38 @@ def raster_text(mime,directory):
                       allow_nan=False,separators=(",",":"))
 
 
+def spreadsheet_mode(value):
+    return bool(re.fullmatch(r"spreadsheet:(?:csv|xlsx|ods|xls):(?:grossesondes|ptitesondes):(?:discovery|changes)",value))
+
+
+def spreadsheet_report(mode):
+    # Imports only fixed files mounted read-only by the parent launcher.
+    sys.path.insert(0,"/work/code")
+    from scripts import ondes_mail_spreadsheet_worker as spreadsheet
+    if mode not in spreadsheet.MODES or any(
+            not (os.statvfs("/work/code/scripts/"+name).f_flag & os.ST_RDONLY)
+            for name in spreadsheet.MODULE_FILES):
+        raise ValueError("sandbox_mount_held")
+    with open(INPUT,"rb") as handle:
+        body=handle.read(spreadsheet.MAX_INPUT+1)
+    report=spreadsheet.encode(spreadsheet.research(mode,body))
+    if len(report)>spreadsheet.MAX_RESPONSE:
+        raise ValueError("output_limit")
+    return report
+
+
 def main():
-    if len(sys.argv)!=2 or sys.argv[1] not in MIMES|{"--probe"}:
+    if len(sys.argv)!=2 or (sys.argv[1] not in MIMES|{"--probe"} and
+                           not spreadsheet_mode(sys.argv[1])):
         return 1
     try:
         limits()
         isolation_checks()
         if sys.argv[1]=="--probe":
             sys.stdout.write(PROBE_TOKEN)
+            return 0
+        if spreadsheet_mode(sys.argv[1]):
+            sys.stdout.write(spreadsheet_report(sys.argv[1]))
             return 0
         with tempfile.TemporaryDirectory(dir="/tmp",prefix="work-") as directory:
             text=pdf_text(directory) if sys.argv[1]=="application/pdf" else raster_text(sys.argv[1],directory)

@@ -230,3 +230,9 @@ def analyze(raw,app,key,*,document_reader=documents.isolated_text):
         return {**base,"quarantineReason":str(exc)}
     except Exception:
         return {**base,"quarantineReason":"mime_analysis_held"}
+
+
+def analyze_spreadsheet_fixture(source,app,key,*,uid,purpose="discovery"):
+    """Explicit synthetic entry point; no change to ordinary mail admission."""
+    from scripts import ondes_mail_spreadsheet_mime as spreadsheet
+    return spreadsheet.analyze(source,app,key,uid=uid,purpose=purpose)
