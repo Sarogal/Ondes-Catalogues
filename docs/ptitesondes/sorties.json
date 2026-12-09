@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-09T11:52:28+01:00",
+  "updated_at": "2026-12-09T15:52:37+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -28891,6 +28891,26 @@
       "geo_precision": "venue",
       "lat": 50.773013,
       "lng": 3.048191
+    },
+    {
+      "id": "openagenda-27879635-2026-12-12",
+      "title": "Olalaland",
+      "category": "spectacle-jeunesse",
+      "category_label": "Spectacle jeune public",
+      "date_start": "2026-12-12",
+      "date_end": "2026-12-12",
+      "time": "18:00",
+      "city": "Bordeaux",
+      "department": "Gironde",
+      "region": "Nouvelle-Aquitaine",
+      "venue": "tnba - Théâtre national de Bordeaux Aquitaine",
+      "source_url": "https://openagenda.com/tnba-theatre-national-bordeaux-aquitaine/events/27879635_olalaland-6995438",
+      "source_label": "tnba - Théâtre national Bordeaux Aquitaine — Licence Ouverte 2.0 — données mises à jour le 09/12/2026",
+      "verified_at": "2026-12-09",
+      "geo_verified_at": "2026-12-09",
+      "geo_precision": "venue",
+      "lat": 44.831396,
+      "lng": -0.561188
     }
   ]
 }
