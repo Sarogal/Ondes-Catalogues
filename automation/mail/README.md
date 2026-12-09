@@ -1627,3 +1627,35 @@ Le plafond CSV historique n'est pas élargi. Aucun raccord MIME,
 preuve durable, lecteur XLS ou élargissement de compatibilité ODS
 réelle dans ce lot. Aucune fusion, activation, connexion, dépense
 ou changement de scheduler.
+
+
+## XLS historique — premiers préflights binaires séparés
+
+Candidats libres étudiés (9 décembre 2026) : olefile 0.47 (publication
+1 décembre 2023) pour CFB/OLE et xlrd 2.0.2 (14 juin 2025) pour BIFF.
+Documentation : https://olefile.readthedocs.io/en/latest/olefile.html
+et https://pypi.org/project/xlrd/. La cadence de maintenance est faible ;
+aucune dépendance n'est approuvée ni installée à ce stade. xlrd ignore
+les formules mais peut restituer leur cache : insuffisant sans contrôle
+préalable. Revue des versions, vulnérabilités, licences, intégrité des
+paquets et isolation obligatoire avant adoption.
+
+ondes_mail_xls_preflight contient deux portes de recherche distinctes :
+header_preflight vérifie l'en-tête CFB v3 (secteurs 512, taille maximale
+384 kB, DIFAT interne, références bornées), pas les chaînes FAT/MiniFAT,
+le répertoire ni les flux. stream_preflight travaille sur un flux BIFF8
+synthétique fourni séparément ; aucune extraction de flux depuis CFB
+et aucune liaison entre les deux contrôles. Vérifie limites de taille,
+enregistrements, BOF/EOF, feuilles visibles de type worksheet et
+correspondance exacte des offsets BoundSheet8. Liste fermée de types
+d'enregistrement candidats ; formules, liens externes, macros, chiffrement,
+objets et inconnus retenus, CONTINUE non pris en charge. Les payloads
+passifs ne sont pas validés sémantiquement : aucune certification
+d'absence de contenu actif ni autorisation de lecture native.
+Références : MS-CFB en-tête et MS-XLS By Number/BOF/BoundSheet8.
+
+Quinze tests synthétiques ajoutés ; CI à confirmer. Prochaine étape :
+contrôle du graphe CFB et extraction unique Workbook liée aux octets,
+validation des payloads BIFF et lecteur isolé, fixtures représentatives.
+Aucun XLS réel, aucune dépendance nouvelle, aucune intégration MIME,
+connexion, activation, fusion, dépense ou changement de scheduler.
