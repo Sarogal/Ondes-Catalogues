@@ -1542,3 +1542,35 @@ complète et n'interprète ni toutes les chaînes de format ni les
 styles hérités complexes. Aucun parseur de tableaux événementiels,
 preuve durable, worker isolé ou raccord MIME à ce stade. Aucun
 accès réel, activation, fusion, dépense ou scheduler.
+
+
+## Reconnaissance des tables événementielles — premier adaptateur XLSX
+
+ondes_mail_spreadsheet_events.analyze_xlsx utilise le lecteur typé,
+puis une couche de lignes commune destinée aux futurs adaptateurs.
+Première ligne non vide d'une feuille = en-têtes, ou légende explicite
+Concerts/Festivals/Sorties/Lieux permanents suivie des en-têtes.
+Type obligatoire par ligne sans légende ; aucun type déduit d'un
+nom d'artiste ou du nom de la feuille. Alias et ordre libres dans
+une liste fermée, colonnes inconnues ou redondantes retenues.
+Une ligne = une revendication ; aucune propagation des cellules,
+aucune jonction entre lignes/feuilles. Toutes les feuilles doivent
+être interprétables ; toute anomalie retient le classeur entier.
+Réutilise parse_block, les règles GO/PO et la granularité de
+conflits des tableaux HTML. Doublons exacts internes réduits avec
+toutes leurs origines ; aucun doublon inter-sources confirmé.
+
+Dates/heures natives explicites et colonne combinée Date et heure,
+tarif EUR typé ou nombre sous en-tête EUR explicite uniquement.
+Les URL restent des indicateurs de présence, jamais ouvertes.
+Les statuts autres que confirmé/programmé/maintenu sont retenus,
+sans autorité de correction. Provenance transitoire feuille/ligne/
+colonne par champ normalisé, y compris devise et date/heure issues
+d'une même cellule. Pas d'empreinte durable, pas de sortie publique.
+Plafond 200 lignes événementielles et 18 colonnes d'en-tête.
+Quatorze tests synthétiques ajoutés ; CI à confirmer. La CI des
+styles était encore en cours au début de cette révision. CSV n'est
+pas encore migré vers ce contrat ; XLS/ODS, cellules fusionnées,
+formats non reconnus, vrais changements et worker isolé restent
+à développer. Aucun MIME, accès réel, activation, fusion, dépense
+ou scheduler.
