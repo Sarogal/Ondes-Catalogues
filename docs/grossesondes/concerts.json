@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "edition": "v0.6+cloud — vérifications officielles",
   "mode": "preview-public-unlisted",
-  "updatedAt": "2026-12-08",
+  "updatedAt": "2026-12-09",
   "source": "Catalogue v0.5 intégral + nouvelles dates sourcées des agendas officiels des salles, Ticketmaster en couche discovery future",
   "artists": [
     {
@@ -2725,6 +2725,16 @@
     {
       "id": "princess-og",
       "name": "PRINCESS OG",
+      "aliases": []
+    },
+    {
+      "id": "vestige",
+      "name": "Vestige",
+      "aliases": []
+    },
+    {
+      "id": "let-them-feel",
+      "name": "Let Them Feel",
       "aliases": []
     }
   ],
@@ -17015,6 +17025,72 @@
       "history": [
         {
           "date": "2026-12-08",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270326-nantes-parallyx",
+      "title": "Parallyx + Vestige + Let Them Feel",
+      "date": "2027-03-26",
+      "artistIds": [
+        "parallyx",
+        "vestige",
+        "let-them-feel"
+      ],
+      "venueId": "le-ferrailleur-nantes",
+      "genres": [
+        "Metal",
+        "Metalcore",
+        "Post hardcore",
+        "Shoegaze"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://www.leferrailleur.fr/evenement/parallyx-vestige-let-them-feel/5426",
+      "sourceType": "salle",
+      "time": "20:30",
+      "timeMeaning": "début du concert",
+      "organizer": "Le Ferrailleur",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-09",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-09",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270416-marseille-vestige",
+      "title": "VESTIGE",
+      "date": "2027-04-16",
+      "artistIds": [
+        "vestige"
+      ],
+      "venueId": "le-molotov-marseille",
+      "genres": [
+        "Alt Metal",
+        "Post Metal",
+        "Post Metalcore",
+        "Shoegaze"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://lemolotov.com/events/vestige/",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "Le Molotov",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-09",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-09",
           "change": "Ajout après revue des preuves officielles"
         }
       ]
