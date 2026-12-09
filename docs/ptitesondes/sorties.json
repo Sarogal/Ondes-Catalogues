@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-09T15:52:37+01:00",
+  "updated_at": "2026-12-09T19:50:52+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -28911,6 +28911,66 @@
       "geo_precision": "venue",
       "lat": 44.831396,
       "lng": -0.561188
+    },
+    {
+      "id": "openagenda-813941-2027-06-09",
+      "title": "Contes & comptines",
+      "category": "conte-musical",
+      "category_label": "Conte musical",
+      "date_start": "2027-06-09",
+      "date_end": "2027-06-09",
+      "time": "10:00",
+      "city": "Nantes",
+      "department": "Loire-Atlantique",
+      "region": "Pays de la Loire",
+      "venue": "Centre socioculturel des Bourderies - ACCOORD",
+      "source_url": "https://openagenda.com/nantesmetropole/events/contes-and-comptines",
+      "source_label": "Accoord",
+      "verified_at": "2026-12-09",
+      "geo_verified_at": "2026-12-09",
+      "geo_precision": "venue",
+      "lat": 47.206759863397714,
+      "lng": -1.5961453442574385
+    },
+    {
+      "id": "openagenda-17003233-2027-04-07",
+      "title": "Musicâlins [Fête du livre jeunesse]",
+      "category": "eveil-musical",
+      "category_label": "Éveil musical",
+      "date_start": "2027-04-07",
+      "date_end": "2027-04-07",
+      "time": "10:15 ; 11:00",
+      "city": "Villeurbanne",
+      "department": "Rhône",
+      "region": "Auvergne-Rhône-Alpes",
+      "venue": "Médiathèque du Tonkin",
+      "source_url": "https://openagenda.com/villeurbanne-mediatheques/events/17003233_musicalins-fete-du-livre-jeunesse-7128339",
+      "source_label": "Villeurbanne Médiathèques — Licence Ouverte 2.0 — données mises à jour le 09/12/2026",
+      "verified_at": "2026-12-09",
+      "geo_verified_at": "2026-12-09",
+      "geo_precision": "venue",
+      "lat": 45.768033,
+      "lng": 4.887698
+    },
+    {
+      "id": "openagenda-21545004-2027-04-10",
+      "title": "Rendez-vous contes ! [Fête du livre jeunesse]",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2027-04-10",
+      "date_end": "2027-04-10",
+      "time": "16:30",
+      "city": "Villeurbanne",
+      "department": "Rhône",
+      "region": "Auvergne-Rhône-Alpes",
+      "venue": "Médiathèque du Tonkin",
+      "source_url": "https://openagenda.com/villeurbanne-mediatheques/events/21545004_rendez-vous-contes-fete-du-livre-jeunesse-6469829",
+      "source_label": "Villeurbanne Médiathèques — Licence Ouverte 2.0 — données mises à jour le 09/12/2026",
+      "verified_at": "2026-12-09",
+      "geo_verified_at": "2026-12-09",
+      "geo_precision": "venue",
+      "lat": 45.768033,
+      "lng": 4.887698
     }
   ]
 }
