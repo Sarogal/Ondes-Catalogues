@@ -2084,3 +2084,22 @@ parité événement/coordonnées, protocole et refus PO.
 Aucun garde modifié, aucune dépendance ajoutée. Validation CI
 à confirmer. Les essais ne certifient ni Microsoft Excel ni
 l'isolation réelle. Aucun merge, activation, scheduler ou dépense.
+
+
+## LibreOffice XLSX — descripteurs ZIP signés
+
+CI 48389326443 réussie : le classeur XlsxWriter complet est validé.
+Observation locale sur un XLSX LibreOffice généré depuis les deux
+lignes fictives : dix entrées, flags 0x808, CRC et tailles locaux
+nuls, descripteurs signés PK 07 08 de 16 octets après les données.
+Le gate ZIP accepte désormais uniquement pour XLSX cette variante
+32 bits deflate, avec placeholders locaux nuls et correspondance
+exacte CRC/tailles du descripteur et du répertoire central.
+La décompression bornée et le contrôle CRC du contenu restent
+obligatoires ; disposition contiguë incluant les descripteurs.
+ZIP64, descripteurs non signés, streaming stored, flags actifs,
+fichiers ODS à descripteurs, données parasites et bombes restent
+hors profil. Six tests ciblés ajoutés, CI à confirmer.
+Le classeur LibreOffice complet n'est pas encore validé par les
+lecteurs : autres obstacles XML possibles. Aucun accès aux mails,
+merge, activation, scheduler ou dépense.

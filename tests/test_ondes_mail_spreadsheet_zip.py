@@ -113,6 +113,60 @@ class SpreadsheetZipTests(unittest.TestCase):
         struct.pack_into("<H",data,central+8,1)
         self.held(bytes(data),reason="spreadsheet_zip_unsupported")
 
+    @staticmethod
+    def streaming_package(entries,compression=zipfile.ZIP_DEFLATED):
+        class NonSeekable(io.BytesIO):
+            def seek(self,*args):
+                raise io.UnsupportedOperation("not seekable")
+            def tell(self):
+                raise io.UnsupportedOperation("not seekable")
+        out=NonSeekable()
+        with zipfile.ZipFile(out,"w",compression=compression) as archive:
+            for name,data in entries:
+                archive.writestr(name,data)
+        return out.getvalue()
+
+    def test_signed_streaming_deflate_xlsx(self):
+        data=self.streaming_package(XLSX)
+        self.assertEqual(guard.preflight(data,"xlsx")["memberCount"],4)
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            self.assertTrue(all(i.flag_bits&8 for i in archive.infolist()))
+
+    def test_descriptor_crc_size_and_signature_mismatch(self):
+        original=self.streaming_package(XLSX)
+        with zipfile.ZipFile(io.BytesIO(original)) as archive:
+            info=archive.infolist()[0]
+            offset=info.header_offset+30+len(info.filename)+info.compress_size
+        self.assertEqual(original[offset:offset+4],b"PK\x07\x08")
+        for field in (0,4,8,12):
+            data=bytearray(original)
+            data[offset+field]^=1
+            self.held(bytes(data),reason="spreadsheet_zip_descriptor")
+
+    def test_descriptor_nonzero_local_placeholders(self):
+        original=self.streaming_package(XLSX)
+        for offset in (14,18,22):
+            data=bytearray(original)
+            struct.pack_into("<L",data,offset,1)
+            self.held(bytes(data),reason="spreadsheet_zip_descriptor")
+
+    def test_streaming_stored_and_ods_remain_held(self):
+        self.held(self.streaming_package(XLSX,zipfile.ZIP_STORED),
+                  reason="spreadsheet_zip_descriptor")
+        self.held(self.streaming_package(ODS),"ods","spreadsheet_zip_unsupported")
+
+    def test_streaming_payload_still_integrity_checked(self):
+        data=bytearray(self.streaming_package(XLSX))
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            info=archive.infolist()[0]
+        offset=info.header_offset+30+len(info.filename)
+        data[offset]^=0xff
+        self.held(bytes(data))
+
+    def test_streaming_expansion_limits_unchanged(self):
+        data=self.streaming_package(XLSX+[("xl/big.xml",b"A"*200_000)])
+        self.held(data,reason="spreadsheet_zip_expansion")
+
     def test_untrusted_xml_is_not_certified(self):
         # The envelope guard does not inspect XML declarations, formulas or
         # relationships: subsequent XML gates are mandatory.

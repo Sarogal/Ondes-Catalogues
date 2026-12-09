@@ -69,15 +69,24 @@ def end_record(body):
     return count,size,offset
 
 
-def check_payload(body,info,central_start):
+def check_payload(body,info,central_start,*,allow_descriptor=False):
     start=info.header_offset
     require(0<=start and start+30<=central_start)
     fields=struct.unpack_from("<4s5H3L2H",body,start)
     sig,version,flags,method,_,_,crc,compressed,expanded,name_size,extra_size=fields
     require(sig==b"PK\x03\x04" and version==info.extract_version and
             flags==info.flag_bits and method==info.compress_type and
-            crc==info.CRC and compressed==info.compress_size and
-            expanded==info.file_size and extra_size==0)
+            extra_size==0)
+    descriptor=bool(flags&8)
+    if descriptor:
+        # Only the observed XLSX streaming profile: deflate, zero local
+        # CRC/sizes, signed 32-bit descriptor immediately after payload.
+        require(allow_descriptor and method==zipfile.ZIP_DEFLATED and
+                crc==compressed==expanded==0,"spreadsheet_zip_descriptor")
+    else:
+        require((crc,compressed,expanded)==
+                (info.CRC,info.compress_size,info.file_size))
+    crc,compressed,expanded=info.CRC,info.compress_size,info.file_size
     data_start=start+30+name_size
     end=data_start+compressed
     require(data_start<=end<=central_start and
@@ -99,6 +108,12 @@ def check_payload(body,info,central_start):
     if info.filename=="mimetype":
         require(method==zipfile.ZIP_STORED and start==0 and data==ODS_MIME,
                 "spreadsheet_zip_format")
+    if descriptor:
+        require(end+16<=central_start,"spreadsheet_zip_descriptor")
+        require(struct.unpack_from("<4s3L",body,end)==
+                (b"PK\x07\x08",crc,compressed,expanded),
+                "spreadsheet_zip_descriptor")
+        end+=16
     return end
 
 
@@ -120,7 +135,8 @@ def preflight(body,kind):
                 require(name.casefold() not in folded,"spreadsheet_zip_duplicate")
                 names.add(name)
                 folded.add(name.casefold())
-                require(info.flag_bits&~0x800==0 and
+                allowed_flags=0x808 if kind=="xlsx" else 0x800
+                require(info.flag_bits&~allowed_flags==0 and
                         info.compress_type in {zipfile.ZIP_STORED,zipfile.ZIP_DEFLATED} and
                         info.extract_version<=20 and info.volume==0 and
                         not info.extra and not info.comment,
@@ -142,7 +158,7 @@ def preflight(body,kind):
             cursor=0
             for info in sorted(entries,key=lambda i:i.header_offset):
                 require(info.header_offset==cursor,"spreadsheet_zip_layout")
-                cursor=check_payload(body,info,cd_start)
+                cursor=check_payload(body,info,cd_start,allow_descriptor=kind=="xlsx")
             require(cursor==cd_start,"spreadsheet_zip_layout")
         return {"format":kind,"memberCount":count,"expandedBytes":expanded_total,
                 "containerPreflightOnly":True,"publicationAllowed":False}
