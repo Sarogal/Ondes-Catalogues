@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-09T04:46:40+01:00",
+  "updated_at": "2026-12-09T08:52:05+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -28831,6 +28831,46 @@
       "geo_precision": "venue",
       "lat": 48.787524,
       "lng": 2.228106
+    },
+    {
+      "id": "openagenda-12274046-2026-12-12",
+      "title": "Contes et chants de Noël",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2026-12-12",
+      "date_end": "2026-12-12",
+      "time": "16:00",
+      "city": "Eyguières",
+      "department": "Bouches-du-Rhône",
+      "region": "Provence-Alpes-Côte d'Azur",
+      "venue": "Ateliers Agora",
+      "source_url": "https://openagenda.com/culture-and-patrimoine-eyguieres/events/12274046_contes-et-chants-de-noel",
+      "source_label": "Culture & patrimoine Eyguieres — Licence Ouverte 2.0 — données mises à jour le 05/12/2026",
+      "verified_at": "2026-12-09",
+      "geo_verified_at": "2026-12-09",
+      "geo_precision": "venue",
+      "lat": 43.695366,
+      "lng": 5.0307
+    },
+    {
+      "id": "openagenda-87453826-2026-12-10",
+      "title": "Apéro conté et chanté à Ti ar Vro",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2026-12-10",
+      "date_end": "2026-12-10",
+      "time": "17:30",
+      "city": "Vannes",
+      "department": "Morbihan",
+      "region": "Bretagne",
+      "venue": "Ti ar Vro",
+      "source_url": "https://openagenda.com/ti-ar-vro-bro-gwened/events/87453826_apero-conte-et-chante-a-ti-ar-vro",
+      "source_label": "Ti ar Vro - Bro Gwened — Licence Ouverte 2.0 — données mises à jour le 01/12/2026",
+      "verified_at": "2026-12-09",
+      "geo_verified_at": "2026-12-09",
+      "geo_precision": "venue",
+      "lat": 47.657999,
+      "lng": -2.763286
     }
   ]
 }
