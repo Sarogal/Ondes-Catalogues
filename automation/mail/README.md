@@ -1772,3 +1772,27 @@ MS-XLS 2.5.208 et 2.4.168 (Microsoft Learn). Douze tests synthétiques
 ajoutés, CI à confirmer. Les classeurs réels et plusieurs records
 MergeCells ne sont pas encore qualifiés. Aucun accès réel,
 activation, fusion Git, dépense ou modification de scheduler.
+
+
+## Changements événementiels — circuit CSV distinct, recherche privée
+
+La CI 48287130309 du commit e26326e4 est réussie (fusions XLS).
+ondes_mail_spreadsheet_changes.analyze_csv est une entrée hors ligne
+distincte, sans modification du pipeline d'annonces. En-têtes Type,
+Statut, Date initiale/Ancienne date, Salle, Ville et identité
+artiste/titre ; Nouvelle date explicite et différente pour un
+report, interdite pour une annulation. Statut exact Annulé(e) ou
+Reporté(e), aucune déduction par disparition d'une ligne. Les
+gardes confidentialité et contacts restent actifs sur tout le
+document ; les mentions de changements hors statut sont retenues.
+Réutilise le lecteur CSV borné et parse_block pour l'identité
+initiale, sans preuve de correspondance avec le catalogue. Doublons
+exacts conservent les coordonnées, conflits retiennent tout.
+Résultat private_change_research, mutationAllowed=False,
+publicationAllowed=False ; vérification indépendante obligatoire.
+Douze tests synthétiques ajoutés, CI à confirmer. Ce premier
+profil ne traite que CSV, sans changements de lieu, horaire ou
+programmation, ni report sans nouvelle date. XLSX/ODS/XLS restent
+en quarantaine sur les mentions de changement. Aucun raccord
+MIME, aucune mutation, authentification ou preuve durable,
+activation, fusion, dépense ou scheduler.
