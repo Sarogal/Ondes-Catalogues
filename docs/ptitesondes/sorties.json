@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-10T00:25:44+01:00",
+  "updated_at": "2026-12-10T01:56:04+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -29031,6 +29031,26 @@
       "geo_precision": "venue",
       "lat": 50.627842,
       "lng": 3.065241
+    },
+    {
+      "id": "openagenda-46258813-2026-12-11",
+      "title": "3 petits contes",
+      "category": "eveil-musical",
+      "category_label": "Éveil musical",
+      "date_start": "2026-12-11",
+      "date_end": "2026-12-11",
+      "time": "11:15",
+      "city": "Issy-les-Moulineaux",
+      "department": "Hauts-de-Seine",
+      "region": "Île-de-France",
+      "venue": "Médiathèque des Chartreux",
+      "source_url": "https://openagenda.com/mediatheques-issy/events/46258813_3-petits-contes-2956367",
+      "source_label": "Les Médiathèques d'Issy-les-Moulineaux — Licence Ouverte 2.0 — données mises à jour le 12/11/2026",
+      "verified_at": "2026-12-10",
+      "geo_verified_at": "2026-12-10",
+      "geo_precision": "venue",
+      "lat": 48.822908,
+      "lng": 2.254294
     }
   ]
 }
