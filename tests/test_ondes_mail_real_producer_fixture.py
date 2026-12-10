@@ -301,5 +301,60 @@ class NativeOpenpyxlProgrammeTests(unittest.TestCase):
                 self.assertIsNone(wrong["extractionDigest"])
 
 
+class NativeXlsxWriterProgrammeTests(unittest.TestCase):
+    CASES=(
+        ("grossesondes",0,5509,28,24,"326d695b02b555f5c1475154ed967040e64c9d1601e5f906d73bcdfacb2f4ae1"),
+        ("ptitesondes",5509,5572,32,27,"27e628c565226e2e9df0d89786fc9a5ee7b66544d9102e7cf2ea0e028682794e"),
+    )
+
+    def data(self,offset,size,digest):
+        import zlib
+        path=FIXTURE.parent/"xlsxwriter-3.2.9-programmes-go-po.xlsx.zlib.b64"
+        raw=zlib.decompress(base64.b64decode(b"".join(path.read_bytes().split()),validate=True))
+        self.assertEqual(len(raw),11081)
+        data=raw[offset:offset+size]
+        self.assertEqual(len(data),size)
+        self.assertEqual(hashlib.sha256(data).hexdigest(),digest)
+        return data
+
+    def test_native_programmes_shared_strings_and_parity(self):
+        import io
+        import zipfile
+        from scripts import ondes_mail_xlsx_typed as xlsx
+        for app,offset,size,count,proofs,digest in self.CASES:
+            with self.subTest(app=app):
+                data=self.data(offset,size,digest)
+                with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                    self.assertIsNone(archive.testzip())
+                    self.assertEqual(len(archive.infolist()),10)
+                    self.assertIn("xl/sharedStrings.xml",archive.namelist())
+                result=xlsx.read(data)
+                self.assertEqual(result["classification"],"private_typed_cell_research",
+                                 result["quarantineReason"])
+                self.assertEqual(len(result["sheets"]),1)
+                self.assertEqual(len(result["sheets"][0]["cells"]),count)
+                report=audit.compare(data,"xlsx",app,scenario="programme")
+                self.assertEqual(report["status"],"matched",report)
+                self.assertEqual((report["claims"],report["fieldProofs"]),(2,proofs))
+                self.assertFalse(report["publicationAllowed"])
+
+    def test_native_programmes_worker_and_scope(self):
+        for app,offset,size,_,proofs,digest in self.CASES:
+            with self.subTest(app=app):
+                data=self.data(offset,size,digest)
+                mode="spreadsheet:xlsx:"+app+":discovery"
+                report=worker.validate(worker.encode(worker.research(mode,data)),mode,data)
+                self.assertEqual(report["status"],"review",report["reason"])
+                self.assertEqual((report["claims"],report["fieldProofs"]),(2,proofs))
+                self.assertFalse(report["publicationAllowed"])
+                self.assertNotIn("Fixture Alpha",repr(report))
+                self.assertNotIn("Conte fictif",repr(report))
+                other="ptitesondes" if app==GO else GO
+                wrong=worker.research("spreadsheet:xlsx:"+other+":discovery",data)
+                self.assertEqual(wrong["status"],"held")
+                self.assertEqual(wrong["claims"],0)
+                self.assertIsNone(wrong["extractionDigest"])
+
+
 if __name__=="__main__":
     unittest.main()

@@ -2660,3 +2660,22 @@ modifié ni dépendance installée. CI à confirmer ; les
 exports XlsxWriter et LibreOffice XLSX/ODS enrichis
 restent à intégrer. Aucun accès mail, fusion, activation,
 scheduler ou dépense.
+
+
+## Audit programme — XLSX XlsxWriter natifs
+
+CI 48629966355 openpyxl en cours au dernier contrôle avant
+ce commit. Les deux exports XlsxWriter 3.2.9 précédemment
+générés sont toujours disponibles localement. CRC ZIP,
+10 membres chacun, vérification des 4x7 et 4x8 valeurs par
+openpyxl en lecture seule, créateur et dernier auteur vides.
+Archives originales concaténées et compressées, empreintes
+SHA-256 et longueurs individuelles vérifiées par les tests.
+Deux nouvelles méthodes : intégrité, table de chaînes
+partagées, lecture typée et parité des événements et preuves
+(2 événements, 24/27 preuves attendus), protocole worker
+synthétique et refus application opposée. Aucun lecteur
+modifié, aucune dépendance installée. Les tests du lecteur
+n'ont pas été exécutés localement ; CI à confirmer. Les
+exports LibreOffice XLSX/ODS enrichis restent à intégrer.
+Aucun accès mail, fusion, activation, scheduler ou dépense.

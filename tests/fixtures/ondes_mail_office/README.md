@@ -140,3 +140,18 @@ valeurs de 4x7 et 4x8 cellules lues avec openpyxl en mode
 lecture seule, auteur logiciel openpyxl, aucune donnée
 personnelle réelle. Tests de parité du lecteur et du
 worker synthétique, CI à confirmer.
+
+
+### Programmations XLSX natives (XlsxWriter 3.2.9)
+
+Fichier xlsxwriter-3.2.9-programmes-go-po.xlsx.zlib.b64 :
+archives ZIP d'origine concaténées GO puis PO, zlib niveau 9,
+base64. Total décompressé 11081 octets.
+- GO : offset 0, 5509 octets, SHA-256 326d695b02b555f5c1475154ed967040e64c9d1601e5f906d73bcdfacb2f4ae1
+- PO : offset 5509, 5572 octets, SHA-256 27e628c565226e2e9df0d89786fc9a5ee7b66544d9102e7cf2ea0e028682794e
+
+Exports locaux existants du 10 décembre 2026 ; 10 membres ZIP
+par archive, CRC vérifiés, cellules lues avec openpyxl en
+lecture seule conformes aux programmations fictives, auteur
+et dernier auteur vides. Tables de chaînes partagées natives.
+Tests de parité complète et worker synthétique, CI à confirmer.
