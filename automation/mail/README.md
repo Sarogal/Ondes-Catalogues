@@ -2268,3 +2268,27 @@ lecteur ODS complet reste inchangé et strict ; miniature,
 styles, cellules et compatibilité intégrale à traiter.
 CI à confirmer ; aucun accès mail, fusion, activation,
 scheduler ou dépense.
+
+
+## LibreOffice ODS — miniature PNG ignorée
+
+CI 48484909063 réussie. Inspection du fichier ODS synthétique
+local : Thumbnails/thumbnail.png, 3417 octets, stocké,
+417 x 461 pixels, profondeur 8, type indexé, 34 couleurs,
+non entrelacé, blocs IHDR/PLTE/pHYs/IDAT/IEND, résolution
+2835 pixels/mètre et filtre 0 sur chaque ligne. Nouveau gate
+borné à 131072 octets et 512 x 512 pixels, chemin et type
+MIME exacts, CRC de chaque bloc, palette, ordre des blocs,
+inflation zlib bornée et complète, filtres et indices de
+palette contrôlés. Aucun moteur d'image, rendu, fichier
+temporaire ou OCR ; aucun pixel retourné. Métadonnées texte,
+animation, bloc privé, données surnuméraires, variante de
+filtre et autres images hors profil. Test positif, douze
+variantes binaires négatives et contrôles de manifeste/ZIP.
+Le contrôle ne démontre pas la correspondance visuelle de
+la miniature aux cellules ni l'absence de texte privé dans
+les pixels : elle n'est jamais une source de preuve ou de
+publication. Le lecteur ODS complet reste strict et refuse
+encore ces composants additionnels jusqu'à raccordement
+explicite. CI à confirmer. Aucun accès mail, fusion,
+activation, scheduler ou dépense.

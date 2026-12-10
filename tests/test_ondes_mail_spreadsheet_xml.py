@@ -305,6 +305,60 @@ class XMLGateTests(unittest.TestCase):
             '<table:table table:name="Other"/></office:spreadsheet>')
         self.held(bad,"ods","spreadsheet_xml_settings")
 
+    def test_ods_thumbnail_exact_indexed_profile(self):
+        import struct
+        import zlib
+        def chunk(tag,body):
+            return struct.pack(">I",len(body))+tag+body+struct.pack(">I",zlib.crc32(tag+body)&0xffffffff)
+        sig=b"\x89PNG\r\n\x1a\n"
+        header=chunk(b"IHDR",struct.pack(">IIBBBBB",2,2,8,3,0,0,0))
+        palette=chunk(b"PLTE",b"\x00\x00\x00\xff\xff\xff")
+        phys=chunk(b"pHYs",struct.pack(">IIB",2835,2835,1))
+        idat=chunk(b"IDAT",zlib.compress(b"\x00\x00\x01\x00\x01\x00"))
+        end=chunk(b"IEND",b"")
+        raw=sig+header+palette+phys+idat+end
+        gate.thumbnail_gate(raw)
+        p=ods()
+        p[gate.ODS_THUMBNAIL]=raw
+        path="META-INF/manifest.xml"
+        entry='<manifest:file-entry manifest:full-path="Thumbnails/thumbnail.png" manifest:media-type="image/png"/>'
+        p[path]=p[path].replace("</manifest:manifest>",entry+"</manifest:manifest>")
+        self.assertTrue(gate.preflight(pack(p),"ods")["xmlPreflightOnly"])
+        variants=(
+            raw+b"trailing",
+            raw[:-1],
+            sig+header+palette+phys+chunk(b"tEXt",b"Comment\x00hidden")+idat+end,
+            sig+header+palette+phys+idat+idat+end,
+            sig+header+palette+phys+chunk(b"IDAT",zlib.compress(b"\x00"*100000))+end,
+            sig+header+palette+phys+chunk(b"IDAT",zlib.compress(b"\x00\x02\x01\x00\x01\x00"))+end,
+            sig+header+palette+phys+chunk(b"IDAT",zlib.compress(b"\x01\x00\x01\x00\x01\x00"))+end,
+            sig+header+palette+phys+chunk(b"IDAT",zlib.compress(b"\x00\x00\x01\x00\x01\x00")+b"x")+end,
+            sig+chunk(b"IHDR",struct.pack(">IIBBBBB",513,2,8,3,0,0,0))+palette+phys+idat+end,
+            sig+chunk(b"IHDR",struct.pack(">IIBBBBB",2,2,8,3,0,0,1))+palette+phys+idat+end,
+            sig+header+palette+chunk(b"pHYs",b"\x00"*9)+idat+end,
+            sig+header+palette+phys+idat[:-1]+bytes([idat[-1]^1])+end,
+        )
+        for bad_raw in variants:
+            with self.subTest(length=len(bad_raw)):
+                with self.assertRaisesRegex(gate.Held,"spreadsheet_xml_thumbnail"):
+                    gate.thumbnail_gate(bad_raw)
+        bad=dict(p)
+        bad[path]=p[path].replace("image/png","image/jpeg")
+        self.held(bad,"ods","spreadsheet_xml_manifest")
+        bad=dict(p)
+        bad["Thumbnails/other.png"]=raw
+        self.held(bad,"ods","spreadsheet_xml_member")
+        bad=dict(p)
+        del bad[gate.ODS_THUMBNAIL]
+        self.held(bad,"ods","spreadsheet_xml_manifest")
+        out=io.BytesIO()
+        with zipfile.ZipFile(out,"w") as archive:
+            for name,data in p.items():
+                archive.writestr(name,data,compress_type=(
+                    zipfile.ZIP_DEFLATED if name==gate.ODS_THUMBNAIL else zipfile.ZIP_STORED))
+        with self.assertRaisesRegex(gate.Held,"spreadsheet_xml_thumbnail"):
+            gate.preflight(out.getvalue(),"ods")
+
     def test_manifest_mismatch_and_encryption(self):
         p=ods()
         path="META-INF/manifest.xml"

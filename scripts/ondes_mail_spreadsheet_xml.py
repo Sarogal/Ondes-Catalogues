@@ -7,7 +7,9 @@ Only the exact immutable bytes passed to ZIP preflight may be inspected.
 import io
 import posixpath
 import re
+import struct
 import zipfile
+import zlib
 from xml.parsers import expat
 from xml.etree import ElementTree as ET
 
@@ -435,6 +437,52 @@ def settings_gate(raw,content,budget):
     require(len(entry)==1 and item(entry[0])==("CodeName",("string","Sheet1")),reason)
 
 
+ODS_THUMBNAIL="Thumbnails/thumbnail.png"
+
+
+def thumbnail_gate(raw):
+    """Bounded validation of an ignored preview, not a document image reader."""
+    reason="spreadsheet_xml_thumbnail"
+    require(type(raw) is bytes and 8<len(raw)<=131072 and
+            raw[:8]==b"\x89PNG\r\n\x1a\n",reason)
+    # Exact observed noninterlaced, 8-bit indexed profile. No textual
+    # metadata, animation, private chunks, multiple streams or trailing data.
+    cursor=8
+    chunks={}
+    for expected in (b"IHDR",b"PLTE",b"pHYs",b"IDAT",b"IEND"):
+        require(cursor+12<=len(raw),reason)
+        size,tag=struct.unpack_from(">I4s",raw,cursor)
+        end=cursor+8+size
+        require(tag==expected and end+4<=len(raw),reason)
+        data=raw[cursor+8:end]
+        crc=struct.unpack_from(">I",raw,end)[0]
+        require(zlib.crc32(tag+data)&0xffffffff==crc,reason)
+        chunks[tag]=data
+        cursor=end+4
+    require(cursor==len(raw) and len(chunks[b"IHDR"])==13 and
+            chunks[b"IEND"]==b"",reason)
+    width,height,depth,color,compression,filtering,interlace=struct.unpack(
+        ">IIBBBBB",chunks[b"IHDR"])
+    require(1<=width<=512 and 1<=height<=512 and
+            (depth,color,compression,filtering,interlace)==(8,3,0,0,0),reason)
+    palette=chunks[b"PLTE"]
+    require(3<=len(palette)<=768 and len(palette)%3==0,reason)
+    require(chunks[b"pHYs"]==struct.pack(">IIB",2835,2835,1),reason)
+    expected_bytes=height*(width+1)
+    try:
+        decoder=zlib.decompressobj()
+        data=decoder.decompress(chunks[b"IDAT"],expected_bytes+1)
+    except zlib.error:
+        raise Held(reason) from None
+    require(len(data)==expected_bytes and decoder.eof and
+            not decoder.unconsumed_tail and not decoder.unused_data,reason)
+    # The observed exporter uses filter 0 on each row. Reject other
+    # filter modes instead of implementing a renderer or pixel predictor.
+    colors=len(palette)//3
+    for start in range(0,len(data),width+1):
+        require(data[start]==0 and max(data[start+1:start+width+1])<colors,reason)
+
+
 def manifest_gate(nodes,names):
     directories=names&envelope.ODS_EMPTY_DIRECTORIES
     require(not directories or directories==envelope.ODS_EMPTY_DIRECTORIES,
@@ -451,6 +499,10 @@ def manifest_gate(nodes,names):
         elif path=="Configurations2/":
             require(directories==envelope.ODS_EMPTY_DIRECTORIES and
                     mime=="application/vnd.sun.xml.ui.configuration" and
+                    set(attrs)=={M+"|full-path",M+"|media-type"},
+                    "spreadsheet_xml_manifest")
+        elif path==ODS_THUMBNAIL:
+            require(path in names and mime=="image/png" and
                     set(attrs)=={M+"|full-path",M+"|media-type"},
                     "spreadsheet_xml_manifest")
         elif path=="manifest.rdf":
@@ -488,11 +540,17 @@ def preflight(body,kind):
                     elif category in {"root_rels","workbook_rels"}:
                         relationships+=relationship_gate(nodes,category,parts)
             else:
-                require(names<={"mimetype"}|set(ODF_PARTS)|envelope.ODS_EMPTY_DIRECTORIES,
+                require(names<={"mimetype",ODS_THUMBNAIL}|set(ODF_PARTS)|envelope.ODS_EMPTY_DIRECTORIES,
                         "spreadsheet_xml_member")
                 # ZIP preflight already checked that these exact directory
                 # entries are empty, stored, and not links.
                 for path in sorted(names-{"mimetype"}-envelope.ODS_EMPTY_DIRECTORIES):
+                    if path==ODS_THUMBNAIL:
+                        info=archive.getinfo(path)
+                        require(info.compress_type==zipfile.ZIP_STORED and
+                                info.file_size<=131072,"spreadsheet_xml_thumbnail")
+                        thumbnail_gate(archive.read(path))
+                        continue
                     if path=="settings.xml":
                         # Validate after all XML, including content.xml, has passed.
                         continue
