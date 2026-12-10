@@ -181,7 +181,41 @@ class ODSCellsTests(unittest.TestCase):
             return raw.replace(b"Fixture Alpha",b"Embargo",1)
         self.held(self.original_styles_package(mutate))
         self.held(self.original_styles_package(extra={
-            "meta.xml":f'<office:document-meta xmlns:office="{gate.O}"/>'}),"ods_extra_parts")
+            "meta.xml":f'<office:document-meta xmlns:office="{gate.O}"/>'}),"spreadsheet_xml_ods_metadata")
+
+    def test_styled_metadata_exact_profile_and_content_binding(self):
+        # Actual meta.xml from the fictional LibreOffice export (no user data).
+        meta=('<?xml version="1.0" encoding="UTF-8"?>\n'
+              '<office:document-meta xmlns:grddl="http://www.w3.org/2003/g/data-view#" '
+              'xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" '
+              'xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:xlink="http://www.w3.org/1999/xlink" '
+              'xmlns:ooo="http://openoffice.org/2004/office" '
+              f'xmlns:office="{gate.O}" office:version="1.4">'
+              '<office:meta><meta:document-statistic meta:table-count="1" meta:cell-count="10" '
+              'meta:object-count="0"/><meta:generator>LibreOffice/25.2.3.2$Linux_X86_64 '
+              'LibreOffice_project/520$Build-2</meta:generator></office:meta></office:document-meta>')
+        from scripts import ondes_mail_spreadsheet_office_audit as audit
+        body=self.original_styles_package(extra={"meta.xml":meta})
+        result=audit.compare(body,"ods","grossesondes")
+        self.assertEqual(result["status"],"matched",result)
+        self.assertEqual((result["claims"],result["fieldProofs"]),(1,5))
+        for old,new in (
+                ('meta:cell-count="10"','meta:cell-count="9"'),
+                ('meta:cell-count="10"','meta:cell-count="010"'),
+                ('meta:table-count="1"','meta:table-count="2"'),
+                ('meta:object-count="0"','meta:object-count="1"'),
+                ("</office:meta>","<dc:creator>Private Person</dc:creator></office:meta>"),
+                ("</office:meta>","<dc:description>Embargo</dc:description></office:meta>"),
+                ("</office:meta>","<meta:user-defined>secret</meta:user-defined></office:meta>"),
+                ("</office:meta>","<!--hidden--></office:meta>"),
+                ("<meta:generator>","<meta:generator xlink:href=\"https://example.invalid/\">"),
+                ("LibreOffice/25.2.3.2","LibreOffice/unknown"),
+                ('office:version="1.4"','office:version="1.3"'),
+                ("</office:meta>","<meta:generator>Extra</meta:generator></office:meta>")):
+            with self.subTest(old=old,new=new):
+                self.held(self.original_styles_package(extra={"meta.xml":meta.replace(old,new,1)}))
+        self.held(package(sheet(row(cell("Fixture"))),parts={"meta.xml":meta}),
+                  "spreadsheet_xml_ods_metadata")
 
     def test_event_adapter_go_and_provenance(self):
         h=row(*map(cell,["Type","Groupe","Date","Salle","Ville","Horaire"]))

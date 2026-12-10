@@ -247,10 +247,9 @@ def read(body,*,_change_research=False):
         attributes(root,{O+"version"})
         require(root.tag==O+"document-content","ods_version")
         if root.get(O+"version")=="1.4":
-            # Other validated passive members may be present, but general
-            # document metadata still needs a dedicated privacy contract.
+            # Every optional passive part has its own XML/ZIP gate.
             required=minimal|{"styles.xml"}
-            allowed=required|{"settings.xml","manifest.rdf",gate.ODS_THUMBNAIL}|envelope.ODS_EMPTY_DIRECTORIES
+            allowed=required|{"settings.xml","meta.xml","manifest.rdf",gate.ODS_THUMBNAIL}|envelope.ODS_EMPTY_DIRECTORIES
             require(required<=members<=allowed,"ods_extra_parts")
             spreadsheet=styled_tables(root,budget)
         else:

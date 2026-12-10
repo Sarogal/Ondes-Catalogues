@@ -2370,3 +2370,25 @@ L'archive reconstruite n'est pas le fichier ODS complet :
 validation des métadonnées et des octets originaux encore
 nécessaire. CI à confirmer. Aucun accès mail, fusion,
 activation, scheduler ou dépense.
+
+
+## LibreOffice ODS — métadonnées générales liées au contenu
+
+CI 48491492563 du raccordement ODF 1.4 encore en cours lors
+du lancement de ce correctif indépendant. Inspection des
+fichiers synthétiques locaux programme.ods : meta.xml ne
+contient que document-statistic (1 feuille, 10 cellules,
+0 objet) et generator LibreOffice/25.2.3.2$Linux_X86_64
+LibreOffice_project/520$Build-2. Nouveau gate 4096 octets,
+Expat avant DOM, profil ODF 1.4 uniquement, deux éléments
+exacts, statistiques liées au graphe de cellules validé et
+identification exacte du producteur. Commentaires, données
+personnelles, descriptions, métadonnées personnalisées,
+références, compteurs incohérents et autres versions refusés.
+Le lecteur accepte meta.xml uniquement après ce contrôle ;
+les profils 1.2/1.3 restent inchangés. Nouveau test positif
+sur archive reconstruite et 12 variantes négatives, ainsi
+que refus du profil dans une archive 1.2. La CI du nouveau
+commit reste à confirmer. Le fichier ODS intégral original
+n'est pas encore intégré aux tests. Aucun accès mail,
+fusion, activation, scheduler ou dépense.

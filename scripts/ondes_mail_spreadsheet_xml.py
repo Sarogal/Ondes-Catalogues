@@ -532,6 +532,35 @@ def styles_gate(raw,budget):
     return True
 
 
+def ods_metadata_gate(raw,document,budget):
+    """Recognize only passive producer identification and verified counts."""
+    reason="spreadsheet_xml_ods_metadata"
+    o="{"+O+"}"
+    t="{"+T+"}"
+    meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0"
+    m="{"+meta+"}"
+    require(type(raw) is bytes and len(raw)<=4096 and b"<!--" not in raw
+            and document.get(o+"version")=="1.4",reason)
+    parse_xml(raw,O+"|document-meta",{O,meta},budget)
+    root=ET.fromstring(raw)
+    def shape(node,tag,attrs,count,text=""):
+        require(node.tag==tag and node.attrib==attrs and len(node)==count
+                and (node.text or "").strip()==text
+                and not (node.tail or "").strip(),reason)
+    shape(root,o+"document-meta",{o+"version":"1.4"},1)
+    shape(root[0],o+"meta",{},2)
+    sheets=document.findall("./"+o+"body/"+o+"spreadsheet/"+t+"table")
+    # The validated 1.4 style graph has one physical cell per coordinate,
+    # no repeats, covered cells or embedded objects.
+    count=sum(len(row) for sheet in sheets for row in sheet
+              if row.tag==t+"table-row")
+    stats,generator=root[0]
+    shape(stats,m+"document-statistic",{m+"table-count":str(len(sheets)),
+          m+"cell-count":str(count),m+"object-count":"0"},0)
+    shape(generator,m+"generator",{},0,
+          "LibreOffice/25.2.3.2$Linux_X86_64 LibreOffice_project/520$Build-2")
+
+
 def manifest_gate(nodes,names):
     directories=names&envelope.ODS_EMPTY_DIRECTORIES
     require(not directories or directories==envelope.ODS_EMPTY_DIRECTORIES,
@@ -719,8 +748,8 @@ def preflight(body,kind):
                     if path=="styles.xml":
                         known_styles=styles_gate(archive.read(path),budget)
                         continue
-                    if path=="settings.xml":
-                        # Validate after all XML, including content.xml, has passed.
+                    if path in {"settings.xml","meta.xml"}:
+                        # Validate after the content style graph has passed.
                         continue
                     if path=="manifest.rdf":
                         rdf_gate(archive.read(path),names,budget)
@@ -736,6 +765,8 @@ def preflight(body,kind):
                 else:
                     require(not any("{"+CALCEXT+"}value-type" in node.attrib
                                     for node in document.iter()),"spreadsheet_xml_active")
+                if "meta.xml" in names:
+                    ods_metadata_gate(archive.read("meta.xml"),document,budget)
                 if "settings.xml" in names:
                     settings_gate(archive.read("settings.xml"),archive.read("content.xml"),budget)
         return {**facts,"xmlPreflightOnly":True,"xmlElementCount":budget["elements"],
