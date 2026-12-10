@@ -5316,7 +5316,7 @@
       "department": "29",
       "region": "Bretagne",
       "styles": "Metal",
-      "bands": 57,
+      "bands": 82,
       "days": "4",
       "capacity": null,
       "price": "Pass 4 jours : 239 € ; Pass 1 jour : 82 € — billetterie officielle ouverte",
@@ -5325,7 +5325,7 @@
       "social": null,
       "status": "Confirmé",
       "source": "https://feverup.com/m/706920?thm=16601",
-      "lastVerified": "2026-11-23",
+      "lastVerified": "2026-12-10",
       "notes": "Billetterie officielle 2027 : pass 4 jours Early Bird 1 à 198 € et Early Bird 2 à 218 € (épuisés); Early Bird 3 à 228 € (désormais épuisé ; annonce initiale du 9 octobre 2026); palier régulier affiché à 239 €. Prix et disponibilités susceptibles d’évoluer. Programmation partielle, par jour, publiée sur la billetterie 2027 : d’autres groupes sont annoncés à venir. Ne pas confondre avec les prix 2026 encore présents sur la page Infos pratiques du site officiel. | Actualisation officielle : les trois paliers Early Bird du pass 4 jours sont épuisés.",
       "lat": 48.2708,
       "lon": -3.5654,
@@ -5388,7 +5388,32 @@
         "Lion's Law",
         "Spitting Glass",
         "Suicidal Angels",
-        "VCTMS"
+        "VCTMS",
+        "Avatar",
+        "Saxon",
+        "Turbonegro",
+        "Gloryhammer",
+        "Novelists",
+        "Agnostic Front",
+        "And So I Watch You From Afar",
+        "Atreyu",
+        "Madball",
+        "Marduk",
+        "Rhapsody of Fire",
+        "Russian Circles",
+        "The Ocean",
+        "The Rumjacks",
+        "Aurore",
+        "Deûle",
+        "Killus",
+        "Les Chants de Nihil",
+        "Mourir",
+        "Sadness",
+        "Secret Chiefs 3",
+        "Split",
+        "Supersobre",
+        "The Prestige",
+        "Witchorious"
       ],
       "sourceConfidence": "Billetterie de l’édition 2027 liée depuis le site officiel du festival ; organisateur dans ses mentions légales",
       "ticketAvailability": {
@@ -5416,7 +5441,8 @@
       },
       "auditSources": [
         "https://www.motocultor-festival.com/",
-        "https://www.motocultor-festival.com/actualites/"
+        "https://www.motocultor-festival.com/actualites/",
+        "https://www.motocultor-festival.com/actualites/early-birds-epuises/"
       ]
     },
     {
