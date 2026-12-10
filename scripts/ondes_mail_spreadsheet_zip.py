@@ -21,6 +21,11 @@ ODS_MIME=b"application/vnd.oasis.opendocument.spreadsheet"
 XLSX_REQUIRED={"[Content_Types].xml","_rels/.rels","xl/workbook.xml",
                "xl/_rels/workbook.xml.rels"}
 ODS_REQUIRED={"mimetype","content.xml","META-INF/manifest.xml"}
+# Exact empty directory entries emitted by the observed LibreOffice exporter.
+ODS_EMPTY_DIRECTORIES=frozenset("Configurations2/"+name+"/" for name in
+    ("toolpanel","floater","statusbar","toolbar","progressbar","popupmenu","menubar"))
+ODS_DESCRIPTOR_MEMBERS={"styles.xml","manifest.rdf","content.xml","meta.xml",
+                        "settings.xml","META-INF/manifest.xml"}
 SEGMENT=re.compile(r"[A-Za-z0-9_.\[\]-]+")
 ACTIVE_SEGMENTS={"activex","externallinks","embeddings","macrosheets",
                  "dialogsheets","querytables","customui","basic","scripts",
@@ -37,10 +42,22 @@ def require(ok,reason="spreadsheet_zip_malformed"):
         raise Held(reason)
 
 
-def path_guard(info):
+def path_guard(info,kind="xlsx"):
     name=info.orig_filename
     require(name==info.filename and name.isascii() and 0<len(name)<=MAX_PATH,
             "spreadsheet_zip_path")
+    if kind=="ods" and name in ODS_EMPTY_DIRECTORIES:
+        require(info.is_dir() and info.compress_type==zipfile.ZIP_STORED and
+                info.CRC==info.file_size==info.compress_size==0 and
+                info.flag_bits&~0x800==0 and
+                (info.create_system!=3 or
+                 stat.S_IFMT(info.external_attr>>16) in {0,stat.S_IFDIR}),
+                "spreadsheet_zip_path")
+        return name
+    # Nothing else in the UI configuration tree is in this profile.
+    if kind=="ods":
+        require(name.split("/",1)[0].casefold()!="configurations2",
+                "spreadsheet_zip_path")
     segments=name.split("/")
     require(all(SEGMENT.fullmatch(s) and s not in {".",".."} and
                 not s.endswith(".") for s in segments),"spreadsheet_zip_path")
@@ -79,7 +96,7 @@ def check_payload(body,info,central_start,*,allow_descriptor=False):
             extra_size==0)
     descriptor=bool(flags&8)
     if descriptor:
-        # Only the observed XLSX streaming profile: deflate, zero local
+        # Only the observed streaming profile: deflate, zero local
         # CRC/sizes, signed 32-bit descriptor immediately after payload.
         require(allow_descriptor and method==zipfile.ZIP_DEFLATED and
                 crc==compressed==expanded==0,"spreadsheet_zip_descriptor")
@@ -131,11 +148,12 @@ def preflight(body,kind):
             expanded_total=0
             central_bytes=0
             for info in entries:
-                name=path_guard(info)
+                name=path_guard(info,kind)
                 require(name.casefold() not in folded,"spreadsheet_zip_duplicate")
                 names.add(name)
                 folded.add(name.casefold())
-                allowed_flags=0x808 if kind=="xlsx" else 0x800
+                allow_descriptor=kind=="xlsx" or name in ODS_DESCRIPTOR_MEMBERS
+                allowed_flags=0x808 if allow_descriptor else 0x800
                 require(info.flag_bits&~allowed_flags==0 and
                         info.compress_type in {zipfile.ZIP_STORED,zipfile.ZIP_DEFLATED} and
                         info.extract_version<=20 and info.volume==0 and
@@ -158,7 +176,8 @@ def preflight(body,kind):
             cursor=0
             for info in sorted(entries,key=lambda i:i.header_offset):
                 require(info.header_offset==cursor,"spreadsheet_zip_layout")
-                cursor=check_payload(body,info,cd_start,allow_descriptor=kind=="xlsx")
+                cursor=check_payload(body,info,cd_start,allow_descriptor=(
+                    kind=="xlsx" or info.filename in ODS_DESCRIPTOR_MEMBERS))
             require(cursor==cd_start,"spreadsheet_zip_layout")
         return {"format":kind,"memberCount":count,"expandedBytes":expanded_total,
                 "containerPreflightOnly":True,"publicationAllowed":False}

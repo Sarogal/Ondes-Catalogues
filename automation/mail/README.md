@@ -2180,3 +2180,26 @@ externe, doublon et mauvais XML). Les tests du classeur
 original sont conservés sans changement. CI à confirmer.
 Aucune activation, fusion, modification du scheduler, accès
 aux mails ou dépense.
+
+
+## LibreOffice ODS — enveloppe ZIP observée
+
+CI 48477936694 réussie : le troisième classeur XLSX complet
+(LibreOffice) est validé. Nouveau fichier ODS fictif généré
+localement depuis les deux lignes du CSV de référence.
+Inspection : quinze membres, mimetype initial non compressé,
+sept répertoires Configurations2 vides, six membres XML/RDF
+deflate avec descripteurs signés et une miniature PNG stockée.
+L'enveloppe ZIP reconnaît désormais les sept chemins exacts de
+répertoires vides, sans contenu, compression, lien symbolique
+ni descripteur, et interdit tout autre chemin Configurations2.
+Les descripteurs signés ne sont admis que pour les six membres
+observés (styles.xml, content.xml, meta.xml, settings.xml,
+manifest.rdf, META-INF/manifest.xml). Mimetype, miniature et
+membres non prévus ne bénéficient pas de cette exception.
+Les limites, contrôles CRC/tailles, contiguïté et refus ZIP64
+restent inchangés. Trois tests ciblés ajoutés.
+Le contrôle XML et le lecteur ODS restent inchangés : le
+classeur complet est encore bloqué par leurs allowlists.
+Aucun fichier réel d'organisateur, aucune dépendance nouvelle,
+fusion, activation, accès mail, scheduler ni dépense.

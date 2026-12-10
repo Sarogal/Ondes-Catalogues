@@ -155,6 +155,82 @@ class SpreadsheetZipTests(unittest.TestCase):
                   reason="spreadsheet_zip_descriptor")
         self.held(self.streaming_package(ODS),"ods","spreadsheet_zip_unsupported")
 
+    def test_ods_exact_empty_configuration_directories(self):
+        dirs=[(name,b"") for name in sorted(guard.ODS_EMPTY_DIRECTORIES)]
+        self.assertEqual(guard.preflight(package(ODS+dirs),"ods")["memberCount"],10)
+        for name,data in (("Configurations2/toolbar/",b"x"),
+                          ("Configurations2/unknown/",b""),
+                          ("configurations2/toolbar/",b""),
+                          ("Configurations2/toolbar",b""),
+                          ("Configurations2/toolbar/config.xml",b"<x/>"),
+                          ("Basic/",b"")):
+            with self.subTest(name=name):
+                self.held(package(ODS+[(name,data)]),"ods","spreadsheet_zip_path")
+        self.held(package(XLSX+dirs),"xlsx","spreadsheet_zip_path")
+        self.held(package(ODS+dirs,zipfile.ZIP_DEFLATED),"ods","spreadsheet_zip_path")
+        link=zipfile.ZipInfo("Configurations2/toolbar/")
+        link.create_system=3
+        link.external_attr=(stat.S_IFLNK|0o777)<<16
+        self.held(package(ODS+[(link,b"")]),"ods","spreadsheet_zip_path")
+
+    @staticmethod
+    def mixed_ods(entries,descriptor_members):
+        """Generate fixed 32-bit local descriptors, without relying on private zipfile APIs."""
+        original=package(entries,zipfile.ZIP_STORED)
+        # Rebuild from standard local records: chosen members use raw deflate
+        # and a signed data descriptor. All central offsets are recalculated.
+        import zlib
+        local=bytearray()
+        central=bytearray()
+        with zipfile.ZipFile(io.BytesIO(original)) as archive:
+            for info in archive.infolist():
+                name=info.filename.encode("ascii")
+                data=archive.read(info)
+                crc=zlib.crc32(data)&0xffffffff
+                streamed=info.filename in descriptor_members
+                flags=0x808 if streamed else 0x800
+                method=8 if streamed else 0
+                if streamed:
+                    encoder=zlib.compressobj(wbits=-15)
+                    payload=encoder.compress(data)+encoder.flush()
+                else:
+                    payload=data
+                offset=len(local)
+                values=(0,0,0) if streamed else (crc,len(payload),len(data))
+                local.extend(struct.pack("<4s5H3L2H",b"PK\x03\x04",20,flags,method,0,0,
+                                         *values,len(name),0)+name+payload)
+                if streamed:
+                    local.extend(struct.pack("<4s3L",b"PK\x07\x08",crc,len(payload),len(data)))
+                central.extend(struct.pack("<4s6H3L5H2L",b"PK\x01\x02",20,20,flags,method,0,0,
+                                           crc,len(payload),len(data),len(name),0,0,0,0,0,offset)+name)
+        end=struct.pack("<4s4H2LH",b"PK\x05\x06",0,0,len(entries),len(entries),
+                        len(central),len(local),0)
+        return bytes(local+central+end)
+
+    def test_ods_signed_descriptors_with_stored_mimetype(self):
+        extra=[("styles.xml",b"<fixture/>"),("settings.xml",b"<fixture/>"),
+               ("manifest.rdf",b"<fixture/>"),("meta.xml",b"<fixture/>")]
+        dirs=[(name,b"") for name in sorted(guard.ODS_EMPTY_DIRECTORIES)]
+        data=self.mixed_ods(ODS+extra+dirs,guard.ODS_DESCRIPTOR_MEMBERS)
+        self.assertEqual(guard.preflight(data,"ods")["memberCount"],14)
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            self.assertEqual(archive.read("mimetype"),guard.ODS_MIME)
+            self.assertTrue(all(i.flag_bits&8 for i in archive.infolist()
+                                if i.filename in guard.ODS_DESCRIPTOR_MEMBERS))
+
+    def test_ods_descriptor_scope_and_integrity(self):
+        for name in ("mimetype","unknown.xml","Thumbnails/thumbnail.png"):
+            entries=ODS if name=="mimetype" else ODS+[(name,b"fixture")]
+            self.held(self.mixed_ods(entries,{name}),"ods","spreadsheet_zip_unsupported")
+        data=self.mixed_ods(ODS,{"content.xml"})
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            info=archive.getinfo("content.xml")
+            offset=info.header_offset+30+len(info.filename)+info.compress_size
+        for field in (0,4,8,12):
+            altered=bytearray(data)
+            altered[offset+field]^=1
+            self.held(bytes(altered),"ods","spreadsheet_zip_descriptor")
+
     def test_streaming_payload_still_integrity_checked(self):
         data=bytearray(self.streaming_package(XLSX))
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
