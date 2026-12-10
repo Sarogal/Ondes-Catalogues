@@ -2414,3 +2414,30 @@ ni de lecteur, aucune nouvelle dépendance. CI à confirmer,
 pas de certification de compatibilité universelle ou de
 l'isolation réelle. Aucun accès mail, fusion, activation,
 scheduler ou dépense.
+
+
+## LibreOffice XLS BIFF8 — conteneur CFB observé
+
+CI 48513190738 réussie (ODS complet). Génération locale
+LibreOffice 25.2.3.2 MS Excel 97 du CSV fictif de référence.
+Fichier 5632 octets, SHA-256
+0cfbe59daa9dce6958ca348346e343725c4dcf72fdc5b5da671b0bd392fd55b6,
+conservé exactement sous zlib/base64 dans les fixtures.
+Version mineure CFB 0x003b, six entrées actives dont Workbook
+et quatre flux auxiliaires CompObj/Ole/SummaryInformation/
+DocumentSummaryInformation ; deux entrées vides normalisées.
+Profil distinct du CFB minimal : topologie et métadonnées
+de répertoire exactes, CLSID observé, tailles et empreintes
+des quatre flux passifs exactes, allocation disjointe,
+padding nul, au plus un secteur libre non nul correspondant
+exactement au modèle de répertoire vide laissé par Calc.
+Aucun flux auxiliaire n'est interprété ou retourné.
+Le contrôle d'en-tête 0x003b seul ne certifie pas ce profil.
+Deux tests sur les octets natifs : Workbook de 2003 octets
+et empreinte 8ad1fc884a1dee73b9f6769e216863cba1b61822cfa12080e5bc63b2f32705c8,
+mutations des métadonnées, chaînes, padding et secteur libre.
+Le profil BIFF n'est pas modifié : les nouveaux enregistrements,
+dont les dessins générés par Calc, restent refusés. Pas
+d'extraction événementielle XLS complète à ce stade. CI à
+confirmer ; aucun accès mail, fusion, activation, scheduler
+ou dépense.

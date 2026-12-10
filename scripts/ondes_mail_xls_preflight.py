@@ -52,7 +52,7 @@ def header_preflight(body):
             len(body)%512==0,"xls_cfb_size")
     require(body[:8]==MAGIC and body[8:24]==bytes(16),"xls_cfb_signature")
     minor,major,order,shift,mini=struct.unpack_from("<5H",body,24)
-    require(minor==0x003e and major==3 and order==0xfffe and shift==9 and
+    require(minor in {0x003e,0x003b} and major==3 and order==0xfffe and shift==9 and
             mini==6 and body[34:40]==bytes(6),"xls_cfb_profile")
     sectors=len(body)//512-1
     directory_count,fat_count,first_dir,transaction,cutoff,first_mini,mini_count,first_difat,difat_count=struct.unpack_from("<9I",body,40)

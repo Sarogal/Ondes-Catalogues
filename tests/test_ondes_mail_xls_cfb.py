@@ -65,6 +65,51 @@ class CFBTests(unittest.TestCase):
         if reason:
             self.assertEqual(str(err.exception),reason)
 
+    @staticmethod
+    def libreoffice():
+        import base64
+        import hashlib
+        from pathlib import Path
+        import zlib
+        path=Path(__file__).parent/"fixtures"/"ondes_mail_office"/"libreoffice-25.2.3.2-go.xls.zlib.b64"
+        data=zlib.decompress(base64.b64decode(b"".join(path.read_bytes().split()),validate=True))
+        if len(data)!=5632 or hashlib.sha256(data).hexdigest()!=(
+                "0cfbe59daa9dce6958ca348346e343725c4dcf72fdc5b5da671b0bd392fd55b6"):
+            raise AssertionError("fixture integrity")
+        return data
+
+    def test_original_libreoffice_cfb_exact_workbook(self):
+        import hashlib
+        b=self.libreoffice()
+        stream,storage=cfb.workbook_bytes(b)
+        self.assertEqual((len(stream),storage),(2003,"mini"))
+        self.assertEqual(hashlib.sha256(stream).hexdigest(),
+                         "8ad1fc884a1dee73b9f6769e216863cba1b61822cfa12080e5bc63b2f32705c8")
+        # No relaxation of BIFF record policy in this change.
+        self.held(b,"xls_biff_unknown_record")
+
+    def test_libreoffice_cfb_does_not_admit_other_metadata(self):
+        b=self.libreoffice()
+        for offset,fmt,value in (
+                (24,"<H",0x3e),
+                (4608+80,"<B",0),
+                (4736+68,"<I",F),
+                (4864+116,"<I",0),
+                (4864+120,"<Q",74),
+                (5376+68,"<I",0),
+                (2048+32*64+1,"<B",0xff),
+                (2048+34*64+4,"<B",1),
+                (2048+35*64+20,"<B",1),
+                (2048+38*64+20,"<B",1),
+                (2048+32*64+73,"<B",1),
+                (1024+10,"<B",1),
+                (512+4,"<I",E)):
+            with self.subTest(offset=offset):
+                with self.assertRaises(gate.Held):
+                    cfb.workbook_bytes(edit(b,offset,fmt,value))
+        with self.assertRaises(gate.Held):
+            cfb.workbook_bytes(edit(pack(),24,"<H",0x3b))
+
     def test_regular_and_mini_are_bound_to_biff(self):
         for mini in (True,False):
             r=cfb.preflight(pack(mini=mini))
