@@ -140,8 +140,7 @@ class XLSCellsTests(unittest.TestCase):
             with self.assertRaisesRegex(gate.Held,"xls_lo_passive_record"):
                 xls.lo_passive_record(scope,code,payload+b"\x00",set())
         self.assertEqual(checked,46)
-        # Geometry records remain unsupported in this cycle.
-        self.held(data,"xls_record_outside_cell_profile")
+        self.assertEqual(len(self.get(data)["sheets"][0]["cells"]),10)
 
     def test_native_libreoffice_style_graph_exact_and_cell_formats(self):
         from tests.test_ondes_mail_xls_cfb import CFBTests
@@ -181,8 +180,7 @@ class XLSCellsTests(unittest.TestCase):
         item=xls.cell_record(*record,table,[],{"cells":0,"text":0,"references":0},False)
         self.assertEqual((item["row"],item["column"],item["kind"],item["value"]),
                          (2,2,"date","2027-05-01"))
-        # No integration success claimed until the remaining records pass.
-        self.held(data,"xls_record_outside_cell_profile")
+        self.assertEqual(len(self.get(data)["sheets"][0]["cells"]),10)
 
     def test_native_libreoffice_extsst_bound_to_decoded_strings(self):
         from tests.test_ondes_mail_xls_cfb import CFBTests
@@ -212,7 +210,7 @@ class XLSCellsTests(unittest.TestCase):
                 xls.validate_extsst(invalid,pos,starts)
         with self.assertRaisesRegex(gate.Held,"xls_lo_extsst"):
             xls.validate_extsst(index,pos+1,starts)
-        self.held(data,"xls_record_outside_cell_profile")
+        self.assertEqual(len(self.get(data)["sheets"][0]["cells"]),10)
 
     def test_extsst_multiple_buckets_are_checked_not_followed(self):
         from scripts import ondes_mail_xls_preflight as gate
@@ -230,6 +228,60 @@ class XLSCellsTests(unittest.TestCase):
                 xls.validate_extsst(wrong,pos,starts)
         # Legacy profile does not accept ExtSST even if present.
         self.held(book([num(0,0,1)],extra=rec(xls.EXTSST,idx)),
+                  "xls_record_outside_cell_profile")
+
+    def test_native_libreoffice_geometry_is_visible_and_bound(self):
+        from tests.test_ondes_mail_xls_cfb import CFBTests
+        from scripts import ondes_mail_xls_cfb as cfb
+        data=CFBTests.libreoffice()
+        stream,_=cfb.workbook_bytes(data)
+        # Exact physical layout verified by the fixture's SHA-256.
+        self.assertEqual(data[2048:2048+len(stream)],stream)
+        entries=[(pos,code,payload) for pos,code,payload in xls.records(stream)
+                 if code in {xls.COLINFO,xls.ROW}]
+        self.assertEqual([code for _,code,_ in entries],
+                         [xls.COLINFO]*6+[xls.ROW]*2)
+        r=self.get(data)
+        self.assertEqual([(c["row"],c["column"]) for c in r["sheets"][0]["cells"]],
+                         [(i//5+1,i%5+1) for i in range(10)])
+        # Mutate full CFB bytes, keeping stream lengths unchanged.
+        for pos,code,payload in entries:
+            if code==xls.COLINFO:
+                edits=((0,"<H",65535),(2,"<H",65535),(4,"<H",0),
+                       (6,"<H",21),(8,"<H",1),(8,"<H",0x1000),(10,"<H",1))
+                reason="xls_lo_column"
+            else:
+                edits=((0,"<H",250),(2,"<H",5),(4,"<H",0),(6,"<H",0),
+                       (8,"<H",1),(10,"<H",1),(12,"<I",0x000f0120),
+                       (12,"<I",0x00150180))
+                reason="xls_lo_row"
+            for off,fmt,value in edits:
+                with self.subTest(pos=pos,off=off,value=value):
+                    b=bytearray(data)
+                    struct.pack_into(fmt,b,2048+pos+4+off,value)
+                    self.held(bytes(b),reason)
+        # Change the last cell to a valid but already used SST index.
+        b=bytearray(data)
+        struct.pack_into("<I",b,2048+1833+4+6,7)
+        self.held(bytes(b),"xls_string_count")
+
+    def test_geometry_coverage_and_terminal_range(self):
+        from scripts.ondes_mail_xls_preflight import Held
+        bounds=(0,2,0,2)
+        columns=[]
+        for first,last in ((0,0),(1,1),(2,256)):
+            xls.lo_column(struct.pack("<6H",first,last,2048,15,0,0),columns)
+        rows={}
+        for row in (0,1):
+            xls.lo_row(struct.pack("<6HI",row,0,2,256,0,0,0x000f0100),bounds,rows)
+        coords={(r,c) for r in range(2) for c in range(2)}
+        xls.lo_geometry_complete(bounds,columns,rows,coords)
+        for cols,rs,cs in ((columns[:-1],rows,coords),
+                           (columns,{0:rows[0]},coords),
+                           (columns,rows,coords-{(1,1)})):
+            with self.assertRaises(Held):
+                xls.lo_geometry_complete(bounds,cols,rs,cs)
+        self.held(book([rec(xls.COLINFO,struct.pack("<6H",0,0,2048,15,0,0))]),
                   "xls_record_outside_cell_profile")
 
     def test_passive_settings_do_not_expand_legacy_reader(self):

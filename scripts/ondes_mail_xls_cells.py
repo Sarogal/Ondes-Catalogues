@@ -28,6 +28,8 @@ RK=0x027e
 BLANK=0x0201
 BOOLERR=0x0205
 DIMENSIONS=0x0200
+COLINFO=0x007d
+ROW=0x0208
 MERGECELLS=0x00e5
 
 
@@ -283,6 +285,48 @@ def cell_record(code,payload,styles,shared,budget,epoch):
                             "kind":kind,"value":value},styles,epoch)
 
 
+def lo_column(payload,columns):
+    """Visible neutral column ranges, including Calc's terminal sentinel."""
+    require(len(payload)==12,"xls_lo_column")
+    first,last,width,xf,flags,reserved=struct.unpack("<6H",payload)
+    require(0<=first<=last<=256 and first<cells.MAX_COLUMN and
+            (last<cells.MAX_COLUMN or last==256) and
+            256<=width<=16384 and xf==15 and flags==reserved==0,
+            "xls_lo_column")
+    require(first==(columns[-1][1]+1 if columns else 0),
+            "xls_lo_column")
+    columns.append((first,last))
+
+
+def lo_column_bounds(columns,bounds):
+    require(bounds[2]==0 and 0<bounds[3]<=cells.MAX_COLUMN and
+            len(columns)>=2 and columns[-1]==(bounds[3],256)
+            and all(last<bounds[3] for _,last in columns[:-1]),
+            "xls_lo_column")
+
+
+def lo_row(payload,bounds,rows):
+    require(bounds is not None and len(payload)==16,"xls_lo_row")
+    row,first,last,height,unused1,unused2,flags=struct.unpack("<6HI",payload)
+    require(bounds[0]<=row<bounds[1] and row not in rows and
+            row==(max(rows)+1 if rows else bounds[0]) and
+            bounds[2]<=first<last<=bounds[3] and
+            120<=height<=1440 and unused1==unused2==0 and
+            flags==0x000f0100,"xls_lo_row")
+    rows[row]=(first,last)
+
+
+def lo_geometry_complete(bounds,columns,rows,coords):
+    lo_column_bounds(columns,bounds)
+    require(set(rows)==set(range(bounds[0],bounds[1])),"xls_lo_row")
+    actual={}
+    for row,col in coords:
+        actual.setdefault(row,set()).add(col)
+    require(set(actual)==set(rows),"xls_lo_row")
+    for row,(first,last) in rows.items():
+        require(actual[row]==set(range(first,last)),"xls_lo_row")
+
+
 def merge_ranges(payload,bounds,budget):
     """Decode one bounded BIFF8 MergeCells record; inclusive zero-based Ref8."""
     require(bounds is not None and len(payload)>=2,"xls_merge_structure")
@@ -347,6 +391,8 @@ def read(body,*,_change_research=False):
         singleton=set()
         bounds=None
         coords=set()
+        columns=[]
+        rows={}
         for pos,code,payload in records(stream):
             if code==gate.BOF:
                 passive_seen=set()
@@ -355,6 +401,8 @@ def read(body,*,_change_research=False):
                     sheets[pos]=[]
                     merges[pos]=[]
                     coords=set()
+                    columns=[]
+                    rows={}
                     bounds=None
                 continue
             if code==gate.EOF:
@@ -365,6 +413,8 @@ def read(body,*,_change_research=False):
                     globals_done=True
                 else:
                     require(bounds is not None,"xls_dimensions")
+                    if lo:
+                        lo_geometry_complete(bounds,columns,rows,coords)
                     validate_merges(merges[current],sheets[current])
                 current=None
                 continue
@@ -403,6 +453,14 @@ def read(body,*,_change_research=False):
                 else:
                     raise gate.Held("xls_record_outside_cell_profile")
             else:
+                if lo and code==COLINFO:
+                    require(bounds is None and not rows and not coords,"xls_lo_column")
+                    lo_column(payload,columns)
+                    continue
+                if lo and code==ROW:
+                    require(not coords and not merges[current],"xls_lo_row")
+                    lo_row(payload,bounds,rows)
+                    continue
                 if code==DIMENSIONS:
                     require(bounds is None and not coords and len(payload)==14,
                             "xls_dimensions")
@@ -410,6 +468,8 @@ def read(body,*,_change_research=False):
                     require(0<=r0<=r1<=cells.MAX_ROW and 0<=c0<=c1<=cells.MAX_COLUMN
                             and reserved==0,"xls_dimensions")
                     bounds=(r0,r1,c0,c1)
+                    if lo:
+                        lo_column_bounds(columns,bounds)
                     continue
                 if code==MERGECELLS:
                     require(not merges[current],"xls_merge_duplicate_record")
@@ -423,6 +483,9 @@ def read(body,*,_change_research=False):
                     require(len(payload)>=6 and
                             struct.unpack_from("<H",payload,4)[0] in LO_CELL_STYLES,
                             "xls_lo_cell_style")
+                    r,c=struct.unpack_from("<HH",payload)
+                    require(r in rows and rows[r][0]<=c<rows[r][1],
+                            "xls_lo_row")
                 item=cell_record(code,payload,styles,shared,budget,epoch)
                 coord=(item["row"]-1,item["column"]-1)
                 require(coord not in coords and

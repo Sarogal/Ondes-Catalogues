@@ -2560,3 +2560,32 @@ mutations et index multi-buckets synthétique. Le classeur
 reste refusé aux records géométriques COLINFO/ROW.
 CI à confirmer. Aucun accès mail, fusion, activation,
 scheduler ou dépense.
+
+
+## LibreOffice XLS BIFF8 — géométrie et tests intégraux
+
+CI 48609769001 réussie. Inspection locale du fichier archivé :
+SHA-256 0cfbe59daa9dce6958ca348346e343725c4dcf72fdc5b5da671b0bd392fd55b6,
+Workbook 2003 octets SHA-256 8ad1fc884a1dee73b9f6769e216863cba1b61822cfa12080e5bc63b2f32705c8.
+COLINFO offsets 1553..1633 : colonnes 0..4, plage terminale
+5..256, XF 15, drapeaux et réservé nuls. ROW offsets 1667,
+1687 : lignes 0/1, colonnes [0,5), hauteur 256, champs
+réservés nuls, flags 0x000f0100. Contrat du profil LO :
+plages ordonnées contiguës, dimensions positives bornées,
+style général seul, aucune ligne/colonne masquée ou
+groupée, plage terminale à partir de la première colonne
+hors données, aucune expansion de ce marqueur. Lignes
+déclarées cohérentes avec DIMENSIONS et coordonnées
+physiques, contrôle de couverture intégrale par ligne.
+Le profil minimal reste inchangé. Deux nouvelles méthodes
+de tests géométriques avec mutations sur les octets CFB
+originaux, contrôle de couverture, chaîne inutilisée.
+Les trois anciens tests d'étapes attendent désormais
+10 cellules extraites. Deux tests intégraux supplémentaires
+sur le XLS original archivé : parité CSV (1 événement,
+5 preuves de champs), protocole worker synthétique et
+séparation GO/PO. CI à confirmer : aucun résultat de
+lecture intégrale affirmé avant exécution. Le profil reste
+étroit, sans répétitions, colonnes masquées, styles
+personnalisés ni cellules clairsemées dans une ligne.
+Aucun accès mail, fusion, activation, scheduler ou dépense.

@@ -174,5 +174,30 @@ class LibreOfficeODSProducerFixtureTests(unittest.TestCase):
         self.assertIsNone(report["extractionDigest"])
 
 
+class LibreOfficeXLSProducerFixtureTests(unittest.TestCase):
+    def data(self):
+        from tests.test_ondes_mail_xls_cfb import CFBTests
+        return CFBTests.libreoffice()
+
+    def test_native_xls_full_event_and_provenance_parity(self):
+        report=audit.compare(self.data(),"xls",GO)
+        self.assertEqual(report["status"],"matched",report)
+        self.assertEqual((report["claims"],report["fieldProofs"]),(1,5))
+        self.assertFalse(report["publicationAllowed"])
+
+    def test_native_xls_worker_and_wrong_application(self):
+        data=self.data()
+        mode="spreadsheet:xls:grossesondes:discovery"
+        report=worker.validate(worker.encode(worker.research(mode,data)),mode,data)
+        self.assertEqual(report["status"],"review",report["reason"])
+        self.assertEqual((report["claims"],report["fieldProofs"]),(1,5))
+        self.assertFalse(report["publicationAllowed"])
+        self.assertNotIn("Fixture Alpha",repr(report))
+        wrong=worker.research("spreadsheet:xls:ptitesondes:discovery",data)
+        self.assertEqual(wrong["status"],"held")
+        self.assertEqual(wrong["claims"],0)
+        self.assertIsNone(wrong["extractionDigest"])
+
+
 if __name__=="__main__":
     unittest.main()
