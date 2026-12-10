@@ -100,6 +100,67 @@ def records(stream):
         pos+=4+size
 
 
+# Exact ordered style graph from the native LibreOffice 25.2.3.2 XLS.
+# Match unused parent/named styles as well: they cannot silently introduce
+# new formatting, hiding, inheritance, or arbitrary format strings.
+LO_STYLE_CODES={0x0031,FORMAT,XF,0x0293}
+LO_STYLE_PROFILE=tuple(
+    [(0x0031,bytes.fromhex(v)) for v in (
+        "c8000000ff7f9001000000020000050141007200690061006c00",
+        *("c8000000ff7f9001000000000000050141007200690061006c00",)*3,
+    )]+
+    [(FORMAT,bytes.fromhex(v)) for v in (
+        "a40007000047656e6572616c",
+        "a5000c0000797979795c2d6d6d5c2d6464",
+    )]+
+    [(XF,bytes.fromhex(v)) for v in (
+        "0000a400f5ff200000000000000000000000c020",
+        *("01000000f5ff200000f40000000000000000c020",)*2,
+        *("02000000f5ff200000f40000000000000000c020",)*2,
+        *("00000000f5ff200000f40000000000000000c020",)*10,
+        "0000a4000100200000000000000000000000c020",
+        "01002b00f5ff200000f00000000000000000c020",
+        "01002900f5ff200000f00000000000000000c020",
+        "01002c00f5ff200000f00000000000000000c020",
+        "01002a00f5ff200000f00000000000000000c020",
+        "01000900f5ff200000f00000000000000000c020",
+        "0000a5000100200000040000000000000000c020",
+    )]+
+    [(0x0293,bytes.fromhex(v)) for v in (
+        "008000ff","108003ff","118006ff","128004ff","138007ff","148005ff",
+    )]
+)
+LO_CELL_STYLES=frozenset({15,21})
+
+
+def lo_style_table(stream):
+    """Match the entire global style graph, then expose only safe cell formats.
+
+    Must follow the CFB/BIFF gates on the same immutable bytes. No rendering,
+    arbitrary font parser, style inheritance engine or general BIFF XF support.
+    """
+    observed=[]
+    started=False
+    finished=False
+    for _,code,payload in records(stream):
+        if code==gate.EOF:
+            break
+        if code in LO_STYLE_CODES:
+            require(not finished and len(observed)<len(LO_STYLE_PROFILE),
+                    "xls_lo_style_profile")
+            observed.append((code,payload))
+            started=True
+        elif started:
+            finished=True
+    require(tuple(observed)==LO_STYLE_PROFILE,"xls_lo_style_profile")
+    # Keep physical XF indices, but never let a cell use a parent style.
+    formats=[(struct.unpack_from("<H",p,2)[0],"unsupported")
+             for code,p in observed if code==XF]
+    formats[15]=(164,"number")
+    formats[21]=(165,"date")
+    return formats
+
+
 def unicode_string(payload,pos,limit):
     require(pos+3<=len(payload),"xls_string")
     length,flag=struct.unpack_from("<HB",payload,pos)
@@ -248,7 +309,7 @@ def read(body,*,_change_research=False):
         sheets={}
         merges={}
         custom={}
-        styles=[]
+        styles=lo_style_table(stream) if lo else []
         shared=[]
         total=0
         epoch=None
@@ -280,6 +341,9 @@ def read(body,*,_change_research=False):
                                         code,payload,passive_seen):
                 continue
             if not globals_done:
+                if lo and code in LO_STYLE_CODES:
+                    # All global style bytes were bound before iteration.
+                    continue
                 if code in {SST,DATEMODE,CODEPAGE}:
                     require(code not in singleton,"xls_duplicate_record")
                     singleton.add(code)
@@ -318,6 +382,10 @@ def read(body,*,_change_research=False):
                 require(code in {LABELSST,NUMBER,RK,BLANK,BOOLERR},
                         "xls_record_outside_cell_profile")
                 require(bounds is not None,"xls_dimensions")
+                if lo:
+                    require(len(payload)>=6 and
+                            struct.unpack_from("<H",payload,4)[0] in LO_CELL_STYLES,
+                            "xls_lo_cell_style")
                 item=cell_record(code,payload,styles,shared,budget,epoch)
                 coord=(item["row"]-1,item["column"]-1)
                 require(coord not in coords and

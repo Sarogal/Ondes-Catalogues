@@ -2511,3 +2511,28 @@ historique. Les polices, XF, styles, ExtSST et géométries ROW/
 COLINFO ne sont pas encore raccordés ; le lecteur refuse encore
 le classeur intégral à la première police. CI à confirmer.
 Aucun accès mail, fusion, activation, scheduler ou dépense.
+
+
+## LibreOffice XLS BIFF8 — graphe des polices et styles
+
+CI 48567064573 réussie. Décompression locale de la fixture
+XLS archivée (5632 octets, SHA-256 0cfbe59d..., flux Workbook
+2003 octets, SHA-256 8ad1fc88...). Inspection des 34 records
+de style contigus : 4 FONT, 2 FORMAT, 22 XF et 6 STYLE.
+Le lecteur du profil CFB mineur 0x003b contrôle la totalité
+de cette séquence, octet pour octet et dans l'ordre, avant
+toute lecture des cellules. Aucun moteur de style ni de
+rendu. Les seules références XF admissibles pour des
+cellules sont 15 (format 164 General) et 21 (format 165
+yyyy\\-mm\\-dd) ; les autres restent des styles parents
+non admissibles comme formats de cellule. Le normaliseur
+commun interprète les valeurs natives, sans inférence
+de devise ou de date à partir de texte ambigu.
+Test sur les véritables 34 records : mutation de chaque
+octet, échange de polices, rupture de la séquence, et
+normalisation du RK original B2 en 2027-05-01. Le lecteur
+minimal historique est inchangé. Le document complet
+reste refusé à ExtSST (index des chaînes), avant les
+géométries de colonnes et lignes. Ce profil exact ne
+couvre pas les styles personnalisés. CI à confirmer.
+Aucun accès mail, fusion, activation, scheduler ou dépense.

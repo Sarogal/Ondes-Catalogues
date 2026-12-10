@@ -140,8 +140,48 @@ class XLSCellsTests(unittest.TestCase):
             with self.assertRaisesRegex(gate.Held,"xls_lo_passive_record"):
                 xls.lo_passive_record(scope,code,payload+b"\x00",set())
         self.assertEqual(checked,46)
-        # Native workbook progresses through configuration to the first
-        # FONT record, whose semantic profile is intentionally not admitted.
+        # The next unsupported record is ExtSST; it is not ignored.
+        self.held(data,"xls_record_outside_cell_profile")
+
+    def test_native_libreoffice_style_graph_exact_and_cell_formats(self):
+        from tests.test_ondes_mail_xls_cfb import CFBTests
+        from scripts import ondes_mail_xls_cfb as cfb
+        from scripts import ondes_mail_xls_preflight as gate
+        data=CFBTests.libreoffice()
+        stream,_=cfb.workbook_bytes(data)
+        gate.stream_preflight(stream)
+        table=xls.lo_style_table(stream)
+        self.assertEqual(len(table),22)
+        self.assertEqual(table[15],(164,"number"))
+        self.assertEqual(table[21],(165,"date"))
+        self.assertTrue(all(v[1]=="unsupported" for i,v in enumerate(table)
+                            if i not in (15,21)))
+        self.assertEqual(xls.LO_CELL_STYLES,frozenset({15,21}))
+        style_records=[(pos,code,payload) for pos,code,payload in xls.records(stream)
+                       if code in {0x0031,0x041e,0x00e0,0x0293}]
+        self.assertEqual(len(style_records),34)
+        for pos,code,payload in style_records:
+            for index in range(len(payload)):
+                wrong=bytearray(stream)
+                wrong[pos+4+index]^=1
+                with self.assertRaisesRegex(gate.Held,"xls_lo_style_profile"):
+                    xls.lo_style_table(bytes(wrong))
+        # Two same-length but distinct font declarations exchanged.
+        wrong=bytearray(stream)
+        wrong[250:280],wrong[280:310]=wrong[280:310],wrong[250:280]
+        with self.assertRaisesRegex(gate.Held,"xls_lo_style_profile"):
+            xls.lo_style_table(bytes(wrong))
+        # An otherwise permitted nonstyle record cannot split the sequence.
+        wrong=bytearray(stream)
+        struct.pack_into("<H",wrong,455,0x005c)
+        with self.assertRaisesRegex(gate.Held,"xls_lo_style_profile"):
+            xls.lo_style_table(bytes(wrong))
+        # Reuse the common cell normalizer for the actual native numeric date.
+        record=next((c,p) for _,c,p in xls.records(stream) if c==xls.RK)
+        item=xls.cell_record(*record,table,[],{"cells":0,"text":0,"references":0},False)
+        self.assertEqual((item["row"],item["column"],item["kind"],item["value"]),
+                         (2,2,"date","2027-05-01"))
+        # No integration success claimed until the remaining records pass.
         self.held(data,"xls_record_outside_cell_profile")
 
     def test_passive_settings_do_not_expand_legacy_reader(self):
