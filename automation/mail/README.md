@@ -2226,3 +2226,23 @@ settings.xml, manifest.rdf, miniature, format 1.4 et données
 typées affichées du véritable document restent à traiter.
 CI à confirmer ; aucun accès mail, fusion, activation,
 scheduler ou dépense.
+
+
+## LibreOffice ODS — manifeste RDF passif
+
+CI 48481239914 réussie. Inspection du fichier ODS synthétique
+local : manifest.rdf contient cinq déclarations RDF, deux
+types de composants, deux relations hasPart internes et le
+type Document. Nouveau contrôle borné à 8192 octets, utilisant
+d'abord le gate Expat existant puis ElementTree pour vérifier
+les cinq triplets exacts, uniques, sans contenu supplémentaire.
+Les deux composants doivent exister dans l'archive et le
+manifeste ODF doit déclarer application/rdf+xml exactement.
+Aucun moteur RDF, aucune résolution d'URI ni accès réseau.
+DTD, entités, XML base, références externes, chemins relatifs
+non autorisés, texte, déclarations supplémentaires ou répétées
+restent refusés. Un test couvre la forme positive et les
+variantes hostiles. Le lecteur ODS conserve son profil strict ;
+settings.xml, miniature et styles restent à traiter.
+CI à confirmer ; aucun accès mail, fusion, activation,
+scheduler ou dépense.

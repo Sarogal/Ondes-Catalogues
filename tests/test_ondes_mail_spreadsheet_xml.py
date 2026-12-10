@@ -204,6 +204,46 @@ class XMLGateTests(unittest.TestCase):
         bad["Configurations2/toolbar/config.xml"]=b"<x/>"
         self.held(bad,"ods","spreadsheet_zip_path")
 
+    def test_ods_exact_passive_rdf_manifest(self):
+        p=ods()
+        p["styles.xml"]=f'<office:document-styles xmlns:office="{gate.O}"/>'
+        rdf=(f'<rdf:RDF xmlns:rdf="{gate.RDF}" xmlns:pkg="{gate.RDF_PKG}">'
+             f'<rdf:Description rdf:about="styles.xml"><rdf:type rdf:resource="{gate.RDF_ODF}StylesFile"/></rdf:Description>'
+             '<rdf:Description rdf:about=""><pkg:hasPart rdf:resource="styles.xml"/></rdf:Description>'
+             f'<rdf:Description rdf:about="content.xml"><rdf:type rdf:resource="{gate.RDF_ODF}ContentFile"/></rdf:Description>'
+             '<rdf:Description rdf:about=""><pkg:hasPart rdf:resource="content.xml"/></rdf:Description>'
+             f'<rdf:Description rdf:about=""><rdf:type rdf:resource="{gate.RDF_PKG}Document"/></rdf:Description>'
+             '</rdf:RDF>')
+        p["manifest.rdf"]=rdf
+        path="META-INF/manifest.xml"
+        entries=('<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>'
+                 '<manifest:file-entry manifest:full-path="manifest.rdf" manifest:media-type="application/rdf+xml"/>')
+        p[path]=p[path].replace("</manifest:manifest>",entries+"</manifest:manifest>")
+        self.assertTrue(gate.preflight(pack(p),"ods")["xmlPreflightOnly"])
+        for bad_rdf in (
+                rdf.replace('rdf:resource="styles.xml"','rdf:resource="https://example.invalid/x"'),
+                rdf.replace('rdf:about="styles.xml"','rdf:about="../styles.xml"'),
+                rdf.replace("StylesFile","OtherFile"),
+                rdf.replace('rdf:about="styles.xml"','rdf:about="styles.xml" xml:base="https://example.invalid/"'),
+                rdf.replace('rdf:resource="content.xml"/>','rdf:resource="content.xml">hidden</pkg:hasPart>'),
+                rdf.replace('rdf:resource="content.xml"','rdf:resource="styles.xml"'),
+                rdf.replace('</rdf:RDF>','<rdf:Description rdf:about=""/></rdf:RDF>'),
+                '<!DOCTYPE rdf:RDF>'+rdf):
+            with self.subTest(bad_rdf=bad_rdf):
+                bad=dict(p)
+                bad["manifest.rdf"]=bad_rdf
+                self.held(bad,"ods")
+        bad=dict(p)
+        bad[path]=p[path].replace("application/rdf+xml","text/xml")
+        self.held(bad,"ods","spreadsheet_xml_manifest")
+        bad=dict(p)
+        del bad["styles.xml"]
+        bad[path]=p[path].replace('<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>',"")
+        self.held(bad,"ods","spreadsheet_xml_rdf")
+        bad=dict(p)
+        bad["manifest.rdf"]=rdf+" "*8192
+        self.held(bad,"ods","spreadsheet_xml_rdf")
+
     def test_manifest_mismatch_and_encryption(self):
         p=ods()
         path="META-INF/manifest.xml"

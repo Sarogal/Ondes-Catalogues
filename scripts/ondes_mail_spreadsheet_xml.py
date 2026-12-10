@@ -9,6 +9,7 @@ import posixpath
 import re
 import zipfile
 from xml.parsers import expat
+from xml.etree import ElementTree as ET
 
 from scripts import ondes_mail_spreadsheet_zip as envelope
 
@@ -56,8 +57,12 @@ PARTS={
     "docProps/core.xml":("core",CORE+"|coreProperties",PACKAGE+"core-properties+xml"),
     "docProps/app.xml":("app",APP+"|Properties",BASE+"extended-properties+xml"),
 }
+RDF="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+RDF_PKG="http://docs.oasis-open.org/ns/office/1.2/meta/pkg#"
+RDF_ODF="http://docs.oasis-open.org/ns/office/1.2/meta/odf#"
 ODF_PARTS={"content.xml":O+"|document-content","styles.xml":O+"|document-styles",
-           "meta.xml":O+"|document-meta","META-INF/manifest.xml":M+"|manifest"}
+           "meta.xml":O+"|document-meta","META-INF/manifest.xml":M+"|manifest",
+           "manifest.rdf":RDF+"|RDF"}
 BLOCK_TAGS={
     "f","formula","definedname","definednames","externalreference","externalreferences",
     "externalbook","externaldata","externallink","hyperlink","hyperlinks","dde",
@@ -287,6 +292,39 @@ def relationship_gate(nodes,source,parts):
     return len(ids)
 
 
+def rdf_gate(raw,names,budget):
+    """Recognize the five observed passive statements; never resolve RDF."""
+    require({"styles.xml","content.xml"}<=names and len(raw)<=8192,
+            "spreadsheet_xml_rdf")
+    # Same streaming limits, encoding and active-content rejection as XML.
+    parse_xml(raw,RDF+"|RDF",{RDF,RDF_PKG},budget)
+    root=ET.fromstring(raw)
+    r="{"+RDF+"}"
+    pkg="{"+RDF_PKG+"}"
+    expected={
+        ("styles.xml",r+"type",RDF_ODF+"StylesFile"),
+        ("",pkg+"hasPart","styles.xml"),
+        ("content.xml",r+"type",RDF_ODF+"ContentFile"),
+        ("",pkg+"hasPart","content.xml"),
+        ("",r+"type",RDF_PKG+"Document"),
+    }
+    require(root.tag==r+"RDF" and not root.attrib and len(root)==len(expected)
+            and not (root.text or "").strip(),"spreadsheet_xml_rdf")
+    actual=set()
+    for node in root:
+        require(node.tag==r+"Description" and set(node.attrib)=={r+"about"}
+                and len(node)==1 and not (node.text or "").strip()
+                and not (node.tail or "").strip(),"spreadsheet_xml_rdf")
+        child=node[0]
+        require(set(child.attrib)=={r+"resource"} and len(child)==0
+                and not (child.text or "").strip() and not (child.tail or "").strip(),
+                "spreadsheet_xml_rdf")
+        statement=(node.attrib[r+"about"],child.tag,child.attrib[r+"resource"])
+        require(statement in expected and statement not in actual,"spreadsheet_xml_rdf")
+        actual.add(statement)
+    require(actual==expected,"spreadsheet_xml_rdf")
+
+
 def manifest_gate(nodes,names):
     directories=names&envelope.ODS_EMPTY_DIRECTORIES
     require(not directories or directories==envelope.ODS_EMPTY_DIRECTORIES,
@@ -303,6 +341,10 @@ def manifest_gate(nodes,names):
         elif path=="Configurations2/":
             require(directories==envelope.ODS_EMPTY_DIRECTORIES and
                     mime=="application/vnd.sun.xml.ui.configuration" and
+                    set(attrs)=={M+"|full-path",M+"|media-type"},
+                    "spreadsheet_xml_manifest")
+        elif path=="manifest.rdf":
+            require(path in names and mime=="application/rdf+xml" and
                     set(attrs)=={M+"|full-path",M+"|media-type"},
                     "spreadsheet_xml_manifest")
         else:
@@ -341,6 +383,9 @@ def preflight(body,kind):
                 # ZIP preflight already checked that these exact directory
                 # entries are empty, stored, and not links.
                 for path in sorted(names-{"mimetype"}-envelope.ODS_EMPTY_DIRECTORIES):
+                    if path=="manifest.rdf":
+                        rdf_gate(archive.read(path),names,budget)
+                        continue
                     meta=path=="META-INF/manifest.xml"
                     attrs,nodes=parse_xml(archive.read(path),ODF_PARTS[path],ODF_NAMESPACES,budget,meta)
                     if meta:
@@ -350,6 +395,6 @@ def preflight(body,kind):
                 "relationshipCount":relationships,"publicationAllowed":False}
     except (Held,envelope.Held):
         raise
-    except (expat.ExpatError,UnicodeError,zipfile.BadZipFile,ValueError,TypeError,
+    except (expat.ExpatError,ET.ParseError,UnicodeError,zipfile.BadZipFile,ValueError,TypeError,
             KeyError,OverflowError,RuntimeError):
         raise Held("spreadsheet_xml_malformed") from None
