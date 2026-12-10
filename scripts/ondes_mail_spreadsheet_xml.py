@@ -4,7 +4,10 @@ No workbook calculation, URL fetching, disk extraction or event claims.
 A successful gate is not proof of safe native parsing or valid sheet data.
 Only the exact immutable bytes passed to ZIP preflight may be inspected.
 """
+import datetime as dt
+import hashlib
 import io
+import json
 import posixpath
 import re
 import struct
@@ -483,6 +486,43 @@ def thumbnail_gate(raw):
         require(data[start]==0 and max(data[start+1:start+width+1])<colors,reason)
 
 
+# LibreOffice 25.2.3.2, en-US default styles, generated from the
+# synthetic programme CSV. This is a known-template fingerprint, NOT
+# a general styles parser. Attribute order and namespace prefixes are
+# immaterial; every expanded name, value, text, tail and child is bound.
+ODS_STYLE_PROFILE="2687eb6e1f4dc4ad48a3d14ed244861afec3ad0d451183ed5a106f27b5d986e3"
+
+
+def styles_gate(raw,budget):
+    reason="spreadsheet_xml_styles"
+    require(type(raw) is bytes and len(raw)<=32768 and b"<!--" not in raw,reason)
+    draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
+    loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0"
+    parse_xml(raw,O+"|document-styles",ODF_NAMESPACES|{draw,loext},budget)
+    root=ET.fromstring(raw)
+    # Preserve the existing empty metadata-only fixture profile.
+    if not root.attrib and not len(root) and not (root.text or "").strip():
+        return
+    text_ns="{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
+    dates=list(root.iter(text_ns+"date"))
+    require(len(dates)==1,reason)
+    # The unused Report master page includes a volatile export date.
+    # Require canonical, valid Gregorian date and the exact attribute.
+    # Its location and every other part of the tree remain fingerprinted.
+    date=dates[0].get(text_ns+"date-value","")
+    require(re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}",date),reason)
+    try:
+        require(dt.date.fromisoformat(date).isoformat()==date,reason)
+    except ValueError:
+        raise Held(reason) from None
+    dates[0].set(text_ns+"date-value","2000-01-01")
+    def tree(node):
+        return [node.tag,sorted(node.attrib.items()),node.text or "",
+                node.tail or "",[tree(child) for child in node]]
+    canonical=json.dumps(tree(root),ensure_ascii=True,separators=(",",":")).encode("ascii")
+    require(hashlib.sha256(canonical).hexdigest()==ODS_STYLE_PROFILE,reason)
+
+
 def manifest_gate(nodes,names):
     directories=names&envelope.ODS_EMPTY_DIRECTORIES
     require(not directories or directories==envelope.ODS_EMPTY_DIRECTORIES,
@@ -550,6 +590,9 @@ def preflight(body,kind):
                         require(info.compress_type==zipfile.ZIP_STORED and
                                 info.file_size<=131072,"spreadsheet_xml_thumbnail")
                         thumbnail_gate(archive.read(path))
+                        continue
+                    if path=="styles.xml":
+                        styles_gate(archive.read(path),budget)
                         continue
                     if path=="settings.xml":
                         # Validate after all XML, including content.xml, has passed.

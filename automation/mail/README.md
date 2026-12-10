@@ -2292,3 +2292,29 @@ publication. Le lecteur ODS complet reste strict et refuse
 encore ces composants additionnels jusqu'à raccordement
 explicite. CI à confirmer. Aucun accès mail, fusion,
 activation, scheduler ou dépense.
+
+
+## LibreOffice ODS — modèle exact des styles généraux
+
+CI 48486572953 réussie. Nouvel ODS synthétique créé localement
+avec LibreOffice 25.2.3.2 (profil temporaire, CSV de deux lignes
+fictives programme.csv). Membre styles.xml original de 14583 octets,
+SHA-256 3d48dc1e4a9e86d143df9582398e6e6326c2af3ca7e0eb4e44a730fe9078ec89,
+archivé sous forme zlib/base64 dans tests/fixtures/ondes_mail_office.
+Le gate reconnaît un modèle fermé, pas des styles arbitraires :
+Expat avant analyse, 32768 octets, commentaires refusés,
+namespaces drawing et loext limités à ce membre et empreinte
+sémantique SHA-256 de l'arbre complet (noms étendus, attributs,
+texte, tail et ordre des enfants). Seule la date canonique du
+modèle d'impression Report, variable à l'export, est normalisée
+vers 2000-01-01. Sa position et tous les autres paramètres sont
+liés à l'empreinte. Aucun style n'est appliqué ni rendu.
+Le profil minimal vide préexistant est conservé. Un test utilise
+les véritables octets et vérifie aussi les modifications de
+visibilité, taille de police, texte et date. Cette empreinte
+dépend de la version, des polices et des préférences du producteur ;
+elle ne constitue pas un lecteur générique de styles.
+Les styles automatiques dans content.xml et leurs références
+effectives doivent encore être contrôlés avant raccordement au
+lecteur ODS. CI à confirmer. Aucun accès mail, fusion,
+activation, scheduler ou dépense.

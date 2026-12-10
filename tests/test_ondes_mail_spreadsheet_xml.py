@@ -359,6 +359,52 @@ class XMLGateTests(unittest.TestCase):
         with self.assertRaisesRegex(gate.Held,"spreadsheet_xml_thumbnail"):
             gate.preflight(out.getvalue(),"ods")
 
+    def test_ods_original_libreoffice_styles_profile(self):
+        import base64
+        import hashlib
+        from pathlib import Path
+        import zlib
+        from xml.etree import ElementTree as ET
+        path=Path(__file__).parent/"fixtures"/"ondes_mail_office"/"libreoffice-25.2.3.2-styles.xml.zlib.b64"
+        raw=zlib.decompress(base64.b64decode(b"".join(path.read_bytes().split()),validate=True))
+        self.assertEqual(len(raw),14583)
+        self.assertEqual(hashlib.sha256(raw).hexdigest(),
+                         "3d48dc1e4a9e86d143df9582398e6e6326c2af3ca7e0eb4e44a730fe9078ec89")
+        gate.styles_gate(raw,{"elements":0,"namespaces":0})
+        root=ET.fromstring(raw)
+        t="{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
+        style="{urn:oasis:names:tc:opendocument:xmlns:style:1.0}"
+        fo="{urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0}"
+        date=next(root.iter(t+"date"))
+        date.set(t+"date-value","2028-02-29")
+        alternate=ET.tostring(root,encoding="utf-8")
+        gate.styles_gate(alternate,{"elements":0,"namespaces":0})
+        p=ods()
+        p["styles.xml"]=raw
+        manifest="META-INF/manifest.xml"
+        p[manifest]=p[manifest].replace("</manifest:manifest>",
+            '<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/></manifest:manifest>')
+        self.assertTrue(gate.preflight(pack(p),"ods")["xmlPreflightOnly"])
+        for attr,value in ((t+"date-value","2027-02-29"),
+                           (t+"date-value","2027-01-01T10:00"),
+                           (style+"data-style-name","N999")):
+            mutated=ET.fromstring(alternate)
+            next(mutated.iter(t+"date")).set(attr,value)
+            with self.assertRaises(gate.Held):
+                gate.styles_gate(ET.tostring(mutated),{"elements":0,"namespaces":0})
+        mutated=ET.fromstring(alternate)
+        next(mutated.iter(style+"text-properties")).set(fo+"font-size","0pt")
+        with self.assertRaisesRegex(gate.Held,"spreadsheet_xml_styles"):
+            gate.styles_gate(ET.tostring(mutated),{"elements":0,"namespaces":0})
+        for altered in (raw.replace(b"00/00/0000",b"Embargo"),
+                        raw.replace(b"</office:document-styles>",b"<!--hidden--></office:document-styles>"),
+                        raw.replace(b"style:display=\"false\"",b"style:display=\"true\""),
+                        raw.replace(b"style:background-image",b"style:unknown-image"),
+                        b"<!DOCTYPE x>"+raw):
+            self.assertNotEqual(altered,raw)
+            with self.assertRaises(gate.Held):
+                gate.styles_gate(altered,{"elements":0,"namespaces":0})
+
     def test_manifest_mismatch_and_encryption(self):
         p=ods()
         path="META-INF/manifest.xml"
