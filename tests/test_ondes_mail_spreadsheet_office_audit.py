@@ -23,6 +23,57 @@ class OfficeAuditTests(unittest.TestCase):
                     r=audit.compare(make(*audit.FIXTURES[app]),kind,app)
                     self.assertEqual(r["status"],"matched",r)
 
+    def test_programme_matrix_all_formats_and_exact_provenance(self):
+        for app,rows in audit.PROGRAMMES.items():
+            for kind,make in (("csv",lambda *rows:audit.csv_bytes(rows)),
+                              ("xlsx",xlsx),("ods",ods),("xls",xls)):
+                with self.subTest(app=app,kind=kind):
+                    data=make(*rows)
+                    r=audit.compare(data,kind,app,scenario="programme")
+                    self.assertEqual(r["status"],"matched",r)
+                    self.assertEqual(r["claims"],2)
+                    self.assertEqual(r["fieldProofs"],24 if app==GO else 27)
+                    self.assertFalse(r["publicationAllowed"])
+                    other=PO if app==GO else GO
+                    self.assertEqual(audit.compare(data,kind,other,scenario="programme")["status"],"held")
+                    self.assertEqual(audit.compare(data,kind,app)["status"],"held")
+                    self.assertNotIn("Fixture Alpha",repr(r))
+                    self.assertNotIn("Conte fictif",repr(r))
+
+    def test_programme_different_date_or_missing_duplicate_not_parity(self):
+        rows=audit.PROGRAMMES[GO]
+        data=audit.csv_bytes(rows[:-1])
+        self.assertEqual(audit.compare(data,"csv",GO,scenario="programme")["reason"],
+                         "office_fixture_parity_mismatch")
+        data=audit.csv_bytes(rows).replace(b"2027-05-08",b"2027-05-09")
+        self.assertEqual(audit.compare(data,"csv",GO,scenario="programme")["reason"],
+                         "office_fixture_parity_mismatch")
+
+    def test_programme_audit_distinguishes_unavailable_and_held(self):
+        def generate(producer,kind,app,directory,*,scenario):
+            self.assertEqual(scenario,"programme")
+            if producer=="stdlib":
+                return audit.csv_bytes(audit.PROGRAMMES[app])
+            if producer=="openpyxl":
+                return xlsx(*audit.PROGRAMMES[app])
+            if producer=="libreoffice":
+                return b"invalid"
+            raise ModuleNotFoundError("optional")
+        with patch.object(audit,"generate",side_effect=generate):
+            r=audit.audit(scenario="programme")
+        self.assertEqual(r["scenario"],"programme")
+        self.assertEqual(r["status"],"incomplete")
+        self.assertEqual(len(r["cases"]),12)
+        self.assertEqual(sum(c["status"]=="matched" for c in r["cases"]),4)
+        self.assertEqual(sum(c["status"]=="held" for c in r["cases"]),6)
+        self.assertEqual(sum(c["status"]=="unavailable" for c in r["cases"]),2)
+        self.assertEqual(r["productionWrites"],0)
+        self.assertFalse(r["sandboxCertified"])
+        self.assertNotIn("Fixture Alpha",repr(r))
+        self.assertEqual(audit.compare(b"invalid","csv",GO,scenario="unknown")["status"],"held")
+        with self.assertRaisesRegex(ValueError,"office_fixture_scenario"):
+            audit.audit(scenario="unknown")
+
     def test_unrecognized_bytes_held_at_container(self):
         for kind,stage in (("xlsx","zip"),("ods","zip"),("xls","cfb")):
             r=audit.compare(b"invalid",kind,GO)

@@ -2589,3 +2589,30 @@ lecture intégrale affirmé avant exécution. Le profil reste
 étroit, sans répétitions, colonnes masquées, styles
 personnalisés ni cellules clairsemées dans une ligne.
 Aucun accès mail, fusion, activation, scheduler ou dépense.
+
+
+## Audit de compatibilité — programmations à plusieurs dates
+
+CI 48613349479 réussie : le véritable XLS de référence
+passe également la parité événementielle/provenance et le
+protocole worker synthétique. Les quatre formats ont un
+échantillon positif ; aucune compatibilité universelle.
+L'audit producteur conserve son scénario référence et ajoute
+un scénario fixe « programme » par application : deux dates,
+lieux distincts, horaires et tarifs explicites, affiche
+multi-artistes GO, âge PO et doublon strict. Deux événements
+uniques, trois origines de lignes, 24 preuves GO / 27 PO.
+La parité porte sur les événements et les coordonnées,
+pas seulement sur le nombre de candidats. Trois tests :
+matrice synthétique quatre formats x deux applications,
+mauvaise application et scénario erroné, changement de date
+et perte de provenance du doublon, agrégation simulée des
+échecs producteurs. Aucun élargissement des lecteurs.
+Commande manuelle sans installation ni données réelles :
+python -m scripts.ondes_mail_spreadsheet_office_audit --scenario programme
+L'audit tente les six couples producteur/format pour chaque
+application, avec rapport agrégé et exit non nul si incomplet.
+Il n'a pas encore été exécuté sur les producteurs réels de
+ce nouveau scénario ; la CI des tests synthétiques reste
+à confirmer. Aucun accès mail, fusion, activation,
+scheduler ou dépense.

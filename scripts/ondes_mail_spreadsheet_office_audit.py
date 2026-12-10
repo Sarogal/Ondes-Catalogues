@@ -7,6 +7,7 @@ not a real-mail parser or a sandbox certification. No generated files retained.
 Run: python -m scripts.ondes_mail_spreadsheet_office_audit
 Exit 1 if any producer is missing, any fixture held, or any mismatch.
 """
+import argparse
 import csv
 import importlib
 import io
@@ -33,6 +34,23 @@ FIXTURES={
     "ptitesondes":(("Type","Date","Titre","Lieu","Commune","Horaire","Tranche d'âge"),
                    ("Sortie","2027-04-04","Conte fictif","Salle A","Ville A","10h","3 à 8 ans")),
 }
+# Fixed, entirely fictional schedules. Duplicate rows must preserve both
+# source coordinates without generating an extra event. No external input.
+PROGRAMMES={
+    "grossesondes":(
+        ("Type","Date","Groupe","Salle","Ville","Horaire","Tarif"),
+        ("Concert","2027-05-01","Fixture Alpha + Fixture Beta","Salle A","Ville A","20h30","15.50 €"),
+        ("Concert","2027-05-08","Fixture Alpha","Salle B","Ville B","19h","20 €"),
+        ("Concert","2027-05-01","Fixture Alpha + Fixture Beta","Salle A","Ville A","20h30","15.50 €"),
+    ),
+    "ptitesondes":(
+        ("Type","Date","Titre","Lieu","Commune","Horaire","Tranche d'âge","Tarif"),
+        ("Sortie","2027-04-04","Conte fictif","Salle A","Ville A","10h","3 à 8 ans","Gratuit"),
+        ("Sortie","2027-04-11","Atelier musical fictif","Salle B","Ville B","14h30","À partir de 6 ans","8 €"),
+        ("Sortie","2027-04-04","Conte fictif","Salle A","Ville A","10h","3 à 8 ans","Gratuit"),
+    ),
+}
+SCENARIOS={"reference":FIXTURES,"programme":PROGRAMMES}
 PRODUCERS=(("stdlib","csv"),("openpyxl","xlsx"),("xlsxwriter","xlsx"),
            ("libreoffice","xlsx"),("libreoffice","ods"),("libreoffice","xls"))
 MAX_BYTES=384_000
@@ -49,15 +67,17 @@ def reason(value):
     return value if type(value) is str and re.fullmatch(r"[a-z][a-z0-9_]{0,80}",value) else "office_audit_held"
 
 
-def compare(data,kind,app):
+def compare(data,kind,app,*,scenario="reference"):
     base={"status":"held","stage":"input","reason":None,"claims":0,
           "fieldProofs":0,"publicationAllowed":False}
     stage="input"
     try:
-        if app not in FIXTURES or type(data) is not bytes or not 0<len(data)<=MAX_BYTES:
+        if (type(scenario) is not str or scenario not in SCENARIOS or
+                app not in SCENARIOS[scenario] or type(data) is not bytes or
+                not 0<len(data)<=MAX_BYTES):
             return {**base,"reason":"office_fixture_size_or_scope"}
         stage="baseline"
-        reference=csv_reader.analyze(csv_bytes(FIXTURES[app]),app)
+        reference=csv_reader.analyze(csv_bytes(SCENARIOS[scenario][app]),app)
         if reference["classification"]!="structured_research":
             return {**base,"stage":stage,"reason":"office_baseline_held"}
         if kind in {"xlsx","ods"}:
@@ -97,8 +117,8 @@ def compare(data,kind,app):
         return {**base,"stage":stage,"reason":"office_audit_held"}
 
 
-def generate(producer,kind,app,directory):
-    rows=FIXTURES[app]
+def generate(producer,kind,app,directory,*,scenario="reference"):
+    rows=SCENARIOS[scenario][app]
     if producer=="stdlib" and kind=="csv":
         return csv_bytes(rows)
     target=directory/("programme."+kind)
@@ -137,15 +157,21 @@ def generate(producer,kind,app,directory):
         return handle.read(MAX_BYTES+1)
 
 
-def audit():
+def audit(*,scenario="reference"):
+    if type(scenario) is not str or scenario not in SCENARIOS:
+        raise ValueError("office_fixture_scenario")
     results=[]
-    for app in FIXTURES:
+    for app in SCENARIOS[scenario]:
         for producer,kind in PRODUCERS:
             identity={"app":app,"producer":producer,"format":kind}
             try:
                 with tempfile.TemporaryDirectory(prefix="ondes-office-fixture-") as directory:
-                    data=generate(producer,kind,app,Path(directory))
-                    result=compare(data,kind,app)
+                    # Preserve the legacy default call contract.
+                    if scenario=="reference":
+                        data=generate(producer,kind,app,Path(directory))
+                    else:
+                        data=generate(producer,kind,app,Path(directory),scenario=scenario)
+                    result=compare(data,kind,app,scenario=scenario)
             except (ImportError,ModuleNotFoundError):
                 result={"status":"unavailable","stage":"generator","reason":"office_generator_unavailable",
                         "claims":0,"fieldProofs":0,"publicationAllowed":False}
@@ -155,12 +181,15 @@ def audit():
             results.append({**identity,**result})
     return {"schema":"ondes.mail.office-compatibility.fixture.v1",
             "status":"matched" if all(r["status"]=="matched" for r in results) else "incomplete",
-            "cases":results,"simulationOnly":True,"publicationAllowed":False,
+            "cases":results,"scenario":scenario,"simulationOnly":True,"publicationAllowed":False,
             "sandboxCertified":False,"productionWrites":0}
 
 
 def main():
-    report=audit()
+    parser=argparse.ArgumentParser(description="Fixed synthetic office compatibility audit")
+    parser.add_argument("--scenario",choices=tuple(SCENARIOS),default="reference")
+    args=parser.parse_args()
+    report=audit(scenario=args.scenario)
     print(json.dumps(report,ensure_ascii=True,sort_keys=True))
     return int(report["status"]!="matched")
 
