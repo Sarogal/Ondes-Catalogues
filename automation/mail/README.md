@@ -2702,3 +2702,29 @@ modifié. Les deux ODS (11803/12592 octets) ont été générés,
 mais pas encore intégrés. CI à confirmer ; aucun résultat
 du lecteur local affirmé. Aucun accès mail, fusion,
 activation, scheduler ou dépense.
+
+
+## Audit programme — XLSX LibreOffice validés, ODS XML natifs
+
+CI 48661089555 réussie (10/12 scénarios complets).
+Les fichiers temporaires antérieurs n'étant plus présents,
+les deux ODS ont été régénérés localement avec LibreOffice
+25.2.3.2, sans installation : tailles 11803/12592 octets,
+CRC corrects, 15 composants chacun, 28/32 cellules, 0
+objets, trois dates natives chacune. Les six XML natifs
+content/meta/settings sont archivés sans modification,
+empreintes dans le test et le README des fixtures.
+Deux méthodes obligatoires réutilisent ces XML dans une
+enveloppe synthétique avec styles de référence et
+manifeste minimal : lecture des dates, parité, provenance,
+worker synthétique, refus de l'autre application,
+métadonnées incohérentes. Elles ne valident pas les
+archives natives intégrales. Un test optionnel, activé
+uniquement via ONDES_TEST_NATIVE_ODS=1, génère les deux
+archives intégrales et exécute la parité, avec LibreOffice
+25.2.3.2 déjà installé. Ni les tests obligatoires ni le
+test optionnel n'ont été exécutés localement sur le
+lecteur du dépôt. CI à confirmer. Aucun lecteur modifié,
+aucune dépendance installée. Les archives ODS natives
+complètes restent à valider. Aucun accès mail, fusion,
+activation, scheduler ou dépense.

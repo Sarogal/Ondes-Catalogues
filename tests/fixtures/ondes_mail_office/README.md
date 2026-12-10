@@ -170,3 +170,26 @@ CRC et dix membres ZIP chacun vérifiés localement.
 Lecture seule openpyxl : 4x7 / 4x8 valeurs attendues,
 trois dates natives chacun ; créateur, dernier auteur,
 description, sujet et titre vides. CI à confirmer.
+
+
+### Programmations ODS : XML natifs, enveloppe synthétique
+
+Exports LibreOffice 25.2.3.2 520(Build:2), CSV fixes du
+scénario programme, profils locaux temporaires. Archives
+générées : GO 11803 octets SHA-256
+bbcbfc5ec64b0c0e3998653f0ad819ba21f3b0f7f8c3c392908af2e2ab416173 ;
+PO 12592 octets SHA-256
+0741458941d7ede800d9bf63ce92baba997d1c3ad93439540178e1bbe275a8c9.
+CRC, 15 membres, métadonnées 28/32 cellules, 0 objets et
+trois dates natives chacun vérifiés localement. Pas de
+données réelles. Le fichier
+libreoffice-25.2.3.2-programmes-ods-xml.zlib.b64 contient
+les six XML extraits sans réécriture, dans l'ordre GO puis
+PO, content/meta/settings : 9180/627/4731/9881/627/4731
+octets, total 29777. SHA-256 global
+f6d49b1a50ff10f5029534a3f2b40092868a72a64718a387f72244002a3c70c3.
+Empreintes individuelles dans le test dédié. L'enveloppe
+est reconstruite avec styles de référence et manifeste
+synthétique : ce ne sont PAS les fichiers natifs complets.
+Test optionnel de génération native via ONDES_TEST_NATIVE_ODS=1
+si LibreOffice est déjà installé, aucune installation.
