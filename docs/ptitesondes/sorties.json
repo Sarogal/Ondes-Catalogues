@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-10T01:56:04+01:00",
+  "updated_at": "2026-12-10T06:05:22+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -29051,6 +29051,46 @@
       "geo_precision": "venue",
       "lat": 48.822908,
       "lng": 2.254294
+    },
+    {
+      "id": "openagenda-53731634-2026-12-16",
+      "title": "Spectacle Hiberner c'est un métier",
+      "category": "spectacle-musical",
+      "category_label": "Spectacle musical",
+      "date_start": "2026-12-16",
+      "date_end": "2026-12-16",
+      "time": "14:00",
+      "city": "Cénac",
+      "department": "Gironde",
+      "region": "Nouvelle-Aquitaine",
+      "venue": "Accueil de loisirs Cenac Tap",
+      "source_url": "https://openagenda.com/rncap/events/53731634_spectacle-hiberner-cest-un-metier",
+      "source_label": "Ambre Brucker, conteuse — Licence Ouverte 2.0 — données mises à jour le 21/10/2026",
+      "verified_at": "2026-12-10",
+      "geo_verified_at": "2026-12-10",
+      "geo_precision": "venue",
+      "lat": 44.783437,
+      "lng": -0.471624
+    },
+    {
+      "id": "openagenda-97509407-2027-01-23",
+      "title": "Spectacle : Ma grand-mère avait des doigts de sorcières",
+      "category": "spectacle-jeunesse",
+      "category_label": "Spectacle jeune public",
+      "date_start": "2027-01-23",
+      "date_end": "2027-01-23",
+      "time": "16:00",
+      "city": "Issy-les-Moulineaux",
+      "department": "Hauts-de-Seine",
+      "region": "Île-de-France",
+      "venue": "École maternelle Chabanne",
+      "source_url": "https://openagenda.com/clavim/events/97509407_spectacle-ma-grand-mere-avait-des-doigts-de-sorcieres",
+      "source_label": "CLAVIM — Licence Ouverte 2.0 — données mises à jour le 08/12/2026",
+      "verified_at": "2026-12-10",
+      "geo_verified_at": "2026-12-10",
+      "geo_precision": "venue",
+      "lat": 48.821398,
+      "lng": 2.244584
     }
   ]
 }
