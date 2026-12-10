@@ -1,8 +1,8 @@
 {
   "schema": "grossesondes.published-head.v1",
   "genesisBlobSha": "7fca36caba870d327ec5aadb504c46c251956c6d",
-  "currentBlobSha": "9165959bc81a1b723a582bc6d5bc0df2d57289db",
+  "currentBlobSha": "3204ac0932b24eeef580012a99511f0a6d733d95",
   "calendarCount": 142,
-  "generatedAt": "2026-12-10",
+  "generatedAt": "2026-12-11",
   "description": "Dernier calendrier public archivé après vérification indépendante. Chaque prochaine publication atomique actualise la signature et les métadonnées."
 }
