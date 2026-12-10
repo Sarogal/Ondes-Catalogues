@@ -34,6 +34,60 @@ def require(ok,reason="xls_cell_structure"):
     gate.require(ok,reason)
 
 
+# Exact configuration records of the observed LibreOffice profile.
+# These are ignored only after CFB and BIFF have passed on the same bytes.
+# No settings are applied and no printer, drawing or office engine is used.
+LO_PASSIVE={
+    "globals":{
+        **gate.EXACT_DEFAULTS["globals"],
+        0x00e1:bytes.fromhex("b004"),
+        0x00e2:b"",
+        0x005c:b"\x04\x00\x00Calc"+b" "*105,
+        0x0161:bytes(2),
+        0x013d:bytes.fromhex("0100"),
+        0x009c:bytes.fromhex("0e00"),
+        0x01bc:bytes(2),
+        0x003d:bytes.fromhex("000000000040002038000000000001005802"),
+        0x0040:bytes(2),
+        0x008d:bytes(2),
+        0x000e:bytes.fromhex("0100"),
+        0x01b7:bytes(2),
+        0x00da:bytes(2),
+        0x008c:bytes.fromhex("01000100"),
+        0x01c1:bytes.fromhex("c1010000548d0100"),
+        0x00eb:gate.LO_DRAWING_GROUP,
+    },
+    "sheet":{
+        **gate.EXACT_DEFAULTS["sheet"],
+        0x0225:bytes.fromhex("00000001"),
+        0x0081:bytes.fromhex("c104"),
+        0x002a:bytes(2),
+        0x002b:bytes(2),
+        0x0014:bytes.fromhex("2100002643262254696d6573204e657720526f6d616e2c526567756c6172222631322641"),
+        0x0015:bytes.fromhex("2600002643262254696d6573204e657720526f6d616e2c526567756c61722226313250616765202650"),
+        0x0026:bytes.fromhex("333333333333e93f"),
+        0x0027:bytes.fromhex("333333333333e93f"),
+        0x0028:bytes.fromhex("832dd8822dd8f03f"),
+        0x0029:bytes.fromhex("832dd8822dd8f03f"),
+        0x00a1:bytes.fromhex("0900640001000100010082002c012c01333333333333e93f333333333333e93f0100"),
+        0x0055:bytes.fromhex("0800"),
+        0x00ec:gate.LO_DRAWING,
+        0x023e:bytes.fromhex("b60600000000400000003c00640000000000"),
+        0x001d:bytes.fromhex("030000000000000100000000000000"),
+    },
+}
+
+
+def lo_passive_record(scope,code,payload,seen):
+    expected=LO_PASSIVE[scope]
+    if code not in expected:
+        return False
+    require(code not in seen and payload==expected[code],
+            "xls_lo_passive_record")
+    seen.add(code)
+    return True
+
+
 def records(stream):
     # Caller first validates framing via stream_preflight. Stop only at
     # zero padding after the final EOF.
@@ -187,6 +241,8 @@ def read(body,*,_change_research=False):
     try:
         stream,_=cfb.workbook_bytes(body)
         gate.stream_preflight(stream)
+        lo=struct.unpack_from("<H",body,24)[0]==0x003b
+        passive_seen=set()
         budget={"cells":0,"text":0,"references":0,"changeResearch":_change_research is True}
         declared=[]
         sheets={}
@@ -203,6 +259,7 @@ def read(body,*,_change_research=False):
         coords=set()
         for pos,code,payload in records(stream):
             if code==gate.BOF:
+                passive_seen=set()
                 current=pos
                 if globals_done:
                     sheets[pos]=[]
@@ -218,6 +275,9 @@ def read(body,*,_change_research=False):
                     require(bounds is not None,"xls_dimensions")
                     validate_merges(merges[current],sheets[current])
                 current=None
+                continue
+            if lo and lo_passive_record("sheet" if globals_done else "globals",
+                                        code,payload,passive_seen):
                 continue
             if not globals_done:
                 if code in {SST,DATEMODE,CODEPAGE}:

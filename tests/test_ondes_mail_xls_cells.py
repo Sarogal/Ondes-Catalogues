@@ -113,6 +113,45 @@ class XLSCellsTests(unittest.TestCase):
     def test_unrecognized_passive_record_held(self):
         self.held(book([rec(0x0208,bytes(16))]),"xls_record_outside_cell_profile")
 
+    def test_native_libreoffice_passive_records_exact_and_unique(self):
+        from tests.test_ondes_mail_xls_cfb import CFBTests
+        from scripts import ondes_mail_xls_cfb as cfb
+        from scripts import ondes_mail_xls_preflight as gate
+        data=CFBTests.libreoffice()
+        stream,_=cfb.workbook_bytes(data)
+        gate.stream_preflight(stream)
+        scope="globals"
+        seen=set()
+        checked=0
+        for _,code,payload in xls.records(stream):
+            if code==gate.EOF:
+                scope="sheet"
+                seen=set()
+                continue
+            if not xls.lo_passive_record(scope,code,payload,seen):
+                continue
+            checked+=1
+            with self.assertRaisesRegex(gate.Held,"xls_lo_passive_record"):
+                xls.lo_passive_record(scope,code,payload,seen)
+            for i in range(len(payload)):
+                wrong=payload[:i]+bytes([payload[i]^1])+payload[i+1:]
+                with self.assertRaisesRegex(gate.Held,"xls_lo_passive_record"):
+                    xls.lo_passive_record(scope,code,wrong,set())
+            with self.assertRaisesRegex(gate.Held,"xls_lo_passive_record"):
+                xls.lo_passive_record(scope,code,payload+b"\x00",set())
+        self.assertEqual(checked,46)
+        # Native workbook progresses through configuration to the first
+        # FONT record, whose semantic profile is intentionally not admitted.
+        self.held(data,"xls_record_outside_cell_profile")
+
+    def test_passive_settings_do_not_expand_legacy_reader(self):
+        self.held(book([num(0,0,1)],extra=rec(0x00c1,bytes(2))),
+                  "xls_record_outside_cell_profile")
+        self.held(book([num(0,0,1)+rec(0x0014,xls.LO_PASSIVE["sheet"][0x0014])]),
+                  "xls_record_outside_cell_profile")
+        self.assertFalse(xls.lo_passive_record("globals",0x0014,b"",set()))
+        self.assertFalse(xls.lo_passive_record("sheet",0x005c,b"",set()))
+
     def test_formula_and_cell_error(self):
         self.held(book([rec(0x0006,bytes(24))]),"xls_biff_active_record")
         self.held(book([rec(xls.BOOLERR,struct.pack("<HHHBB",0,0,1,7,1))]),"xls_cell_error")

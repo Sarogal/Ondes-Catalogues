@@ -2492,3 +2492,22 @@ cellules reste inchangé et refuse ces records ; aucune
 compatibilité événementielle XLS complète n'est affirmée.
 CI à confirmer. Aucun accès mail, fusion, activation,
 scheduler ou dépense.
+
+
+## LibreOffice XLS BIFF8 — paramètres passifs dans le lecteur
+
+CI 48564345187 réussie, précontrôle complet de 108 records.
+Lecture locale du flux Workbook de 2003 octets, empreinte
+SHA-256 vérifiée 8ad1fc884a1dee73b9f6769e216863cba1b61822cfa12080e5bc63b2f32705c8.
+Le lecteur reconnaît maintenant les paramètres de configuration,
+d'impression, d'affichage et la paire OfficeArt déjà contrôlée,
+uniquement pour le profil CFB mineur 0x003b et après validation
+du conteneur et du flux sur les mêmes octets. Vérification
+exacte des valeurs, du sous-flux et de l'unicité ; aucun
+paramètre appliqué. Pas d'élargissement du profil historique.
+Test sur les véritables enregistrements (altération de chaque
+octet, doublons et longueur), test de non-régression du lecteur
+historique. Les polices, XF, styles, ExtSST et géométries ROW/
+COLINFO ne sont pas encore raccordés ; le lecteur refuse encore
+le classeur intégral à la première police. CI à confirmer.
+Aucun accès mail, fusion, activation, scheduler ou dépense.
