@@ -1,7 +1,8 @@
 """Minimal ODS typed-cell fixture reader, no office engine or network.
 
 The same immutable bytes must pass both ZIP and XML gates. This deliberately
-supports an unstyled subset, not arbitrary LibreOffice documents. No names
+supports an unstyled subset and a gated ODF 1.4 style profile, not arbitrary
+LibreOffice documents. No names
 of sheets, raw documents, or private cell values may be logged or persisted.
 """
 import io
@@ -191,31 +192,80 @@ def table(node,index,budget):
     return name,sheet
 
 
+def styled_tables(root,budget):
+    """Adapt only the already validated ODF 1.4 graph in a fresh DOM.
+
+    Caller must have passed the XML gate on the exact immutable archive.
+    Strip only proven passive attributes; keep physical cell coordinates.
+    Native date text must agree with the stored canonical date before removal.
+    """
+    ce="{"+gate.CALCEXT+"}"
+    spreadsheet=root[3][0]
+    tables=list(spreadsheet)[1:-1]
+    require(1<=len(tables)<=MAX_SHEETS,"ods_sheet_limit")
+    for node in tables:
+        require(node.tag==T+"table" and T+"style-name" in node.attrib)
+        del node.attrib[T+"style-name"]
+        declared=0
+        for row in node:
+            require(T+"style-name" in row.attrib)
+            del row.attrib[T+"style-name"]
+            if row.tag==T+"table-column":
+                require(row.attrib.pop(T+"default-cell-style-name",None)=="Default")
+                declared+=1
+                require(declared<=MAX_COLUMN,"ods_repeat_limit")
+                continue
+            require(row.tag==T+"table-row" and declared>0 and len(row)==declared,
+                    "ods_column_structure")
+            for item in row:
+                kind=item.get(O+"value-type")
+                require(item.attrib.pop(ce+"value-type",None)==kind and
+                        kind in {"string","date"},"ods_cell_type")
+                if kind=="date":
+                    require(T+"style-name" in item.attrib and len(item)==1)
+                    del item.attrib[T+"style-name"]
+                    raw=item.attrib[O+"date-value"]
+                    require(re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}",raw),
+                            "ods_display_conflict")
+                    meaning,value=typed.iso_value(raw)
+                    require(meaning=="date" and value==raw and
+                            paragraph(item[0],budget)==value,"ods_display_conflict")
+                    item.remove(item[0])
+    return tables
+
+
 def read(body,*,_change_research=False):
     base={"schema":SCHEMA,"classification":"quarantined","quarantineReason":None,
           "sheets":[],"privateTransientOnly":True,"publicationAllowed":False}
     try:
         gate.preflight(body,"ods")
         with zipfile.ZipFile(io.BytesIO(body),"r",allowZip64=False) as archive:
-            # Unknown styles could alter visibility, values or display. No
-            # external or internal style inheritance in this first profile.
-            require(set(archive.namelist())=={"mimetype","content.xml","META-INF/manifest.xml"},
-                    "ods_extra_parts")
+            members=set(archive.namelist())
             root=ET.fromstring(archive.read("content.xml"))
-        attributes(root,{O+"version"})
-        require(root.tag==O+"document-content" and
-                root.get(O+"version","1.2") in {"1.2","1.3"},"ods_version")
-        cells.no_text(root)
-        require(len(root)==1 and root[0].tag==O+"body","ods_structure")
-        b=root[0]
-        attributes(b,set())
-        cells.no_text(b)
-        require(len(b)==1 and b[0].tag==O+"spreadsheet","ods_structure")
-        spreadsheet=b[0]
-        attributes(spreadsheet,set())
-        cells.no_text(spreadsheet)
-        require(1<=len(spreadsheet)<=MAX_SHEETS,"ods_sheet_limit")
         budget={"cells":0,"text":0,"changeResearch":_change_research is True}
+        minimal={"mimetype","content.xml","META-INF/manifest.xml"}
+        attributes(root,{O+"version"})
+        require(root.tag==O+"document-content","ods_version")
+        if root.get(O+"version")=="1.4":
+            # Other validated passive members may be present, but general
+            # document metadata still needs a dedicated privacy contract.
+            required=minimal|{"styles.xml"}
+            allowed=required|{"settings.xml","manifest.rdf",gate.ODS_THUMBNAIL}|envelope.ODS_EMPTY_DIRECTORIES
+            require(required<=members<=allowed,"ods_extra_parts")
+            spreadsheet=styled_tables(root,budget)
+        else:
+            require(members==minimal,"ods_extra_parts")
+            require(root.get(O+"version","1.2") in {"1.2","1.3"},"ods_version")
+            cells.no_text(root)
+            require(len(root)==1 and root[0].tag==O+"body","ods_structure")
+            b=root[0]
+            attributes(b,set())
+            cells.no_text(b)
+            require(len(b)==1 and b[0].tag==O+"spreadsheet","ods_structure")
+            spreadsheet=b[0]
+            attributes(spreadsheet,set())
+            cells.no_text(spreadsheet)
+            require(1<=len(spreadsheet)<=MAX_SHEETS,"ods_sheet_limit")
         names=set()
         sheets=[]
         for index,node in enumerate(spreadsheet,1):

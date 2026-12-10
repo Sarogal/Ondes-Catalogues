@@ -119,6 +119,70 @@ class ODSCellsTests(unittest.TestCase):
         self.held(package(sheet(row(cell("A"))),extra="<office:automatic-styles/>"),"ods_structure")
         self.held(package(sheet(row(cell("A"))),parts={"styles.xml":f'<office:document-styles xmlns:office="{gate.O}"/>'}),"ods_extra_parts")
 
+    @staticmethod
+    def original_styles_package(transform=lambda raw:raw,extra=None):
+        # Reassembled test archive, not the original full ODS export.
+        import base64
+        from pathlib import Path
+        import zlib
+        fixtures=Path(__file__).parent/"fixtures"/"ondes_mail_office"
+        def load(name):
+            path=fixtures/("libreoffice-25.2.3.2-"+name+".xml.zlib.b64")
+            return zlib.decompress(base64.b64decode(b"".join(path.read_bytes().split()),validate=True))
+        parts={"content.xml":transform(load("content")),
+               "styles.xml":load("styles"),**(extra or {})}
+        manifest=(f'<manifest:manifest xmlns:manifest="{gate.M}" manifest:version="1.4">'
+                  f'<manifest:file-entry manifest:full-path="/" manifest:media-type="{envelope.ODS_MIME.decode()}"/>'
+                  +"".join(f'<manifest:file-entry manifest:full-path="{name}" manifest:media-type="text/xml"/>'
+                            for name in parts)+"</manifest:manifest>")
+        out=io.BytesIO()
+        with zipfile.ZipFile(out,"w") as archive:
+            archive.writestr("mimetype",envelope.ODS_MIME)
+            for name,data in parts.items():
+                archive.writestr(name,data)
+            archive.writestr("META-INF/manifest.xml",manifest)
+        return out.getvalue()
+
+    def test_original_styles_and_native_date_research(self):
+        from scripts import ondes_mail_spreadsheet_office_audit as audit
+        from scripts import ondes_mail_spreadsheet_worker as worker
+        body=self.original_styles_package()
+        s=self.get(body)
+        self.assertEqual(len(s),1)
+        self.assertEqual(len(s[0]["cells"]),10)
+        date=next(c for c in s[0]["cells"] if c["kind"]=="date")
+        self.assertEqual((date["row"],date["column"],date["value"]),(2,2,"2027-05-01"))
+        report=audit.compare(body,"ods","grossesondes")
+        self.assertEqual(report["status"],"matched",report)
+        self.assertEqual((report["claims"],report["fieldProofs"]),(1,5))
+        mode="spreadsheet:ods:grossesondes:discovery"
+        result=worker.validate(worker.encode(worker.research(mode,body)),mode,body)
+        self.assertEqual(result["status"],"review",result["reason"])
+        self.assertFalse(result["publicationAllowed"])
+        self.assertNotIn("Fixture Alpha",repr(result))
+        wrong=worker.research("spreadsheet:ods:ptitesondes:discovery",body)
+        self.assertEqual(wrong["status"],"held")
+        self.assertIsNone(wrong["extractionDigest"])
+
+    def test_styled_native_date_must_agree_with_display(self):
+        for old,new in (
+                (b'office:date-value="2027-05-01"',b'office:date-value="2027-05-02"'),
+                (b'office:date-value="2027-05-01"',b'office:date-value="2027-05-01T00:00:00"'),
+                (b'<text:p>2027-05-01</text:p>',b'<text:p>2027-05-02</text:p>'),
+                (b'<text:p>2027-05-01</text:p>',b'<text:p>2027-05-01 </text:p>')):
+            def mutate(raw):
+                self.assertIn(old,raw)
+                return raw.replace(old,new,1)
+            self.held(self.original_styles_package(mutate),"ods_display_conflict")
+
+    def test_styled_research_still_applies_privacy_and_metadata_gates(self):
+        def mutate(raw):
+            self.assertIn(b"Fixture Alpha",raw)
+            return raw.replace(b"Fixture Alpha",b"Embargo",1)
+        self.held(self.original_styles_package(mutate))
+        self.held(self.original_styles_package(extra={
+            "meta.xml":f'<office:document-meta xmlns:office="{gate.O}"/>'}),"ods_extra_parts")
+
     def test_event_adapter_go_and_provenance(self):
         h=row(*map(cell,["Type","Groupe","Date","Salle","Ville","Horaire"]))
         data=row(cell("Concert"),cell("Fixture Alpha"),val("date",'office:date-value="2027-05-01"'),

@@ -2346,3 +2346,27 @@ Le profil ne couvre pas encore les styles personnalisés,
 les répétitions ni les formats ODS de tarif/heure.
 CI à confirmer. Aucun accès mail, fusion, activation,
 scheduler ou dépense.
+
+
+## LibreOffice ODS — raccordement du profil de cellules
+
+CI 48490136832 réussie. Le lecteur ODS accepte le profil
+ODF 1.4 uniquement après le gate ZIP/XML intégral sur les
+mêmes octets. Adaptation du DOM frais : retrait des seuls
+attributs de styles déjà validés, contrôle de la largeur
+déclarée de chaque ligne, date native ISO canonique et
+égalité stricte du texte affiché avant suppression du
+libellé redondant. Réutilisation du lecteur commun pour
+bornes, coordonnées, contrôles privés, provenance et
+qualification. Pas de calcul ni interprétation de styles
+arbitraires. Profil minimal 1.2/1.3 inchangé. Trois tests
+sur archive reconstruite depuis content.xml et styles.xml
+originaux : parité CSV, protocole worker synthétique,
+séparation GO/PO, quatre divergences de dates, embargo,
+refus des métadonnées générales non encore qualifiées.
+Les composants auxiliaires déjà contrôlés restent autorisés
+dans le profil 1.4 mais meta.xml reste refusé au lecteur.
+L'archive reconstruite n'est pas le fichier ODS complet :
+validation des métadonnées et des octets originaux encore
+nécessaire. CI à confirmer. Aucun accès mail, fusion,
+activation, scheduler ou dépense.
