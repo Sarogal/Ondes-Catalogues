@@ -78,7 +78,7 @@ class XMLGateTests(unittest.TestCase):
         p["xl/unknown.xml"]="<fixture/>"
         self.held(p,reason="spreadsheet_xml_member")
         p=ods()
-        p["settings.xml"]="<fixture/>"
+        p["unknown.xml"]="<fixture/>"
         self.held(p,"ods","spreadsheet_xml_member")
 
     def test_external_relationship(self):
@@ -243,6 +243,67 @@ class XMLGateTests(unittest.TestCase):
         bad=dict(p)
         bad["manifest.rdf"]=rdf+" "*8192
         self.held(bad,"ods","spreadsheet_xml_rdf")
+
+    def test_ods_exact_settings_profile(self):
+        p=ods()
+        c=gate.CONFIG
+        # The values are copied independently from the local synthetic export.
+        bool_true=("AllowPrintJobCancel ApplyUserData AutoCalculate EmbedAsianScriptFonts "
+                   "EmbedComplexScriptFonts EmbedLatinScriptFonts HasColumnRowHeaders HasSheetTabs "
+                   "IsOutlineSymbolsSet IsRasterAxisSynchronized SaveThumbnail ShowGrid ShowNoteAuthor "
+                   "ShowNotes ShowPageBreaks ShowZeroValues UpdateFromTemplate").split()
+        bool_false=("EmbedFonts EmbedOnlyUsedFonts IsDocumentShared IsKernAsianPunctuation "
+                    "IsSnapToRaster LoadReadonly PrinterPaperFromSetup RasterIsVisible "
+                    "SaveVersionOnClose ShowFormulasMarks").split()
+        def item(name,kind,value):
+            return f'<config:config-item config:name="{name}" config:type="{kind}">{value}</config:config-item>'
+        view="".join(item(n,"int",v) for n,v in (
+            ("VisibleAreaTop","0"),("VisibleAreaLeft","0"),
+            ("VisibleAreaWidth","8782"),("VisibleAreaHeight","903")))
+        values="".join(item(n,"boolean","true") for n in bool_true)
+        values+="".join(item(n,"boolean","false") for n in bool_false)
+        values+="".join(item(n,k,v) for n,k,v in (
+            ("CharacterCompressionType","short","0"),("GridColor","int","12632256"),
+            ("ImagePreferredDPI","int","0"),("LinkUpdateMode","short","3"),
+            ("PrinterName","string",""),("PrinterSetup","base64Binary",""),
+            ("RasterResolutionX","int","1270"),("RasterResolutionY","int","1270"),
+            ("RasterSubdivisionX","int","1"),("RasterSubdivisionY","int","1")))
+        settings=(f'<office:document-settings xmlns:office="{gate.O}" xmlns:config="{c}" office:version="1.4">'
+                  '<office:settings><config:config-item-set config:name="ooo:view-settings">'
+                  +view+'</config:config-item-set><config:config-item-set config:name="ooo:configuration-settings">'
+                  +values+'<config:config-item-map-named config:name="ScriptConfiguration">'
+                  '<config:config-item-map-entry config:name="Fixture">'
+                  +item("CodeName","string","Sheet1")+'</config:config-item-map-entry>'
+                  '</config:config-item-map-named></config:config-item-set></office:settings></office:document-settings>')
+        p["settings.xml"]=settings
+        path="META-INF/manifest.xml"
+        p[path]=p[path].replace("</manifest:manifest>",
+            '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/></manifest:manifest>')
+        self.assertTrue(gate.preflight(pack(p),"ods")["xmlPreflightOnly"])
+        for changed in (
+                settings.replace(item("AutoCalculate","boolean","true"),item("AutoCalculate","boolean","false")),
+                settings.replace(item("LinkUpdateMode","short","3"),item("LinkUpdateMode","short","1")),
+                settings.replace(item("PrinterSetup","base64Binary",""),item("PrinterSetup","base64Binary","QQ==")),
+                settings.replace(item("PrinterName","string",""),item("PrinterName","string","unknown")),
+                settings.replace("Sheet1","ExecutableCode"),
+                settings.replace('config:name="Fixture"','config:name="Other"'),
+                settings.replace("8782","100001"),
+                settings.replace(item("ShowGrid","boolean","true"),""),
+                settings.replace(item("ShowGrid","boolean","true"),item("ShowGrid","boolean","true")*2),
+                settings.replace("</config:config-item-map-entry>",item("Macro","string","code")+"</config:config-item-map-entry>"),
+                settings.replace("</office:settings>","<config:script/></office:settings>"),
+                "<!DOCTYPE x>"+settings):
+            with self.subTest(changed=changed[:100]):
+                bad=dict(p)
+                bad["settings.xml"]=changed
+                self.held(bad,"ods")
+        bad=dict(p)
+        bad["content.xml"]=p["content.xml"].replace('table:name="Fixture"','table:name="Other"')
+        self.held(bad,"ods","spreadsheet_xml_settings")
+        bad=dict(p)
+        bad["content.xml"]=p["content.xml"].replace("</office:spreadsheet>",
+            '<table:table table:name="Other"/></office:spreadsheet>')
+        self.held(bad,"ods","spreadsheet_xml_settings")
 
     def test_manifest_mismatch_and_encryption(self):
         p=ods()

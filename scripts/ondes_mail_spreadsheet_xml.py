@@ -57,12 +57,13 @@ PARTS={
     "docProps/core.xml":("core",CORE+"|coreProperties",PACKAGE+"core-properties+xml"),
     "docProps/app.xml":("app",APP+"|Properties",BASE+"extended-properties+xml"),
 }
+CONFIG="urn:oasis:names:tc:opendocument:xmlns:config:1.0"
 RDF="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
 RDF_PKG="http://docs.oasis-open.org/ns/office/1.2/meta/pkg#"
 RDF_ODF="http://docs.oasis-open.org/ns/office/1.2/meta/odf#"
 ODF_PARTS={"content.xml":O+"|document-content","styles.xml":O+"|document-styles",
            "meta.xml":O+"|document-meta","META-INF/manifest.xml":M+"|manifest",
-           "manifest.rdf":RDF+"|RDF"}
+           "manifest.rdf":RDF+"|RDF","settings.xml":O+"|document-settings"}
 BLOCK_TAGS={
     "f","formula","definedname","definednames","externalreference","externalreferences",
     "externalbook","externaldata","externallink","hyperlink","hyperlinks","dde",
@@ -325,6 +326,115 @@ def rdf_gate(raw,names,budget):
     require(actual==expected,"spreadsheet_xml_rdf")
 
 
+# Observed LibreOffice 25.2.3.2 single-sheet export defaults.
+# These values are recognized as metadata, never applied. No office engine
+# or script runtime is invoked, even for AutoCalculate/UpdateFromTemplate.
+ODS_CONFIG_DEFAULTS={
+    "AllowPrintJobCancel":("boolean","true"),
+    "ApplyUserData":("boolean","true"),
+    "AutoCalculate":("boolean","true"),
+    "CharacterCompressionType":("short","0"),
+    "EmbedAsianScriptFonts":("boolean","true"),
+    "EmbedComplexScriptFonts":("boolean","true"),
+    "EmbedFonts":("boolean","false"),
+    "EmbedLatinScriptFonts":("boolean","true"),
+    "EmbedOnlyUsedFonts":("boolean","false"),
+    "GridColor":("int","12632256"),
+    "HasColumnRowHeaders":("boolean","true"),
+    "HasSheetTabs":("boolean","true"),
+    "ImagePreferredDPI":("int","0"),
+    "IsDocumentShared":("boolean","false"),
+    "IsKernAsianPunctuation":("boolean","false"),
+    "IsOutlineSymbolsSet":("boolean","true"),
+    "IsRasterAxisSynchronized":("boolean","true"),
+    "IsSnapToRaster":("boolean","false"),
+    "LinkUpdateMode":("short","3"),
+    "LoadReadonly":("boolean","false"),
+    "PrinterName":("string",""),
+    "PrinterPaperFromSetup":("boolean","false"),
+    "PrinterSetup":("base64Binary",""),
+    "RasterIsVisible":("boolean","false"),
+    "RasterResolutionX":("int","1270"),
+    "RasterResolutionY":("int","1270"),
+    "RasterSubdivisionX":("int","1"),
+    "RasterSubdivisionY":("int","1"),
+    "SaveThumbnail":("boolean","true"),
+    "SaveVersionOnClose":("boolean","false"),
+    "ShowFormulasMarks":("boolean","false"),
+    "ShowGrid":("boolean","true"),
+    "ShowNoteAuthor":("boolean","true"),
+    "ShowNotes":("boolean","true"),
+    "ShowPageBreaks":("boolean","true"),
+    "ShowZeroValues":("boolean","true"),
+    "UpdateFromTemplate":("boolean","true"),
+}
+
+
+def settings_gate(raw,content,budget):
+    """Validate an exact passive settings profile; never apply settings."""
+    reason="spreadsheet_xml_settings"
+    require(len(raw)<=16384,reason)
+    parse_xml(raw,O+"|document-settings",{O,CONFIG},budget)
+    root=ET.fromstring(raw)
+    o="{"+O+"}"
+    c="{"+CONFIG+"}"
+    t="{"+T+"}"
+    def shape(node,tag,attrs):
+        require(node.tag==tag and node.attrib==attrs and
+                not (node.text or "").strip() and not (node.tail or "").strip(),reason)
+    def item(node):
+        require(node.tag==c+"config-item" and
+                set(node.attrib)=={c+"name",c+"type"} and len(node)==0 and
+                not (node.tail or "").strip(),reason)
+        return node.attrib[c+"name"],(node.attrib[c+"type"],node.text or "")
+    shape(root,o+"document-settings",{o+"version":"1.4"})
+    require(len(root)==1,reason)
+    settings=root[0]
+    shape(settings,o+"settings",{})
+    require(len(settings)==2,reason)
+    groups={}
+    for group in settings:
+        name=group.get(c+"name")
+        require(name in {"ooo:view-settings","ooo:configuration-settings"} and
+                name not in groups,reason)
+        shape(group,c+"config-item-set",{c+"name":name})
+        groups[name]=group
+    views={}
+    for node in groups["ooo:view-settings"]:
+        name,value=item(node)
+        require(name in {"VisibleAreaTop","VisibleAreaLeft","VisibleAreaWidth","VisibleAreaHeight"}
+                and name not in views and value[0]=="int" and
+                re.fullmatch(r"0|[1-9][0-9]{0,5}",value[1]),reason)
+        views[name]=int(value[1])
+    require(set(views)=={"VisibleAreaTop","VisibleAreaLeft","VisibleAreaWidth","VisibleAreaHeight"}
+            and views["VisibleAreaTop"]==views["VisibleAreaLeft"]==0 and
+            0<views["VisibleAreaWidth"]<=100000 and 0<views["VisibleAreaHeight"]<=100000,reason)
+    observed={}
+    code_map=None
+    for node in groups["ooo:configuration-settings"]:
+        if node.tag==c+"config-item-map-named":
+            require(code_map is None,reason)
+            shape(node,c+"config-item-map-named",{c+"name":"ScriptConfiguration"})
+            code_map=node
+        else:
+            name,value=item(node)
+            require(name in ODS_CONFIG_DEFAULTS and name not in observed and
+                    value==ODS_CONFIG_DEFAULTS[name],reason)
+            observed[name]=value
+    require(observed==ODS_CONFIG_DEFAULTS and code_map is not None and
+            len(code_map)==1,reason)
+    # content.xml has already passed the streaming XML gate. The one code
+    # name is an inert default, bound to the actual single sheet by name.
+    document=ET.fromstring(content)
+    sheets=document.findall("./"+o+"body/"+o+"spreadsheet/"+t+"table")
+    require(len(sheets)==1,reason)
+    sheet_name=sheets[0].get(t+"name","")
+    require(re.fullmatch(r"[A-Za-z0-9 _-]{1,64}",sheet_name) and sheet_name.strip(),reason)
+    entry=code_map[0]
+    shape(entry,c+"config-item-map-entry",{c+"name":sheet_name})
+    require(len(entry)==1 and item(entry[0])==("CodeName",("string","Sheet1")),reason)
+
+
 def manifest_gate(nodes,names):
     directories=names&envelope.ODS_EMPTY_DIRECTORIES
     require(not directories or directories==envelope.ODS_EMPTY_DIRECTORIES,
@@ -383,6 +493,9 @@ def preflight(body,kind):
                 # ZIP preflight already checked that these exact directory
                 # entries are empty, stored, and not links.
                 for path in sorted(names-{"mimetype"}-envelope.ODS_EMPTY_DIRECTORIES):
+                    if path=="settings.xml":
+                        # Validate after all XML, including content.xml, has passed.
+                        continue
                     if path=="manifest.rdf":
                         rdf_gate(archive.read(path),names,budget)
                         continue
@@ -391,6 +504,8 @@ def preflight(body,kind):
                     if meta:
                         require(set(attrs)<={M+"|version"})
                         manifest_gate(nodes,names)
+                if "settings.xml" in names:
+                    settings_gate(archive.read("settings.xml"),archive.read("content.xml"),budget)
         return {**facts,"xmlPreflightOnly":True,"xmlElementCount":budget["elements"],
                 "relationshipCount":relationships,"publicationAllowed":False}
     except (Held,envelope.Held):

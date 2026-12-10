@@ -2246,3 +2246,25 @@ variantes hostiles. Le lecteur ODS conserve son profil strict ;
 settings.xml, miniature et styles restent à traiter.
 CI à confirmer ; aucun accès mail, fusion, activation,
 scheduler ou dépense.
+
+
+## LibreOffice ODS — paramètres de configuration passifs
+
+CI 48482554289 réussie. Lecture directe du settings.xml du
+fichier synthétique local : ODF 1.4, deux groupes, quatre
+coordonnées d'affichage, 37 paramètres par défaut et une
+carte ScriptConfiguration contenant seulement le CodeName
+Sheet1. Contrôle borné à 16384 octets, Expat avant analyse
+structurale ; valeurs par défaut exactes, coordonnées bornées,
+imprimante et configuration binaire vides. Carte limitée au
+seul nom de code observé et liée au nom de l'unique feuille
+réelle dans content.xml déjà contrôlé. Aucun paramètre
+appliqué : AutoCalculate, UpdateFromTemplate et LinkUpdateMode
+ne déclenchent ni calcul, ni chargement de modèle, ni accès
+réseau ; aucun moteur bureautique/script n'est lancé. Pas
+d'autre version, réglage, feuille supplémentaire ou code
+dans ce profil. Test positif et variantes négatives. Le
+lecteur ODS complet reste inchangé et strict ; miniature,
+styles, cellules et compatibilité intégrale à traiter.
+CI à confirmer ; aucun accès mail, fusion, activation,
+scheduler ou dépense.
