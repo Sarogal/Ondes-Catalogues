@@ -2318,3 +2318,31 @@ Les styles automatiques dans content.xml et leurs références
 effectives doivent encore être contrôlés avant raccordement au
 lecteur ODS. CI à confirmer. Aucun accès mail, fusion,
 activation, scheduler ou dépense.
+
+
+## LibreOffice ODS — graphe des styles automatiques
+
+CI 48488184631 réussie. Lecture de content.xml original du
+fichier synthétique local : 6399 octets, SHA-256
+fec37d20f8c911f528ff50eb7d68bd08e8a41138141857829d01c006c3570e05.
+Octets archivés en zlib/base64 pour test reproductible.
+Pour ODF 1.4, contrôle du profil fermé des styles automatiques :
+polices observées, définitions uniques, familles de styles,
+largeurs/hauteurs strictement positives et bornées, feuille
+visible, parent Default du modèle général authentifié par
+empreinte, format de date ISO explicite et références de
+chaque colonne, ligne et cellule. Pas de style externe,
+arbitraire, masqué ou de référence non résolue. L'attribut
+calcext:value-type est admis uniquement sur la cellule
+ordinaire du chemin exact, pour string/date et en accord
+avec office:value-type ; le reste de cette extension est
+interdit. Les profils antérieurs ne bénéficient pas de
+l'exception. Le test réutilise content.xml et styles.xml
+originaux, avec 13 mutations et deux cas de styles généraux
+absents/incomplets. Aucun changement du lecteur de cellules :
+la concordance entre date stockée et affichée, les autres
+composants ODS et le raccordement complet restent à valider.
+Le profil ne couvre pas encore les styles personnalisés,
+les répétitions ni les formats ODS de tarif/heure.
+CI à confirmer. Aucun accès mail, fusion, activation,
+scheduler ou dépense.

@@ -405,6 +405,52 @@ class XMLGateTests(unittest.TestCase):
             with self.assertRaises(gate.Held):
                 gate.styles_gate(altered,{"elements":0,"namespaces":0})
 
+    def test_ods_original_automatic_styles_and_references(self):
+        import base64
+        import hashlib
+        from pathlib import Path
+        import zlib
+        fixtures=Path(__file__).parent/"fixtures"/"ondes_mail_office"
+        def load(name):
+            return zlib.decompress(base64.b64decode(b"".join((fixtures/name).read_bytes().split()),validate=True))
+        raw=load("libreoffice-25.2.3.2-content.xml.zlib.b64")
+        self.assertEqual(len(raw),6399)
+        self.assertEqual(hashlib.sha256(raw).hexdigest(),
+                         "fec37d20f8c911f528ff50eb7d68bd08e8a41138141857829d01c006c3570e05")
+        p=ods()
+        p["content.xml"]=raw
+        p["styles.xml"]=load("libreoffice-25.2.3.2-styles.xml.zlib.b64")
+        manifest="META-INF/manifest.xml"
+        entry='<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>'
+        p[manifest]=p[manifest].replace("</manifest:manifest>",entry+"</manifest:manifest>")
+        self.assertTrue(gate.preflight(pack(p),"ods")["xmlPreflightOnly"])
+        for old,new in (
+                (b'table:display="true"',b'table:display="false"'),
+                (b'style:column-width="0.6035in"',b'style:column-width="0in"'),
+                (b'style:row-height="0.178in"',b'style:row-height="0in"'),
+                (b'style:parent-style-name="Default"',b'style:parent-style-name="Hidden"'),
+                (b'style:data-style-name="N49"',b'style:data-style-name="N99"'),
+                (b'table:style-name="co1"',b'table:style-name="ro1"'),
+                (b'table:style-name="ce1"',b'table:style-name="ce99"'),
+                (b'<number:text>-</number:text>',b'<number:text>/</number:text>'),
+                (b'calcext:value-type="date"',b'calcext:value-type="string"'),
+                (b'calcext:value-type="date"',b'calcext:formula="x"'),
+                (b'office:version="1.4"',b'office:version="1.3"'),
+                (b'table:default-cell-style-name="Default"',b'table:default-cell-style-name="Other"'),
+                (b'style:name="co2"',b'style:name="co1"')):
+            with self.subTest(old=old):
+                self.assertIn(old,raw)
+                bad=dict(p)
+                bad["content.xml"]=raw.replace(old,new,1)
+                self.held(bad,"ods")
+        bad=dict(p)
+        bad["styles.xml"]=f'<office:document-styles xmlns:office="{gate.O}"/>'
+        self.held(bad,"ods","spreadsheet_xml_automatic_styles")
+        bad=dict(p)
+        del bad["styles.xml"]
+        bad[manifest]=bad[manifest].replace(entry,"")
+        self.held(bad,"ods","spreadsheet_xml_automatic_styles")
+
     def test_manifest_mismatch_and_encryption(self):
         p=ods()
         path="META-INF/manifest.xml"

@@ -63,6 +63,7 @@ PARTS={
     "docProps/app.xml":("app",APP+"|Properties",BASE+"extended-properties+xml"),
 }
 CONFIG="urn:oasis:names:tc:opendocument:xmlns:config:1.0"
+CALCEXT="urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0"
 RDF="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
 RDF_PKG="http://docs.oasis-open.org/ns/office/1.2/meta/pkg#"
 RDF_ODF="http://docs.oasis-open.org/ns/office/1.2/meta/odf#"
@@ -195,7 +196,14 @@ def parse_xml(raw,root,namespaces,budget,metadata=False):
         if font_script:
             empty_depth=depth
         for key in attrs:
-            require(namespace(key) in namespaces|{""} and
+            # Calc repeats the stored type on ordinary table cells.
+            # Do not admit its namespace or any other extension attribute.
+            calc_type=(key==CALCEXT+"|value-type" and
+                       path==(O+"|document-content",O+"|body",O+"|spreadsheet",
+                              T+"|table",T+"|table-row",T+"|table-cell") and
+                       attrs[key]==attrs.get(O+"|value-type") and
+                       attrs[key] in {"string","date"})
+            require((namespace(key) in namespaces|{""} or calc_type) and
                     (local(key) not in BLOCK_ATTRS or (key=="script" and font_script)),
                     "spreadsheet_xml_active")
         stack.append(name)
@@ -502,7 +510,7 @@ def styles_gate(raw,budget):
     root=ET.fromstring(raw)
     # Preserve the existing empty metadata-only fixture profile.
     if not root.attrib and not len(root) and not (root.text or "").strip():
-        return
+        return False
     text_ns="{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
     dates=list(root.iter(text_ns+"date"))
     require(len(dates)==1,reason)
@@ -521,6 +529,7 @@ def styles_gate(raw,budget):
                 node.tail or "",[tree(child) for child in node]]
     canonical=json.dumps(tree(root),ensure_ascii=True,separators=(",",":")).encode("ascii")
     require(hashlib.sha256(canonical).hexdigest()==ODS_STYLE_PROFILE,reason)
+    return True
 
 
 def manifest_gate(nodes,names):
@@ -559,6 +568,121 @@ def manifest_gate(nodes,names):
     require(paths==expected,"spreadsheet_xml_manifest")
 
 
+def automatic_styles_gate(root,known_styles):
+    """Check the narrow ODF 1.4 style graph, not the cell values."""
+    reason="spreadsheet_xml_automatic_styles"
+    o="{"+O+"}"
+    t="{"+T+"}"
+    s="{urn:oasis:names:tc:opendocument:xmlns:style:1.0}"
+    n="{urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0}"
+    fo="{urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0}"
+    svg="{urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0}"
+    ce="{"+CALCEXT+"}"
+    def shape(node,tag,attrs,children=None,text=""):
+        require(node.tag==tag and node.attrib==attrs and
+                (node.text or "").strip()==text and not (node.tail or "").strip()
+                and (children is None or len(node)==children),reason)
+    def dimension(raw,low,high):
+        require(bool(re.fullmatch(r"[0-9]{1,2}(?:\.[0-9]{1,4})?in",raw))
+                and low<=float(raw[:-2])<=high,reason)
+    require(known_styles is True,reason)
+    shape(root,o+"document-content",{o+"version":"1.4"},4)
+    scripts,fonts,auto,body=root
+    shape(scripts,o+"scripts",{},0)
+    shape(fonts,o+"font-face-decls",{},3)
+    for node,name,generic in zip(fonts,
+            ("Liberation Sans","Lohit Devanagari","Noto Sans CJK SC"),
+            ("swiss","system","system")):
+        shape(node,s+"font-face",{s+"name":name,svg+"font-family":"'"+name+"'",
+              s+"font-family-generic":generic,s+"font-pitch":"variable"},0)
+    shape(auto,o+"automatic-styles",{})
+    require(4<=len(auto)<=128,reason)
+    definitions={}
+    date_styles=set()
+    cell_styles={}
+    for node in auto:
+        name=node.get(s+"name","")
+        require(name not in definitions,reason)
+        if node.tag==n+"date-style":
+            require(bool(re.fullmatch(r"N[1-9][0-9]{0,3}",name)),reason)
+            shape(node,n+"date-style",{s+"name":name},5)
+            for child,part in zip(node,("year","text","month","text","day")):
+                shape(child,n+part,{} if part=="text" else {n+"style":"long"},
+                      0,"-" if part=="text" else "")
+            date_styles.add(name)
+            definitions[name]="date"
+            continue
+        family=node.get(s+"family","")
+        prefixes={"table-column":"co","table-row":"ro","table":"ta","table-cell":"ce"}
+        require(family in prefixes and
+                bool(re.fullmatch(prefixes[family]+r"[1-9][0-9]{0,3}",name)),reason)
+        attrs={s+"name":name,s+"family":family}
+        definitions[name]=family
+        if family=="table-cell":
+            date_name=node.get(s+"data-style-name","")
+            shape(node,s+"style",{**attrs,s+"parent-style-name":"Default",
+                                  s+"data-style-name":date_name},0)
+            cell_styles[name]=date_name
+        elif family=="table":
+            shape(node,s+"style",{**attrs,s+"master-page-name":"Default"},1)
+            shape(node[0],s+"table-properties",{t+"display":"true",
+                  s+"writing-mode":"lr-tb"},0)
+        elif family=="table-column":
+            shape(node,s+"style",attrs,1)
+            width=node[0].get(s+"column-width","")
+            dimension(width,0.1,20)
+            shape(node[0],s+"table-column-properties",{fo+"break-before":"auto",
+                  s+"column-width":width},0)
+        else:
+            shape(node,s+"style",attrs,1)
+            height=node[0].get(s+"row-height","")
+            dimension(height,0.1,5)
+            shape(node[0],s+"table-row-properties",{s+"row-height":height,
+                  fo+"break-before":"auto",s+"use-optimal-row-height":"true"},0)
+    require(all(v in date_styles for v in cell_styles.values()),reason)
+    shape(body,o+"body",{},1)
+    sheetroot=body[0]
+    shape(sheetroot,o+"spreadsheet",{})
+    require(3<=len(sheetroot)<=14,reason)
+    shape(sheetroot[0],t+"calculation-settings",{
+          t+"automatic-find-labels":"false",t+"use-regular-expressions":"false",
+          t+"use-wildcards":"true"},0)
+    shape(sheetroot[-1],t+"named-expressions",{},0)
+    for table in list(sheetroot)[1:-1]:
+        name=table.get(t+"name","")
+        ref=table.get(t+"style-name","")
+        require(bool(name.strip()) and definitions.get(ref)=="table",reason)
+        shape(table,t+"table",{t+"name":name,t+"style-name":ref})
+        seen_row=False
+        for row in table:
+            ref=row.get(t+"style-name","")
+            if row.tag==t+"table-column":
+                require(not seen_row and definitions.get(ref)=="table-column",reason)
+                shape(row,t+"table-column",{t+"style-name":ref,
+                      t+"default-cell-style-name":"Default"},0)
+                continue
+            seen_row=True
+            require(definitions.get(ref)=="table-row",reason)
+            shape(row,t+"table-row",{t+"style-name":ref})
+            for cell in row:
+                kind=cell.get(o+"value-type")
+                require(cell.tag==t+"table-cell" and
+                        not (cell.text or "").strip() and not (cell.tail or "").strip(),reason)
+                attrs={o+"value-type":kind,ce+"value-type":kind}
+                if kind=="date":
+                    ref=cell.get(t+"style-name","")
+                    require(ref in cell_styles,reason)
+                    attrs.update({t+"style-name":ref,o+"date-value":cell.get(o+"date-value","")})
+                else:
+                    require(kind=="string",reason)
+                require(cell.attrib==attrs and len(cell)==1,reason)
+                paragraph=cell[0]
+                require(paragraph.tag=="{urn:oasis:names:tc:opendocument:xmlns:text:1.0}p"
+                        and not paragraph.attrib and len(paragraph)==0 and
+                        not (paragraph.tail or "").strip(),reason)
+        require(seen_row,reason)
+
+
 def preflight(body,kind):
     """Aggregate only; run inside the future isolated worker before reading."""
     try:
@@ -582,6 +706,7 @@ def preflight(body,kind):
             else:
                 require(names<={"mimetype",ODS_THUMBNAIL}|set(ODF_PARTS)|envelope.ODS_EMPTY_DIRECTORIES,
                         "spreadsheet_xml_member")
+                known_styles=False
                 # ZIP preflight already checked that these exact directory
                 # entries are empty, stored, and not links.
                 for path in sorted(names-{"mimetype"}-envelope.ODS_EMPTY_DIRECTORIES):
@@ -592,7 +717,7 @@ def preflight(body,kind):
                         thumbnail_gate(archive.read(path))
                         continue
                     if path=="styles.xml":
-                        styles_gate(archive.read(path),budget)
+                        known_styles=styles_gate(archive.read(path),budget)
                         continue
                     if path=="settings.xml":
                         # Validate after all XML, including content.xml, has passed.
@@ -605,6 +730,12 @@ def preflight(body,kind):
                     if meta:
                         require(set(attrs)<={M+"|version"})
                         manifest_gate(nodes,names)
+                document=ET.fromstring(archive.read("content.xml"))
+                if document.get("{"+O+"}version")=="1.4":
+                    automatic_styles_gate(document,known_styles)
+                else:
+                    require(not any("{"+CALCEXT+"}value-type" in node.attrib
+                                    for node in document.iter()),"spreadsheet_xml_active")
                 if "settings.xml" in names:
                     settings_gate(archive.read("settings.xml"),archive.read("content.xml"),budget)
         return {**facts,"xmlPreflightOnly":True,"xmlElementCount":budget["elements"],
