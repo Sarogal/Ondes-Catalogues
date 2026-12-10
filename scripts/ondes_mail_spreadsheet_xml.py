@@ -260,7 +260,15 @@ def relationship_gate(nodes,source,parts):
                       "app":R+"/extended-properties"}.get(category)
         else:
             expected=R+"/"+category if category in {"worksheet","styles","sharedStrings","theme"} else None
-        require(expected is not None and attrs["Type"]==expected,"spreadsheet_xml_relationship")
+        # LibreOffice 25.2.3.2 emits this legacy/noncanonical URI for
+        # core properties. It identifies an already allowlisted passive
+        # part, never an address to resolve or fetch. No general URI
+        # normalization, case folding, or alternate target is permitted.
+        lo_core=(source=="root_rels" and path=="docProps/core.xml" and
+                 category=="core" and attrs["Type"]==
+                 "http://schemas.openxmlformats.org/officedocument/2006/relationships/metadata/core-properties")
+        require(expected is not None and (attrs["Type"]==expected or lo_core),
+                "spreadsheet_xml_relationship")
         ids.add(ident)
         targets.add(path)
     expected={p for p,(category,_,_) in parts.items()

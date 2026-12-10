@@ -2158,3 +2158,25 @@ Aucun garde modifié ni dépendance ajoutée. Admission complète
 à confirmer en CI ; pas de certification d'isolation réelle
 ni de compatibilité universelle. Aucun merge, activation,
 accès mail, scheduler ou dépense.
+
+
+## LibreOffice XLSX intégral — relation des propriétés générales
+
+CI 48401009094 : 4670 tests exécutés, 4665 réussis, deux échecs
+et trois ignorés. Les deux échecs concernent le classeur
+LibreOffice intégral (parité et protocole worker), diagnostic
+spreadsheet_xml_relationship. L'intégrité et la structure ZIP
+sont validées. Inspection des octets de _rels/.rels du fichier
+archivé : URI non canonique
+http://schemas.openxmlformats.org/officedocument/2006/relationships/metadata/core-properties
+pour docProps/core.xml. Exception exacte, limitée à cette
+relation interne racine et à ce membre passif déjà autorisé ;
+aucune normalisation générale, aucun téléchargement. Les
+contrôles de type, destination, intégrité, doublons et mode
+interne restent obligatoires. Deux méthodes de test couvrent
+l'URI canonique, sa variante exacte et les détournements
+(attribution à la feuille/classeur, URI approchée, relation
+externe, doublon et mauvais XML). Les tests du classeur
+original sont conservés sans changement. CI à confirmer.
+Aucune activation, fusion, modification du scheduler, accès
+aux mails ou dépense.

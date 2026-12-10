@@ -101,6 +101,49 @@ class XMLGateTests(unittest.TestCase):
         p[path]=f'<Relationships xmlns="{gate.P}"/>'
         self.held(p,reason="spreadsheet_xml_relationship")
 
+    def test_libreoffice_core_properties_relationship_alias(self):
+        alias="http://schemas.openxmlformats.org/officedocument/2006/relationships/metadata/core-properties"
+        canonical=gate.P+"/metadata/core-properties"
+        path="_rels/.rels"
+        part="docProps/core.xml"
+        for uri in (alias,canonical):
+            p=xlsx()
+            p[part]=f'<cp:coreProperties xmlns:cp="{gate.CORE}"/>'
+            relation=f'<Relationship Id="core" Type="{uri}" Target="{part}"/>'
+            p[path]=p[path].replace("</Relationships>",relation+"</Relationships>")
+            p["[Content_Types].xml"]=p["[Content_Types].xml"].replace(
+                "</Types>",f'<Override PartName="/{part}" ContentType="{gate.xlsx_part(part)[2]}"/></Types>')
+            self.assertEqual(gate.preflight(pack(p),"xlsx")["relationshipCount"],3)
+            if uri==alias:
+                bad=dict(p)
+                bad[path]=bad[path].replace(uri,uri.replace("officedocument","officeDocument"))
+                self.held(bad,reason="spreadsheet_xml_relationship")
+                bad=dict(p)
+                bad[path]=bad[path].replace(uri,uri+"/")
+                self.held(bad,reason="spreadsheet_xml_relationship")
+                bad=dict(p)
+                bad[path]=bad[path].replace(f'Target="{part}"',f'TargetMode="External" Target="{part}"')
+                self.held(bad,reason="spreadsheet_xml_external")
+                bad=dict(p)
+                bad[path]=bad[path].replace("</Relationships>",relation.replace('Id="core"','Id="other"')+"</Relationships>")
+                self.held(bad)
+                bad=dict(p)
+                bad[part]='<other/>'
+                self.held(bad)
+
+    def test_core_properties_alias_never_applies_to_other_relationships(self):
+        alias="http://schemas.openxmlformats.org/officedocument/2006/relationships/metadata/core-properties"
+        for path,original in (("_rels/.rels",gate.R+"/officeDocument"),
+                              ("xl/_rels/workbook.xml.rels",gate.R+"/worksheet")):
+            p=xlsx()
+            p[path]=p[path].replace(original,alias)
+            self.held(p,reason="spreadsheet_xml_relationship")
+        parts={name:gate.xlsx_part(name) for name in ("docProps/core.xml",)}
+        nodes=[(gate.P+"|Relationship",{"Id":"core","Type":alias,
+                                       "Target":"/docProps/core.xml"})]
+        with self.assertRaisesRegex(gate.Held,"spreadsheet_xml_relationship"):
+            gate.relationship_gate(nodes,"workbook_rels",parts)
+
     def test_duplicate_relationship(self):
         p=xlsx()
         path="xl/_rels/workbook.xml.rels"
