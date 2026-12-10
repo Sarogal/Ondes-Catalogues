@@ -155,3 +155,18 @@ par archive, CRC vérifiés, cellules lues avec openpyxl en
 lecture seule conformes aux programmations fictives, auteur
 et dernier auteur vides. Tables de chaînes partagées natives.
 Tests de parité complète et worker synthétique, CI à confirmer.
+
+
+### Programmations XLSX natives (LibreOffice 25.2.3.2)
+
+Nouveaux exports natifs des CSV fixes du scénario programme,
+les anciens fichiers temporaires n'étant plus disponibles.
+Fichier libreoffice-25.2.3.2-programmes-go-po.xlsx.zlib.b64 :
+archives originales concaténées GO puis PO, zlib niveau 9,
+base64, 11797 octets décompressés.
+- GO : offset 0, 5862 octets, SHA-256 0d107931a7c2421619323fd1de1a16a389b351878aebf28755e29c0aa30e0563
+- PO : offset 5862, 5935 octets, SHA-256 760ee1e68a2236b8d4e6089000e2467f38d30987934fcc36869d3d60b04db435
+CRC et dix membres ZIP chacun vérifiés localement.
+Lecture seule openpyxl : 4x7 / 4x8 valeurs attendues,
+trois dates natives chacun ; créateur, dernier auteur,
+description, sujet et titre vides. CI à confirmer.

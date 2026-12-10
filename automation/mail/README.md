@@ -2679,3 +2679,26 @@ modifié, aucune dépendance installée. Les tests du lecteur
 n'ont pas été exécutés localement ; CI à confirmer. Les
 exports LibreOffice XLSX/ODS enrichis restent à intégrer.
 Aucun accès mail, fusion, activation, scheduler ou dépense.
+
+
+## Audit programme — XLSX LibreOffice natifs
+
+CI 48629966355 et 48631386647 réussies : openpyxl et
+XlsxWriter, deux applications. Huit scénarios sur douze
+validés avant ce commit (CSV, XLS, openpyxl, XlsxWriter).
+Les fichiers temporaires précédents ne sont plus présents
+dans le conteneur. Nouveaux exports XLSX et ODS des mêmes
+CSV fixes avec LibreOffice 25.2.3.2 520(Build:2), profils
+temporaires, sans installation. CRC vérifiés pour les
+quatre archives, métadonnées inspectées, aucune donnée
+personnelle réelle. XLSX 5862/5935 octets, 10 membres,
+28/32 cellules, trois dates natives chacune, valeurs
+vérifiées localement par openpyxl en lecture seule.
+Deux XLSX originaux archivés intacts, empreintes et
+longueurs individuelles vérifiées en CI. Deux nouvelles
+méthodes pour la parité, coordonnées et valeurs des dates
+natives, worker et séparation GO/PO. Aucun lecteur
+modifié. Les deux ODS (11803/12592 octets) ont été générés,
+mais pas encore intégrés. CI à confirmer ; aucun résultat
+du lecteur local affirmé. Aucun accès mail, fusion,
+activation, scheduler ou dépense.

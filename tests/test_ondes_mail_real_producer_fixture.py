@@ -356,5 +356,64 @@ class NativeXlsxWriterProgrammeTests(unittest.TestCase):
                 self.assertIsNone(wrong["extractionDigest"])
 
 
+class NativeLibreOfficeXLSXProgrammeTests(unittest.TestCase):
+    CASES=(
+        ("grossesondes",0,5862,28,24,"0d107931a7c2421619323fd1de1a16a389b351878aebf28755e29c0aa30e0563"),
+        ("ptitesondes",5862,5935,32,27,"760ee1e68a2236b8d4e6089000e2467f38d30987934fcc36869d3d60b04db435"),
+    )
+
+    def data(self,offset,size,digest):
+        import zlib
+        path=FIXTURE.parent/"libreoffice-25.2.3.2-programmes-go-po.xlsx.zlib.b64"
+        raw=zlib.decompress(base64.b64decode(b"".join(path.read_bytes().split()),validate=True))
+        self.assertEqual(len(raw),11797)
+        data=raw[offset:offset+size]
+        self.assertEqual(len(data),size)
+        self.assertEqual(hashlib.sha256(data).hexdigest(),digest)
+        return data
+
+    def test_native_programmes_dates_and_parity(self):
+        import io
+        import zipfile
+        from scripts import ondes_mail_xlsx_typed as xlsx
+        for app,offset,size,count,proofs,digest in self.CASES:
+            with self.subTest(app=app):
+                data=self.data(offset,size,digest)
+                with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                    self.assertIsNone(archive.testzip())
+                    self.assertEqual(len(archive.infolist()),10)
+                    self.assertIn("xl/sharedStrings.xml",archive.namelist())
+                result=xlsx.read(data)
+                self.assertEqual(result["classification"],"private_typed_cell_research",
+                                 result["quarantineReason"])
+                self.assertEqual(len(result["sheets"]),1)
+                cells=result["sheets"][0]["cells"]
+                self.assertEqual(len(cells),count)
+                expected=audit.PROGRAMMES[app]
+                self.assertEqual([(c["row"],c["column"],c["value"]) for c in cells if c["kind"]=="date"],
+                                 [(row,2,expected[row-1][1]) for row in (2,3,4)])
+                report=audit.compare(data,"xlsx",app,scenario="programme")
+                self.assertEqual(report["status"],"matched",report)
+                self.assertEqual((report["claims"],report["fieldProofs"]),(2,proofs))
+                self.assertFalse(report["publicationAllowed"])
+
+    def test_native_programmes_worker_and_scope(self):
+        for app,offset,size,_,proofs,digest in self.CASES:
+            with self.subTest(app=app):
+                data=self.data(offset,size,digest)
+                mode="spreadsheet:xlsx:"+app+":discovery"
+                report=worker.validate(worker.encode(worker.research(mode,data)),mode,data)
+                self.assertEqual(report["status"],"review",report["reason"])
+                self.assertEqual((report["claims"],report["fieldProofs"]),(2,proofs))
+                self.assertFalse(report["publicationAllowed"])
+                self.assertNotIn("Fixture Alpha",repr(report))
+                self.assertNotIn("Conte fictif",repr(report))
+                other="ptitesondes" if app==GO else GO
+                wrong=worker.research("spreadsheet:xlsx:"+other+":discovery",data)
+                self.assertEqual(wrong["status"],"held")
+                self.assertEqual(wrong["claims"],0)
+                self.assertIsNone(wrong["extractionDigest"])
+
+
 if __name__=="__main__":
     unittest.main()
