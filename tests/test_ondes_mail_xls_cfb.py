@@ -85,9 +85,10 @@ class CFBTests(unittest.TestCase):
         self.assertEqual((len(stream),storage),(2003,"mini"))
         self.assertEqual(hashlib.sha256(stream).hexdigest(),
                          "8ad1fc884a1dee73b9f6769e216863cba1b61822cfa12080e5bc63b2f32705c8")
-        # The exact passive defaults precede the drawing group.
-        # Both drawing records remain forbidden.
-        self.held(b,"xls_biff_active_record")
+        facts=cfb.preflight(b)
+        self.assertEqual((facts["sheetCount"],facts["recordCount"]),(1,108))
+        self.assertTrue(facts["recordPreflightOnly"])
+        self.assertFalse(facts["publicationAllowed"])
 
     def test_libreoffice_cfb_does_not_admit_other_metadata(self):
         b=self.libreoffice()

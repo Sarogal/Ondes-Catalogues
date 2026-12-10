@@ -58,6 +58,16 @@ EXACT_DEFAULTS={
         0x0867:bytes.fromhex("670800000000000000000000020001ffffffff00000000"),
     },
 }
+# Exact OfficeArt scaffold emitted by the original LibreOffice 25.2.3.2
+# single-sheet fixture. Not a general OfficeArt parser: all bytes, order,
+# scope and the pair are fixed. OBJ, TXO, arbitrary drawings and CONTINUE
+# remain prohibited. The cell reader does not consume these records yet.
+LO_DRAWING_GROUP=bytes.fromhex(
+    "0f0000f052000000000006f018000000000400000200000001000000010000000100000001000000"
+    "33000bf012000000bf0008000800810109000008c0014000000840001ef1100000000d0000080c00000817000008f7000010")
+LO_DRAWING=bytes.fromhex(
+    "0f0002f048000000100008f00800000001000000000400000f0003f0300000000f0004f028000000"
+    "010009f0100000000000000000000000000000000000000002000af0080000000004000005000000")
 # CONTINUE is withheld until a bounded payload decoder understands it.
 
 
@@ -122,6 +132,11 @@ def stream_preflight(stream):
     sheet_offsets=[]
     declared=[]
     exact_seen=set()
+    drawing_group=False
+    drawing_sheet=False
+    previous=None
+    previous_payload=None
+    expected_next=None
     while pos<len(stream):
         # CFB workbook streams may be padded by zeroes after their last EOF.
         if current is None and globals_done and len(sheet_offsets)==len(declared) and not any(stream[pos:]):
@@ -133,9 +148,25 @@ def stream_preflight(stream):
         require(count<=MAX_RECORDS and length<=MAX_RECORD_BYTES,"xls_biff_limit")
         require(end<=len(stream),"xls_biff_truncated")
         payload=stream[pos+4:end]
-        if record in ACTIVE:
+        if expected_next is not None:
+            require(record==expected_next,"xls_biff_drawing_binding")
+            expected_next=None
+        if record==0x00eb:
+            require(current=="globals" and not drawing_group and
+                    previous==0x01c1 and previous_payload==bytes.fromhex("c1010000548d0100")
+                    and payload==LO_DRAWING_GROUP and len(declared)==1,
+                    "xls_biff_active_record")
+            drawing_group=True
+            expected_next=0x00fc
+        elif record==0x00ec:
+            require(current=="sheet" and drawing_group and not drawing_sheet
+                    and len(sheet_offsets)==1 and previous in {0x00fd,0x027e,0x0203}
+                    and payload==LO_DRAWING,"xls_biff_active_record")
+            drawing_sheet=True
+            expected_next=0x023e
+        elif record in ACTIVE:
             raise Held("xls_biff_active_record")
-        if record==BOF:
+        elif record==BOF:
             require(current is None and length==16,"xls_biff_substream")
             exact_seen=set()
             version,kind=struct.unpack_from("<HH",payload)
@@ -167,8 +198,12 @@ def stream_preflight(stream):
             else:
                 require(record in (GLOBAL if current=="globals" else SHEET),
                         "xls_biff_unknown_record")
+        previous,previous_payload=record,payload
         pos=end
     require(globals_done and current is None,"xls_biff_substream")
+    require(expected_next is None and drawing_group==drawing_sheet and
+            (not drawing_group or len(declared)==len(sheet_offsets)==1),
+            "xls_biff_drawing_binding")
     offsets=[x[0] for x in declared]
     names=[x[1] for x in declared]
     require(len(offsets)==len(sheet_offsets)==len(set(offsets)) and

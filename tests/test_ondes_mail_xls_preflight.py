@@ -127,6 +127,66 @@ class XLSPreflightTests(unittest.TestCase):
             self.held(gate.stream_preflight,workbook(global_records=g,
                       sheet_records=s+rec(code,b"")),"xls_biff_active_record")
 
+    def test_libreoffice_original_drawing_pair_exact_and_bound(self):
+        from tests.test_ondes_mail_xls_cfb import CFBTests
+        from scripts import ondes_mail_xls_cfb as cfb
+        stream,_=cfb.workbook_bytes(CFBTests.libreoffice())
+        # Fixed positions in the SHA-256 verified original fixture.
+        self.assertEqual(struct.unpack_from("<HH",stream,1030),(0x00eb,90))
+        self.assertEqual(struct.unpack_from("<HH",stream,1847),(0x00ec,80))
+        self.assertEqual(gate.stream_preflight(stream)["recordCount"],108)
+        for start,size in ((1034,90),(1851,80)):
+            for offset in range(start,start+size):
+                b=bytearray(stream)
+                b[offset]^=1
+                self.held(gate.stream_preflight,bytes(b),"xls_biff_active_record")
+        # Replace either record with an otherwise allowed record, retaining
+        # framing and sheet offsets. The remaining pair cannot pass.
+        for start in (1030,1847):
+            b=bytearray(stream)
+            struct.pack_into("<H",b,start,0x005c if start==1030 else 0x001d)
+            self.held(gate.stream_preflight,bytes(b))
+        for start in (1018+4,1124,1833,1931):
+            b=bytearray(stream)
+            b[start]^=1
+            self.held(gate.stream_preflight,bytes(b))
+
+    def test_libreoffice_drawing_pair_rejects_reuse_and_wrong_order(self):
+        group=rec(0x00eb,gate.LO_DRAWING_GROUP)
+        drawing=rec(0x00ec,gate.LO_DRAWING)
+        tail=rec(0x01c1,bytes.fromhex("c1010000548d0100"))
+        sst=rec(0x00fc,bytes(8))
+        cell=rec(0x00fd,bytes(10))
+        window=rec(0x023e,bytes(18))
+        # The observed group must follow the sole declared BoundSheet.
+        # The synthetic builder declares it after global_records, so
+        # build the explicit framing here.
+        def pair(g,s,second=False):
+            prefix=bof(5)
+            stop=rec(gate.EOF)
+            n=2 if second else 1
+            offset=len(prefix)+len(g)+len(stop)+len(bound(0))*n
+            one=bof(0x0010)+s+stop
+            bounds=bound(offset)
+            if second:
+                bounds+=bound(offset+len(one),name="Another")
+            return prefix+bounds+g+stop+one+(bof(0x0010)+stop if second else b"")
+        self.assertEqual(gate.stream_preflight(pair(tail+group+sst,cell+drawing+window))["sheetCount"],1)
+        for g,s in (
+                (group+sst,cell+drawing+window),
+                (tail+group,cell+drawing+window),
+                (tail+group+sst,cell+window),
+                (tail+sst,cell+drawing+window),
+                (tail+group+sst+tail+group+sst,cell+drawing+window),
+                (tail+group+sst,cell+drawing+window+cell+drawing+window),
+                (tail+group+sst,drawing+window),
+                (tail+group+sst,cell+drawing),
+                (tail+group+sst,cell+drawing+window+rec(0x005d,b"")),
+                (tail+group+sst,cell+drawing+window+rec(0x0006,b"")),
+                (tail+group+sst,cell+drawing+window+rec(0x003c,b""))):
+            self.held(gate.stream_preflight,pair(g,s))
+        self.held(gate.stream_preflight,pair(tail+group+sst,cell+drawing+window,True))
+
     def test_hidden_and_macro_sheet(self):
         for state,kind in ((1,0),(2,0),(0,1),(0,2),(0,6)):
             self.held(gate.stream_preflight,workbook(state=state,kind=kind),

@@ -2465,3 +2465,30 @@ le premier obstacle inconnu est levé, mais les dessins
 reste inchangé ; ni extraction XLS intégrale ni certification
 de production. CI à confirmer. Aucun accès mail, fusion,
 activation, scheduler ou dépense.
+
+
+## LibreOffice XLS BIFF8 — paire OfficeArt fermée
+
+CI 48535423394 réussie. Extraction locale du fichier
+synthétique archivé (SHA-256 0cfbe59d..., Workbook 2003
+octets SHA-256 8ad1fc88...). Lecture des 108 records :
+MSODRAWINGGROUP à 1030, 90 octets ; MSODRAWING à 1847,
+80 octets. Aucun record OBJ dans cette fixture. La paire
+de structures OfficeArt observée est admise uniquement
+à l'identique, octet pour octet, une fois, dans leurs
+sous-flux respectifs, avec une seule feuille déclarée.
+Le groupe doit suivre le marqueur 01c1 exact et précéder
+SST ; le dessin suit une cellule et précède WINDOW2.
+Présence des deux éléments obligatoire ou absence des
+deux. Aucun interpréteur de dessin, aucun rendu ni
+extraction d'image. Les identifiants restent dans ACTIVE ;
+exception limitée avant le refus général. OBJ, formules,
+CONTINUE et autres dessins toujours refusés. Deux nouveaux
+tests : mutation d'un bit dans chacun des 170 octets,
+ruptures de liaison, ordre, doublons et feuille supplémentaire.
+Le test CFB intégral attend désormais la réussite du
+précontrôle BIFF (108 records, 1 feuille). Le lecteur de
+cellules reste inchangé et refuse ces records ; aucune
+compatibilité événementielle XLS complète n'est affirmée.
+CI à confirmer. Aucun accès mail, fusion, activation,
+scheduler ou dépense.
