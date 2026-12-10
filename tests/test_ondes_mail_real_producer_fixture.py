@@ -125,5 +125,54 @@ class LibreOfficeProducerFixtureTests(unittest.TestCase):
         self.assertIsNone(report["extractionDigest"])
 
 
+class LibreOfficeODSProducerFixtureTests(unittest.TestCase):
+    def data(self):
+        path=FIXTURE.parent/"libreoffice-25.2.3.2-go.ods.b64"
+        data=base64.b64decode(b"".join(path.read_bytes().split()),validate=True)
+        self.assertEqual(len(data),10753)
+        self.assertEqual(hashlib.sha256(data).hexdigest(),
+                         "373edc0b0326efb846ed2fdd78a3787ad3b0acc8b5d77b0df9b06270c64e92c9")
+        return data
+
+    def test_exact_libreoffice_ods_fixture_bytes(self):
+        import io
+        import zipfile
+        from scripts import ondes_mail_spreadsheet_zip as zip_gate
+        with zipfile.ZipFile(io.BytesIO(self.data())) as archive:
+            entries=archive.infolist()
+            self.assertEqual(len(entries),15)
+            self.assertEqual(entries[0].filename,"mimetype")
+            self.assertEqual(archive.testzip(),None)
+            self.assertEqual({i.filename for i in entries if i.is_dir()},
+                             zip_gate.ODS_EMPTY_DIRECTORIES)
+            self.assertEqual({i.filename for i in entries if i.flag_bits&8},
+                             zip_gate.ODS_DESCRIPTOR_MEMBERS)
+            self.assertEqual(hashlib.sha256(archive.read("content.xml")).hexdigest(),
+                             "fec37d20f8c911f528ff50eb7d68bd08e8a41138141857829d01c006c3570e05")
+            self.assertEqual(hashlib.sha256(archive.read("styles.xml")).hexdigest(),
+                             "3d48dc1e4a9e86d143df9582398e6e6326c2af3ca7e0eb4e44a730fe9078ec89")
+
+    def test_libreoffice_ods_full_workbook_parity(self):
+        report=audit.compare(self.data(),"ods",GO)
+        self.assertEqual(report["status"],"matched",report)
+        self.assertEqual((report["claims"],report["fieldProofs"]),(1,5))
+        self.assertFalse(report["publicationAllowed"])
+
+    def test_libreoffice_ods_full_worker_protocol(self):
+        mode="spreadsheet:ods:grossesondes:discovery"
+        data=self.data()
+        report=worker.validate(worker.encode(worker.research(mode,data)),mode,data)
+        self.assertEqual(report["status"],"review",report["reason"])
+        self.assertEqual((report["claims"],report["fieldProofs"]),(1,5))
+        self.assertFalse(report["publicationAllowed"])
+        self.assertNotIn("Fixture Alpha",repr(report))
+
+    def test_libreoffice_ods_wrong_application_held(self):
+        report=worker.research("spreadsheet:ods:ptitesondes:discovery",self.data())
+        self.assertEqual(report["status"],"held")
+        self.assertEqual(report["claims"],0)
+        self.assertIsNone(report["extractionDigest"])
+
+
 if __name__=="__main__":
     unittest.main()

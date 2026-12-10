@@ -2392,3 +2392,25 @@ que refus du profil dans une archive 1.2. La CI du nouveau
 commit reste à confirmer. Le fichier ODS intégral original
 n'est pas encore intégré aux tests. Aucun accès mail,
 fusion, activation, scheduler ou dépense.
+
+
+## LibreOffice ODS — véritable export intégral
+
+CI 48491492563 et 48492313014 réussies. Le fichier temporaire
+antérieur n'étant plus accessible, nouvel export synthétique
+natif du même CSV de référence par LibreOffice 25.2.3.2
+520(Build:2), profil temporaire. 10753 octets, SHA-256
+373edc0b0326efb846ed2fdd78a3787ad3b0acc8b5d77b0df9b06270c64e92c9.
+Les empreintes des membres content.xml et styles.xml sont
+identiques aux fixtures originales antérieures. Inspection
+locale des valeurs et métadonnées : deux lignes fictives,
+aucune information personnelle réelle. Conservation exacte
+de l'archive complète en base64, quinze membres, sept
+répertoires vides et six descripteurs signés. Quatre tests
+sur les octets natifs : intégrité ZIP et empreintes des
+membres, parité avec CSV (1 événement, 5 preuves), protocole
+worker synthétique, refus PO. Aucun changement de garde
+ni de lecteur, aucune nouvelle dépendance. CI à confirmer,
+pas de certification de compatibilité universelle ou de
+l'isolation réelle. Aucun accès mail, fusion, activation,
+scheduler ou dépense.

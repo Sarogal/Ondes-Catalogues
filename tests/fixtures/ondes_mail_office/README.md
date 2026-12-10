@@ -81,3 +81,30 @@ sa version et sa configuration. L'archive est conservée sans
 réécriture ; aucun fichier tiers ou mail. Les quatre tests
 vérifient son intégrité, sa parité avec le CSV, le protocole
 worker synthétique et le refus PO. Validation CI à confirmer.
+
+
+## Classeur ODS synthétique intégral LibreOffice 25.2.3.2
+
+Fichier : libreoffice-25.2.3.2-go.ods.b64
+Taille décodée : 10753 octets.
+SHA-256 : 373edc0b0326efb846ed2fdd78a3787ad3b0acc8b5d77b0df9b06270c64e92c9
+
+Nouvel export natif effectué avec LibreOffice 25.2.3.2
+520(Build:2), profil temporaire distinct et commande headless
+--convert-to ods sur le CSV UTF-8 fixe de deux lignes :
+
+```csv
+Type,Date,Groupe,Salle,Ville
+Concert,2027-05-01,Fixture Alpha,Salle A,Ville A
+```
+
+L'ancien fichier temporaire complet n'était plus accessible.
+Ce nouvel export est conservé sans réécriture ; les empreintes
+content.xml et styles.xml correspondent exactement aux deux
+fichiers archivés précédemment. 15 membres ZIP, 7 répertoires
+vides, 6 membres deflate à descripteur signé, miniature PNG
+stockée et mimetype initial stocké. Les métadonnées ne
+contiennent que le producteur et les compteurs, et la feuille
+ne contient que les 10 valeurs fictives attendues. Quatre
+tests contrôlent intégrité, parité avec CSV, protocole worker
+synthétique et refus PO. Validation CI à confirmer.
