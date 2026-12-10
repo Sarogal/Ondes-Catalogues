@@ -108,3 +108,17 @@ contiennent que le producteur et les compteurs, et la feuille
 ne contient que les 10 valeurs fictives attendues. Quatre
 tests contrôlent intégrité, parité avec CSV, protocole worker
 synthétique et refus PO. Validation CI à confirmer.
+
+
+### Programmations XLS natives (LibreOffice 25.2.3.2)
+
+Deux fichiers intacts, compressés zlib puis encodés base64
+pour les tests. Export local de SCENARIOS["programme"] de
+ondes_mail_spreadsheet_office_audit, CSV UTF-8 fixe, profil
+LibreOffice temporaire distinct, headless --convert-to xls.
+- programme-go : 6144 octets, SHA-256 2b0ef49883cf651895751e2935e78260bd2a110ffc885991264b42d12a0cb4b9
+- programme-po : 6144 octets, SHA-256 47a62759fb4b8c40e7ba9f7f8a5820ef467ddd97ec1a26862c18d20455085a2c
+
+Quatre lignes chacune, 7/8 colonnes, trois dates natives,
+doublon exact. Aucun mail ni donnée réelle. Tests de parité
+intégrale et worker synthétique ; résultat CI à confirmer.

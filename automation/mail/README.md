@@ -2616,3 +2616,26 @@ Il n'a pas encore été exécuté sur les producteurs réels de
 ce nouveau scénario ; la CI des tests synthétiques reste
 à confirmer. Aucun accès mail, fusion, activation,
 scheduler ou dépense.
+
+
+## Audit programme — génération réelle et deux XLS natifs
+
+CI 48622637100 du scénario programme encore en cours au
+moment de ce commit. Les générateurs locaux déjà installés
+openpyxl 3.1.5, XlsxWriter 3.2.9 et LibreOffice 25.2.3.2
+ont produit les douze fichiers fictifs GO/PO (CSV, deux
+XLSX Python, XLSX/ODS/XLS LibreOffice). Vérification CRC
+locale des huit archives ZIP et dimensions 4x7 / 4x8 des
+six XLSX. Impossible de cloner le dépôt localement (DNS
+github.com inaccessible) : audit du lecteur non exécuté
+localement. Deux véritables exports XLS sont archivés,
+sans réécriture, 6144 octets chacun : empreintes complètes
+dans le README des fixtures. Inspection CFB : les quatre
+flux auxiliaires et le secteur libre ont les empreintes
+déjà autorisées ; Workbook 2438/2541 octets, 18/21 chaînes distinctes, 25/29 références, trois dates
+RK, 28/32 cellules. Test des événements, provenance,
+formats natifs, worker et séparation des applications.
+Les dix autres exports n'ont pas encore été intégrés
+aux tests producteurs de ce scénario. Aucun lecteur
+modifié, aucune dépendance installée. CI à confirmer.
+Aucun accès mail, fusion, activation, scheduler ou dépense.

@@ -199,5 +199,53 @@ class LibreOfficeXLSProducerFixtureTests(unittest.TestCase):
         self.assertIsNone(wrong["extractionDigest"])
 
 
+class NativeXLSProgrammeTests(unittest.TestCase):
+    CASES=(
+        ("go","grossesondes",28,24,"2b0ef49883cf651895751e2935e78260bd2a110ffc885991264b42d12a0cb4b9"),
+        ("po","ptitesondes",32,27,"47a62759fb4b8c40e7ba9f7f8a5820ef467ddd97ec1a26862c18d20455085a2c"),
+    )
+
+    def data(self,short,sha):
+        import zlib
+        path=FIXTURE.parent/("libreoffice-25.2.3.2-programme-"+short+".xls.zlib.b64")
+        data=zlib.decompress(base64.b64decode(b"".join(path.read_bytes().split()),validate=True))
+        self.assertEqual(len(data),6144)
+        self.assertEqual(hashlib.sha256(data).hexdigest(),sha)
+        return data
+
+    def test_native_programme_exact_parity(self):
+        from scripts import ondes_mail_xls_cells as xls
+        for short,app,cell_count,proofs,sha in self.CASES:
+            with self.subTest(app=app):
+                data=self.data(short,sha)
+                report=audit.compare(data,"xls",app,scenario="programme")
+                self.assertEqual(report["status"],"matched",report)
+                self.assertEqual((report["claims"],report["fieldProofs"]),(2,proofs))
+                self.assertFalse(report["publicationAllowed"])
+                typed=xls.read(data)
+                self.assertEqual(typed["classification"],"private_typed_cell_research",
+                                 typed["quarantineReason"])
+                self.assertEqual(len(typed["sheets"]),1)
+                self.assertEqual(len(typed["sheets"][0]["cells"]),cell_count)
+                self.assertEqual(sum(c["kind"]=="date" for c in typed["sheets"][0]["cells"]),3)
+
+    def test_native_programme_worker_and_scope(self):
+        for short,app,_,proofs,sha in self.CASES:
+            with self.subTest(app=app):
+                data=self.data(short,sha)
+                mode="spreadsheet:xls:"+app+":discovery"
+                report=worker.validate(worker.encode(worker.research(mode,data)),mode,data)
+                self.assertEqual(report["status"],"review",report["reason"])
+                self.assertEqual((report["claims"],report["fieldProofs"]),(2,proofs))
+                self.assertFalse(report["publicationAllowed"])
+                self.assertNotIn("Fixture Alpha",repr(report))
+                self.assertNotIn("Conte fictif",repr(report))
+                other="ptitesondes" if app==GO else GO
+                wrong=worker.research("spreadsheet:xls:"+other+":discovery",data)
+                self.assertEqual(wrong["status"],"held")
+                self.assertEqual(wrong["claims"],0)
+                self.assertIsNone(wrong["extractionDigest"])
+
+
 if __name__=="__main__":
     unittest.main()
