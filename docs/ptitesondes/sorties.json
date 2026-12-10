@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-10T06:05:22+01:00",
+  "updated_at": "2026-12-10T19:51:49+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -29091,6 +29091,26 @@
       "geo_precision": "venue",
       "lat": 48.821398,
       "lng": 2.244584
+    },
+    {
+      "id": "openagenda-27767333-2027-01-09",
+      "title": "Bébé Bouquine",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2027-01-09",
+      "date_end": "2027-01-09",
+      "time": "10:30 ; 11:00",
+      "city": "Bordeaux",
+      "department": "Gironde",
+      "region": "Nouvelle-Aquitaine",
+      "venue": "Bibliothèque Pierre Veilletet",
+      "source_url": "https://openagenda.com/bordeaux-bibliotheques/events/27767333_bebe-bouquine-6406325",
+      "source_label": "Bibliothèques de Bordeaux — Licence Ouverte 2.0 — données mises à jour le 10/12/2026",
+      "verified_at": "2026-12-10",
+      "geo_verified_at": "2026-12-10",
+      "geo_precision": "venue",
+      "lat": 44.857443,
+      "lng": -0.623403
     }
   ]
 }
