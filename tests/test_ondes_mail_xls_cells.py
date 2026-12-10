@@ -140,7 +140,7 @@ class XLSCellsTests(unittest.TestCase):
             with self.assertRaisesRegex(gate.Held,"xls_lo_passive_record"):
                 xls.lo_passive_record(scope,code,payload+b"\x00",set())
         self.assertEqual(checked,46)
-        # The next unsupported record is ExtSST; it is not ignored.
+        # Geometry records remain unsupported in this cycle.
         self.held(data,"xls_record_outside_cell_profile")
 
     def test_native_libreoffice_style_graph_exact_and_cell_formats(self):
@@ -183,6 +183,54 @@ class XLSCellsTests(unittest.TestCase):
                          (2,2,"date","2027-05-01"))
         # No integration success claimed until the remaining records pass.
         self.held(data,"xls_record_outside_cell_profile")
+
+    def test_native_libreoffice_extsst_bound_to_decoded_strings(self):
+        from tests.test_ondes_mail_xls_cfb import CFBTests
+        from scripts import ondes_mail_xls_cfb as cfb
+        from scripts import ondes_mail_xls_preflight as gate
+        data=CFBTests.libreoffice()
+        stream,_=cfb.workbook_bytes(data)
+        gate.stream_preflight(stream)
+        pos,_,payload=next(r for r in xls.records(stream) if r[1]==xls.SST)
+        index_pos,_,index=next(r for r in xls.records(stream) if r[1]==xls.EXTSST)
+        starts=[]
+        total,values=xls.strings(payload,{"text":0},starts=starts)
+        self.assertEqual((pos,index_pos,total,len(values)),(1124,1221,9,9))
+        self.assertEqual(starts,[8,15,22,31,39,47,57,73,83])
+        self.assertEqual(index,bytes.fromhex("0900700400000c000000"))
+        xls.validate_extsst(index,pos,starts)
+        for i in range(len(index)):
+            wrong=index[:i]+bytes([index[i]^1])+index[i+1:]
+            # Changing stride 9 to 8 requires two buckets; changing 9
+            # to another valid one-bucket interval is semantically safe.
+            if i==0 and 8<=struct.unpack_from("<H",wrong)[0]<=128 and len(starts)<=struct.unpack_from("<H",wrong)[0]:
+                continue
+            with self.assertRaisesRegex(gate.Held,"xls_lo_extsst"):
+                xls.validate_extsst(wrong,pos,starts)
+        for invalid in (b"",index[:-1],index+b"\x00",index+index[2:]):
+            with self.assertRaisesRegex(gate.Held,"xls_lo_extsst"):
+                xls.validate_extsst(invalid,pos,starts)
+        with self.assertRaisesRegex(gate.Held,"xls_lo_extsst"):
+            xls.validate_extsst(index,pos+1,starts)
+        self.held(data,"xls_record_outside_cell_profile")
+
+    def test_extsst_multiple_buckets_are_checked_not_followed(self):
+        from scripts import ondes_mail_xls_preflight as gate
+        strings=[str(i) for i in range(17)]
+        payload=struct.pack("<II",17,17)+b"".join(text(s) for s in strings)
+        starts=[]
+        xls.strings(payload,{"text":0},starts=starts)
+        pos=400
+        idx=struct.pack("<H",8)+b"".join(
+            struct.pack("<IHH",pos+4+s,4+s,0) for s in starts[::8])
+        xls.validate_extsst(idx,pos,starts)
+        for wrong in (idx[:10]+idx[2:10]+idx[18:],idx[:10]+idx[18:]+idx[10:18],
+                      idx[:-8],idx+idx[-8:]):
+            with self.assertRaisesRegex(gate.Held,"xls_lo_extsst"):
+                xls.validate_extsst(wrong,pos,starts)
+        # Legacy profile does not accept ExtSST even if present.
+        self.held(book([num(0,0,1)],extra=rec(xls.EXTSST,idx)),
+                  "xls_record_outside_cell_profile")
 
     def test_passive_settings_do_not_expand_legacy_reader(self):
         self.held(book([num(0,0,1)],extra=rec(0x00c1,bytes(2))),

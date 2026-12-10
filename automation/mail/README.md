@@ -2536,3 +2536,27 @@ reste refusé à ExtSST (index des chaînes), avant les
 géométries de colonnes et lignes. Ce profil exact ne
 couvre pas les styles personnalisés. CI à confirmer.
 Aucun accès mail, fusion, activation, scheduler ou dépense.
+
+
+## LibreOffice XLS BIFF8 — index ExtSST relié aux chaînes
+
+CI 48593093358 réussie. Décompression locale de la fixture
+XLS archivée (SHA-256 0cfbe59d..., flux Workbook SHA-256
+8ad1fc88...). SST à 1124, 93 octets de payload, neuf
+références/neuf chaînes, ExtSST à 1221 (payload
+0900700400000c000000 : intervalle 9, pointeur absolu
+1136, relatif 12 au début du record SST, réservé nul).
+Le lecteur mémorise les frontières des chaînes lors de
+leur décodage borné et compare l'index à ces frontières :
+intervalle 8..128, cardinalité exacte, offsets absolus
+et relatifs correspondants, réservé nul. Aucun pointeur
+n'est suivi. ExtSST unique et immédiatement après SST ;
+les deux obligatoires pour le profil LibreOffice. Chaque
+chaîne unique doit être référencée au moins une fois en
+plus du contrôle du nombre total, afin de ne pas ignorer
+une chaîne inutilisée. Le profil historique et le refus
+de CONTINUE restent inchangés. Deux tests : octets natifs,
+mutations et index multi-buckets synthétique. Le classeur
+reste refusé aux records géométriques COLINFO/ROW.
+CI à confirmer. Aucun accès mail, fusion, activation,
+scheduler ou dépense.

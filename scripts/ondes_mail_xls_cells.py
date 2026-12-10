@@ -17,6 +17,7 @@ from scripts import ondes_mail_html_tables as html
 
 SCHEMA="ondes.mail.xls.typed-cells.v1"
 SST=0x00fc
+EXTSST=0x00ff
 XF=0x00e0
 FORMAT=0x041e
 DATEMODE=0x0022
@@ -170,7 +171,7 @@ def unicode_string(payload,pos,limit):
     return payload[pos+3:end].decode("utf-16-le" if flag else "latin-1"),end
 
 
-def strings(payload,budget):
+def strings(payload,budget,*,starts=None):
     require(len(payload)>=8,"xls_string")
     total,unique=struct.unpack_from("<II",payload)
     require(0<=unique<=total<=cells.MAX_CELLS and unique<=cells.MAX_STRINGS,
@@ -178,10 +179,31 @@ def strings(payload,budget):
     pos=8
     values=[]
     for _ in range(unique):
+        if starts is not None:
+            starts.append(pos)
         value,pos=unicode_string(payload,pos,cells.MAX_VALUE)
         values.append(cells.text_value(value,budget))
     require(pos==len(payload),"xls_string")
     return total,values
+
+
+def validate_extsst(payload,sst_pos,starts):
+    """Check a passive index against decoded SST boundaries; never seek via it.
+
+    Only the non-CONTINUE LibreOffice profile is accepted. Offsets refer
+    to the first byte of a string, both absolute and SST-header-relative.
+    """
+    require(type(sst_pos) is int and sst_pos>=0 and
+            0<len(starts)<=cells.MAX_STRINGS and len(payload)>=2,
+            "xls_lo_extsst")
+    stride=struct.unpack_from("<H",payload)[0]
+    require(8<=stride<=128,"xls_lo_extsst")
+    buckets=starts[::stride]
+    require(len(payload)==2+8*len(buckets),"xls_lo_extsst")
+    for start,(absolute,relative,reserved) in zip(
+            buckets,struct.iter_unpack("<IHH",payload[2:])):
+        require(relative==4+start and absolute==sst_pos+relative
+                and reserved==0,"xls_lo_extsst")
 
 
 def formats(payload,custom):
@@ -244,6 +266,8 @@ def cell_record(code,payload,styles,shared,budget,epoch):
         require(index<len(shared),"xls_string_index")
         value=cells.text_value(shared[index],budget)
         budget["references"]+=1
+        if "usedStrings" in budget:
+            budget["usedStrings"].add(index)
         kind="text"
     elif code==NUMBER:
         kind,value="number",number(struct.unpack_from("<d",payload,6)[0])
@@ -312,6 +336,11 @@ def read(body,*,_change_research=False):
         styles=lo_style_table(stream) if lo else []
         shared=[]
         total=0
+        sst_pos=None
+        sst_end=None
+        sst_starts=[]
+        if lo:
+            budget["usedStrings"]=set()
         epoch=None
         current=None
         globals_done=False
@@ -331,6 +360,8 @@ def read(body,*,_change_research=False):
             if code==gate.EOF:
                 if not globals_done:
                     require(epoch is not None and len(styles)>=2,"xls_globals")
+                    if lo:
+                        require({SST,EXTSST}<=singleton,"xls_lo_extsst")
                     globals_done=True
                 else:
                     require(bounds is not None,"xls_dimensions")
@@ -344,7 +375,7 @@ def read(body,*,_change_research=False):
                 if lo and code in LO_STYLE_CODES:
                     # All global style bytes were bound before iteration.
                     continue
-                if code in {SST,DATEMODE,CODEPAGE}:
+                if code in {SST,DATEMODE,CODEPAGE} or (lo and code==EXTSST):
                     require(code not in singleton,"xls_duplicate_record")
                     singleton.add(code)
                 if code==gate.BOUND:
@@ -362,7 +393,13 @@ def read(body,*,_change_research=False):
                 elif code==XF:
                     style(payload,styles,custom)
                 elif code==SST:
-                    total,shared=strings(payload,budget)
+                    total,shared=strings(payload,budget,starts=sst_starts if lo else None)
+                    if lo:
+                        sst_pos=pos
+                        sst_end=pos+4+len(payload)
+                elif lo and code==EXTSST:
+                    require(sst_pos is not None and pos==sst_end,"xls_lo_extsst")
+                    validate_extsst(payload,sst_pos,sst_starts)
                 else:
                     raise gate.Held("xls_record_outside_cell_profile")
             else:
@@ -394,6 +431,8 @@ def read(body,*,_change_research=False):
                 coords.add(coord)
                 sheets[current].append(item)
         require(budget["references"]==total,"xls_string_count")
+        if lo:
+            require(budget["usedStrings"]==set(range(len(shared))),"xls_string_count")
         ordered=[]
         for index,offset in enumerate(declared,1):
             values=sorted(sheets[offset],key=lambda item:(item["row"],item["column"]))
