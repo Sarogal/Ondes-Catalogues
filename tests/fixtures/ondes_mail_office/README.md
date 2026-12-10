@@ -122,3 +122,21 @@ LibreOffice temporaire distinct, headless --convert-to xls.
 Quatre lignes chacune, 7/8 colonnes, trois dates natives,
 doublon exact. Aucun mail ni donnée réelle. Tests de parité
 intégrale et worker synthétique ; résultat CI à confirmer.
+
+
+### Programmations XLSX natives (openpyxl 3.1.5)
+
+Les deux archives natives intactes sont concaténées dans
+l'ordre GO puis PO, compressées ensemble avec zlib niveau 9
+et encodées base64, sans réécriture des archives ZIP.
+Fichier openpyxl-3.1.5-programmes-go-po.xlsx.zlib.b64.
+Découpage vérifié : 10151 octets décompressés.
+- GO : offset 0, 5047 octets, SHA-256 6174ceb44812a280a26182a4692447ec4e87ded0a474213da9f6f90f9960e1d8
+- PO : offset 5047, 5104 octets, SHA-256 d1ea90c3f5ca46cb3ddc5a69fea7553afdf608b38a09bcb3aa25ed40ebf13251
+
+Générés le 10 décembre 2026 à partir des programmations
+fictives fixes. Inspection locale CRC, neuf membres chacun,
+valeurs de 4x7 et 4x8 cellules lues avec openpyxl en mode
+lecture seule, auteur logiciel openpyxl, aucune donnée
+personnelle réelle. Tests de parité du lecteur et du
+worker synthétique, CI à confirmer.

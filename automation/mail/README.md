@@ -2639,3 +2639,24 @@ Les dix autres exports n'ont pas encore été intégrés
 aux tests producteurs de ce scénario. Aucun lecteur
 modifié, aucune dépendance installée. CI à confirmer.
 Aucun accès mail, fusion, activation, scheduler ou dépense.
+
+
+## Audit programme — XLS natifs validés, XLSX openpyxl ajoutés
+
+CI 48622637100 et 48624672726 réussies : scénarios enrichis
+synthétiques et deux véritables exports XLS (2 événements
+et 24/27 preuves GO/PO). Les exports openpyxl 3.1.5 du
+cycle précédent ont été retrouvés dans le répertoire
+temporaire. Contrôle CRC, lecture seule des cellules et
+inspection des métadonnées : valeurs fictives attendues,
+auteur logiciel openpyxl. Deux archives natives intactes
+concaténées puis compressées zlib pour stockage compact ;
+les tests découpent les octets et vérifient chaque SHA-256
+avant extraction. 5047 et 5104 octets, 28 et 32 cellules,
+9 membres ZIP par archive. Deux méthodes supplémentaires :
+intégrité, parité événementielle/provenance, worker
+synthétique, refus de l'application opposée. Aucun lecteur
+modifié ni dépendance installée. CI à confirmer ; les
+exports XlsxWriter et LibreOffice XLSX/ODS enrichis
+restent à intégrer. Aucun accès mail, fusion, activation,
+scheduler ou dépense.

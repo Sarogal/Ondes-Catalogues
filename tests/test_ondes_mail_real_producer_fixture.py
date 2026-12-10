@@ -247,5 +247,59 @@ class NativeXLSProgrammeTests(unittest.TestCase):
                 self.assertIsNone(wrong["extractionDigest"])
 
 
+class NativeOpenpyxlProgrammeTests(unittest.TestCase):
+    CASES=(
+        ("grossesondes",0,5047,28,24,"6174ceb44812a280a26182a4692447ec4e87ded0a474213da9f6f90f9960e1d8"),
+        ("ptitesondes",5047,5104,32,27,"d1ea90c3f5ca46cb3ddc5a69fea7553afdf608b38a09bcb3aa25ed40ebf13251"),
+    )
+
+    def data(self,offset,size,digest):
+        import zlib
+        path=FIXTURE.parent/"openpyxl-3.1.5-programmes-go-po.xlsx.zlib.b64"
+        raw=zlib.decompress(base64.b64decode(b"".join(path.read_bytes().split()),validate=True))
+        self.assertEqual(len(raw),10151)
+        data=raw[offset:offset+size]
+        self.assertEqual(len(data),size)
+        self.assertEqual(hashlib.sha256(data).hexdigest(),digest)
+        return data
+
+    def test_native_programmes_integrity_and_parity(self):
+        import io
+        import zipfile
+        from scripts import ondes_mail_xlsx_typed as xlsx
+        for app,offset,size,count,proofs,digest in self.CASES:
+            with self.subTest(app=app):
+                data=self.data(offset,size,digest)
+                with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                    self.assertIsNone(archive.testzip())
+                    self.assertEqual(len(archive.infolist()),9)
+                result=xlsx.read(data)
+                self.assertEqual(result["classification"],"private_typed_cell_research",
+                                 result["quarantineReason"])
+                self.assertEqual(len(result["sheets"]),1)
+                self.assertEqual(len(result["sheets"][0]["cells"]),count)
+                report=audit.compare(data,"xlsx",app,scenario="programme")
+                self.assertEqual(report["status"],"matched",report)
+                self.assertEqual((report["claims"],report["fieldProofs"]),(2,proofs))
+                self.assertFalse(report["publicationAllowed"])
+
+    def test_native_programmes_worker_and_scope(self):
+        for app,offset,size,_,proofs,digest in self.CASES:
+            with self.subTest(app=app):
+                data=self.data(offset,size,digest)
+                mode="spreadsheet:xlsx:"+app+":discovery"
+                report=worker.validate(worker.encode(worker.research(mode,data)),mode,data)
+                self.assertEqual(report["status"],"review",report["reason"])
+                self.assertEqual((report["claims"],report["fieldProofs"]),(2,proofs))
+                self.assertFalse(report["publicationAllowed"])
+                self.assertNotIn("Fixture Alpha",repr(report))
+                self.assertNotIn("Conte fictif",repr(report))
+                other="ptitesondes" if app==GO else GO
+                wrong=worker.research("spreadsheet:xlsx:"+other+":discovery",data)
+                self.assertEqual(wrong["status"],"held")
+                self.assertEqual(wrong["claims"],0)
+                self.assertIsNone(wrong["extractionDigest"])
+
+
 if __name__=="__main__":
     unittest.main()
