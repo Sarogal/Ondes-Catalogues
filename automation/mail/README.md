@@ -2441,3 +2441,27 @@ dont les dessins générés par Calc, restent refusés. Pas
 d'extraction événementielle XLS complète à ce stade. CI à
 confirmer ; aucun accès mail, fusion, activation, scheduler
 ou dépense.
+
+
+## LibreOffice XLS BIFF8 — marqueurs de configuration passifs
+
+CI 48533297197 réussie. Lecture directe du fichier XLS
+synthétique disponible localement, empreinte identique à la
+fixture archivée (0cfbe59d...). Workbook 2003 octets :
+premier record inconnu 0x00c1 à l'offset 26, puis 0x01c0,
+0x01af, 0x0160 ; groupe de dessin 0x00eb à l'offset 1030 ;
+0x0863 avant EOF global. La feuille contient notamment les
+paramètres de calcul, impression et affichage ainsi que
+0x0867. Nouveau contrôle des quinze valeurs binaires
+exactes observées (5 globales, 10 feuille), avec contexte
+et unicité par sous-flux. Aucun paramètre n'est appliqué.
+Les identifiants déjà autorisés dans le profil global
+historique ne sont pas élargis ; les nouveaux cas restent
+strictement bornés. Test positif, altérations, doublons,
+contexte erroné et maintien du refus des dessins/formules.
+Le test CFB intégral attend désormais le refus actif BIFF :
+le premier obstacle inconnu est levé, mais les dessins
+0x00eb/0x00ec ne sont PAS admis. Le lecteur de cellules
+reste inchangé ; ni extraction XLS intégrale ni certification
+de production. CI à confirmer. Aucun accès mail, fusion,
+activation, scheduler ou dépense.

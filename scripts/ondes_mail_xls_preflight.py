@@ -34,6 +34,30 @@ SHEET={0x0200,0x0208,0x0203,0x027e,0x00bd,0x00be,0x00fd,
 ACTIVE={0x0006,0x0206,0x0406,0x0221,0x0021,0x04bc,0x0236,
         0x002f,0x0017,0x01ae,0x0023,0x0018,0x00d3,0x00d5,
         0x0059,0x005d,0x00eb,0x00ec,0x01b8,0x01ba,0x00d8}
+# Exact passive defaults observed in the native LibreOffice fixture.
+# These record IDs are not generally admitted; scope, payload and singleton
+# occurrence must all match. No setting is applied by the reader.
+EXACT_DEFAULTS={
+    "globals":{
+        0x00c1:bytes.fromhex("0000"),
+        0x01c0:b"",
+        0x01af:bytes.fromhex("0000"),
+        0x0160:bytes.fromhex("0000"),
+        0x0863:bytes.fromhex("630800000000000000000000150000000000000002"),
+    },
+    "sheet":{
+        0x000c:bytes.fromhex("6400"),
+        0x000f:bytes.fromhex("0100"),
+        0x0011:bytes.fromhex("0000"),
+        0x0010:bytes.fromhex("fca9f1d24d62503f"),
+        0x005f:bytes.fromhex("0100"),
+        0x0080:bytes(8),
+        0x0082:bytes.fromhex("0100"),
+        0x0083:bytes.fromhex("0000"),
+        0x0084:bytes.fromhex("0000"),
+        0x0867:bytes.fromhex("670800000000000000000000020001ffffffff00000000"),
+    },
+}
 # CONTINUE is withheld until a bounded payload decoder understands it.
 
 
@@ -97,6 +121,7 @@ def stream_preflight(stream):
     globals_done=False
     sheet_offsets=[]
     declared=[]
+    exact_seen=set()
     while pos<len(stream):
         # CFB workbook streams may be padded by zeroes after their last EOF.
         if current is None and globals_done and len(sheet_offsets)==len(declared) and not any(stream[pos:]):
@@ -112,6 +137,7 @@ def stream_preflight(stream):
             raise Held("xls_biff_active_record")
         if record==BOF:
             require(current is None and length==16,"xls_biff_substream")
+            exact_seen=set()
             version,kind=struct.unpack_from("<HH",payload)
             require(version==0x0600,"xls_biff_version")
             if not globals_done:
@@ -133,8 +159,14 @@ def stream_preflight(stream):
             declared.append(bound_sheet(payload))
         else:
             require(current is not None,"xls_biff_substream")
-            require(record in (GLOBAL if current=="globals" else SHEET),
-                    "xls_biff_unknown_record")
+            exact=EXACT_DEFAULTS[current]
+            if record in exact:
+                require(record not in exact_seen and payload==exact[record],
+                        "xls_biff_passive_default")
+                exact_seen.add(record)
+            else:
+                require(record in (GLOBAL if current=="globals" else SHEET),
+                        "xls_biff_unknown_record")
         pos=end
     require(globals_done and current is None,"xls_biff_substream")
     offsets=[x[0] for x in declared]

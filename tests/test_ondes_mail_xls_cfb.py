@@ -85,8 +85,9 @@ class CFBTests(unittest.TestCase):
         self.assertEqual((len(stream),storage),(2003,"mini"))
         self.assertEqual(hashlib.sha256(stream).hexdigest(),
                          "8ad1fc884a1dee73b9f6769e216863cba1b61822cfa12080e5bc63b2f32705c8")
-        # No relaxation of BIFF record policy in this change.
-        self.held(b,"xls_biff_unknown_record")
+        # The exact passive defaults precede the drawing group.
+        # Both drawing records remain forbidden.
+        self.held(b,"xls_biff_active_record")
 
     def test_libreoffice_cfb_does_not_admit_other_metadata(self):
         b=self.libreoffice()

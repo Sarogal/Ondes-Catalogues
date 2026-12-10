@@ -89,6 +89,44 @@ class XLSPreflightTests(unittest.TestCase):
             self.held(gate.stream_preflight,workbook(global_records=rec(code)),
                       "xls_biff_unknown_record")
 
+    def test_libreoffice_exact_passive_defaults(self):
+        # Independent literal transcription of the observed native records.
+        globals_={
+            0x00c1:"0000",0x01c0:"",0x01af:"0000",0x0160:"0000",
+            0x0863:"630800000000000000000000150000000000000002",
+        }
+        sheet={
+            0x000c:"6400",0x000f:"0100",0x0011:"0000",
+            0x0010:"fca9f1d24d62503f",0x005f:"0100",
+            0x0080:"0000000000000000",0x0082:"0100",
+            0x0083:"0000",0x0084:"0000",
+            0x0867:"670800000000000000000000020001ffffffff00000000",
+        }
+        g=b"".join(rec(k,bytes.fromhex(v)) for k,v in globals_.items())
+        s=b"".join(rec(k,bytes.fromhex(v)) for k,v in sheet.items())
+        facts=gate.stream_preflight(workbook(global_records=g,sheet_records=s))
+        self.assertEqual(facts["recordCount"],20)
+        self.assertFalse(facts["publicationAllowed"])
+        for scope,values in (("globals",globals_),("sheet",sheet)):
+            for code,hexval in values.items():
+                payload=bytes.fromhex(hexval)
+                wrong=bytes([payload[0]^1])+payload[1:] if payload else b"x"
+                for record in (rec(code,wrong),rec(code,payload+b"\x00"),
+                               rec(code,payload)*2):
+                    with self.subTest(scope=scope,code=code):
+                        args={"global_records" if scope=="globals" else "sheet_records":record}
+                        self.held(gate.stream_preflight,workbook(**args),
+                                  "xls_biff_passive_default")
+        for code in (0x00c1,0x01c0,0x01af,0x0160,0x0863):
+            self.held(gate.stream_preflight,workbook(sheet_records=rec(code,bytes.fromhex(globals_[code]))),
+                      "xls_biff_unknown_record")
+        for code in (0x0082,0x0867):
+            self.held(gate.stream_preflight,workbook(global_records=rec(code,bytes.fromhex(sheet[code]))),
+                      "xls_biff_unknown_record")
+        for code in (0x00eb,0x00ec,0x005d,0x0006):
+            self.held(gate.stream_preflight,workbook(global_records=g,
+                      sheet_records=s+rec(code,b"")),"xls_biff_active_record")
+
     def test_hidden_and_macro_sheet(self):
         for state,kind in ((1,0),(2,0),(0,1),(0,2),(0,6)):
             self.held(gate.stream_preflight,workbook(state=state,kind=kind),
