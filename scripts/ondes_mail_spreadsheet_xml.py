@@ -121,6 +121,10 @@ def parse_xml(raw,root,namespaces,budget,metadata=False):
     root_attrs=None
     empty_workbook_tags={S+"|definedNames",S+"|workbookProtection"}
     seen_empty=set()
+    empty_ods_paths={
+        (O+"|document-content",O+"|scripts"),
+        (O+"|document-content",O+"|body",O+"|spreadsheet",T+"|named-expressions"),
+    }
     empty_depth=None
     stack=[]
     lo_seen=set()
@@ -154,6 +158,11 @@ def parse_xml(raw,root,namespaces,budget,metadata=False):
             lo_seen.add(path)
             if len(path)==4:
                 empty_depth=depth
+        elif name in {O+"|scripts",T+"|named-expressions"}:
+            require(root==O+"|document-content" and path in empty_ods_paths and
+                    not attrs and path not in seen_empty,"spreadsheet_xml_active")
+            seen_empty.add(path)
+            empty_depth=depth
         elif name in empty_workbook_tags:
             require(root==S+"|workbook" and depth==2 and not attrs and
                     name not in seen_empty,"spreadsheet_xml_active")
@@ -279,6 +288,9 @@ def relationship_gate(nodes,source,parts):
 
 
 def manifest_gate(nodes,names):
+    directories=names&envelope.ODS_EMPTY_DIRECTORIES
+    require(not directories or directories==envelope.ODS_EMPTY_DIRECTORIES,
+            "spreadsheet_xml_manifest")
     paths=set()
     for name,attrs in nodes:
         require(name==M+"|file-entry" and set(attrs)<={M+"|full-path",M+"|media-type",M+"|version"}
@@ -288,11 +300,19 @@ def manifest_gate(nodes,names):
         require(path not in paths)
         if path=="/":
             require(mime==envelope.ODS_MIME.decode("ascii"))
+        elif path=="Configurations2/":
+            require(directories==envelope.ODS_EMPTY_DIRECTORIES and
+                    mime=="application/vnd.sun.xml.ui.configuration" and
+                    set(attrs)=={M+"|full-path",M+"|media-type"},
+                    "spreadsheet_xml_manifest")
         else:
-            require(path in names-{"mimetype","META-INF/manifest.xml"} and mime=="text/xml")
+            require(path in names-{"mimetype","META-INF/manifest.xml"}-directories
+                    and mime=="text/xml","spreadsheet_xml_manifest")
         paths.add(path)
-    require(paths=={"/"}|(names-{"mimetype","META-INF/manifest.xml"}),
-            "spreadsheet_xml_manifest")
+    expected={"/"}|(names-{"mimetype","META-INF/manifest.xml"}-directories)
+    if directories:
+        expected.add("Configurations2/")
+    require(paths==expected,"spreadsheet_xml_manifest")
 
 
 def preflight(body,kind):
@@ -316,8 +336,11 @@ def preflight(body,kind):
                     elif category in {"root_rels","workbook_rels"}:
                         relationships+=relationship_gate(nodes,category,parts)
             else:
-                require(names<={"mimetype"}|set(ODF_PARTS),"spreadsheet_xml_member")
-                for path in sorted(names-{"mimetype"}):
+                require(names<={"mimetype"}|set(ODF_PARTS)|envelope.ODS_EMPTY_DIRECTORIES,
+                        "spreadsheet_xml_member")
+                # ZIP preflight already checked that these exact directory
+                # entries are empty, stored, and not links.
+                for path in sorted(names-{"mimetype"}-envelope.ODS_EMPTY_DIRECTORIES):
                     meta=path=="META-INF/manifest.xml"
                     attrs,nodes=parse_xml(archive.read(path),ODF_PARTS[path],ODF_NAMESPACES,budget,meta)
                     if meta:

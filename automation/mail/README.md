@@ -2203,3 +2203,26 @@ Le contrôle XML et le lecteur ODS restent inchangés : le
 classeur complet est encore bloqué par leurs allowlists.
 Aucun fichier réel d'organisateur, aucune dépendance nouvelle,
 fusion, activation, accès mail, scheduler ni dépense.
+
+
+## LibreOffice ODS — manifeste des répertoires et balises vides
+
+CI 48479732003 réussie. Génération locale d'un ODS fictif
+LibreOffice 25.2.3.2 depuis les deux lignes de référence.
+Le manifeste regroupe les sept répertoires Configurations2
+sous un seul chemin Configurations2/ avec type
+application/vnd.sun.xml.ui.configuration. Le gate XML
+vérifie désormais le groupe exact des sept répertoires déjà
+validés vides par ZIP, son unique déclaration et l'absence
+de chemins individuels, incomplets ou non prévus.
+Deux balises passives vides sont admises dans leur seul
+contexte observé : office:scripts sous document-content,
+table:named-expressions sous body/spreadsheet. Aucun attribut,
+enfant, texte non blanc ni doublon. Aucune macro ni expression
+nommée active autorisée. Deux méthodes de test couvrent les
+formes positives et les contournements. Le profil ODS du
+lecteur de cellules reste inchangé et strict : styles,
+settings.xml, manifest.rdf, miniature, format 1.4 et données
+typées affichées du véritable document restent à traiter.
+CI à confirmer ; aucun accès mail, fusion, activation,
+scheduler ou dépense.

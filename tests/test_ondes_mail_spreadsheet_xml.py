@@ -157,6 +157,53 @@ class XMLGateTests(unittest.TestCase):
         p[path]=p[path].replace("sheet.main+xml","sheet.macroEnabled.main+xml")
         self.held(p,reason="spreadsheet_xml_content_type")
 
+    def test_ods_empty_office_placeholders_exact_context(self):
+        path="content.xml"
+        p=ods()
+        p[path]=p[path].replace("<office:body>","<office:scripts/><office:body>").replace(
+            "</office:spreadsheet>","<table:named-expressions/></office:spreadsheet>")
+        self.assertTrue(gate.preflight(pack(p),"ods")["xmlPreflightOnly"])
+        for old,new in (("<office:scripts/>",'<office:scripts mode="x"/>'),
+                        ("<office:scripts/>","<office:scripts><office:script/></office:scripts>"),
+                        ("<office:scripts/>","<office:scripts>hidden</office:scripts>"),
+                        ("<office:scripts/>","<office:scripts/><office:scripts/>"),
+                        ("<table:named-expressions/>","<table:named-expressions><table:named-expression/></table:named-expressions>"),
+                        ("<table:named-expressions/>","<table:named-expressions>hidden</table:named-expressions>"),
+                        ("<table:named-expressions/>","<table:named-expressions/><table:named-expressions/>"),
+                        ("<office:scripts/><office:body>","<office:body><office:scripts/>")):
+            with self.subTest(new=new):
+                bad=dict(p)
+                bad[path]=bad[path].replace(old,new)
+                self.held(bad,"ods","spreadsheet_xml_active")
+
+    def test_ods_exact_empty_directory_group_manifest(self):
+        p=ods()
+        path="META-INF/manifest.xml"
+        original=p[path]
+        entry='<manifest:file-entry manifest:full-path="Configurations2/" manifest:media-type="application/vnd.sun.xml.ui.configuration"/>'
+        for name in envelope.ODS_EMPTY_DIRECTORIES:
+            p[name]=b""
+        p[path]=original.replace("</manifest:manifest>",entry+"</manifest:manifest>")
+        self.assertTrue(gate.preflight(pack(p),"ods")["xmlPreflightOnly"])
+        bad=dict(p)
+        del bad[next(iter(envelope.ODS_EMPTY_DIRECTORIES))]
+        self.held(bad,"ods","spreadsheet_xml_manifest")
+        bad=dict(p)
+        bad[path]=original
+        self.held(bad,"ods","spreadsheet_xml_manifest")
+        bad=dict(p)
+        bad[path]=p[path].replace("application/vnd.sun.xml.ui.configuration","text/xml")
+        self.held(bad,"ods","spreadsheet_xml_manifest")
+        bad=dict(p)
+        bad[path]=p[path].replace("</manifest:manifest>",entry+"</manifest:manifest>")
+        self.held(bad,"ods")
+        bad=ods()
+        bad[path]=p[path]
+        self.held(bad,"ods","spreadsheet_xml_manifest")
+        bad=dict(p)
+        bad["Configurations2/toolbar/config.xml"]=b"<x/>"
+        self.held(bad,"ods","spreadsheet_zip_path")
+
     def test_manifest_mismatch_and_encryption(self):
         p=ods()
         path="META-INF/manifest.xml"
