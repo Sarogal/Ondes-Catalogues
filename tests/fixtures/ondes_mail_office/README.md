@@ -284,3 +284,28 @@ numériques et typées, parité complète CSV et provenance,
 18 événements / 180 ou 200 preuves, worker et refus croisé.
 CI à confirmer. Aucune modification de lecteur, limite,
 dépendance ou production. ODS et XLS restent à traiter.
+
+
+### Programmations trimestrielles ODS natives : découverte d'un profil PNG
+
+Exports locaux LibreOffice 25.2.3.2 des CSV trimestriels fixes.
+CRC corrects, 15 membres ZIP chacun, 168/189 cellules déclarées,
+20 dates natives par document, empreinte canonique des styles
+conforme au profil déjà autorisé. Aucun mail ni fichier tiers.
+- GO : 16003 octets, SHA-256 0174b17bffc541f40977a59aea634fef005c3df2975b9ef202be9af7c2c81137
+- PO : 17993 octets, SHA-256 5082309a9140a785225af5ba2a7d1a33337394c7c86006fa00f37eba76f89621
+Les archives restent locales, non figées dans Git à ce stade.
+Miniature GO : 371x461, un IDAT de 7981 octets.
+Miniature PO : 381x461, deux IDAT de 8192 et 1681 octets.
+Même PNG indexé, non entrelacé, filtres 0, un seul flux zlib.
+Le garde précédent rejetait le second IDAT par construction.
+Support borné de 1 à 16 IDAT contigus (blocs intermédiaires
+8192, dernier 1..8192 en mode segmenté), CRC par bloc, mêmes
+limites globales, aucun nouveau type de bloc, un seul flux,
+contrôles pixels/palette et décompression inchangés.
+Test obligatoire de segmentation et mutations de refus.
+Test natif optionnel complet via ONDES_TEST_NATIVE_ODS=1
+avec LibreOffice déjà installé ; aucune installation ni
+exécution sur document externe. CI et parité des archives
+natives complètes encore à confirmer ; pas de certification
+d'isolation, pas de publication ni activation.

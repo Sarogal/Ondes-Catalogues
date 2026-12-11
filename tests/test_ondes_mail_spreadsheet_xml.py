@@ -359,6 +359,51 @@ class XMLGateTests(unittest.TestCase):
         with self.assertRaisesRegex(gate.Held,"spreadsheet_xml_thumbnail"):
             gate.preflight(out.getvalue(),"ods")
 
+    def test_ods_thumbnail_consecutive_idat_single_stream(self):
+        import random
+        import struct
+        import zlib
+        def chunk(tag,body):
+            return (struct.pack(">I",len(body))+tag+body+
+                    struct.pack(">I",zlib.crc32(tag+body)&0xffffffff))
+        rng=random.Random(0)
+        pixels=b"".join(b"\x00"+bytes(rng.randrange(2) for _ in range(256))
+                        for _ in range(256))
+        stream=zlib.compress(pixels)
+        self.assertTrue(8192<len(stream)<=16384)
+        prefix=(b"\x89PNG\r\n\x1a\n"+
+                chunk(b"IHDR",struct.pack(">IIBBBBB",256,256,8,3,0,0,0))+
+                chunk(b"PLTE",b"\x00\x00\x00\xff\xff\xff")+
+                chunk(b"pHYs",struct.pack(">IIB",2835,2835,1)))
+        first=chunk(b"IDAT",stream[:8192])
+        tail=chunk(b"IDAT",stream[8192:])
+        end=chunk(b"IEND",b"")
+        raw=prefix+first+tail+end
+        gate.thumbnail_gate(raw)
+        p=ods()
+        p[gate.ODS_THUMBNAIL]=raw
+        path="META-INF/manifest.xml"
+        entry='<manifest:file-entry manifest:full-path="Thumbnails/thumbnail.png" manifest:media-type="image/png"/>'
+        p[path]=p[path].replace("</manifest:manifest>",entry+"</manifest:manifest>")
+        self.assertTrue(gate.preflight(pack(p),"ods")["xmlPreflightOnly"])
+        variants=(
+            prefix+first+chunk(b"tEXt",b"Comment\x00hidden")+tail+end,
+            prefix+first+tail[:-1]+bytes([tail[-1]^1])+end,
+            prefix+chunk(b"IDAT",stream[:8191])+chunk(b"IDAT",stream[8191:])+end,
+            prefix+first+chunk(b"IDAT",b"")+tail+end,
+            prefix+first+chunk(b"IDAT",stream[8192:]+zlib.compress(pixels))+end,
+            prefix+first+chunk(b"IDAT",stream[8192:-1])+end,
+            prefix+first+tail+chunk(b"IDAT",b"x")+end,
+            prefix+first+end,
+        )
+        for bad in variants:
+            with self.subTest(length=len(bad)):
+                with self.assertRaisesRegex(gate.Held,"spreadsheet_xml_thumbnail"):
+                    gate.thumbnail_gate(bad)
+                changed=dict(p)
+                changed[gate.ODS_THUMBNAIL]=bad
+                self.held(changed,"ods","spreadsheet_xml_thumbnail")
+
     def test_ods_original_libreoffice_styles_profile(self):
         import base64
         import hashlib

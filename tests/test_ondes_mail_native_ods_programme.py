@@ -231,5 +231,57 @@ class NativeODSProgrammeArchiveTests(unittest.TestCase):
                 self.assertIsNone(wrong["extractionDigest"])
 
 
+class NativeODSQuarterlyProducerTests(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get("ONDES_TEST_NATIVE_ODS")=="1",
+                         "explicit native ODS producer test not requested")
+    def test_native_quarterly_ods_full_archives(self):
+        import io
+        import zipfile
+        from scripts import ondes_mail_spreadsheet_xml as xml_gate
+        binary=shutil.which("libreoffice")
+        self.assertIsNotNone(binary,"LibreOffice must already be installed")
+        version=subprocess.run([binary,"--version"],capture_output=True,timeout=10,
+                               check=True,shell=False)
+        self.assertIn(b"25.2.3.2",version.stdout)
+        for app,proofs in ((GO,180),(PO,200)):
+            with self.subTest(app=app), tempfile.TemporaryDirectory(prefix="ondes-ods-quarterly-") as tmp:
+                data=audit.generate("libreoffice","ods",app,Path(tmp),scenario="trimestre")
+                with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                    self.assertIsNone(archive.testzip())
+                    self.assertEqual(len(archive.infolist()),15)
+                    xml_gate.thumbnail_gate(archive.read(xml_gate.ODS_THUMBNAIL))
+                xml_gate.preflight(data,"ods")
+                typed=ods_reader.read(data)
+                self.assertEqual(typed["classification"],"private_typed_cell_research",
+                                 typed["quarantineReason"])
+                self.assertEqual(len(typed["sheets"]),1)
+                cells=typed["sheets"][0]["cells"]
+                rows=audit.QUARTERLY[app]
+                expected=[(i,j,value) for i,row in enumerate(rows,1)
+                          for j,value in enumerate(row,1)]
+                self.assertEqual([(c["row"],c["column"],c["value"]) for c in cells],expected)
+                self.assertEqual([(c["row"],c["column"],c["value"]) for c in cells
+                                  if c["kind"]=="date"],
+                                 [(i,2,row[1]) for i,row in enumerate(rows[1:],2)])
+                self.assertFalse(typed["publicationAllowed"])
+                result=audit.compare(data,"ods",app,scenario="trimestre")
+                self.assertEqual(result["status"],"matched",result)
+                self.assertEqual((result["claims"],result["fieldProofs"]),(18,proofs))
+                mode="spreadsheet:ods:"+app+":discovery"
+                raw=worker.encode(worker.research(mode,data))
+                report=worker.validate(raw,mode,data)
+                self.assertEqual(report["status"],"review",report["reason"])
+                self.assertEqual((report["claims"],report["fieldProofs"]),(18,proofs))
+                self.assertFalse(report["publicationAllowed"])
+                for value in ("Fixture Alpha","Conte fictif","Salle A","Ville A"):
+                    self.assertNotIn(value,raw)
+                other=PO if app==GO else GO
+                wrong=worker.research("spreadsheet:ods:"+other+":discovery",data)
+                self.assertEqual(wrong["status"],"held")
+                self.assertEqual((wrong["claims"],wrong["fieldProofs"]),(0,0))
+                self.assertIsNone(wrong["extractionDigest"])
+                self.assertFalse(wrong["publicationAllowed"])
+
+
 if __name__=="__main__":
     unittest.main()

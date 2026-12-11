@@ -456,11 +456,14 @@ def thumbnail_gate(raw):
     reason="spreadsheet_xml_thumbnail"
     require(type(raw) is bytes and 8<len(raw)<=131072 and
             raw[:8]==b"\x89PNG\r\n\x1a\n",reason)
-    # Exact observed noninterlaced, 8-bit indexed profile. No textual
-    # metadata, animation, private chunks, multiple streams or trailing data.
+    # Exact observed noninterlaced, 8-bit indexed profile. Calc can
+    # split one compressed stream across consecutive 8192-byte IDAT
+    # chunks. No new chunk types, metadata or multiple streams.
     cursor=8
     chunks={}
-    for expected in (b"IHDR",b"PLTE",b"pHYs",b"IDAT",b"IEND"):
+
+    def take(expected):
+        nonlocal cursor
         require(cursor+12<=len(raw),reason)
         size,tag=struct.unpack_from(">I4s",raw,cursor)
         end=cursor+8+size
@@ -468,8 +471,18 @@ def thumbnail_gate(raw):
         data=raw[cursor+8:end]
         crc=struct.unpack_from(">I",raw,end)[0]
         require(zlib.crc32(tag+data)&0xffffffff==crc,reason)
-        chunks[tag]=data
         cursor=end+4
+        return data
+
+    for expected in (b"IHDR",b"PLTE",b"pHYs"):
+        chunks[expected]=take(expected)
+    parts=[take(b"IDAT")]
+    while raw[cursor+4:cursor+8]==b"IDAT":
+        require(len(parts)<16 and len(parts[-1])==8192,reason)
+        parts.append(take(b"IDAT"))
+    require(all(parts) and (len(parts)==1 or len(parts[-1])<=8192),reason)
+    chunks[b"IDAT"]=b"".join(parts)
+    chunks[b"IEND"]=take(b"IEND")
     require(cursor==len(raw) and len(chunks[b"IHDR"])==13 and
             chunks[b"IEND"]==b"",reason)
     width,height,depth,color,compression,filtering,interlace=struct.unpack(
