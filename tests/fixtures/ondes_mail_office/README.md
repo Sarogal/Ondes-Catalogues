@@ -309,3 +309,25 @@ avec LibreOffice déjà installé ; aucune installation ni
 exécution sur document externe. CI et parité des archives
 natives complètes encore à confirmer ; pas de certification
 d'isolation, pas de publication ni activation.
+
+
+### XML trimestriels ODS authentiques, enveloppe synthétique
+
+Archives originales locales GO et PO décrites ci-dessus : empreintes
+SHA-256 et CRC de nouveau vérifiés. Les six membres XML sont maintenant
+figés sans réécriture dans
+libreoffice-25.2.3.2-trimestre-ods-xml.zlib.b64 :
+content/meta/settings GO puis PO, tailles
+27423/628/4731/30145/628/4731, total 68286 octets,
+SHA-256 d7a6da97f1ad24cdb336a6f53c5d84e1de2b88be11e238d0696ad45bfa263d54.
+Base64 6220 caractères, SHA-256
+f098b5b8fbc7c369d8a0c4103d4d52d7900fc08c44b24c6794570fa7409573e1.
+Blob Git vérifié 69f163271cca20c0d08637bbac1c31e0d0935869.
+Les tests reconstruisent une enveloppe synthétique avec les styles
+authentiques de référence déjà archivés, sans miniature native.
+Deux tests obligatoires : toutes les coordonnées et valeurs, dates,
+parité intégrale CSV, worker, refus croisé, compteur meta falsifié.
+Ce n'est PAS l'archive ODS native complète. Le test générateur natif
+optionnel reste distinct. CI à confirmer. Les archives complètes
+restent locales, à archiver séparément ; aucune modification des
+lecteurs, limites, dépendances, schedulers ou production.
