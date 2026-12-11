@@ -94,6 +94,26 @@ def guard_values(values,budget):
         tables.spreadsheet_guards(values)
 
 
+def guard_workbook(sheets,budget):
+    """Bound and scan physical text across the entire workbook.
+
+    A shared string referenced repeatedly must consume the expanded
+    text budget, not only its original storage size. No joining of event
+    fields across sheets; this is solely a conservative rejection scan.
+    """
+    values=[]
+    size=0
+    for sheet in sheets:
+        for item in sheet["cells"]:
+            if item["kind"]!="text":
+                continue
+            value=item["value"]
+            size+=len(value)+(1 if values else 0)
+            require(size<=MAX_TEXT,"xlsx_limit")
+            values.append(value)
+    guard_values(values,budget)
+
+
 def text_value(value,budget):
     require(isinstance(value,str) and len(value)<=MAX_VALUE and
             not ESCAPED.search(value) and
@@ -419,9 +439,8 @@ def read(body,*,_change_research=False):
                 if merges:
                     sheet["verticalMerges"]=merges
                 sheets.append(sheet)
-        # Recheck normalized text across adjacent cells without inventing fields.
-        for sheet in sheets:
-            guard_values([c["value"] for c in sheet["cells"] if c["kind"]=="text"],budget)
+        # Recheck physical text including boundaries between visible sheets.
+        guard_workbook(sheets,budget)
         return {**base,"classification":("private_change_cell_research" if _change_research is True else "private_cell_research"),"date1904":date1904,
                 "sheets":sheets}
     except (Held,gate.Held,envelope.Held,blocks.Held) as exc:

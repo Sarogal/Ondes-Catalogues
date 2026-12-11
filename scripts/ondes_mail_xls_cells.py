@@ -499,11 +499,11 @@ def read(body,*,_change_research=False):
         ordered=[]
         for index,offset in enumerate(declared,1):
             values=sorted(sheets[offset],key=lambda item:(item["row"],item["column"]))
-            cells.guard_values([item["value"] for item in values if item["kind"]=="text"],budget)
             sheet={"sheetIndex":index,"cells":values}
             if merges[offset]:
                 sheet["verticalMerges"]=merges[offset]
             ordered.append(sheet)
+        cells.guard_workbook(ordered,budget)
         return {**base,"classification":("private_change_typed_cell_research" if _change_research is True else "private_typed_cell_research"),
                 "sheets":ordered,"date1904":epoch}
     except (gate.Held,cells.Held,typed.Held,blocks.Held) as exc:

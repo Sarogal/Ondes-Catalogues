@@ -185,7 +185,6 @@ def table(node,index,budget):
         row_number+=row_count
         result.extend(row_values)
     require(expected==covered,"ods_merge_missing_covered")
-    cells.guard_values([c["value"] for c in result if c["kind"]=="text"],budget)
     sheet={"sheetIndex":index,"cells":result}
     if merges:
         sheet["verticalMerges"]=merges
@@ -279,6 +278,7 @@ def read(body,*,_change_research=False):
             require(name.casefold() not in names,"ods_sheet_name")
             names.add(name.casefold())
             sheets.append(result)
+        cells.guard_workbook(sheets,budget)
         return {**base,"classification":("private_change_typed_cell_research" if _change_research is True else "private_typed_cell_research"),"sheets":sheets}
     except (Held,gate.Held,envelope.Held,cells.Held,typed.Held,blocks.Held) as exc:
         return {**base,"quarantineReason":str(exc)}

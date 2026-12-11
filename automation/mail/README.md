@@ -2815,3 +2815,29 @@ cette taille doivent faire l'objet d'une campagne séparée ;
 le scénario n'établit pas une capacité universelle.
 CI à confirmer. Aucun accès mail, fusion, activation,
 scheduler ou dépense.
+
+
+## Classeur multifeuilles — contrôle global de confidentialité
+
+CI 48714911077 réussie : 12/12 scénarios enrichis complets
+validés. CI trimestre 48715676432 en cours au contrôle.
+Revue du code : les trois lecteurs contrôlaient les
+textes cellule par cellule et feuille par feuille, mais
+pas les expressions réparties à la frontière de feuilles.
+Ajout d'un contrôle commun de tous les textes physiques
+dans l'ordre des feuilles déclarées, avec budget cumulé
+100000 caractères séparateurs compris, y compris les
+références répétées à des chaînes partagées. Ce contrôle
+sert uniquement à rejeter, sans héritage de champs entre
+feuilles. Les gardes unitaires sont conservés ; la
+vérification globale remplace les scans isolés de feuilles.
+Les textes restent transitoires, aucun contenu n'est
+ajouté aux diagnostics. Tests synthétiques XLSX/ODS/XLS :
+restrictions, confidentialité enfant, téléphone et
+report traversant une frontière de feuilles, mode
+découverte et changements, limite de texte développé,
+parité des origines physiques sur deux feuilles GO/PO.
+Les profils natifs multifeuilles ne sont pas certifiés.
+Aucune augmentation de limite ni dépendance ; CI à
+confirmer. Aucun accès mail, fusion, activation,
+scheduler ou dépense.
