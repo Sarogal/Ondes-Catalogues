@@ -511,3 +511,20 @@ hors limites, masquage, chevauchement et cellules manquantes.
 Deux tests supplémentaires couvrent tailles 2..250 et transitions
 invalides. Les quatre fixtures natives existantes restent intactes
 et testées. CI corrective à confirmer. Aucune activation.
+
+### Validation locale de capacité et qualification étendue
+
+Rapport fourni par l'utilisateur après fast-forward bd59c619 :
+pack SHA-256 8a7a1e22386651764a50349a2ee3180bf32747eb19ffe627f7e44fc4ae31571f,
+24/24 scénarios matched, 20/20 archives natives matched ; les quatre
+XLS précédemment held sont complets. productionWrites=0,
+publicationAllowed=false, sandboxCertified=false. Rapport local,
+pas une certification du sandbox ni une archive de CI. CI du
+correctif XLS encore en cours au moment de ce relevé.
+Qualification de découverte sur preuves scellées : plafond 80
+événements uniques ; corrections maintenues à 40. Aucun autre
+plafond ni règle éditoriale changé. Trois tests obligatoires :
+années GO/PO sur quatre formats synthétiques (72 événements,
+720/800 preuves), rejeu/idempotence/absence d'écriture et confidentialité ;
+bornes 80/81 et 40/41 sur XLSX ; échec du 72e diagnostic sans
+résultat partiel puis reprise de la qualification. CI à confirmer.

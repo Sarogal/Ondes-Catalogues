@@ -14,7 +14,8 @@ from scripts import ondes_mail_bridge_common as gate
 from scripts import ondes_mail_go_bridge as go
 from scripts import ondes_mail_po_bridge as po
 
-MAX_CLAIMS=40
+MAX_CLAIMS=40  # Preserve the existing correction-research budget.
+MAX_DISCOVERY_CLAIMS=80
 
 
 def stored(db,app,key,value,current):
@@ -53,7 +54,8 @@ def preview(db,app,key,source,*,uid,mode,now,today,snapshots,worker_bound=False)
         reference={"uidValidity":source.uidvalidity,"uid":uid}
         value,research=proof._build_with_research(raw,app,key,mode,reference,current,worker_bound=worker_bound)
         claims=research["events" if mode=="discovery" else "changes"]
-        gate.require(0<len(claims)<=MAX_CLAIMS,"spreadsheet_qualification_limit")
+        limit=MAX_DISCOVERY_CLAIMS if mode=="discovery" else MAX_CLAIMS
+        gate.require(0<len(claims)<=limit,"spreadsheet_qualification_limit")
         db.execute("BEGIN")
         before=stored(db,app,key,value,current)
         db.commit()

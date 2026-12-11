@@ -62,6 +62,98 @@ class QualificationTests(unittest.TestCase):
         self.assertNotIn("Local Band",repr(result))
         return result
 
+    def test_annual_sealed_proofs_and_read_only_qualification_all_formats(self):
+        from scripts import ondes_mail_spreadsheet_office_audit as audit
+        from tests.test_ondes_mail_workbook_changes import xlsx,ods
+        from tests.test_ondes_mail_spreadsheet_capacity import compact_xls
+        formats=(("csv",lambda *rows:audit.csv_bytes(rows)),
+                 ("xlsx",xlsx),("ods",ods),("xls",compact_xls))
+        mime={kind:label for label,kind in proof.FORMATS.items()}
+        for app,rows in audit.ANNUAL.items():
+            db,key=(self.go.db,KEY) if app==GO else (self.po.db,PO_KEY)
+            expected=720 if app==GO else 800
+            for kind,make in formats:
+                with self.subTest(app=app,kind=kind):
+                    s=fixture.FixtureSource(8,{1:mail(make(*rows),mime[kind],
+                                                     "programme."+kind)})
+                    with patch("socket.create_connection",side_effect=AssertionError):
+                        recorded=proof.record(db,app,key,s,uid=1,mode="discovery",now=NOW)
+                        self.assertEqual(recorded["status"],"simulated",recorded)
+                        self.assertEqual((recorded["newBatches"],recorded["fieldProofs"]),
+                                         (1,expected))
+                        replay=proof.replay(db,app,key,s,uid=1,mode="discovery",now=NOW)
+                        self.assertEqual(replay["verifiedFields"],expected,replay)
+                        duplicate=proof.record(db,app,key,s,uid=1,mode="discovery",now=NOW)
+                        self.assertEqual(duplicate["duplicateBatches"],1,duplicate)
+                        result=self.run_preview(s,app=app,record=False)
+                    self.assertEqual(result["status"],"simulated",result)
+                    self.assertEqual(result["diagnosed"],72)
+                    self.assertEqual(result["diagnosedByMotor"]["concerts" if app==GO else "outings"],72)
+                    self.assertEqual(result["catalogueWrites"],0)
+                    self.assertEqual(result["publisherCalls"],0)
+                    self.assertTrue(result["independentEventVerificationRequired"])
+                    self.assertFalse(result["workerConcordanceVerified"])
+                    self.assertEqual(result["changesReviewed"],0)
+                    for _,payload,_,_ in db.execute("SELECT * FROM fixture_spreadsheet_proofs"):
+                        for private in (b"Fixture Alpha",b"Conte fictif",b"Salle A",
+                                        b"2027-01-03",b"programme."):
+                            self.assertNotIn(private,payload)
+            self.assertEqual(db.execute("SELECT count(*) FROM fixture_spreadsheet_proofs").fetchone()[0],4)
+            self.assertEqual(db.execute("SELECT count(*) FROM mail_referrals").fetchone()[0],0)
+
+    def test_discovery_80_accepted_81_held_and_change_budget_retained(self):
+        from tests.test_ondes_mail_workbook_changes import xlsx,H as change_header,C as cancellation
+        from scripts import ondes_mail_spreadsheet_office_audit as audit
+        xlsx_mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        rows=[["Type","Date","Groupe","Salle","Ville"]]
+        for i in range(81):
+            day=(dt.date(2027,1,1)+dt.timedelta(days=i)).isoformat()
+            rows.append(["Concert",day,"Fixture Alpha","Salle A","Ville A"])
+        for n in (80,81):
+            with self.subTest(mode="discovery",count=n):
+                s=fixture.FixtureSource(8,{1:mail(xlsx(*rows[:n+1]),xlsx_mime,"programme.xlsx")})
+                r=self.run_preview(s)
+                self.assertEqual(r["status"],"simulated" if n==80 else "held",r)
+                self.assertEqual(r["diagnosed"],80 if n==80 else 0)
+                if n==81:
+                    self.assertEqual(r["reason"],"spreadsheet_qualification_limit")
+                    self.assertIsNone(r["diagnostics"])
+        changed=[change_header[:-1]]
+        for i in range(41):
+            row=list(cancellation[:-1])
+            row[2]=(dt.date(2027,1,1)+dt.timedelta(days=i)).isoformat()
+            changed.append(row)
+        for n in (40,41):
+            with self.subTest(mode="changes",count=n):
+                s=fixture.FixtureSource(8,{1:mail(xlsx(*changed[:n+1]),xlsx_mime,"programme.xlsx")})
+                r=self.run_preview(s,mode="changes")
+                self.assertEqual(r["status"],"simulated" if n==40 else "held",r)
+                self.assertEqual(r["changesReviewed"],40 if n==40 else 0)
+                if n==41:
+                    self.assertEqual(r["reason"],"spreadsheet_qualification_limit")
+                    self.assertIsNone(r["diagnostics"])
+
+    def test_annual_late_diagnostic_failure_returns_no_partial_report(self):
+        from scripts import ondes_mail_spreadsheet_office_audit as audit
+        s=fixture.FixtureSource(8,{1:mail(audit.csv_bytes(audit.ANNUAL[GO]))})
+        diagnostic=q.consumer.diagnostic
+        calls=[]
+        def late_failure(*args):
+            calls.append(1)
+            if len(calls)==72:
+                raise q.gate.Held("catalogue_held")
+            return diagnostic(*args)
+        with patch.object(q.consumer,"diagnostic",side_effect=late_failure):
+            r=self.run_preview(s)
+        self.assertEqual(len(calls),72)
+        self.assertEqual((r["status"],r["reason"],r["diagnosed"]),
+                         ("held","catalogue_held",0))
+        self.assertIsNone(r["diagnostics"])
+        self.assertTrue(all(v==0 for v in r["diagnosedByMotor"].values()))
+        self.assertEqual(r["catalogueWrites"],0)
+        self.assertEqual(r["publisherCalls"],0)
+        self.assertEqual(self.run_preview(s,record=False)["diagnosed"],72)
+
     def test_exact_concert_hint_no_network_or_write(self):
         with patch("socket.create_connection",side_effect=AssertionError):
             r=self.run_preview(source(H+"\n"+C))
