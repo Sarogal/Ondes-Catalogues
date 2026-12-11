@@ -215,3 +215,25 @@ descripteurs signés, sept répertoires vides ; PNG indexés
 371x461 et 381x461, cinq blocs et filtres 0. Tests complets
 obligatoires sans LibreOffice : intégrité, gates, dates,
 parité, worker synthétique et séparation GO/PO.
+
+
+### Programmations trimestrielles XLSX natives (openpyxl 3.1.5)
+
+Archives générées localement à partir des 21 lignes fixes de
+`QUARTERLY` (en-tête inclus), 8 colonnes GO / 9 PO, dates ISO
+textuelles, auteur ONDES synthetic fixture. Relecture openpyxl
+en mode lecture seule : toutes les valeurs correspondent exactement
+aux lignes sources ; CRC ZIP vérifiés localement.
+Fichier openpyxl-3.1.5-trimestre-go-po.xlsx.zlib.b64 : deux
+archives originales concaténées GO puis PO, zlib niveau 9, base64.
+- GO : offset 0, 5758 octets, SHA-256 62c80c1da9e832dfdf24655d5e733959cdcbe2ee180cfb35720121134c2d5f37
+- PO : offset 5758, 5921 octets, SHA-256 e139476243c6f559991d75c3cc0d9c74c50909968b22a1ce6636634d474e2c52
+
+Total décompressé 11679 octets ; base64 sans espaces 8944 caractères,
+SHA-256 72f42fd58a92dd03f52bf1ce1782a1a5fdcd260cc8f7121269de69808e64ebd4.
+Git blob contrôlé ad8ae7f045b4fd7080908ff822f69c06e7550351.
+Tests obligatoires sans openpyxl : parité complète des valeurs et
+provenances, 18 événements uniques, 180/200 preuves, protocole worker,
+refus de l'autre application. CI à confirmer. Aucune modification
+de lecteur, limite, dépendance ou activation. Les autres producteurs
+trimestriels restent à traiter.
