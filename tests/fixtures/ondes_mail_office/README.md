@@ -237,3 +237,27 @@ provenances, 18 événements uniques, 180/200 preuves, protocole worker,
 refus de l'autre application. CI à confirmer. Aucune modification
 de lecteur, limite, dépendance ou activation. Les autres producteurs
 trimestriels restent à traiter.
+
+
+### Programmations trimestrielles XLSX natives (XlsxWriter 3.2.9)
+
+Deux exports produits localement par XlsxWriter à partir des
+lignes fixes QUARTERLY déjà archivées pour openpyxl (21 lignes
+en-tête inclus, 8 colonnes GO / 9 PO). Auteur ONDES synthetic
+fixture, date de création fixe 2026-01-01. Relecture indépendante
+openpyxl 3.1.5 : égalité de toutes les valeurs sources.
+Dix membres ZIP par archive, CRC vérifiés, table de chaînes
+partagées native. Aucune donnée tierce.
+Fichier xlsxwriter-3.2.9-trimestre-go-po.xlsx.zlib.b64 :
+archives intactes concaténées GO puis PO, zlib niveau 9, base64.
+- GO : offset 0, 6160 octets, SHA-256 a262f29d7a035790b669c416a00c9e2ecb9d65c7250df7a16b9160327044f70e
+- PO : offset 6160, 6293 octets, SHA-256 7e9eb74b11f8b6ec8e45a32f93f6fad9411fd8cb6c5e1e182d2e1600dd8eb9d9
+
+Total décompressé 12453 octets ; base64 sans retour à la ligne
+9480 caractères, SHA-256 f69b54d7478c7d64d6ac2883543413025fa1831f77a00495e7d5c51b61496920.
+Git blob contrôlé eb037da3b059db0d0cc7e32d6dc9fbff77d7f4f8.
+CI openpyxl 48724163086 : 4729 tests, aucun échec, 4 ignorés.
+Deux tests obligatoires XlsxWriter : parité intégrale avec CSV,
+18 événements / 180 ou 200 preuves, provenance physique, worker
+et refus de l'autre application. Nouvelle CI à confirmer.
+Aucune modification de lecteur, limite, dépendance ou production.
