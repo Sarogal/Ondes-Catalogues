@@ -70,43 +70,45 @@ class MultiSheetTests(unittest.TestCase):
             cells.guard_workbook([sample],{})
             with self.assertRaisesRegex(cells.Held,"xlsx_limit"):
                 cells.guard_workbook([sample,sample],{})
-        # Shared strings are decoded only once, but physical repetition
-        # can exceed the same bounded aggregate scan budget.
-        # fixture() itself wraps the supplied <si> in the SST root.
-        shared='<si><t>Fixture</t></si>'
+        # Both readers count the sheet name, SST entry and every
+        # resolved reference in their existing decoding budget. To
+        # exercise the new expanded scan rather than that earlier gate,
+        # use enough references that separators exceed this overhead.
+        value="Fixture"
+        count=32
+        columns=[chr(65+i) for i in range(26)]+["A"+chr(65+i) for i in range(6)]
+        self.assertEqual(len(columns),count)
+        expanded=len(" ".join([value]*count))
+        self.assertEqual(expanded,255)
+        # 9-char sheet name + one 7-char SST entry + 224 referenced chars.
+        self.assertEqual(len("Fixture A")+(count+1)*len(value),240)
+        # BIFF8 book() uses the name Fixture0 (8 chars).
+        self.assertEqual(len("Fixture0")+(count+1)*len(value),239)
         data=fixture(sheet1='<sheetData><row r="1">'+
-                     ''.join('<c r="'+col+'1" t="s"><v>0</v></c>' for col in "ABCD")+
-                     '</row></sheetData>',shared=shared)
-        # 4 * 7 text characters + 3 separators = 31. The stored string
-        # and sheet name are smaller than either patched limit.
-        with patch.object(cells,"MAX_TEXT",31):
-            accepted=cells.read(data)
-        self.assertEqual(accepted["classification"],"private_cell_research",
-                         accepted["quarantineReason"])
-        self.assertEqual([item["value"] for item in accepted["sheets"][0]["cells"]],
-                         ["Fixture"]*4)
-        self.assertFalse(accepted["publicationAllowed"])
-        with patch.object(cells,"MAX_TEXT",30):
-            result=cells.read(data)
-        self.assertEqual(result["quarantineReason"],"xlsx_limit")
-        self.assertEqual(result["sheets"],[])
-        self.assertFalse(result["publicationAllowed"])
+                     ''.join('<c r="'+col+'1" t="s"><v>0</v></c>' for col in columns)+
+                     '</row></sheetData>',shared='<si><t>Fixture</t></si>')
+        binary=book([b"".join(label(0,i,0) for i in range(count))],[value],total=count)
+        for kind,body,read,classification in (
+                ("xlsx",data,cells.read,"private_cell_research"),
+                ("xls",binary,xls.read,"private_typed_cell_research")):
+            with self.subTest(kind=kind):
+                with patch.object(cells,"MAX_TEXT",expanded):
+                    accepted=read(body)
+                self.assertEqual(accepted["classification"],classification,
+                                 accepted["quarantineReason"])
+                self.assertEqual([item["value"] for item in accepted["sheets"][0]["cells"]],
+                                 [value]*count)
+                self.assertFalse(accepted["publicationAllowed"])
 
-        # BIFF8 can also reference the same SST entry four times.
-        # The physical expanded text budget is independent of the format.
-        from scripts import ondes_mail_xls_cells as legacy
-        binary=book([b"".join(label(0,i,0) for i in range(4))],["Fixture"],total=4)
-        with patch.object(cells,"MAX_TEXT",31):
-            accepted=legacy.read(binary)
-        self.assertEqual(accepted["classification"],"private_typed_cell_research",
-                         accepted["quarantineReason"])
-        self.assertEqual([item["value"] for item in accepted["sheets"][0]["cells"]],
-                         ["Fixture"]*4)
-        with patch.object(cells,"MAX_TEXT",30):
-            result=legacy.read(binary)
-        self.assertEqual(result["quarantineReason"],"xlsx_limit")
-        self.assertEqual(result["sheets"],[])
-        self.assertFalse(result["publicationAllowed"])
+                # Prove the rejection happens in guard_workbook, not an
+                # unrelated parser limit that happens to use xlsx_limit.
+                with patch.object(cells,"MAX_TEXT",expanded-1), \
+                     patch.object(cells,"guard_workbook",wraps=cells.guard_workbook) as scan:
+                    result=read(body)
+                    scan.assert_called_once()
+                self.assertEqual(result["quarantineReason"],"xlsx_limit")
+                self.assertEqual(result["sheets"],[])
+                self.assertFalse(result["publicationAllowed"])
 
     def test_two_visible_sheets_keep_distinct_physical_origins(self):
         for kind,make,read in FORMATS:

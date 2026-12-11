@@ -2862,3 +2862,26 @@ confidentialité et provenance interfeuilles précédents
 n'ont pas échoué. Les nouveaux tests restent à valider
 en CI. Aucun accès mail, fusion, activation, scheduler
 ou dépense.
+
+
+## Contrôle multifeuilles — séparation des budgets de test
+
+CI 48718300907 : 4727 tests, un échec et quatre ignorés.
+L'échantillon SST est désormais syntaxiquement correct.
+Le test positif à 31 échouait car le budget historique
+de décodage compte aussi le nom de feuille et le texte
+SST stocké, puis chaque référence résolue (XLSX et XLS).
+Ne pas augmenter ni neutraliser ce garde. Nouvel
+échantillon : 32 références à une chaîne de 7 caractères,
+224 caractères physiques et 31 séparateurs, soit 255.
+Budget de décodage attendu : 240 XLSX (nom Fixture A,
+9 caractères) / 239 XLS (nom Fixture0, 8 caractères).
+Le budget de test 254 laisse donc passer le décodage
+mais doit refuser le scan global ; 255 doit accepter
+les 32 cellules. Un mock wraps, sans remplacer le
+comportement, prouve que guard_workbook est appelé
+dans le cas refusé. Test unitaire direct précédent
+conservé. Aucun lecteur ni limite réelle modifié.
+CI à confirmer ; aucun résultat local du dépôt
+affirmé. Aucun accès mail, fusion, activation,
+scheduler ou dépense.
