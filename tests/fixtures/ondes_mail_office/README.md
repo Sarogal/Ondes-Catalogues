@@ -537,3 +537,25 @@ et diagnosed=72 qui précèdent cette erreur passent dans les quatre
 formats. Correction des assertions sur le dictionnaire de routage
 entier : concerts=72/festivals=0 et sorties=72/lieux=0. Aucun changement
 du code de qualification ni de ses limites. CI corrective à confirmer.
+
+
+### Préflight réel des tableurs isolés (opt-in)
+
+CI 48815102116 : 4757 tests, 5 ignorés, zéro échec ; qualification
+annuelle GO/PO et limites 80/81 et 40/41 validées. Préflight distinct :
+    python3 -m scripts.ondes_mail_spreadsheet_preflight
+Exécuter sur le futur hôte Linux non-root dédié, avec Bubblewrap
+et la copie complète du dépôt de la PR (fixtures tests incluses).
+Aucune installation ou lecture de pièces jointes réelles. Après
+le probe d'isolation, 16 modes (8 découvertes annuelles synthétiques,
+8 recherches de reports) et 6 archives natives figées (XLSX/ODS
+trimestriels, XLS annuels). Deux lectures isolées comparées au contrat
+canonique de chaque fixture ; chaque mode est aussi testé avec
+mauvaise application, mauvaise finalité et document malformé.
+92 lancements de worker au total, hors probe. Rapport agrégé sans
+contenu ni empreinte de document, code non nul si un contrôle échoue.
+Le préflight PDF/OCR existant reste indépendant. Tests unitaires
+du protocole avec lanceur simulé, aucun résultat d'isolation réelle
+à ce stade. Environnement actuel root sans /usr/bin/bwrap, bloquant.
+Un succès sur un hôte d'essai ne certifie pas l'hôte de production.
+Aucune dépendance, aucun workflow/scheduler supplémentaire.
