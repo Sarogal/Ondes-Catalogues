@@ -79,7 +79,24 @@ def quarterly_programmes():
 
 
 QUARTERLY=quarterly_programmes()
-SCENARIOS={"reference":FIXTURES,"programme":PROGRAMMES,"trimestre":QUARTERLY}
+def extended_programmes(quarter_starts):
+    """Fixed synthetic quarters with explicit dates in distinct months."""
+    result={}
+    for app,rows in QUARTERLY.items():
+        expanded=[rows[0]]
+        for start in quarter_starts:
+            for row in rows[1:]:
+                month=start+int(row[1][5:7])-4
+                expanded.append((row[0],f"2027-{month:02d}-{row[1][8:]}",
+                                 *row[2:]))
+        result[app]=tuple(expanded)
+    return result
+
+
+SEMESTER=extended_programmes((1,4))
+ANNUAL=extended_programmes((1,4,7,10))
+SCENARIOS={"reference":FIXTURES,"programme":PROGRAMMES,"trimestre":QUARTERLY,
+           "semestre":SEMESTER,"annee":ANNUAL}
 PRODUCERS=(("stdlib","csv"),("openpyxl","xlsx"),("xlsxwriter","xlsx"),
            ("libreoffice","xlsx"),("libreoffice","ods"),("libreoffice","xls"))
 MAX_BYTES=384_000

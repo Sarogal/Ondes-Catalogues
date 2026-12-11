@@ -414,3 +414,26 @@ contrôle explicite de la segmentation PNG PO, parité CSV,
 provenance, confidentialité et refus croisé. CI à confirmer.
 Aucune modification de lecteur, limite, dépendance, workflow,
 scheduler ni production.
+
+
+### Extension de capacité — recherche CSV et matrices synthétiques
+
+CI 48753944464 : 4742 tests, 5 ignorés, zéro échec. La matrice
+trimestrielle native complète est validée (12/12).
+Nouvelle limite de recherche CSV : 81 lignes physiques, soit
+80 annonces explicites et l'en-tête. Le défaut de read_rows
+reste 21 pour la recherche de corrections CSV ; HTML, taille
+des pièces, budgets texte/cellules, événements, preuves et
+qualification catalogue ne sont pas modifiés.
+Deux scénarios fixes de 2027 : semestre janvier-juin, 40 annonces
+dont 36 uniques ; année janvier-décembre, 80 annonces dont 72
+uniques. Deux doublons physiques par trimestre, sans extrapolation
+d'une source réelle. Attendus GO 360/720 preuves ; PO 400/800.
+Quatre tests obligatoires : parité synthétique CSV/XLSX/ODS/XLS
+et worker (16 cas), coordonnées de la dernière ligne, refus
+atomique du dépassement et des anomalies tardives, budget CSV
+de corrections inchangé. Le XLS synthétique utilise un SST
+compact avec comptage exact des références ; pas de CONTINUE.
+CI à confirmer ; les nouveaux exports natifs et la qualification
+au-delà de 40 claims restent à auditer. Aucun changement de
+workflow, dépendance, scheduler ou production.

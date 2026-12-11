@@ -14,7 +14,8 @@ from scripts import ondes_mail_html_tables as tables
 from scripts import ondes_mail_spreadsheet_events as events
 
 MAX_BYTES=100_000
-MAX_ROWS=21
+MAX_ROWS=21  # Legacy CSV change-research ceiling (header included).
+DISCOVERY_MAX_ROWS=81  # Header + at most 80 explicit announcements.
 MAX_COLUMNS=18
 DELIMITERS=(";",",","\t")
 SCHEMA="ondes.mail.csv.research.v1"
@@ -24,12 +25,13 @@ def require(ok,reason="csv_structure_held"):
     blocks.require(ok,reason)
 
 
-def read_rows(text,delimiter):
+def read_rows(text,delimiter,*,max_rows=MAX_ROWS):
+    require(max_rows in {MAX_ROWS,DISCOVERY_MAX_ROWS},"csv_limit")
     reader=csv.reader(io.StringIO(text,newline=""),delimiter=delimiter,strict=True)
     rows=[]
     for row in reader:
         require(reader.line_num==len(rows)+1,"csv_multiline_held")
-        require(len(rows)<MAX_ROWS and 0<len(row)<=MAX_COLUMNS,"csv_limit")
+        require(len(rows)<max_rows and 0<len(row)<=MAX_COLUMNS,"csv_limit")
         clean=[]
         for cell in row:
             require(len(cell)<=blocks.MAX_LINE,"csv_limit")
@@ -39,7 +41,7 @@ def read_rows(text,delimiter):
             require(not cell.startswith(("=","+","-","@")),"csv_active_cell")
             clean.append(cell)
         rows.append(clean)
-    require(2<=len(rows)<=MAX_ROWS and len(rows[0])>=2)
+    require(2<=len(rows)<=max_rows and len(rows[0])>=2)
     require(all(len(row)==len(rows[0]) and any(row) for row in rows))
     return rows
 
@@ -77,7 +79,7 @@ def analyze(body,app):
         tables.guards(text)
         formats=[d for d in DELIMITERS if header_matches(text,d)]
         require(len(formats)==1,"csv_header_held")
-        rows=read_rows(text,formats[0])
+        rows=read_rows(text,formats[0],max_rows=DISCOVERY_MAX_ROWS)
         tables.spreadsheet_guards([cell for row in rows for cell in row])
         # CSV has no intrinsic numeric or temporal cell types. Preserve every
         # field as text and let only the shared explicit field rules interpret it.

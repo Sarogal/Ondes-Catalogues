@@ -74,7 +74,7 @@ class OfficeAuditTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"office_fixture_scenario"):
             audit.audit(scenario="unknown")
 
-    def test_quarterly_matrix_and_worker_at_csv_limit(self):
+    def test_quarterly_matrix_and_worker_at_legacy_csv_limit(self):
         from scripts import ondes_mail_spreadsheet_worker as worker
         from scripts import ondes_mail_csv_research as csv_reader
         for app,rows in audit.QUARTERLY.items():
@@ -145,7 +145,8 @@ class OfficeAuditTests(unittest.TestCase):
             self.assertEqual(audit.compare(audit.csv_bytes(rows[:-1]),"csv",app,
                                            scenario="trimestre")["reason"],
                              "office_fixture_parity_mismatch")
-            overflow=csv_reader.analyze(audit.csv_bytes(rows+(rows[1],)),app)
+            overflow_rows=rows+(rows[1],)*(csv_reader.DISCOVERY_MAX_ROWS-len(rows)+1)
+            overflow=csv_reader.analyze(audit.csv_bytes(overflow_rows),app)
             self.assertEqual(overflow["quarantineReason"],"csv_limit")
             self.assertEqual(overflow["events"],[])
             wrong=list(rows[-1])

@@ -77,7 +77,8 @@ class CSVResearchTests(unittest.TestCase):
     def test_bounds_and_binary(self):
         self.assertEqual(research.analyze(b"\xff",GO)["events"],[])
         self.assertEqual(research.analyze(b"a"*(research.MAX_BYTES+1),GO)["events"],[])
-        self.assertEqual(self.run_csv(HEADER+"\n".join([FIRST]*21))["events"],[])
+        self.assertEqual(self.run_csv(HEADER+"\n".join(
+            [FIRST]*research.DISCOVERY_MAX_ROWS))["events"],[])
 
     def test_quoted_semicolon_artists(self):
         r=self.run_csv(HEADER+FIRST.replace("Fixture Alpha",'"Fixture Alpha;Fixture Beta"'))
