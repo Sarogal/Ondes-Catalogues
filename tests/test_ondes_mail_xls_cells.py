@@ -284,6 +284,64 @@ class XLSCellsTests(unittest.TestCase):
         self.held(book([rec(xls.COLINFO,struct.pack("<6H",0,0,2048,15,0,0))]),
                   "xls_record_outside_cell_profile")
 
+    def test_calc_row_blocks_complete_and_bounded(self):
+        for size in (2,21,32,33,41,64,65,81,250):
+            with self.subTest(size=size):
+                bounds=(0,size,0,2)
+                rows={}
+                blocks=xls.LORowBlocks()
+                for first in range(0,size,32):
+                    stop=min(first+32,size)
+                    for r in range(first,stop):
+                        blocks.declare(struct.pack("<6HI",r,0,2,256,0,0,
+                                                   0x000f0100),bounds,rows)
+                    for r in range(first,stop):
+                        for c in range(2):
+                            blocks.consume(r,c,bounds)
+                blocks.finish()
+                self.assertEqual(set(rows),set(range(size)))
+
+    def test_calc_row_blocks_reject_incomplete_or_cross_block_cells(self):
+        from scripts.ondes_mail_xls_preflight import Held
+        bounds=(0,65,0,2)
+        def setup(count):
+            rows={}
+            blocks=xls.LORowBlocks()
+            for r in range(count):
+                blocks.declare(struct.pack("<6HI",r,0,2,256,0,0,
+                                           0x000f0100),bounds,rows)
+            return blocks,rows
+        def add(blocks,rows,r):
+            blocks.declare(struct.pack("<6HI",r,0,2,256,0,0,
+                                       0x000f0100),bounds,rows)
+        blocks,rows=setup(31)
+        with self.assertRaisesRegex(Held,"xls_lo_row"):
+            blocks.consume(0,0,bounds)
+        blocks,rows=setup(32)
+        with self.assertRaisesRegex(Held,"xls_lo_row"):
+            add(blocks,rows,32)
+        blocks,rows=setup(32)
+        with self.assertRaisesRegex(Held,"xls_lo_row"):
+            blocks.consume(32,0,bounds)
+        blocks.consume(0,0,bounds)
+        with self.assertRaisesRegex(Held,"xls_lo_row"):
+            blocks.consume(0,0,bounds)
+        with self.assertRaisesRegex(Held,"xls_lo_row"):
+            add(blocks,rows,32)
+        with self.assertRaisesRegex(Held,"xls_lo_row"):
+            blocks.finish()
+        for r in range(32):
+            for c in range(2):
+                if (r,c)!=(0,0):
+                    blocks.consume(r,c,bounds)
+        add(blocks,rows,32)
+        with self.assertRaisesRegex(Held,"xls_lo_row"):
+            blocks.consume(31,1,bounds)
+        with self.assertRaisesRegex(Held,"xls_lo_row"):
+            blocks.consume(32,0,bounds)
+        with self.assertRaisesRegex(Held,"xls_lo_row"):
+            add(blocks,rows,34)
+
     def test_passive_settings_do_not_expand_legacy_reader(self):
         self.held(book([num(0,0,1)],extra=rec(0x00c1,bytes(2))),
                   "xls_record_outside_cell_profile")

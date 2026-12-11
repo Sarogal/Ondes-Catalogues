@@ -316,6 +316,45 @@ def lo_row(payload,bounds,rows):
     rows[row]=(first,last)
 
 
+class LORowBlocks:
+    """Calc's bounded ROW runs followed by their complete cell coverage.
+
+    No DBCELL, INDEX, hidden rows or additional BIFF records admitted.
+    Each nonterminal run has exactly 32 ROW records; the final run is
+    bounded by DIMENSIONS. Global row and coordinate checks remain.
+    """
+    def __init__(self):
+        self.first=None
+        self.count=0
+        self.pending=set()
+        self.started=False
+
+    def declare(self,payload,bounds,rows):
+        if self.started:
+            require(not self.pending,"xls_lo_row")
+            self.first=None
+            self.count=0
+            self.started=False
+        require(self.count<32,"xls_lo_row")
+        lo_row(payload,bounds,rows)
+        row=struct.unpack_from("<H",payload)[0]
+        if self.first is None:
+            self.first=row
+        self.count+=1
+        first,last=rows[row]
+        self.pending.update((row,col) for col in range(first,last))
+
+    def consume(self,row,col,bounds):
+        require(self.first is not None and
+                self.count==min(32,bounds[1]-self.first) and
+                (row,col) in self.pending,"xls_lo_row")
+        self.started=True
+        self.pending.remove((row,col))
+
+    def finish(self):
+        require(self.started and not self.pending,"xls_lo_row")
+
+
 def lo_geometry_complete(bounds,columns,rows,coords):
     lo_column_bounds(columns,bounds)
     require(set(rows)==set(range(bounds[0],bounds[1])),"xls_lo_row")
@@ -393,6 +432,7 @@ def read(body,*,_change_research=False):
         coords=set()
         columns=[]
         rows={}
+        row_blocks=LORowBlocks() if lo else None
         for pos,code,payload in records(stream):
             if code==gate.BOF:
                 passive_seen=set()
@@ -403,6 +443,7 @@ def read(body,*,_change_research=False):
                     coords=set()
                     columns=[]
                     rows={}
+                    row_blocks=LORowBlocks() if lo else None
                     bounds=None
                 continue
             if code==gate.EOF:
@@ -414,6 +455,7 @@ def read(body,*,_change_research=False):
                 else:
                     require(bounds is not None,"xls_dimensions")
                     if lo:
+                        row_blocks.finish()
                         lo_geometry_complete(bounds,columns,rows,coords)
                     validate_merges(merges[current],sheets[current])
                 current=None
@@ -458,8 +500,8 @@ def read(body,*,_change_research=False):
                     lo_column(payload,columns)
                     continue
                 if lo and code==ROW:
-                    require(not coords and not merges[current],"xls_lo_row")
-                    lo_row(payload,bounds,rows)
+                    require(not merges[current],"xls_lo_row")
+                    row_blocks.declare(payload,bounds,rows)
                     continue
                 if code==DIMENSIONS:
                     require(bounds is None and not coords and len(payload)==14,
@@ -491,6 +533,8 @@ def read(body,*,_change_research=False):
                 require(coord not in coords and
                         bounds[0]<=coord[0]<bounds[1] and bounds[2]<=coord[1]<bounds[3],
                         "xls_coordinate")
+                if lo:
+                    row_blocks.consume(*coord,bounds)
                 coords.add(coord)
                 sheets[current].append(item)
         require(budget["references"]==total,"xls_string_count")

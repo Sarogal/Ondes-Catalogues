@@ -490,3 +490,24 @@ bout (cellules, dates, événements, provenance, worker, refus
 croisé). CI à confirmer. Les 16 autres classeurs de capacité
 restent à valider. Aucun nouveau format de pièce jointe admis,
 aucune modification de lecteur ni installation dans les CI.
+
+### Correction des blocs de lignes XLS de Calc
+
+Audit local utilisateur du 11 décembre 2026, pack SHA-256
+8a7a1e22386651764a50349a2ee3180bf32747eb19ffe627f7e44fc4ae31571f :
+20/24 correspondances, 16/20 natifs. Les 12 XLSX, 4 ODS et 4 CSV
+sont matched, sans publication. Quatre XLS held à typed_cells :
+xls_lo_row. CI 48784423926 : intégrité binaire des quatre XLS
+réussie, quatre sous-tests de bout en bout échouent au même stade.
+Inspection des originaux : DIMENSIONS 41 ou 81 lignes ; Calc
+alterne 32 ROW puis toutes leurs cellules, et 9 ou 17 ROW finales
+après le(s) bloc(s) complet(s). Aucun changement de métadonnée
+ROW, CFB, styles, dates, limites ou liste de records BIFF.
+Le nouveau contrôle LORowBlocks exige un bloc complet de 32 ROW
+(ou le reste déclaré par DIMENSIONS), puis la consommation de
+chaque coordonnée exactement une fois avant le bloc suivant.
+Conserve lo_row et lo_geometry_complete et le refus de coordonnées
+hors limites, masquage, chevauchement et cellules manquantes.
+Deux tests supplémentaires couvrent tailles 2..250 et transitions
+invalides. Les quatre fixtures natives existantes restent intactes
+et testées. CI corrective à confirmer. Aucune activation.
