@@ -1,0 +1,63 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-11",
+  "slot": 0,
+  "source_series_checked": 30,
+  "total_source_series": 284,
+  "before_count": 1426,
+  "after_count": 1432,
+  "source_summary": {
+    "official_new_session_admitted": 3,
+    "official_new_session_held": 1,
+    "official_new_session_on_demand_review": 1,
+    "official_unavailable": 1,
+    "official_unchanged": 25
+  },
+  "catalogue_before_sha256": "2f8a9dfcf2e0807b0f1cee0b2715cf369fd0dbea7a32b9f01f0004c3b4fe9abb",
+  "catalogue_after_sha256": "189da846217eb004601ffb1d50f73606abaa315157d74ecc841eca8484f45cb5",
+  "operations": [
+    {
+      "id": "openagenda-68280886-2027-01-08",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/musee-lam/events/68280886_silver-friday-2308646",
+      "new_event_sha256": "2c183c7fe148a91cff815cacf12a0d2ce4ddce1988aeae07b7a4a4670d055b5a"
+    },
+    {
+      "id": "openagenda-68280886-2027-01-15",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/musee-lam/events/68280886_silver-friday-2308646",
+      "new_event_sha256": "2f84d0754b399ebc31bcbb06ab76f5f6d11fde9908ddabc91fb7d1e3b7311586"
+    },
+    {
+      "id": "openagenda-68280886-2027-01-22",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/musee-lam/events/68280886_silver-friday-2308646",
+      "new_event_sha256": "d635fd21092e73d847ec2565a4319aaaafbfc241a0b4c13a51cdefdc650b91d1"
+    },
+    {
+      "id": "openagenda-32792402-2027-06-09",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/32792402_mercredis-des-tout-petits",
+      "new_event_sha256": "40bf64220bf08e439cd92705acaa9d25ab2bf2ef73ad91759e580112d9c16487"
+    },
+    {
+      "id": "openagenda-81826305-2027-06-09",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "da84f4dd65fdd336af89045cb3ebdca10f9d54186e70e56d2e7fc6e8edc58a7b"
+    },
+    {
+      "id": "openagenda-81826305-2027-06-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "374e85022e77beed7d0248b8786d0d768a022f1e0ed9825eb1e37dd806dec012"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}
