@@ -88,7 +88,9 @@ class QualificationTests(unittest.TestCase):
                         result=self.run_preview(s,app=app,record=False)
                     self.assertEqual(result["status"],"simulated",result)
                     self.assertEqual(result["diagnosed"],72)
-                    self.assertEqual(result["diagnosedByMotor"]["concerts" if app==GO else "outings"],72)
+                    self.assertEqual(result["diagnosedByMotor"],
+                                     {"concerts":72,"festivals":0} if app==GO else
+                                     {"sorties":72,"lieux":0})
                     self.assertEqual(result["catalogueWrites"],0)
                     self.assertEqual(result["publisherCalls"],0)
                     self.assertTrue(result["independentEventVerificationRequired"])

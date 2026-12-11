@@ -528,3 +528,12 @@ années GO/PO sur quatre formats synthétiques (72 événements,
 720/800 preuves), rejeu/idempotence/absence d'écriture et confidentialité ;
 bornes 80/81 et 40/41 sur XLSX ; échec du 72e diagnostic sans
 résultat partiel puis reprise de la qualification. CI à confirmer.
+
+CI 48803704109 : 4754 tests, 5 ignorés, zéro échec ; les quatre
+XLS natifs de capacité sont confirmés. CI 48804738790 : 4757 tests,
+5 ignorés, quatre erreurs de sous-test PO dues à une clé de test
+erronée (outings au lieu de sorties). Les assertions status=simulated
+et diagnosed=72 qui précèdent cette erreur passent dans les quatre
+formats. Correction des assertions sur le dictionnaire de routage
+entier : concerts=72/festivals=0 et sorties=72/lieux=0. Aucun changement
+du code de qualification ni de ses limites. CI corrective à confirmer.
