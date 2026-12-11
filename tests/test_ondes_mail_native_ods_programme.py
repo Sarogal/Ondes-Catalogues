@@ -287,6 +287,7 @@ class NativeODSQuarterlyFrozenTests(unittest.TestCase):
     # The complete immutable Calc archive, not a synthetic repackage.
     CASES=(
         (GO,"go",16003,180,"0174b17bffc541f40977a59aea634fef005c3df2975b9ef202be9af7c2c81137"),
+        (PO,"po",17993,200,"585e756f80f3a399b65ad4ad28e07f6972a9fb2671953a7602c5cc4c0011d0b3"),
     )
 
     def archives(self):
@@ -313,7 +314,22 @@ class NativeODSQuarterlyFrozenTests(unittest.TestCase):
                                      zip_gate.ODS_EMPTY_DIRECTORIES)
                     self.assertEqual({i.filename for i in entries if i.flag_bits&8},
                                      zip_gate.ODS_DESCRIPTOR_MEMBERS)
-                    xml_gate.thumbnail_gate(archive.read(xml_gate.ODS_THUMBNAIL))
+                    thumbnail=archive.read(xml_gate.ODS_THUMBNAIL)
+                    if app==PO:
+                        import struct
+                        self.assertEqual(hashlib.sha256(thumbnail).hexdigest(),
+                                         "1800c2c5993b488696a7f2d8c1d24a7d2f291df1335c944f25391043119529b5")
+                        self.assertEqual(struct.unpack_from(">II",thumbnail,16),(381,461))
+                        sizes=[]
+                        pos=8
+                        while pos<len(thumbnail):
+                            length,tag=struct.unpack_from(">I4s",thumbnail,pos)
+                            if tag==b"IDAT":
+                                sizes.append(length)
+                            pos+=length+12
+                        self.assertEqual(sizes,[8192,1681])
+                        self.assertEqual(pos,len(thumbnail))
+                    xml_gate.thumbnail_gate(thumbnail)
                 xml_gate.preflight(data,"ods")
                 typed=ods_reader.read(data)
                 self.assertEqual(typed["classification"],"private_typed_cell_research",

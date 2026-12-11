@@ -385,3 +385,32 @@ Empreintes et comptes BIFF des Workbooks inscrits dans les tests ;
 8 mutations par archive couvrent collisions FAT/mini-FAT, taille
 et intégrité des flux. CI du correctif à confirmer. Aucune
 activation de production ni changement de scheduler.
+
+
+### Archive ODS trimestrielle complète PO (nouvel export intact)
+
+CI 48736157284 : 4742 tests, 5 ignorés, zéro échec. GO ODS
+complet, XLS natifs GO/PO et mutations CFB mixtes validés.
+Export PO régénéré le 11 décembre 2026 avec LibreOffice
+25.2.3.2 (520 Build 2) à partir des 21 lignes fixes du
+classeur openpyxl trimestriel, CSV UTF-8 et profil temporaire.
+Nouvelle archive originale non modifiée ; son empreinte diffère
+de celle du premier export local. Les trois membres content.xml,
+meta.xml et settings.xml ont exactement les empreintes des XML
+PO déjà archivés. CRC ZIP et 189 valeurs (dates ISO comprises)
+comparés localement au CSV : conformes.
+Fichier libreoffice-25.2.3.2-trimestre-po.ods.zlib.b64 :
+17993 octets, SHA-256
+585e756f80f3a399b65ad4ad28e07f6972a9fb2671953a7602c5cc4c0011d0b3 ;
+base64 21760 caractères, SHA-256
+049177ec3ab490540d1330a74bce8dce6bfa1584482011ac3e0b0e3f61a54612 ;
+blob Git 53a1be272a0363c4cf60169d2b82c5a322add070.
+Transfert en quatre segments de 5440 caractères vérifiés,
+reconstitution à l'identique. Miniature 381x461, 10077 octets,
+SHA-256 1800c2c5993b488696a7f2d8c1d24a7d2f291df1335c944f25391043119529b5,
+IDAT de 8192 puis 1681 octets. Les deux tests obligatoires
+des archives complètes couvrent désormais GO et PO, avec
+contrôle explicite de la segmentation PNG PO, parité CSV,
+provenance, confidentialité et refus croisé. CI à confirmer.
+Aucune modification de lecteur, limite, dépendance, workflow,
+scheduler ni production.
