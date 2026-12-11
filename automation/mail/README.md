@@ -2759,3 +2759,29 @@ ODS complets ont été régénérés mais non archivés dans ce
 commit ; le test optionnel reste non exécuté sur le
 lecteur réel. CI à confirmer. Aucun accès mail, fusion,
 activation, scheduler ou dépense.
+
+
+## ODS programme — archives intégrales natives archivées
+
+CI 48707671925 réussie : correction héritage des styles,
+parité XML reconstruite et mutations validées. Deux
+exports natifs régénérés localement le 11 décembre avec
+LibreOffice 25.2.3.2 520(Build:2), sans installation.
+11803/12592 octets, 15 membres et CRC corrects ; six XML
+aux empreintes identiques aux fixtures précédentes.
+PNG indexés 371x461 et 381x461, palette 34 entrées,
+cinq blocs IHDR/PLTE/pHYs/IDAT/IEND et filtres zéro.
+Clonage local toujours bloqué (DNS github.com).
+Les deux archives intégrales intactes sont maintenant
+stockées ensemble en base64/zlib. Les six segments
+transférés ont été vérifiés par comparaison de leurs
+empreintes Git locales et distantes ; l'empreinte du
+blob final a également été vérifiée avant commit.
+Deux nouvelles méthodes obligatoires : SHA-256 des
+archives et des XML/PNG, ZIP, gates, coordonnées et
+dates, parité avec CSV, protocole worker synthétique,
+refus de l'autre application. Le test optionnel de
+régénération reste indépendant. CI à confirmer ; aucun
+résultat du lecteur local affirmé. Aucun lecteur
+modifié, aucune dépendance installée. Aucun accès mail,
+fusion, activation, scheduler ou dépense.

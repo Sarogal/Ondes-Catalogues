@@ -193,3 +193,25 @@ est reconstruite avec styles de référence et manifeste
 synthétique : ce ne sont PAS les fichiers natifs complets.
 Test optionnel de génération native via ONDES_TEST_NATIVE_ODS=1
 si LibreOffice est déjà installé, aucune installation.
+
+
+### Programmations ODS natives complètes (LibreOffice 25.2.3.2)
+
+Archives régénérées le 11 décembre 2026 à partir des deux
+CSV fixes du scénario programme, avec profils temporaires.
+Fichier libreoffice-25.2.3.2-programmes-go-po.ods.zlib.b64 :
+concaténation GO puis PO, zlib niveau 9, base64.
+- GO : offset 0, 11803 octets, SHA-256 3db350696f3e98b9d9d4a37f1c0f945f73d1039453500019168a16e2e4b31038
+- PO : offset 11803, 12592 octets, SHA-256 40dc1294f9b646ed867e2b5c545bde94884feeeb497edf43a77180e67fc03b78
+24395 octets décompressés ; SHA-256 du base64 sans
+retours à la ligne :
+9b62874f9fcf9927241a5dbe5fd9a53bc899c55d9cda163246a4f1bb03f94b1b.
+Git blob vérifié sur les octets formatés :
+4b7b0df423a3e6b766f6c26c1dd1ff9d83544f22.
+Les six XML content/meta/settings ont exactement les
+empreintes déjà archivées. Les styles XML ont une date
+d'export volatile. ZIP : 15 membres, CRC corrects, six
+descripteurs signés, sept répertoires vides ; PNG indexés
+371x461 et 381x461, cinq blocs et filtres 0. Tests complets
+obligatoires sans LibreOffice : intégrité, gates, dates,
+parité, worker synthétique et séparation GO/PO.
