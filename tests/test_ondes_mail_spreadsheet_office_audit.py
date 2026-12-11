@@ -74,6 +74,89 @@ class OfficeAuditTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"office_fixture_scenario"):
             audit.audit(scenario="unknown")
 
+    def test_quarterly_matrix_and_worker_at_csv_limit(self):
+        from scripts import ondes_mail_spreadsheet_worker as worker
+        from scripts import ondes_mail_csv_research as csv_reader
+        for app,rows in audit.QUARTERLY.items():
+            self.assertEqual(len(rows),csv_reader.MAX_ROWS)
+            self.assertEqual(len(set(rows[1:])),18)
+            for kind,make in (("csv",lambda *r:audit.csv_bytes(r)),
+                              ("xlsx",xlsx),("ods",ods),("xls",xls)):
+                with self.subTest(app=app,kind=kind):
+                    data=make(*rows)
+                    r=audit.compare(data,kind,app,scenario="trimestre")
+                    self.assertEqual(r["status"],"matched",r)
+                    expected=180 if app==GO else 200
+                    self.assertEqual((r["claims"],r["fieldProofs"]),(18,expected))
+                    self.assertFalse(r["publicationAllowed"])
+                    mode="spreadsheet:"+kind+":"+app+":discovery"
+                    raw=worker.encode(worker.research(mode,data))
+                    result=worker.validate(raw,mode,data)
+                    self.assertEqual(result["status"],"review",result["reason"])
+                    self.assertEqual((result["claims"],result["fieldProofs"]),(18,expected))
+                    self.assertFalse(result["publicationAllowed"])
+                    self.assertNotIn("Fixture Alpha",raw)
+                    self.assertNotIn("Conte fictif",raw)
+                    other=PO if app==GO else GO
+                    wrong=worker.research("spreadsheet:"+kind+":"+other+":discovery",data)
+                    self.assertEqual(wrong["status"],"held")
+                    self.assertIsNone(wrong["extractionDigest"])
+
+    def test_quarterly_independent_event_values_and_duplicate_coordinates(self):
+        from scripts import ondes_mail_csv_research as csv_reader
+        for app,rows in audit.QUARTERLY.items():
+            result=csv_reader.analyze(audit.csv_bytes(rows),app)
+            self.assertEqual(result["classification"],"structured_research",result)
+            self.assertEqual(result["duplicateBlocks"],2)
+            events=result["events"]
+            origins=result["fieldProvenance"]
+            self.assertEqual(len(events),18)
+            self.assertEqual(len(origins),18)
+            self.assertEqual([e["date"] for e in events],[row[1] for row in rows[1:19]])
+            for i,(event,row,group) in enumerate(zip(events,rows[1:19],origins)):
+                self.assertEqual((event["venue"],event["city"]),(row[3],row[4]))
+                physical=[i+2]+([20] if i==0 else [21] if i==17 else [])
+                self.assertEqual([origin["date"]["row"] for origin in group],physical)
+                for origin,number in zip(group,physical):
+                    self.assertEqual(origin["date"],{"sheetIndex":1,"row":number,"column":2})
+                    self.assertEqual(origin["venue"],{"sheetIndex":1,"row":number,"column":4})
+                    self.assertEqual(origin["city"],{"sheetIndex":1,"row":number,"column":5})
+                    price_column=7 if app==GO else 8
+                    self.assertEqual(origin["priceCents"],
+                                     {"sheetIndex":1,"row":number,"column":price_column})
+                    self.assertEqual(origin["currency"],origin["priceCents"])
+                self.assertFalse(event["publicationAllowed"])
+                if app==GO:
+                    self.assertEqual(event["artists"],row[2].split(" + "))
+                    self.assertEqual(event["address"],row[7])
+                    self.assertEqual(event["priceCents"],
+                                     {"15.50 €":1550,"20 €":2000,"Gratuit":0}[row[6]])
+                else:
+                    self.assertEqual(event["title"],row[2])
+                    self.assertEqual(event["reservationMode"],
+                                     {"Sans réservation":"not_required","Conseillée":"recommended",
+                                      "Obligatoire":"required"}[row[8]])
+                    self.assertEqual(event["priceCents"],
+                                     {"Gratuit":0,"8 €":800,"5.50 €":550}[row[7]])
+
+    def test_quarterly_loss_conflict_and_csv_overflow(self):
+        from scripts import ondes_mail_csv_research as csv_reader
+        for app,rows in audit.QUARTERLY.items():
+            self.assertEqual(audit.compare(audit.csv_bytes(rows[:-1]),"csv",app,
+                                           scenario="trimestre")["reason"],
+                             "office_fixture_parity_mismatch")
+            overflow=csv_reader.analyze(audit.csv_bytes(rows+(rows[1],)),app)
+            self.assertEqual(overflow["quarantineReason"],"csv_limit")
+            self.assertEqual(overflow["events"],[])
+            wrong=list(rows[-1])
+            wrong[6 if app==GO else 7]="99 €"
+            for kind,make in (("csv",lambda *r:audit.csv_bytes(r)),
+                              ("xlsx",xlsx),("ods",ods),("xls",xls)):
+                r=audit.compare(make(*rows[:-1],tuple(wrong)),kind,app,scenario="trimestre")
+                self.assertEqual(r["status"],"held")
+                self.assertEqual((r["claims"],r["fieldProofs"]),(0,0))
+                self.assertFalse(r["publicationAllowed"])
+
     def test_unrecognized_bytes_held_at_container(self):
         for kind,stage in (("xlsx","zip"),("ods","zip"),("xls","cfb")):
             r=audit.compare(b"invalid",kind,GO)

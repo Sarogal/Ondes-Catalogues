@@ -2785,3 +2785,33 @@ régénération reste indépendant. CI à confirmer ; aucun
 résultat du lecteur local affirmé. Aucun lecteur
 modifié, aucune dépendance installée. Aucun accès mail,
 fusion, activation, scheduler ou dépense.
+
+
+## Audit trimestre — scénario de volume à la limite CSV
+
+CI 48714911077 des archives natives ODS encore en cours
+au premier contrôle. Nouveau scénario fixe « trimestre »
+du 3 avril au 23 juin 2027, sans source externe :
+18 événements uniques, deux doublons exacts, 20 lignes
+de données et une ligne de titres par application, soit
+la limite actuelle CSV. 8 colonnes GO (adresse explicite
+en plus du programme) et 9 PO (réservation explicite),
+trois salles et communes fictives, tarifs, horaires,
+artistes multiples GO et âges PO. Attendus : 180 preuves
+GO / 200 PO, aucune publication ni mutation autorisée.
+Trois méthodes de test couvrent les quatre formats
+synthétiques et le protocole worker, les valeurs
+indépendamment du baseline, les coordonnées des deux
+doublons, les tarifs, la réservation, la séparation
+des applications, la perte d'origine, la contradiction
+de tarif et le refus CSV de la 21e ligne de données.
+Commande d'audit producteur (générateurs locaux déjà
+installés uniquement) :
+python -m scripts.ondes_mail_spreadsheet_office_audit --scenario trimestre
+Les nouveaux exports producteurs réels n'ont pas encore
+été exécutés. Aucun changement de limite ou de lecteur,
+aucune dépendance installée. Les tableurs au-delà de
+cette taille doivent faire l'objet d'une campagne séparée ;
+le scénario n'établit pas une capacité universelle.
+CI à confirmer. Aucun accès mail, fusion, activation,
+scheduler ou dépense.

@@ -50,7 +50,36 @@ PROGRAMMES={
         ("Sortie","2027-04-04","Conte fictif","Salle A","Ville A","10h","3 à 8 ans","Gratuit"),
     ),
 }
-SCENARIOS={"reference":FIXTURES,"programme":PROGRAMMES}
+def quarterly_programmes():
+    """Deterministic 20-row synthetic boundary case, no external input."""
+    go=[PROGRAMMES["grossesondes"][0]+("Adresse",)]
+    po=[PROGRAMMES["ptitesondes"][0]+("Réservation",)]
+    venues=("Salle A","Salle B","Salle C")
+    towns=("Ville A","Ville B","Ville C")
+    artists=("Fixture Alpha + Fixture Beta","Fixture Gamma","Fixture Alpha")
+    titles=("Conte fictif","Atelier musical fictif","Spectacle fictif")
+    for month in (4,5,6):
+        for index,day in enumerate((3,7,11,15,19,23)):
+            slot=(index+month)%3
+            date=f"2027-{month:02d}-{day:02d}"
+            go.append(("Concert",date,artists[slot],venues[slot],towns[slot],
+                       ("19h","20h30","21h")[slot],
+                       ("15.50 €","20 €","Gratuit")[slot],
+                       ("1 rue fictive A","2 rue fictive B","3 rue fictive C")[slot]))
+            po.append(("Sortie",date,titles[slot],venues[slot],towns[slot],
+                       ("10h","14h30","16h")[slot],
+                       ("3 à 8 ans","À partir de 6 ans","2 à 5 ans")[slot],
+                       ("Gratuit","8 €","5.50 €")[slot],
+                       ("Sans réservation","Conseillée","Obligatoire")[slot]))
+    # Exact duplicates of the first and last announcement. Keep their
+    # separate physical rows, never invent a second event or merge fields.
+    go.extend((go[1],go[18]))
+    po.extend((po[1],po[18]))
+    return {"grossesondes":tuple(go),"ptitesondes":tuple(po)}
+
+
+QUARTERLY=quarterly_programmes()
+SCENARIOS={"reference":FIXTURES,"programme":PROGRAMMES,"trimestre":QUARTERLY}
 PRODUCERS=(("stdlib","csv"),("openpyxl","xlsx"),("xlsxwriter","xlsx"),
            ("libreoffice","xlsx"),("libreoffice","ods"),("libreoffice","xls"))
 MAX_BYTES=384_000
