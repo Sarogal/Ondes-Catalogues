@@ -261,3 +261,26 @@ Deux tests obligatoires XlsxWriter : parité intégrale avec CSV,
 18 événements / 180 ou 200 preuves, provenance physique, worker
 et refus de l'autre application. Nouvelle CI à confirmer.
 Aucune modification de lecteur, limite, dépendance ou production.
+
+
+### Programmations trimestrielles XLSX natives (LibreOffice 25.2.3.2)
+
+Exports headless de CSV UTF-8 fixes du scénario QUARTERLY,
+avec profils temporaires distincts. Relecture indépendante
+openpyxl 3.1.5 : 21 lignes, 8/9 colonnes, 20 dates natives
+par document, valeurs strictement égales aux sources après
+normalisation ISO des dates. CRC vérifiés, dix membres ZIP,
+chaînes partagées. Aucune donnée tierce.
+Fichier libreoffice-25.2.3.2-trimestre-go-po.xlsx.zlib.b64 :
+archives originales concaténées GO puis PO, zlib 9, base64.
+- GO : offset 0, 6597 octets, SHA-256 5216ffaeaf08efe787b48d63b8dd7e2ab7e4f01bfa802d5e3dc63994888a6eff
+- PO : offset 6597, 6758 octets, SHA-256 23e6998e8f8c4e5e5ae68b3f4771459ffcf29f9d53c5d60a2db70659b88eab4b
+Total décompressé 13355 octets ; base64 sans retour à la ligne
+10996 caractères, SHA-256 f6a3ee9cc9e4632d81007c04ab2cebf6666506a82438af908156b248f21039ba.
+Git blob contrôlé ffeb8a3614dce93af7bc43876c90581b5038bd60.
+CI XlsxWriter 48728064893 : 4731 tests, zéro échec, 4 ignorés.
+Deux tests obligatoires LibreOffice XLSX : intégrité, dates
+numériques et typées, parité complète CSV et provenance,
+18 événements / 180 ou 200 preuves, worker et refus croisé.
+CI à confirmer. Aucune modification de lecteur, limite,
+dépendance ou production. ODS et XLS restent à traiter.
