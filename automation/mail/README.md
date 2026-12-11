@@ -2841,3 +2841,24 @@ Les profils natifs multifeuilles ne sont pas certifiés.
 Aucune augmentation de limite ni dépendance ; CI à
 confirmer. Aucun accès mail, fusion, activation,
 scheduler ou dépense.
+
+
+## Contrôle multifeuilles — correction de l'échantillon SST
+
+CI 48715676432 réussie : scénario trimestre synthétique
+GO/PO sur les quatre formats, 18 événements et 180/200
+preuves. CI 48716811313 : 4727 tests, un échec et quatre
+ignorés. L'unique échec est le test du budget de texte
+développé : fixture(shared=...) ajoute déjà la racine
+<sst>, le test lui fournissait une deuxième racine,
+d'où le refus xlsx_string avant le contrôle attendu.
+Correction de l'échantillon, aucun changement des
+lecteurs ni des limites. Test positif à 31 caractères
+(4 références de 7 caractères, 3 séparateurs), refus
+à 30, contrôle des quatre valeurs physiques, et même
+cas BIFF8 avec quatre références d'une chaîne unique
+et total SST déclaré égal à quatre. Les tests de
+confidentialité et provenance interfeuilles précédents
+n'ont pas échoué. Les nouveaux tests restent à valider
+en CI. Aucun accès mail, fusion, activation, scheduler
+ou dépense.

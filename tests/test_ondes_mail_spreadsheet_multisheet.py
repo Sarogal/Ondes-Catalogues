@@ -72,14 +72,41 @@ class MultiSheetTests(unittest.TestCase):
                 cells.guard_workbook([sample,sample],{})
         # Shared strings are decoded only once, but physical repetition
         # can exceed the same bounded aggregate scan budget.
-        shared='<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="4" uniqueCount="1"><si><t>Fixture</t></si></sst>'
+        # fixture() itself wraps the supplied <si> in the SST root.
+        shared='<si><t>Fixture</t></si>'
         data=fixture(sheet1='<sheetData><row r="1">'+
                      ''.join('<c r="'+col+'1" t="s"><v>0</v></c>' for col in "ABCD")+
                      '</row></sheetData>',shared=shared)
+        # 4 * 7 text characters + 3 separators = 31. The stored string
+        # and sheet name are smaller than either patched limit.
+        with patch.object(cells,"MAX_TEXT",31):
+            accepted=cells.read(data)
+        self.assertEqual(accepted["classification"],"private_cell_research",
+                         accepted["quarantineReason"])
+        self.assertEqual([item["value"] for item in accepted["sheets"][0]["cells"]],
+                         ["Fixture"]*4)
+        self.assertFalse(accepted["publicationAllowed"])
         with patch.object(cells,"MAX_TEXT",30):
             result=cells.read(data)
         self.assertEqual(result["quarantineReason"],"xlsx_limit")
         self.assertEqual(result["sheets"],[])
+        self.assertFalse(result["publicationAllowed"])
+
+        # BIFF8 can also reference the same SST entry four times.
+        # The physical expanded text budget is independent of the format.
+        from scripts import ondes_mail_xls_cells as legacy
+        binary=book([b"".join(label(0,i,0) for i in range(4))],["Fixture"],total=4)
+        with patch.object(cells,"MAX_TEXT",31):
+            accepted=legacy.read(binary)
+        self.assertEqual(accepted["classification"],"private_typed_cell_research",
+                         accepted["quarantineReason"])
+        self.assertEqual([item["value"] for item in accepted["sheets"][0]["cells"]],
+                         ["Fixture"]*4)
+        with patch.object(cells,"MAX_TEXT",30):
+            result=legacy.read(binary)
+        self.assertEqual(result["quarantineReason"],"xlsx_limit")
+        self.assertEqual(result["sheets"],[])
+        self.assertFalse(result["publicationAllowed"])
 
     def test_two_visible_sheets_keep_distinct_physical_origins(self):
         for kind,make,read in FORMATS:
