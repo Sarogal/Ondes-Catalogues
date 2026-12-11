@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-11T08:12:15+01:00",
+  "updated_at": "2026-12-11T11:55:00+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -29575,6 +29575,26 @@
       "geo_precision": "venue",
       "lat": 43.294263,
       "lng": 5.434221
+    },
+    {
+      "id": "openagenda-59502062-2026-12-17",
+      "title": "Bébés lecteurs",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2026-12-17",
+      "date_end": "2026-12-17",
+      "time": "10:00",
+      "city": "Cendras",
+      "department": "Gard",
+      "region": "Occitanie",
+      "venue": "Médiathèque Jean-Pierre Chabrol",
+      "source_url": "https://openagenda.com/agenda-culturel-scene-des-mondes/events/59502062_bebes-lecteurs-6840722",
+      "source_label": "Alès Agglomération — Licence Ouverte 2.0 — données mises à jour le 27/10/2026",
+      "verified_at": "2026-12-11",
+      "geo_verified_at": "2026-12-11",
+      "geo_precision": "venue",
+      "lat": 44.156391,
+      "lng": 4.055532
     }
   ]
 }

@@ -1,0 +1,26 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-11",
+  "slot": 1,
+  "source_series_checked": 30,
+  "total_source_series": 294,
+  "before_count": 1443,
+  "after_count": 1444,
+  "source_summary": {
+    "official_new_session_admitted": 1,
+    "official_unchanged": 27,
+    "official_venue_gps_unconfirmed": 2
+  },
+  "catalogue_before_sha256": "20935cb8caa45b1e7918564d5b39d39fd023cbb968b802a8941714a3642d7c26",
+  "catalogue_after_sha256": "2feb0ccc5c89923578460d2e1c152ce79a1bcdf8dac2fcbd9ab24d8c26d4d5bb",
+  "operations": [
+    {
+      "id": "openagenda-59502062-2026-12-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/agenda-culturel-scene-des-mondes/events/59502062_bebes-lecteurs-6840722",
+      "new_event_sha256": "bf785ace377d604702504e4452a43e81b0806f65ff3f766762088a2c33ebf473"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}
