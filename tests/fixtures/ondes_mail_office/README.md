@@ -467,3 +467,26 @@ externe ; ils ne sont pas un résultat de la campagne native. Les
 20 classeurs locaux existent mais leur lecture ONDES n'est pas encore
 confirmée. Pas de workflow supplémentaire, de scheduler ni de
 dépendance de production. Aucun accès à de vraies pièces jointes.
+
+
+### Capacité XLS native — quatre archives intactes
+
+CI 48781874560 : 4750 tests, 5 ignorés, zéro échec. Le protocole
+d'audit de capacité est validé, pas encore la campagne complète.
+Les quatre classeurs locaux LibreOffice 25.2.3.2 sont figés sans
+réécriture, dans l'ordre semestre GO/PO puis année GO/PO :
+11264/11776/16384/17920 octets, total 57344. Les empreintes
+SHA-256 individuelles et celles des flux Workbook sont inscrites
+dans tests/test_ondes_mail_native_capacity_libreoffice_xls.py.
+Le conteneur XZ de transport (stdlib lzma, aucune dépendance)
+est réservé à cette fixture : 4904 caractères base64, SHA-256
+9840c192de5da519d3515a00387066c340f7d6d8ca4b76521d80a9d2b4edb1b4 ;
+blob Git 0ea06b6390ac0e3f19190bd3ed959eb8a717b5c9.
+Contrôle local des quatre flux : 7510/8147/12790/13987 octets,
+468/510/828/910 enregistrements, aucun CONTINUE, mini-stockage
+auxiliaire de 512 octets et un secteur mini-FAT pour chaque fichier.
+Deux tests obligatoires : intégrité CFB/BIFF et audit de bout en
+bout (cellules, dates, événements, provenance, worker, refus
+croisé). CI à confirmer. Les 16 autres classeurs de capacité
+restent à valider. Aucun nouveau format de pièce jointe admis,
+aucune modification de lecteur ni installation dans les CI.
