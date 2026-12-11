@@ -331,3 +331,28 @@ Ce n'est PAS l'archive ODS native complète. Le test générateur natif
 optionnel reste distinct. CI à confirmer. Les archives complètes
 restent locales, à archiver séparément ; aucune modification des
 lecteurs, limites, dépendances, schedulers ou production.
+
+
+### Programmations trimestrielles XLS natives (LibreOffice 25.2.3.2)
+
+Export des deux CSV fixes QUARTERLY avec le filtre MS Excel 97,
+profils temporaires. Relecture locale par Calc (conversion en
+XLSX dans un répertoire séparé), puis openpyxl lecture seule :
+21 lignes, 8/9 colonnes, 20 dates natives par document, égalité
+de toutes les valeurs après normalisation ISO. Aucun fichier
+tiers ; les XLS originaux ne sont pas modifiés.
+Fichier libreoffice-25.2.3.2-trimestre-go-po.xls.zlib.b64 :
+concaténation originale GO puis PO, zlib 9, base64.
+- GO : offset 0, 8704 octets, SHA-256 51ce8efa00e325258e1490847ce9b312eb2a3718c1daaeb8a01e7f968c64d67e
+- PO : offset 8704, 9216 octets, SHA-256 2057e63cea75ae66beff9ab2fdf927c48e3d0ad9bf19c4be8b100b864a0b1bbe
+17920 octets décompressés ; base64 3884 caractères, SHA-256
+3f2b1f4502fb1976007e865b1f304684f5cb0268e3f4057d3d32eb5ae47d8935.
+Git blob contrôlé b2801256f6837dc41609f5de5ab65b655f1d95e9.
+Deux tests obligatoires : CFB/BIFF, valeurs et coordonnées,
+dates typées, parité CSV, 18 événements / 180 ou 200 preuves,
+worker et refus croisé. CI à confirmer.
+Choix de traiter XLS en parallèle des ODS : les deux archives
+ODS complètes sont intactes localement mais leur transfert par
+le connecteur est plus volumineux et reste à réaliser. Aucune
+validation ODS intégrale déduite des XML synthétiques.
+Aucune modification de lecteur, limite, dépendance ou production.
