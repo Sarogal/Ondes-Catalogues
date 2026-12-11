@@ -445,3 +445,25 @@ CSVCommonTests.test_csv_limits_not_relaxed conservait le seuil
 80 acceptées / 81 refusées, 79 doublons et coordonnées 2..81.
 Les contrôles de structure existants sont conservés. Aucun
 changement de lecteur pour ce correctif de test.
+
+
+### Campagne de capacité native reproductible
+
+CI 48779507079 : 4746 tests, 5 ignorés, zéro échec.
+L'extension CSV et les 16 sous-scénarios synthétiques sont validés.
+Commande locale (dépôt à la révision de la PR) :
+    python -m scripts.ondes_mail_spreadsheet_capacity_audit
+Cette campagne opt-in génère 24 cas (4 CSV et 20 classeurs natifs)
+à partir des scénarios fixes semestre/année. Versions de référence
+openpyxl 3.1.5, XlsxWriter 3.2.9, LibreOffice 25.2.3.2 dans PATH.
+Aucune installation automatique. Les versions absentes ou différentes
+sont signalées et rendent la campagne incomplète. Chaque archive
+est contrôlée par parité CSV, valeurs/coordonnées, typage des dates
+natives Calc, worker agrégé et refus de l'autre application.
+Rapport JSON avec SHA-256, tailles, résultats et diagnostics fixes,
+code retour non nul si un cas manque. Fichiers temporaires supprimés.
+Les tests obligatoires vérifient le protocole sans lancer de logiciel
+externe ; ils ne sont pas un résultat de la campagne native. Les
+20 classeurs locaux existent mais leur lecture ONDES n'est pas encore
+confirmée. Pas de workflow supplémentaire, de scheduler ni de
+dépendance de production. Aucun accès à de vraies pièces jointes.
