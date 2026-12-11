@@ -94,8 +94,13 @@ class CSVCommonTests(unittest.TestCase):
         for value in ("Annulé","Reporté","À confirmer","embargo"):
             self.held(HEADER+["Statut"],DATA+[value])
 
-    def test_csv_limits_not_relaxed(self):
-        self.held(HEADER,*([DATA]*21))
+    def test_csv_discovery_row_budget_and_unchanged_structure(self):
+        accepted=self.get(HEADER,*([DATA]*80))
+        self.assertEqual(len(accepted["events"]),1)
+        self.assertEqual(accepted["duplicateBlocks"],79)
+        self.assertEqual(accepted["rowProvenance"],[list(range(2,82))])
+        self.assertEqual(self.held(HEADER,*([DATA]*81))["quarantineReason"],
+                         "csv_limit")
         self.held(HEADER,DATA[:-1])
         self.held(HEADER,DATA+["extra"])
         self.held(["Date","Groupe","Salle","Ville"],["2027-05-01","Fixture Alpha","Salle A","Ville A"])

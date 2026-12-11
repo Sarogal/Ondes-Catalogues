@@ -437,3 +437,11 @@ compact avec comptage exact des références ; pas de CONTINUE.
 CI à confirmer ; les nouveaux exports natifs et la qualification
 au-delà de 40 claims restent à auditer. Aucun changement de
 workflow, dépendance, scheduler ou production.
+
+CI 48766830758 : les quatre nouveaux tests de capacité, dont
+les 16 sous-scénarios synthétiques, sont passés. Un ancien test
+CSVCommonTests.test_csv_limits_not_relaxed conservait le seuil
+21 annonces de découverte : remplacé par vérification explicite
+80 acceptées / 81 refusées, 79 doublons et coordonnées 2..81.
+Les contrôles de structure existants sont conservés. Aucun
+changement de lecteur pour ce correctif de test.
