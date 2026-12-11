@@ -283,5 +283,74 @@ class NativeODSQuarterlyProducerTests(unittest.TestCase):
                 self.assertFalse(wrong["publicationAllowed"])
 
 
+class NativeODSQuarterlyFrozenTests(unittest.TestCase):
+    # The complete immutable Calc archive, not a synthetic repackage.
+    CASES=(
+        (GO,"go",16003,180,"0174b17bffc541f40977a59aea634fef005c3df2975b9ef202be9af7c2c81137"),
+    )
+
+    def archives(self):
+        for app,short,size,proofs,digest in self.CASES:
+            path=FIXTURES/("libreoffice-25.2.3.2-trimestre-"+short+".ods.zlib.b64")
+            data=zlib.decompress(base64.b64decode(b"".join(path.read_bytes().split()),validate=True))
+            self.assertEqual(len(data),size)
+            self.assertEqual(hashlib.sha256(data).hexdigest(),digest)
+            yield app,data,proofs
+
+    def test_frozen_quarterly_native_ods_integrity_and_exact_parity(self):
+        import io
+        import zipfile
+        from scripts import ondes_mail_spreadsheet_zip as zip_gate
+        from scripts import ondes_mail_spreadsheet_xml as xml_gate
+        for app,data,proofs in self.archives():
+            with self.subTest(app=app):
+                with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                    self.assertIsNone(archive.testzip())
+                    entries=archive.infolist()
+                    self.assertEqual(len(entries),15)
+                    self.assertEqual(entries[0].filename,"mimetype")
+                    self.assertEqual({i.filename for i in entries if i.is_dir()},
+                                     zip_gate.ODS_EMPTY_DIRECTORIES)
+                    self.assertEqual({i.filename for i in entries if i.flag_bits&8},
+                                     zip_gate.ODS_DESCRIPTOR_MEMBERS)
+                    xml_gate.thumbnail_gate(archive.read(xml_gate.ODS_THUMBNAIL))
+                xml_gate.preflight(data,"ods")
+                typed=ods_reader.read(data)
+                self.assertEqual(typed["classification"],"private_typed_cell_research",
+                                 typed["quarantineReason"])
+                self.assertEqual(len(typed["sheets"]),1)
+                cells=typed["sheets"][0]["cells"]
+                rows=audit.QUARTERLY[app]
+                self.assertEqual([(c["row"],c["column"],c["value"]) for c in cells],
+                                 [(i,j,v) for i,row in enumerate(rows,1)
+                                  for j,v in enumerate(row,1)])
+                self.assertEqual([(c["row"],c["column"],c["value"]) for c in cells
+                                  if c["kind"]=="date"],
+                                 [(i,2,row[1]) for i,row in enumerate(rows[1:],2)])
+                self.assertFalse(typed["publicationAllowed"])
+                result=audit.compare(data,"ods",app,scenario="trimestre")
+                self.assertEqual(result["status"],"matched",result)
+                self.assertEqual((result["claims"],result["fieldProofs"]),(18,proofs))
+                self.assertFalse(result["publicationAllowed"])
+
+    def test_frozen_quarterly_native_ods_worker_and_scope(self):
+        for app,data,proofs in self.archives():
+            with self.subTest(app=app):
+                mode="spreadsheet:ods:"+app+":discovery"
+                raw=worker.encode(worker.research(mode,data))
+                report=worker.validate(raw,mode,data)
+                self.assertEqual(report["status"],"review",report["reason"])
+                self.assertEqual((report["claims"],report["fieldProofs"]),(18,proofs))
+                self.assertFalse(report["publicationAllowed"])
+                for value in ("Fixture Alpha","Conte fictif","Salle A","Ville A"):
+                    self.assertNotIn(value,raw)
+                other=PO if app==GO else GO
+                wrong=worker.research("spreadsheet:ods:"+other+":discovery",data)
+                self.assertEqual(wrong["status"],"held")
+                self.assertEqual((wrong["claims"],wrong["fieldProofs"]),(0,0))
+                self.assertIsNone(wrong["extractionDigest"])
+                self.assertFalse(wrong["publicationAllowed"])
+
+
 if __name__=="__main__":
     unittest.main()

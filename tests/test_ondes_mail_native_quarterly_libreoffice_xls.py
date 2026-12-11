@@ -6,6 +6,7 @@ Only fixed, fictional data from the quarterly office audit scenario.
 """
 import base64
 import hashlib
+import struct
 from pathlib import Path
 import unittest
 import zlib
@@ -44,8 +45,16 @@ class NativeQuarterlyLibreOfficeXLSTests(unittest.TestCase):
         for app,data,width,proofs in self.archives():
             with self.subTest(app=app):
                 self.assertEqual(data[:8],bytes.fromhex("d0cf11e0a1b11ae1"))
-                stream,_=cfb.workbook_bytes(data)
-                biff.stream_preflight(stream)
+                stream,storage=cfb.workbook_bytes(data)
+                size,digest,records=(
+                    (4870,"04a29f610ad47fb719beabaa0f0aaeaf129cdc87f8f363e125f234fd843309c7",288)
+                    if app==GO else
+                    (5227,"86f671bf8b4376c2fa2c55de0d21a62ba8efe72c45d324da6b628cd0c942d098",310))
+                self.assertEqual((len(stream),storage),(size,"regular"))
+                self.assertEqual(hashlib.sha256(stream).hexdigest(),digest)
+                facts=biff.stream_preflight(stream)
+                self.assertEqual((facts["sheetCount"],facts["recordCount"]),(1,records))
+                self.assertFalse(facts["publicationAllowed"])
                 typed=xls.read(data)
                 self.assertEqual(typed["classification"],"private_typed_cell_research",
                                  typed["quarantineReason"])
@@ -63,6 +72,31 @@ class NativeQuarterlyLibreOfficeXLSTests(unittest.TestCase):
                 self.assertEqual(result["status"],"matched",result)
                 self.assertEqual((result["claims"],result["fieldProofs"]),(18,proofs))
                 self.assertFalse(result["publicationAllowed"])
+
+    def test_mixed_storage_does_not_relax_graph_or_auxiliary_guards(self):
+        for app,data,_,_ in self.archives():
+            directory=(struct.unpack_from("<I",data,48)[0]+1)*512
+            root_sector,root_size=struct.unpack_from("<IQ",data,directory+116)
+            workbook_sector,workbook_size=struct.unpack_from("<IQ",data,directory+244)
+            mini_sector=struct.unpack_from("<I",data,60)[0]
+            self.assertEqual(root_size,512)
+            self.assertGreaterEqual(workbook_size,4096)
+            variants=(
+                (directory+116,"<I",workbook_sector),
+                (directory+120,"<Q",576),
+                (60,"<I",workbook_sector),
+                (directory+244,"<I",root_sector),
+                (directory+248,"<Q",4095),
+                ((mini_sector+1)*512,"<I",2),
+                ((root_sector+1)*512,"<B",data[(root_sector+1)*512]^1),
+                ((workbook_sector+1)*512+workbook_size,"<B",1),
+            )
+            for offset,fmt,value in variants:
+                with self.subTest(app=app,offset=offset):
+                    bad=bytearray(data)
+                    struct.pack_into(fmt,bad,offset,value)
+                    with self.assertRaises(biff.Held):
+                        cfb.workbook_bytes(bytes(bad))
 
     def test_native_quarterly_worker_scope_and_no_payload(self):
         for app,data,_,proofs in self.archives():

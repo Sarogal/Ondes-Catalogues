@@ -130,21 +130,27 @@ def workbook_bytes(body):
     extras=[]
     if lo:
         (root_start,root_size),(stream_start,stream_size),extras=lo_directory(directory)
-        require(0<stream_size<CUTOFF,"xls_cfb_lo_directory")
     else:
         root_start,root_size=directory_entry(directory[:128],"Root Entry",5,1)
         stream_start,stream_size=directory_entry(directory[128:256],"Workbook",2,FREE)
         require(not any(directory[256:]),"xls_cfb_extra_directory")
     require(stream_size>0,"xls_cfb_stream_size")
     if stream_size>=CUTOFF:
-        require(root_start==END and root_size==0 and mini_count==0 and
-                mini_start==END,"xls_cfb_unexpected_ministream")
+        if lo:
+            # Calc moves Workbook into the regular FAT when it reaches
+            # 4096 bytes. Only the four exact passive auxiliary streams
+            # remain in one 512-byte mini-stream with one mini-FAT sector.
+            require(root_size==SECTOR and mini_count==1,
+                    "xls_cfb_lo_directory")
+        else:
+            require(root_start==END and root_size==0 and mini_count==0 and
+                    mini_start==END,"xls_cfb_unexpected_ministream")
         raw=read_sectors(chain(stream_start,allocation,count,claimed,
                                expected=ceildiv(stream_size,SECTOR)))
         require(not any(raw[stream_size:]),"xls_cfb_stream_padding")
         result=raw[:stream_size]
         storage="regular"
-    else:
+    if stream_size<CUTOFF or lo:
         require(root_size>0 and root_size%MINI==0 and mini_count>0,
                 "xls_cfb_ministream")
         root=read_sectors(chain(root_start,allocation,count,claimed,
@@ -159,10 +165,13 @@ def workbook_bytes(body):
                 all(x==FREE for x in mini_allocation[mini_sectors:]),
                 "xls_cfb_minifat_padding")
         mini_claimed=set()
-        ids=chain(stream_start,mini_allocation,mini_sectors,mini_claimed,
-                  expected=ceildiv(stream_size,MINI))
-        raw=b"".join(root[i*MINI:(i+1)*MINI] for i in ids)
-        require(not any(raw[stream_size:]),"xls_cfb_stream_padding")
+        if stream_size<CUTOFF:
+            ids=chain(stream_start,mini_allocation,mini_sectors,mini_claimed,
+                      expected=ceildiv(stream_size,MINI))
+            raw=b"".join(root[i*MINI:(i+1)*MINI] for i in ids)
+            require(not any(raw[stream_size:]),"xls_cfb_stream_padding")
+            result=raw[:stream_size]
+            storage="mini"
         for start,size,digest in extras:
             ids=chain(start,mini_allocation,mini_sectors,mini_claimed,
                       expected=ceildiv(size,MINI))
@@ -174,8 +183,6 @@ def workbook_bytes(body):
             if i not in mini_claimed:
                 require(mini_allocation[i]==FREE and
                         not any(root[i*MINI:(i+1)*MINI]),"xls_cfb_orphan_minisector")
-        result=raw[:stream_size]
-        storage="mini"
     # No extra streams, allocated-but-unreachable sectors or concealed bytes
     # in free sectors are allowed in this intentionally narrow profile.
     legacy_free=0

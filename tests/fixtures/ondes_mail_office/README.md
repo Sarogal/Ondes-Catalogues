@@ -356,3 +356,32 @@ ODS complètes sont intactes localement mais leur transfert par
 le connecteur est plus volumineux et reste à réaliser. Aucune
 validation ODS intégrale déduite des XML synthétiques.
 Aucune modification de lecteur, limite, dépendance ou production.
+
+
+### Archive ODS trimestrielle complète GO et profil CFB mixte
+
+CI 48733450317 : 4737 tests, 5 ignorés, zéro échec. Les XML
+trimestriels sont validés mais ne certifient pas les archives.
+Le fichier GO original est désormais figé en entier dans
+libreoffice-25.2.3.2-trimestre-go.ods.zlib.b64 :
+16003 octets, SHA-256 0174b17bffc541f40977a59aea634fef005c3df2975b9ef202be9af7c2c81137 ;
+base64 19212 caractères, SHA-256
+9dbe532f94bef14affc15a5f3882db540e93025eecb149296d3ce01771df30ea ;
+blob Git 3a76130c302119cf96b1582ff8ecf468ced6a017.
+Transfert segmenté puis reconstruction à l'identique. Deux tests
+obligatoires de bout en bout, sans LibreOffice installé. PO complet
+reste à transférer ; sa validation intégrale n'est pas revendiquée.
+
+CI XLS 48734042009 : 2 erreurs CFB et 2 échecs worker,
+causés par la même restriction Workbook < 4096. Les originaux
+contiennent des Workbooks de 4870 (GO) et 5227 (PO) octets en
+FAT régulière, et un mini-stream de 512 octets contenant uniquement
+les quatre flux auxiliaires exacts déjà autorisés, mini-FAT d'un
+secteur. Le correctif prend en charge ce seul profil mixte,
+conserve la vérification des empreintes, padding, chaînes disjointes,
+secteurs orphelins et limites existantes. Le profil minimal non-Calc
+continue à refuser tout mini-stockage pour Workbook régulier.
+Empreintes et comptes BIFF des Workbooks inscrits dans les tests ;
+8 mutations par archive couvrent collisions FAT/mini-FAT, taille
+et intégrité des flux. CI du correctif à confirmer. Aucune
+activation de production ni changement de scheduler.
