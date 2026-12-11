@@ -2728,3 +2728,34 @@ lecteur du dépôt. CI à confirmer. Aucun lecteur modifié,
 aucune dépendance installée. Les archives ODS natives
 complètes restent à valider. Aucun accès mail, fusion,
 activation, scheduler ou dépense.
+
+
+## ODS programme — correction de l'héritage date de colonne
+
+CI 48669623841 : 4718 tests, quatre échecs (deux méthodes
+avec sous-tests GO/PO), quatre ignorés. Diagnostic unique
+initial spreadsheet_xml_automatic_styles. Reproduction
+locale avec LibreOffice 25.2.3.2 : les six XML content,
+meta, settings des deux classeurs ont exactement les
+SHA-256 archivés. Cause : colonne B avec
+table:default-cell-style-name="ce1" (style ISO date N49),
+titre B1 avec table:style-name="Default", trois dates
+sans style explicite, hérité de la colonne. Le précédent
+profil exigeait Default sur chaque colonne et une date
+explicitement stylée dans chaque cellule.
+Le garde valide désormais les styles de colonne contre
+le graphe fermé déjà contrôlé ; le style explicite de
+cellule prime, le type date exige un style ISO connu, le
+type texte exige Default. Aucune autre famille, aucun
+format arbitraire, aucune visibilité masquée ni répétition
+admise. La largeur logique des lignes doit correspondre
+aux colonnes physiques. Le lecteur retire les attributs
+uniquement après précontrôle et vérifie le type effectif
+avant normalisation ; accord texte affiché/date stockée
+inchangé. Un nouveau test de mutations sur XML natifs
+(six incohérences, style inconnu, override texte/
+date) et équivalence de style explicite. Les fichiers
+ODS complets ont été régénérés mais non archivés dans ce
+commit ; le test optionnel reste non exécuté sur le
+lecteur réel. CI à confirmer. Aucun accès mail, fusion,
+activation, scheduler ou dépense.

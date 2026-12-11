@@ -109,6 +109,34 @@ class NativeODSProgrammeXMLTests(unittest.TestCase):
                 self.assertEqual(held["quarantineReason"],"spreadsheet_xml_ods_metadata")
                 self.assertEqual(held["sheets"],[])
 
+    def test_native_inherited_date_style_fail_closed(self):
+        for app,parts in self.archives():
+            raw=parts["content.xml"]
+            # Real Calc output: column date default, header overrides it
+            # with Default, date cells inherit the ISO date format.
+            for old,new in (
+                    (b'table:default-cell-style-name="ce1"',b'table:default-cell-style-name="Default"'),
+                    (b'table:default-cell-style-name="ce1"',b'table:default-cell-style-name="ce99"'),
+                    (b'table:style-name="Default" office:value-type="string"',b'office:value-type="string"'),
+                    (b'table:style-name="Default" office:value-type="string"',b'table:style-name="ce1" office:value-type="string"'),
+                    (b'office:value-type="date"',b'table:style-name="Default" office:value-type="date"'),
+                    (b'office:value-type="date"',b'table:style-name="ce99" office:value-type="date"')):
+                with self.subTest(app=app,old=old,new=new):
+                    self.assertIn(old,raw)
+                    changed=dict(parts)
+                    changed["content.xml"]=raw.replace(old,new,1)
+                    result=ods_reader.read(pack(changed))
+                    self.assertEqual(result["quarantineReason"],"spreadsheet_xml_automatic_styles")
+                    self.assertEqual(result["sheets"],[])
+                    self.assertFalse(result["publicationAllowed"])
+            # An explicit date style can safely override a neutral column.
+            explicit=dict(parts)
+            explicit["content.xml"]=raw.replace(
+                b'table:default-cell-style-name="ce1"',b'table:default-cell-style-name="Default"',1
+            ).replace(b'office:value-type="date"',b'table:style-name="ce1" office:value-type="date"')
+            result=audit.compare(pack(explicit),"ods",app,scenario="programme")
+            self.assertEqual(result["status"],"matched",result)
+
     @unittest.skipUnless(os.environ.get("ONDES_TEST_NATIVE_ODS")=="1",
                          "explicit native ODS producer test not requested")
     def test_complete_native_ods_optional(self):

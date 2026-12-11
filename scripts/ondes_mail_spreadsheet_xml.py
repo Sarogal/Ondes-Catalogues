@@ -683,27 +683,41 @@ def automatic_styles_gate(root,known_styles):
         require(bool(name.strip()) and definitions.get(ref)=="table",reason)
         shape(table,t+"table",{t+"name":name,t+"style-name":ref})
         seen_row=False
+        column_defaults=[]
         for row in table:
             ref=row.get(t+"style-name","")
             if row.tag==t+"table-column":
                 require(not seen_row and definitions.get(ref)=="table-column",reason)
+                default=row.get(t+"default-cell-style-name","")
+                require(default=="Default" or default in cell_styles,reason)
                 shape(row,t+"table-column",{t+"style-name":ref,
-                      t+"default-cell-style-name":"Default"},0)
+                      t+"default-cell-style-name":default},0)
+                column_defaults.append(default)
+                require(len(column_defaults)<=64,reason)
                 continue
             seen_row=True
             require(definitions.get(ref)=="table-row",reason)
             shape(row,t+"table-row",{t+"style-name":ref})
-            for cell in row:
+            require(0<len(column_defaults)==len(row),reason)
+            for column,cell in enumerate(row):
                 kind=cell.get(o+"value-type")
                 require(cell.tag==t+"table-cell" and
                         not (cell.text or "").strip() and not (cell.tail or "").strip(),reason)
                 attrs={o+"value-type":kind,ce+"value-type":kind}
+                # Explicit cell style overrides the column default. Both
+                # must have passed the same closed, visible style graph.
+                # No generic inheritance or arbitrary number formats.
+                inherited=column_defaults[column]
+                explicit=cell.get(t+"style-name")
+                effective=inherited if explicit is None else explicit
+                if explicit is not None:
+                    require(explicit=="Default" or explicit in cell_styles,reason)
+                    attrs[t+"style-name"]=explicit
                 if kind=="date":
-                    ref=cell.get(t+"style-name","")
-                    require(ref in cell_styles,reason)
-                    attrs.update({t+"style-name":ref,o+"date-value":cell.get(o+"date-value","")})
+                    require(effective in cell_styles,reason)
+                    attrs[o+"date-value"]=cell.get(o+"date-value","")
                 else:
-                    require(kind=="string",reason)
+                    require(kind=="string" and effective=="Default",reason)
                 require(cell.attrib==attrs and len(cell)==1,reason)
                 paragraph=cell[0]
                 require(paragraph.tag=="{urn:oasis:names:tc:opendocument:xmlns:text:1.0}p"

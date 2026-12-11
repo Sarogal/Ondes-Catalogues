@@ -206,24 +206,30 @@ def styled_tables(root,budget):
     for node in tables:
         require(node.tag==T+"table" and T+"style-name" in node.attrib)
         del node.attrib[T+"style-name"]
-        declared=0
+        column_defaults=[]
         for row in node:
             require(T+"style-name" in row.attrib)
             del row.attrib[T+"style-name"]
             if row.tag==T+"table-column":
-                require(row.attrib.pop(T+"default-cell-style-name",None)=="Default")
-                declared+=1
-                require(declared<=MAX_COLUMN,"ods_repeat_limit")
+                default=row.attrib.pop(T+"default-cell-style-name",None)
+                require(default is not None)
+                column_defaults.append(default)
+                require(len(column_defaults)<=MAX_COLUMN,"ods_repeat_limit")
                 continue
-            require(row.tag==T+"table-row" and declared>0 and len(row)==declared,
+            require(row.tag==T+"table-row" and 0<len(column_defaults)==len(row),
                     "ods_column_structure")
-            for item in row:
+            for column,item in enumerate(row):
                 kind=item.get(O+"value-type")
                 require(item.attrib.pop(ce+"value-type",None)==kind and
                         kind in {"string","date"},"ods_cell_type")
+                # XML gate has already proved that every non-Default
+                # style is an ISO date style with Default as sole parent.
+                # Recheck effective type before dropping style attributes.
+                effective=item.attrib.pop(T+"style-name",column_defaults[column])
+                require((kind=="date" and effective!="Default") or
+                        (kind=="string" and effective=="Default"),"ods_display_conflict")
                 if kind=="date":
-                    require(T+"style-name" in item.attrib and len(item)==1)
-                    del item.attrib[T+"style-name"]
+                    require(len(item)==1)
                     raw=item.attrib[O+"date-value"]
                     require(re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}",raw),
                             "ods_display_conflict")
