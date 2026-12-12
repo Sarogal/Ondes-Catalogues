@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-12T04:23:31+01:00",
+  "updated_at": "2026-12-12T08:07:54+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -29961,6 +29961,46 @@
       "geo_precision": "venue",
       "lat": 48.885843,
       "lng": 6.401985
+    },
+    {
+      "id": "openagenda-91827457-2026-12-29",
+      "title": "Les matinées parents-enfants à ChapitÔ👶",
+      "category": "conte-musical",
+      "category_label": "Conte musical",
+      "date_start": "2026-12-29",
+      "date_end": "2026-12-29",
+      "time": "10:00",
+      "city": "Bègles",
+      "department": "Gironde",
+      "region": "Nouvelle-Aquitaine",
+      "venue": "ChapitÔ",
+      "source_url": "https://openagenda.com/estey-begles/events/91827457_les-matinees-parents-enfants-a-chapito-6556068",
+      "source_label": "Estey — Licence Ouverte 2.0 — données mises à jour le 02/12/2026",
+      "verified_at": "2026-12-12",
+      "geo_verified_at": "2026-12-12",
+      "geo_precision": "venue",
+      "lat": 44.813624,
+      "lng": -0.551049
+    },
+    {
+      "id": "openagenda-45981219-2026-12-12",
+      "title": "Spectacle : Léon du vent dans les plumes",
+      "category": "spectacle-jeunesse",
+      "category_label": "Spectacle jeune public",
+      "date_start": "2026-12-12",
+      "date_end": "2026-12-12",
+      "time": "15:30",
+      "city": "Orléans",
+      "department": "Loiret",
+      "region": "Centre-Val de Loire",
+      "venue": "Médiathèque Maurice Genevoix",
+      "source_url": "https://openagenda.com/mediatheques-orleans/events/45981219_spectacle-leon-du-vent-dans-les-plumes-4412963",
+      "source_label": "Agenda Médiathèques Orléans — Licence Ouverte 2.0 — données mises à jour le 22/10/2026",
+      "verified_at": "2026-12-12",
+      "geo_verified_at": "2026-12-12",
+      "geo_precision": "venue",
+      "lat": 47.834949,
+      "lng": 1.929125
     }
   ]
 }
