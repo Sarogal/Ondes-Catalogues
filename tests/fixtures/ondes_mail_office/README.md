@@ -579,3 +579,26 @@ privé existant : python3 -m scripts.ondes_mail_host_preflight
 Deux tests additionnels : rapports incohérents/incomplets et
 refus du lancement tableurs sous root. CI corrective à confirmer.
 Aucun lancement natif réel effectué ici, aucune activation.
+
+
+### Candidat lecteur maintenu — audit différentiel uniquement
+
+CI 48941485492 : 4763 tests, 5 ignorés, zéro échec. Préflight
+hôte v2 confirmé. Candidat python-calamine 0.10.0 (PyPI, publié
+le 27 novembre 2026, statut beta, provenance des distributions ;
+https://pypi.org/project/python-calamine/0.10.0/). API de lecture :
+https://github.com/dimastbk/python-calamine ; conserver coordonnées
+avec skip_empty_area=False. Choix d'un second lecteur commun XLS,
+XLSX, ODS ; aucune extension de la liste des formats admis.
+Audit facultatif : python -m scripts.ondes_mail_calamine_audit
+sur un hôte d'essai hors ligne avec le candidat préalablement
+vérifié et installé. Douze cas : six annuels synthétiques et six
+archives natives figées. Validation ONDES et parité avant lecture
+candidate ; concordance stricte des coordonnées, valeurs et types
+texte/date (datetime minuit seulement). Pas de normalisation des
+écarts, pas de repli, pas de valeurs dans le rapport. Tests CI
+simulés, candidat non installé dans l'environnement courant.
+Aucun ajout aux dépendances de production, aucun changement de
+worker, aucun élargissement de sécurité. Version, distribution,
+dépendances transitives et isolation réelle à qualifier avant
+toute intégration opérationnelle. CI à confirmer.
