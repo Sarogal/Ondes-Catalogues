@@ -650,3 +650,22 @@ Le collecteur ordinaire n'admet toujours pas les tableurs ; ce cycle
 ne modifie ni ne contourne ses quarantaines et ne prétend pas avoir
 un reçu de collecte. Aucun accès IMAP, ni scheduler, ni Publisher.
 Cinq tests obligatoires (lanceur simulé), CI à confirmer.
+
+
+### Sélection automatique sur reçus synthétiques
+
+CI 48987475082 : 4777 tests, 5 ignorés, zéro échec. Cycle
+tableurs explicite validé en simulation. Nouveau module
+ondes_mail_spreadsheet_admission : page bornée de cinq reçus
+retenus, de l'époque courante, en quarantaine unsupported_attachment.
+Lecture seulement ; contrôle du HMAC du message, enveloppe stricte,
+suppression des réponses automatiques, contrôle conjoint sujet/corps/nom.
+Deux rapports worker validés (découverte/corrections) : exactement
+un mode review et refus opposé compatible ; ambiguïté ou autre
+refus = aucun job. Erreur de lancement ou modification de source =
+page held sans curseur. Recontrôle des reçus et empreintes en fin.
+Le plan interne est transitoire, le rapport externe agrégé. Aucun
+changement de quarantaine, aucune écriture de preuve, ni admission
+réelle ni autorisation de publication. Pagination explicite non
+persistante ; raccordement du plan à la qualification sous le même
+verrou reste à faire. Cinq tests CI simulés. CI à confirmer.
