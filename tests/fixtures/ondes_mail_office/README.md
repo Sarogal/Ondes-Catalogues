@@ -559,3 +559,23 @@ du protocole avec lanceur simulé, aucun résultat d'isolation réelle
 à ce stade. Environnement actuel root sans /usr/bin/bwrap, bloquant.
 Un succès sur un hôte d'essai ne certifie pas l'hôte de production.
 Aucune dépendance, aucun workflow/scheduler supplémentaire.
+
+### Préflight hôte consolidé
+
+CI 48872486361 : 4761 tests, 5 ignorés, zéro échec. Les quatre
+nouveaux tests du protocole de préflight tableurs sont validés
+(lanceur simulé, pas de certification réelle).
+Le rapport host-preflight passe en v2 : nativeChecks.spreadsheets
+est requis pour local_checks_passed. Sans --native : null.
+Avec --native : false si Bubblewrap ou profil Linux non-root
+indisponible, si le probe échoue ou si la campagne est incomplète.
+Validation stricte des 16 modes, 6 archives et 92 contrôles
+booléens attendus, sans contenu ni empreinte. Les tests de
+dépendances, de stockage, PDF/OCR et DKIM restent requis. Tous
+les drapeaux de disponibilité production restent false.
+Exécuter seulement sur l'hôte dédié avec un répertoire scratch
+privé existant : python3 -m scripts.ondes_mail_host_preflight
+--scratch-root /chemin/prive --native (sur une seule ligne).
+Deux tests additionnels : rapports incohérents/incomplets et
+refus du lancement tableurs sous root. CI corrective à confirmer.
+Aucun lancement natif réel effectué ici, aucune activation.

@@ -22,8 +22,9 @@ from scripts import ondes_mail_collector as collector
 from scripts import ondes_mail_dkim as dkim
 from scripts import ondes_mail_dkim_preflight as crypto
 from scripts import ondes_mail_document_preflight as documents
+from scripts import ondes_mail_spreadsheet_preflight as spreadsheets
 
-SCHEMA="ondes.mail.host-preflight.v1"
+SCHEMA="ondes.mail.host-preflight.v2"
 MIN_FREE=256*1024*1024
 LOCAL_FS={"ext4","xfs","btrfs"}
 BINARIES=("bwrap","pdfinfo","pdfdetach","pdftotext","tesseract","openssl")
@@ -202,13 +203,44 @@ def storage_probe(root):
     return checks
 
 
+def spreadsheet_passed():
+    """Require the complete local sandbox campaign, not only a status label."""
+    result=spreadsheets.run()
+    if (type(result) is not dict or
+            result.get("schema")!="ondes.mail.spreadsheet.native-preflight.v1" or
+            result.get("status")!="passed" or
+            any(result.get(k) is not True for k in
+                ("syntheticOnly","hostCompatible","isolationProbePassed")) or
+            any(result.get(k) is not False for k in
+                ("productionReady","publicationAllowed")) or
+            type(result.get("productionWrites")) is not int or
+            result["productionWrites"]!=0 or
+            any(type(result.get(k)) is not int or result[k]!=v
+                for k,v in (("expectedModes",16),("passedModes",16),
+                            ("expectedNativeCases",6),("passedNativeCases",6)))):
+        return False
+    expected={}
+    for app in ("grossesondes","ptitesondes"):
+        for kind in ("csv","xlsx","ods","xls"):
+            for prefix in ("annual","changes"):
+                expected[prefix+"_"+kind+"_"+app]={
+                    "exact","repeat","wrongApplication","wrongPurpose","malformed"}
+        for kind in ("xlsx","ods","xls"):
+            expected["native_"+kind+"_"+app]={"exact","repeat"}
+    checks=result.get("checks")
+    return (type(checks) is dict and set(checks)==set(expected) and
+            all(type(checks[name]) is dict and set(checks[name])==keys and
+                all(value is True for value in checks[name].values())
+                for name,keys in expected.items()))
+
+
 def run(root,*,native=False):
     deps=dependency_checks()
     storage=storage_probe(root)
     host={"linux":sys.platform=="linux","nonRootServiceIdentity":os.geteuid()!=0,
           "namespaceInterfaces":all(Path("/proc/self/ns",n).exists()
                for n in ("user","mnt","pid","net","ipc","uts"))}
-    native_checks={"documents":None,"dkim":None}
+    native_checks={"documents":None,"dkim":None,"spreadsheets":None}
     if native:
         document_names=set(BINARIES)-{"openssl"}
         document_names.update({"systemPillow","tesseractFrenchEnglish","fixtureFont"})
@@ -216,6 +248,8 @@ def run(root,*,native=False):
             lambda:documents.run()["status"]=="passed")
         native_checks["dkim"]=deps["dkimpyPinned"] and deps["openssl"] and check(
             lambda:crypto.run()["status"]=="passed")
+        native_checks["spreadsheets"]=deps["bwrap"] and all(host.values()) and check(
+            spreadsheet_passed)
     passed=all(deps.values()) and all(storage.values()) and all(host.values()) and all(
         value is True for value in native_checks.values())
     return {"schema":SCHEMA,"status":"local_checks_passed" if passed else "blocked",
