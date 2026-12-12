@@ -633,3 +633,20 @@ doit donc être Beta puis Alpha, contrairement aux noms des membres ZIP.
 Le nouveau test lie explicitement l'ordre à workbook.xml et refuse
 l'ordre inversé. Aucun changement de lecteur, ni de règle d'acceptation.
 CI 48948852191 encore en cours lors de la revue. CI corrective à confirmer.
+
+
+### Cycle tableurs → qualification catalogue (fixtures uniquement)
+
+CI 48949052933 : 4772 tests, 5 ignorés, zéro échec. Géométrie
+Calamine simulée validée ; 7 cas avec bibliothèque réelle à faire.
+Nouveau module ondes_mail_spreadsheet_cycle : plan explicite
+de 1 à 5 UID distincts et modes, sous le verrou local existant.
+Préflight et enveloppes avant écritures ; preuve scellée, rejeu,
+qualification avec worker_bound=True obligatoire à chaque étape.
+Compteurs agrégés par moteur, aucun contenu, aucune admission,
+aucune modification de catalogue. En cas d'interruption le registre
+privé idempotent permet de relancer le plan sans doublon de preuves.
+Le collecteur ordinaire n'admet toujours pas les tableurs ; ce cycle
+ne modifie ni ne contourne ses quarantaines et ne prétend pas avoir
+un reçu de collecte. Aucun accès IMAP, ni scheduler, ni Publisher.
+Cinq tests obligatoires (lanceur simulé), CI à confirmer.
