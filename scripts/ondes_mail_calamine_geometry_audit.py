@@ -33,8 +33,10 @@ def fixtures():
         orow(blank,blank,blank,blank,cell(second)))),1,sparse)
     yield ("xls_sparse","xls",book([label(1,2,0)+label(3,4,1)],
                                    [first,second]),1,sparse)
+    # fixture() declares sheet2 before sheet1 in workbook.xml; do not
+    # infer sheet order from physical ZIP member names.
     yield ("xlsx_multisheet","xlsx",fixture(sheet1=sheet(row(1,[first])),
-            sheet2=sheet(row(1,[second]))),2,multi)
+            sheet2=sheet(row(1,[second]))),2,[(1,1,1,second),(2,1,1,first)])
     yield ("ods_multisheet","ods",package(osheet(orow(cell(first)),name="First")+
             osheet(orow(cell(second)),name="Second")),2,multi)
     yield ("xls_multisheet","xls",book([label(0,0,0),label(0,0,1)],

@@ -21,6 +21,26 @@ class CalamineGeometryAuditTests(unittest.TestCase):
         self.assertEqual(r["productionWrites"],0)
         self.assertNotIn("Fixture Alpha",repr(r))
 
+    def test_xlsx_order_is_bound_to_workbook_not_member_names(self):
+        import io
+        import zipfile
+        from xml.etree import ElementTree as ET
+        case=next(c for c in audit.fixtures() if c[0]=="xlsx_multisheet")
+        _,kind,data,count,expected=case
+        self.assertEqual(count,2)
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            root=ET.fromstring(archive.read("xl/workbook.xml"))
+        ns="{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+        rel="{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+        self.assertEqual([s.get(rel+"id") for s in root.iter(ns+"sheet")],
+                         ["second","first"])
+        self.assertEqual(expected,[(1,1,1,"Fixture Beta"),(2,1,1,"Fixture Alpha")])
+        with patch.object(audit,"read_grid",return_value=(count,expected)):
+            self.assertEqual(audit.check_case(*case)["status"],"matched")
+        wrong=[(1,1,1,"Fixture Alpha"),(2,1,1,"Fixture Beta")]
+        with patch.object(audit,"read_grid",return_value=(count,wrong)):
+            self.assertEqual(audit.check_case(*case)["status"],"held")
+
     def test_candidate_cannot_shift_fill_or_reorder_cells(self):
         for case in audit.fixtures():
             name,kind,data,count,expected=case

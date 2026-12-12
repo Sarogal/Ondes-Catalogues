@@ -625,3 +625,11 @@ cette comparaison : Calamine ne certifie ni l'identité des records
 vides ni la topologie des fusions. ONDES conserve ces contrôles.
 Trois tests CI avec candidat simulé. Exécution réelle à confirmer.
 Aucune dépendance de production, aucun changement de worker.
+
+Correction de la référence géométrique XLSX multifeuilles : le
+constructeur fixture() déclare volontairement sheet2 avant sheet1
+(dans workbook.xml, IDs second puis first). La référence indépendante
+doit donc être Beta puis Alpha, contrairement aux noms des membres ZIP.
+Le nouveau test lie explicitement l'ordre à workbook.xml et refuse
+l'ordre inversé. Aucun changement de lecteur, ni de règle d'acceptation.
+CI 48948852191 encore en cours lors de la revue. CI corrective à confirmer.
