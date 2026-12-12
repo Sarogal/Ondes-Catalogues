@@ -602,3 +602,26 @@ Aucun ajout aux dépendances de production, aucun changement de
 worker, aucun élargissement de sécurité. Version, distribution,
 dépendances transitives et isolation réelle à qualifier avant
 toute intégration opérationnelle. CI à confirmer.
+
+
+### Validation Calamine Windows et extension géométrique
+
+CI 48947099103 : 4768 tests, 5 ignorés, zéro échec. Rapport local
+fourni par l'utilisateur après fast-forward a392af53 : installation
+réussie du wheel python_calamine-0.10.0-cp312-cp312-win_amd64.
+Audit dépôt 12/12 (6222 cellules, 648 claims, 6840 preuves).
+Audit archive de capacité 20/20 (10370 cellules, 1080 claims,
+11400 preuves), fixturePackVerified=true. Total 32 exécutions,
+16592 comparaisons de cellules ; certains fichiers sont communs
+aux deux campagnes (XLS annuels), pas 32 archives uniques.
+Aucune divergence, productionWrites=0, publicationAllowed=false,
+sandboxCertified=false. Qualification Windows uniquement.
+
+Nouveau audit facultatif : python -m scripts.ondes_mail_calamine_geometry_audit
+Sept cas fixes : positions clairsemées XLSX/ODS/XLS, ordre multifeuilles
+XLSX/ODS/XLS et ancre fusionnée XLSX. Comparaison exacte des coordonnées
+occupées et de l'ordre des feuilles. Les cellules vides sont exclues de
+cette comparaison : Calamine ne certifie ni l'identité des records
+vides ni la topologie des fusions. ONDES conserve ces contrôles.
+Trois tests CI avec candidat simulé. Exécution réelle à confirmer.
+Aucune dépendance de production, aucun changement de worker.
