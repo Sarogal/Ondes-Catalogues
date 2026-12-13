@@ -201,6 +201,60 @@ class CurrentEditionPostalAccessTests(unittest.TestCase):
         self.assertIsNone(updated["venue"])
         self.assertTrue(_verified_official_update_delta(row, updated))
 
+    def test_access_diagnostics_cover_combined_page_structure_and_calendar_gate(self):
+        from grossesondes_existing_official_updates import current_edition_postal_access
+        row = self.row(("2027-04-10", "2027-04-10"))
+        # Reproduce the combined structural features of an observed festival
+        # site, with fictional content and no network dependency.
+        html = ('<html><head><title>Festival Exemple 2027</title></head>'
+                '<body><main><div class="hero"><div aria-hidden="true">'
+                '<span></span></div><div><h1 class="sr-only">Festival Exemple 2027</h1>'
+                '<div><svg aria-hidden="true"><line x1="0" x2="1"></line></svg>'
+                '<img alt="Festival Exemple" src="/logo.webp"/></div>'
+                '<div>Samedi 10 avril 2027</div>'
+                '<p>Dès 18h · Concerts à 20h · Salle des Musiques · Douai (59)</p>'
+                '<p>Artiste A<i>✶</i><span>Artiste B</span></p>'
+                '<div><a href="#billetterie">Réserver</a></div></div></div>'
+                '<nav><ul><li><a href="#acces">Douai</a></li></ul></nav>'
+                '<section><h2>Le line-up</h2><article><h3>Artiste A</h3></article></section>'
+                '<section><h2>Infos pratiques</h2><h3>Date</h3>'
+                '<p>Samedi 10 avril 2027</p><h3>Lieu</h3>'
+                '<p>Salle des Musiques<br/>Douai (59)</p>'
+                '<div id="acces"><div><h3>Comment venir ?</h3>'
+                '<address>Salle des Musiques<br/>59500 Douai</address>'
+                '<ul><li>Covoiturage</li></ul></div>'
+                '<div><iframe title="Carte"></iframe></div></div></section>'
+                '</main><footer><address>Autre adresse, 75000 Paris</address></footer>'
+                '</body></html>')
+        d = {}
+        self.assertEqual(current_edition_postal_access(html, row, DAY, diagnostic=d),
+                         ("Douai", "59500"))
+        self.assertEqual(d["outcome"], "MATCHED_POSTAL_ACCESS")
+        self.assertEqual(d["semantic_address_blocks"], 1)
+        self.assertGreaterEqual(d["exact_date_blocks"], 1)
+        for invalid, expected in (
+            (html.replace("Comment venir ?", "Contact"), "NO_MATCHING_ACCESS_ADDRESS"),
+            (html.replace("59500 Douai", "59000 Lille"), "ADDRESS_ADMINISTRATIVE_CONFLICT"),
+            (html.replace("Samedi 10 avril 2027", "Dimanche 11 avril 2027", 1),
+             "VISIBLE_DATE_CONFLICT"),
+            (html.replace("Salle des Musiques · Douai (59)", "Salle des Musiques"),
+             "NO_MATCHING_EDITION_VENUE_BANNER"),
+        ):
+            with self.subTest(expected=expected):
+                d = {}
+                self.assertIsNone(current_edition_postal_access(invalid, row, DAY, diagnostic=d))
+                self.assertEqual(d["outcome"], expected)
+        before = doc(row)
+        from unittest.mock import patch
+        with patch("grossesondes_existing_official_updates.artist_profile_calendar_intervals",
+                   return_value=set()):
+            after, report = apply_independently_verified_updates(
+                before, before, DAY, limit=1, tick=0,
+                fetch={self.SITE: html}.__getitem__, commune_resolver=lambda *_: None)
+        self.assertEqual(after, before)
+        diagnostics = report["official_edition_diagnostics"][0]["postal_access_diagnostic"]
+        self.assertEqual(diagnostics, [{"outcome": "CALENDAR_GATE_REJECTED"}])
+
     def test_signed_delta_uses_only_administrative_centre_not_venue_pin(self):
         from official_admin_communes import search_url
         for row, pages in (
