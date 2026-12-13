@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-13T03:02:13+01:00",
+  "updated_at": "2026-12-13T12:02:13+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -30121,6 +30121,46 @@
       "geo_precision": "venue",
       "lat": 44.123987,
       "lng": 4.083278
+    },
+    {
+      "id": "openagenda-39693432-2026-12-16",
+      "title": "Contes de Noël à la maison de l'abbé Lemire",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2026-12-16",
+      "date_end": "2026-12-16",
+      "time": "16:30",
+      "city": "Hazebrouck",
+      "department": "Nord",
+      "region": "Hauts-de-France",
+      "venue": "Maison musée de l'abbé Lemire",
+      "source_url": "https://openagenda.com/ville-dhazebrouck/events/39693432_contes-de-noel-a-la-maison-de-labbe-lemire",
+      "source_label": "Ville d'Hazebrouck — Licence Ouverte 2.0 — données mises à jour le 07/12/2026",
+      "verified_at": "2026-12-13",
+      "geo_verified_at": "2026-12-13",
+      "geo_precision": "venue",
+      "lat": 50.719023,
+      "lng": 2.535866
+    },
+    {
+      "id": "openagenda-39693432-2026-12-19",
+      "title": "Contes de Noël à la maison de l'abbé Lemire",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2026-12-19",
+      "date_end": "2026-12-19",
+      "time": "17:00",
+      "city": "Hazebrouck",
+      "department": "Nord",
+      "region": "Hauts-de-France",
+      "venue": "Maison musée de l'abbé Lemire",
+      "source_url": "https://openagenda.com/ville-dhazebrouck/events/39693432_contes-de-noel-a-la-maison-de-labbe-lemire",
+      "source_label": "Ville d'Hazebrouck — Licence Ouverte 2.0 — données mises à jour le 07/12/2026",
+      "verified_at": "2026-12-13",
+      "geo_verified_at": "2026-12-13",
+      "geo_precision": "venue",
+      "lat": 50.719023,
+      "lng": 2.535866
     }
   ]
 }
