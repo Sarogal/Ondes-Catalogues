@@ -609,6 +609,64 @@ class SplitWarmupDatesTests(unittest.TestCase):
 
 
 class ExistingOfficialFestivalTests(unittest.TestCase):
+    def test_literal_reservation_button_is_review_only(self):
+        from grossesondes_existing_official_updates import literal_reservation_button_leads
+        target = "https://www.billetweb.fr/festival-exemple-2027-8"
+        button = ('<button role="link" type="button" onclick="'
+                  "x5engine.utils.location('" + target + "');"
+                  '">RESERVER</button>')
+        self.assertEqual(literal_reservation_button_leads(button), {target})
+        self.assertEqual(literal_reservation_button_leads(button + button), {target})
+        for altered in (
+            button.replace("RESERVER", "Contact"),
+            button.replace("RESERVER", '<span hidden>RESERVER</span>'),
+            '<div hidden>' + button + '</div>',
+            '<div style="display:none">' + button + '</div>',
+            '<nav>' + button + '</nav>',
+            '<form>' + button + '</form>',
+            '<script>' + button + '</script>',
+            button.replace('type="button"', 'type="submit"'),
+            button.replace('role="link"', 'role="link" role="link"'),
+            button.replace('type="button"', 'type="button" disabled'),
+            button.replace('type="button"', 'type="button" onmouseover="evil()"'),
+            button.replace(");", "); evil();"),
+            button.replace("'" + target + "'", "destination"),
+            button.replace(target, target + "?token=private"),
+            button.replace(target, target + "#fragment"),
+            button.replace("www.billetweb.fr", "www.billetweb.fr.example.org"),
+            button.replace("https://", "http://"),
+            button.replace("https://", "https://user@"),
+            button.replace("/festival-exemple", "/../festival-exemple"),
+        ):
+            with self.subTest(altered=altered):
+                self.assertEqual(literal_reservation_button_leads(altered), set())
+
+        row = festival("festival-exemple", "https://festival-exemple.fr/",
+                       dates=("2027-08-13", "2027-08-15"))
+        row["name"] = "Festival Exemple 2027"
+        site = row["officialSite"]
+        ticket_page = site + "billetterie.html"
+        root = ('<main><h1>Festival Exemple 2027</h1>'
+                '<p>Du 13 au 15 août 2027</p>'
+                '<a href="/billetterie.html">Billetterie</a></main>')
+        before = doc(row)
+        requested = []
+
+        def fetch(url):
+            requested.append(url)
+            return {site: root, ticket_page:
+                    '<main><h1>Festival Exemple 2027 #8</h1>' + button + '</main>'}[url]
+
+        after, report = apply_independently_verified_updates(
+            before, before, DAY, limit=1, tick=0,
+            fetch=fetch, commune_resolver=lambda *_: None)
+        self.assertEqual(after, before)
+        self.assertIn(ticket_page, requested)
+        self.assertNotIn(target, requested)
+        diagnostic = report["official_edition_diagnostics"][0]
+        self.assertEqual(diagnostic["literal_reservation_button_targets_review_only"], 1)
+        self.assertNotIn(target, str(report))
+
     def test_current_official_poster_discovery_is_review_only(self):
         from grossesondes_existing_official_updates import current_official_poster_candidates
         site = "https://festival-exemple.fr/"

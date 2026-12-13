@@ -91,6 +91,84 @@ def key(s):
 
 
 
+def literal_reservation_button_leads(html):
+    """Recognize a literal CMS navigation declaration, for diagnostics ONLY.
+
+    Never execute JavaScript, click, fetch a destination or grant publication
+    authority. This recognizes only the exact, observed x5engine button form;
+    a generic script, variable, computed URL or mixed action is not a link.
+    """
+    from official_ticket_links import provider_for_host
+
+    if not isinstance(html, str):
+        return set()
+    try:
+        if not 0 < len(html.encode("utf-8")) <= 650_000:
+            return set()
+
+        class Buttons(VisibleText):
+            def __init__(self):
+                super().__init__()
+                self.active = None
+                self.targets = set()
+
+            def handle_starttag(self, tag, attrs):
+                a = dict(attrs)
+                duplicate_attrs = len(a) != len(attrs)
+                if (tag in ("nav", "footer", "header", "aside", "form", "template")
+                        or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden",
+                                     a.get("style") or "", re.I)
+                        or "disabled" in a or a.get("aria-disabled") == "true"):
+                    attrs = list(attrs) + [("hidden", "")]
+                super().handle_starttag(tag, attrs)
+                if tag != "button":
+                    return
+                if self.active is not None:
+                    self.active = None
+                    return
+                if (self.hidden() or duplicate_attrs
+                        or a.get("role") != "link" or a.get("type") != "button"
+                        or any(k in a for k in ("form", "formaction", "href"))
+                        or any(k.startswith("on") and k != "onclick" for k in a)):
+                    return
+                action = a.get("onclick") or ""
+                match = re.fullmatch(
+                    r"""x5engine\.utils\.location\((['"])(https://[^'"\\\s]+)\1\);?""",
+                    action.strip())
+                if not match:
+                    return
+                target = match[2]
+                if (len(target) > 500 or any(c in target for c in ("%", "\\", "?", "#"))
+                        or any(ord(c) < 33 for c in target)):
+                    return
+                parts = urlsplit(target)
+                if (not provider_for_host(parts.hostname) or parts.username is not None
+                        or parts.password is not None or parts.port not in (None, 443)
+                        or parts.path in ("", "/") or ".." in parts.path.split("/")
+                        or safe_public_url(target) != target):
+                    return
+                self.active = (len(self.stack), len(self.parts), target)
+
+            def handle_endtag(self, tag):
+                if self.active is not None:
+                    depth, begin, target = self.active
+                    if tag == "button" and len(self.stack) == depth:
+                        if fold(" ".join(self.parts[begin:])) in (
+                                "reserver", "reserver vos billets", "reserver votre billet"):
+                            self.targets.add(target)
+                        self.active = None
+                super().handle_endtag(tag)
+                if self.active is not None and len(self.stack) < self.active[0]:
+                    self.active = None
+
+        parser = Buttons()
+        parser.feed(html)
+        parser.close()
+        return parser.targets if len(parser.targets) <= 12 else set()
+    except (ValueError, TypeError, UnicodeError, RecursionError):
+        return set()
+
+
 def signed_programmer_city_url(row):
     """Only a previously SIGNED official co-organizer/programmer source.
 
@@ -4218,6 +4296,11 @@ def apply_independently_verified_updates(
                     "seasonal_ticket_conflict": seasonal_conflict,
                     "seasonal_ticket_rendered_proof": rendered_ticket_offers,
                     "ticket_location_diagnostic": ticket_location_diagnostic,
+                    # No target URL is exported or used as publication evidence.
+                    "literal_reservation_button_targets_review_only": len(set().union(*(
+                        literal_reservation_button_leads(html) for _, html in html_pages
+                    ))) if (old.get("lat") is None and old.get("lon") is None
+                            and old.get("startDate") and old.get("endDate")) else 0,
                     "commune_diagnostic": ("accepted" if "geoVerification" in fields
                                            else commune_diagnostic),
                     "municipal_venue_diagnostic": municipal_diagnostic.get("municipal_venue"),
