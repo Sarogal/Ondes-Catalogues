@@ -22,7 +22,7 @@ import open_world_wikidata as directory
 
 
 def review(intake, memory, single_state, international_state, *, today,
-           request, genre_attested):
+           request, genre_attested, include_revision=False):
     """Review at most one first-ranked target, with fresh name resolution.
 
     A nominal hint only selects a review. Re-search in both languages and
@@ -30,7 +30,8 @@ def review(intake, memory, single_state, international_state, *, today,
     resolver. Changed identity, new cross-link or absent genre is withheld.
     Service errors propagate to the protected caller; never retry here.
     """
-    scope.require(callable(request) and callable(genre_attested))
+    scope.require(callable(request) and callable(genre_attested)
+                  and type(include_revision) is bool)
     plan = planner.plan(intake, memory, single_state, international_state,
                         today=today, limit=1, route="wikidata_only")
 
@@ -56,6 +57,9 @@ def review(intake, memory, single_state, international_state, *, today,
         expected = ("wbsearchentities", "wbsearchentities", "wbgetentities")
         scope.require(len(responses) < len(expected) and action == expected[len(responses)])
         responses.append(action)
+        if action == "wbgetentities" and include_revision:
+            scope.require(params.get("props") == "labels|aliases|claims")
+            params = {**params,"props":"labels|aliases|claims|info"}
         value = request(params)
         if action == "wbgetentities":
             raw = copy.deepcopy(value)

@@ -44,7 +44,8 @@ def inputs(public, public_base, private, private_base):
     return (read(match.INTAKE_REGISTRY), read(match.NAME_RESEARCH), single, reciprocal)
 
 
-def collect(args, *, today, request):
+def collect(args, *, today, request, include_revision=False):
+    scope.require(type(include_revision) is bool)
     rows = []
     def capture(params):
         scope.require(len(rows) < 3)
@@ -52,7 +53,8 @@ def collect(args, *, today, request):
         rows.append({"params": params.copy(), "response": response})
         return response
     try:
-        review.review(*args, today=today, request=capture, genre_attested=genre)
+        review.review(*args, today=today, request=capture, genre_attested=genre,
+                      include_revision=include_revision)
     except (HTTPError, URLError, OSError, TimeoutError,
             review.directory.mb.DirectoryServiceError) as exc:
         header = (exc.headers.get("Retry-After") if isinstance(exc, HTTPError) and exc.headers
@@ -63,8 +65,8 @@ def collect(args, *, today, request):
     return {"rows": rows, "held": False, "retryHeader": None}
 
 
-def replay(args, transcript, *, today, target, now):
-    scope.require(isinstance(transcript, dict)
+def replay(args, transcript, *, today, target, now, include_revision=False):
+    scope.require(type(include_revision) is bool and isinstance(transcript, dict)
                   and set(transcript) == {"rows", "held", "retryHeader"}
                   and type(transcript["held"]) is bool
                   and isinstance(transcript["rows"], list) and len(transcript["rows"]) <= 3)
@@ -80,7 +82,8 @@ def replay(args, transcript, *, today, target, now):
         scope.require(isinstance(row, dict) and set(row) == {"params", "response"}
                       and row["params"] == params and isinstance(row["response"], dict))
         return row["response"]
-    result = review.review(*args, today=today, request=recorded, genre_attested=genre)
+    result = review.review(*args, today=today, request=recorded, genre_attested=genre,
+                           include_revision=include_revision)
     scope.require(next(rows, None) is None and result["eventPublicationAllowed"] is False
                   and result["persistencePerformed"] is False)
     qid = target["wikidataIdHint"]
