@@ -552,6 +552,86 @@ def signed_evening_structured_date(html, row, *, diagnostic=None):
         return None
 
 
+def signed_single_day_missing_structured_end(html, row, *, diagnostic=None):
+    """Corroborate an already signed one-day calendar with an absent JSON-LD end.
+
+    The visible official calendar, not a guessed duration, supplies the
+    signed day. Every exact named structured event must agree on its start
+    and omit its end. Never ignore a supplied end, cancellation or report.
+    This is not a new-edition discovery or an end-time inference.
+    """
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from grossesondes_structured_roster import JsonLD, walk, ALLOWED_EVENT_TYPES
+    from grossesondes_official_html_edition import festival_visible_content
+    def stage(value):
+        if diagnostic is not None:
+            diagnostic["outcome"] = value
+    stage("INELIGIBLE")
+    try:
+        if not isinstance(html, str) or not 0 < len(html.encode("utf-8")) <= 650_000:
+            return None
+        start = date.fromisoformat(row["startDate"])
+        end = date.fromisoformat(row["endDate"])
+        name = row["name"]
+        if (start != end or not name.endswith(" " + str(start.year))
+                or row.get("cancelled") is True
+                or row.get("status") in ("Annulé", "Reporté")):
+            return None
+        parent = {"name": re.sub(r"\s+20[2-4]\d$", "", name)}
+        parser = JsonLD()
+        parser.feed(html)
+        parser.close()
+        starts = set()
+        for document in parser.documents[:30]:
+            for event in walk(document):
+                types = event.get("@type")
+                if not isinstance(types, list):
+                    types = [types]
+                if (not isinstance(event.get("name"), str)
+                        or event["name"].strip() != name
+                        or not {str(t).rsplit("/", 1)[-1].casefold() for t in types}
+                               .intersection(ALLOWED_EVENT_TYPES)):
+                    continue
+                status = str(event.get("eventStatus", "")).rsplit("/", 1)[-1].casefold()
+                if status not in ("", "eventscheduled"):
+                    stage("STRUCTURED_STATUS_UNPROVEN")
+                    return None
+                if event.get("endDate") is not None:
+                    stage("STRUCTURED_END_PRESENT")
+                    return None
+                raw = event.get("startDate")
+                stage("STRUCTURED_START_UNPROVEN")
+                if not isinstance(raw, str):
+                    return None
+                if re.fullmatch(r"\d{4}-\d{2}-\d{2}", raw):
+                    if date.fromisoformat(raw) != start:
+                        return None
+                elif re.fullmatch(
+                        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:[+-]\d{2}:\d{2})?", raw):
+                    stamp = datetime.fromisoformat(raw)
+                    if (stamp.date() != start or
+                            (stamp.tzinfo is not None and
+                             stamp.astimezone(ZoneInfo("Europe/Paris")).replace(tzinfo=None)
+                             != stamp.replace(tzinfo=None))):
+                        return None
+                else:
+                    return None
+                starts.add(raw)
+        if len(starts) != 1:
+            stage("NO_UNIQUE_STRUCTURED_START")
+            return None
+        stage("VISIBLE_CALENDAR_UNPROVEN")
+        content, _outside = festival_visible_content(html)
+        if (OFFICIAL_CANCELLATION.search(content)
+                or official_date(html, parent, start.year) != (start, end)):
+            return None
+        stage("SIGNED_DAY_CORROBORATED_WITHOUT_END")
+        return start, end
+    except (ValueError, KeyError, TypeError, UnicodeError, RecursionError):
+        return None
+
+
 def current_edition_postal_access(html, row, today, *, diagnostic=None):
     """Prove a current venue + postal town within the same official page.
 
@@ -581,7 +661,8 @@ def current_edition_postal_access(html, row, today, *, diagnostic=None):
         stage("STRUCTURED_CALENDAR_CONFLICT")
         if matching_official_jsonld_present(html, parent, start.year):
             if (official_structured_date(html, parent, start.year) != (start, end)
-                    and signed_evening_structured_date(html, row) != (start, end)):
+                    and signed_evening_structured_date(html, row) != (start, end)
+                    and signed_single_day_missing_structured_end(html, row) != (start, end)):
                 return None
         # A current one-day banner may use a text-only div for its date
         # rather than a paragraph. Retain only an isolated calendar-shaped
@@ -1787,12 +1868,17 @@ def artist_profile_calendar_intervals(html_pages, row, today, *, diagnostic=None
             if matching_official_jsonld_present(html, parent, start.year) and structured != main:
                 evening_diagnostic = {}
                 evening = signed_evening_structured_date(html, row, diagnostic=evening_diagnostic)
-                if evening:
-                    structured = evening
+                missing_end_diagnostic = {}
+                missing_end = (signed_single_day_missing_structured_end(
+                    html, row, diagnostic=missing_end_diagnostic)
+                    if structured is None and not evening else None)
+                if evening or missing_end:
+                    structured = evening or missing_end
                 elif structured is None:
                     if diagnostic is not None:
                         diagnostic.update(reason="STRUCTURED_CALENDAR_UNPROVEN",
-                                          evening=evening_diagnostic)
+                                          evening=evening_diagnostic,
+                                          missing_end=missing_end_diagnostic)
                     return set()
                 elif diagnostic is not None:
                     diagnostic.update(reason="STRUCTURED_RANGE_CONFLICT",
