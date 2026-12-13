@@ -220,6 +220,54 @@ def probe(*, discover=scan, lookup=exact_directory_record, query=fetch_poi, admi
                 "rejection_counts": dict(contextual_diagnostics)},
             "publication_ready": False, "public_writes": 0}
 
+def probe_numberless(*, discover=scan, lookup=exact_directory_record, query=fetch_poi,
+                     admin_fetch=None):
+    """Bounded, independent sample of unnumbered cultural venues.
+
+    The result remains a research measurement, never publication evidence.
+    A failed source is counted without suppressing the remaining candidates.
+    """
+    from ptitesondes_cultural_directory_identity import directory_identity
+    if admin_fetch is None:
+        from ptitesondes_open_world_permanent_place_draft import fetch_admin
+        admin_fetch = fetch_admin
+    counts = Counter()
+    reasons = Counter()
+    leads = {}
+    for start in (1, 37):
+        try:
+            sample = discover(previous_page=start, budget=6)
+        except (OSError, ValueError, TypeError, KeyError, UnicodeError, OverflowError):
+            counts["discovery_unavailable"] += 1
+            continue
+        for row in sample["records"]:
+            leads.setdefault((norm_text(row["city"]), norm_text(row["venue"])), row)
+    counts["discovered"] = len(leads)
+    for lead in list(leads.values())[:12]:
+        if counts["attempted"] >= 4:
+            break
+        try:
+            record = lookup(lead["city"], lead["venue"])
+            local = Counter()
+            directory_identity(lead["city"], lead["venue"], record, local)
+            if not local.get("numbered_street_missing"):
+                continue
+            pair = identity(record)
+            if pair is None:
+                continue
+            counts["attempted"] += 1
+            point, _ = query_official_names(record, query, reasons)
+            if point is None:
+                continue
+            counts["exact_named_points"] += 1
+            if verify_admin_point(record, point, admin_fetch):
+                counts["admin_verified_points"] += 1
+        except (OSError, ValueError, TypeError, KeyError, UnicodeError, OverflowError):
+            counts["source_unavailable"] += 1
+    return {"numberless_counts": dict(counts), "rejection_counts": dict(reasons),
+            "publication_ready": False, "public_writes": 0}
+
+
 def discover_probe_sample():
     # At most 240 rows, with a deterministic bounded page advance; no
     # mutation of production cursors, and at most ten POI lookups across five records.
@@ -238,6 +286,7 @@ def discover_probe_sample():
 if __name__ == "__main__":
     try:
         print(json.dumps(probe(discover=discover_probe_sample, compare_context=True), sort_keys=True))
+        print(json.dumps(probe_numberless(), sort_keys=True))
     except (OSError, ValueError, KeyError, TypeError, UnicodeError, OverflowError):
         print("::error::IGN POI probe unavailable or invalid")
         raise SystemExit(1) from None

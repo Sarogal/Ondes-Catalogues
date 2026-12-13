@@ -97,5 +97,35 @@ class IGNPOIProbeTests(unittest.TestCase):
         self.assertEqual(result["attempted"], 1)
         self.assertEqual(result["public_writes"], 0)
 
+    def test_numberless_probe_bounded_and_redacted(self):
+        from ptitesondes_ign_poi_probe import probe_numberless
+        calls = []
+        leads = [{"city": "Les Bois", "venue": "Ludothèque " + str(i)} for i in range(8)]
+        def discover(previous_page, budget):
+            self.assertEqual(budget, 6)
+            return {"records": leads}
+        def lookup(city, venue):
+            return {"commune": city, "nom_du_lieu": venue,
+                    "code_commune": "01234", "code_postal": "01230",
+                    "numero_et_libelle_voie": "Rue des Jeux",
+                    "adresse_complete": "Rue des Jeux 01230 Les Bois"}
+        def query(name, code):
+            calls.append(name)
+            if name.endswith("0"):
+                raise OSError("private error")
+            return {"type": "FeatureCollection", "features": [{
+                "type": "Feature", "properties": {"name": name, "city": "Les Bois",
+                "citycode": code, "postcode": "01230", "category": ["culture"], "score": .99},
+                "geometry": {"type": "Point", "coordinates": [2, 48]}}]}
+        result = probe_numberless(discover=discover, lookup=lookup, query=query,
+                                  admin_fetch=lambda *_: [])
+        self.assertEqual(len(calls), 4)
+        self.assertEqual(result["numberless_counts"]["attempted"], 4)
+        self.assertEqual(result["numberless_counts"]["exact_named_points"], 3)
+        self.assertEqual(result["numberless_counts"]["source_unavailable"], 1)
+        self.assertNotIn("Ludothèque", str(result))
+        self.assertFalse(result["publication_ready"])
+        self.assertEqual(result["public_writes"], 0)
+
 if __name__ == "__main__":
     unittest.main()
