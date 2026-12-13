@@ -135,7 +135,7 @@ def roman(n):
     return out
 
 
-def compare(claim,festivals):
+def match_entry(claim,festivals):
     require(type(festivals) is dict and type(festivals.get("festivals")) is list
             and len(festivals["festivals"])<=MAX_CATALOGUE)
     matches=[]
@@ -154,13 +154,17 @@ def compare(claim,festivals):
         elif suffix and normalized(suffix[1])==normalized(claim["title"]):
             matches.append((row,suffix[2].upper()))
     if len(matches)!=1:
-        return "identity_ambiguous" if matches else "identity_unresolved"
+        return ("identity_ambiguous" if matches else "identity_unresolved"),None
     row,suffix=matches[0]
     if suffix is not None and suffix not in {str(claim["edition"]),roman(claim["edition"])}:
-        return "edition_conflict"
+        return "edition_conflict",None
     if row["startDate"]!=claim["date"]:
-        return "date_conflict"
-    return "matching_date_and_edition_hint" if suffix is not None else "matching_date_hint"
+        return "date_conflict",None
+    return ("matching_date_and_edition_hint" if suffix is not None else "matching_date_hint"),row
+
+
+def compare(claim,festivals):
+    return match_entry(claim,festivals)[0]
 
 
 def preview(raw,app,festivals):

@@ -63,16 +63,16 @@ def outcome(values,expected):
     return "matching" if next(iter(values))==expected else "conflict"
 
 
-def preview(raw,app,festivals):
+def preview(raw,app,festivals,*,artist_snapshots=None,today=None):
     base={"schema":SCHEMA,"status":"held","reason":"confirmation_held",
           "identityOutcome":None,"imageAnalyzed":False,"dateOutcome":"unread",
           "cityOutcome":"unread","postalCodeOutcome":"unread",
           "priceLabelsRead":0,"timeLabelsRead":0,"priceAmbiguities":0,
           "timeAmbiguities":0,"lineupInferred":False,"venueInferred":False,
-          "logoRecognitionVerified":False,**confirmation.FLAGS}
+          "logoRecognitionVerified":False,"artistReview":None,**confirmation.FLAGS}
     try:
         claim,image=confirmation._parse(raw,app)
-        identity=confirmation.compare(claim,festivals)
+        identity,entry=confirmation.match_entry(claim,festivals)
         base={**base,"identityOutcome":identity}
         if image is None:
             return {**base,"reason":"image_missing"}
@@ -94,12 +94,17 @@ def preview(raw,app,festivals):
         conflicts=(date_status in {"ambiguous","conflict"} or
                    city_status in {"ambiguous","conflict"} or len(cities)>1 or
                    price_ambiguities or time_ambiguities)
+        artist_review=None
+        if artist_snapshots is not None and not conflicts and entry is not None and (
+                date_status,city_status)==("matching","matching"):
+            from scripts import ondes_mail_poster_artist_review as artist
+            artist_review=artist.review(value,entry,festivals,artist_snapshots,today)
         return {**base,"status":"held" if conflicts else "simulated",
                 "reason":"poster_conflict" if conflicts else None,
                 "imageAnalyzed":True,"dateOutcome":date_status,
                 "cityOutcome":city_status,"postalCodeOutcome":postal,
                 "priceLabelsRead":sum(len(v)==1 for v in prices.values()),
                 "timeLabelsRead":sum(len(v)==1 for v in hours.values()),
-                "priceAmbiguities":price_ambiguities,"timeAmbiguities":time_ambiguities}
+                "priceAmbiguities":price_ambiguities,"timeAmbiguities":time_ambiguities,"artistReview":artist_review}
     except Exception:
         return base

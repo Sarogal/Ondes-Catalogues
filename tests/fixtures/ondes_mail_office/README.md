@@ -728,3 +728,16 @@ seulement. Prix et heures ne sont pas confrontés au catalogue à ce
 stade. Conflits et ambiguïtés bloquent ; absence de lecture ne vaut
 pas concordance. Aucun logo, salle ou programmation inféré. Cinq tests
 avec géométrie synthétique ; aucune image réelle dans Git, CI à confirmer.
+
+### Reconnaissance prudente des artistes sur affiche
+
+Module ondes_mail_poster_artist_review : activé seulement sur demande
+explicite avec snapshots, après concordance date/commune et édition
+unique. Segment complet exact d'un nom déjà présent, ou champ Artiste(s)
+explicitement libellé ; aucun fragment, recherche floue, logo ou nom
+inféré. Réutilisation du NameIndex et de ses règles de révocation,
+homonymie et admission. Compteurs de noms lus/non lus, propositions
+supplémentaires et identités acceptées séparés ; collisions d'alias
+comptées sans doubler une identité. Aucune identité créée, aucune
+programmation remplacée ; ni complétude, ni publication autorisées.
+Cinq tests synthétiques avec index réel, CI à confirmer.
