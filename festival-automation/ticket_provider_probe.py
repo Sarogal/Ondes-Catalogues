@@ -216,6 +216,189 @@ def provider_edition_location(html, edition):
         return None
 
 
+def billetweb_calendar_city_review(html, edition, ticket_url):
+    """Corroborate a Billetweb calendar and visible event city, review only.
+
+    The caller must independently prove the organizer's outbound link.
+    No postal address, venue, GPS, price or publication authority is returned.
+    The organizer contact address is deliberately outside event evidence.
+    """
+    from datetime import datetime
+    from html.parser import HTMLParser
+    if (not isinstance(html, str) or not isinstance(edition, dict)
+            or not isinstance(ticket_url, str)):
+        return None
+    try:
+        if not 0 < len(html.encode("utf-8")) <= 650_000:
+            return None
+        if safe_public_url(ticket_url) != ticket_url:
+            return None
+        target = urlsplit(ticket_url)
+        site = edition.get("officialSite")
+        if (target.hostname not in ("www.billetweb.fr", "billetweb.fr")
+                or not site or safe_public_url(site) != site
+                or target.query or target.fragment or "%" in target.path
+                or not re.fullmatch(r"/[a-zA-Z0-9-]+", target.path)
+                or edition.get("cancelled") is True
+                or edition.get("status") in ("Annulé", "Reporté")):
+            return None
+        start = event_date(edition.get("startDate"))
+        end = event_date(edition.get("endDate"))
+        name = edition.get("name")
+        if (not start or not end or start > end or start.year != end.year
+                or not isinstance(name, str) or not name.endswith(" " + str(start.year))):
+            return None
+
+        class Calendar(HTMLParser):
+            VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input",
+                    "link", "meta", "param", "source", "track", "wbr"}
+
+            def __init__(self):
+                super().__init__(convert_charrefs=True)
+                self.stack = []
+                self.values = {}
+                self.ids = {}
+                self.backlinks = []
+                self.invalid = False
+
+            def handle_starttag(self, tag, attrs):
+                a = dict(attrs)
+                ident = a.get("id")
+                classes = set((a.get("class") or "").split())
+                inherited = set().union(*(f[1] for f in self.stack))
+                hidden = (any(f[2] for f in self.stack)
+                          or tag in ("head", "script", "style", "noscript", "template",
+                                     "svg", "iframe", "nav", "footer")
+                          or "hidden" in a or a.get("aria-hidden") == "true"
+                          or bool(re.search(r"display\s*:\s*none|visibility\s*:\s*hidden",
+                                            a.get("style") or "", re.I)))
+                scopes = set()
+                for scope in ("event_title_container", "page_block_datetime", "page_block_organizer"):
+                    if ident == scope:
+                        self.ids[scope] = self.ids.get(scope, 0) + 1
+                        if hidden:
+                            self.invalid = True
+                        scopes.add(scope)
+                if tag == "var" and "atc_event" in classes and "page_block_datetime" in inherited:
+                    scopes.add("calendar")
+                if "event_start_time" in classes:
+                    scopes.add("date_text")
+                if "organizer_link_container" in classes:
+                    scopes.add("organizer_links")
+                key = None
+                if not hidden:
+                    if "event_title_container" in inherited and "event_name" in classes:
+                        key = "name"
+                    elif "location_summary" in classes:
+                        if "event_title_container" in inherited:
+                            key = "header_city"
+                        elif "page_block_datetime" in inherited:
+                            key = "detail_city"
+                    elif "date_text" in inherited and "text" in classes:
+                        if "event_title_container" in inherited:
+                            key = "header_date"
+                        elif "page_block_datetime" in inherited:
+                            key = "detail_date"
+                    elif "calendar" in inherited and tag == "var":
+                        fields = classes.intersection({
+                            "atc_title", "atc_date_start", "atc_date_end",
+                            "atc_timezone", "atc_location", "atc_organizer"})
+                        if len(fields) == 1:
+                            key = next(iter(fields))
+                        elif len(fields) > 1:
+                            self.invalid = True
+                    elif (tag == "a" and "page_block_organizer" in inherited
+                          and "organizer_links" in inherited):
+                        self.backlinks.append(a.get("href"))
+                if (key or scopes) and len(a) != len(attrs):
+                    self.invalid = True
+                if tag not in self.VOID:
+                    self.stack.append((tag, scopes, hidden, key, []))
+                elif key:
+                    self.invalid = True
+
+            def handle_startendtag(self, tag, attrs):
+                self.handle_starttag(tag, attrs)
+                if tag not in self.VOID:
+                    self.handle_endtag(tag)
+
+            def handle_data(self, data):
+                if not self.stack or self.stack[-1][2]:
+                    return
+                for _, _, _, key, parts in self.stack:
+                    if key:
+                        parts.append(data)
+
+            def handle_endtag(self, tag):
+                if tag in self.VOID:
+                    return
+                for i in range(len(self.stack) - 1, -1, -1):
+                    if self.stack[i][0] == tag:
+                        for _, _, _, key, parts in self.stack[i:]:
+                            if key:
+                                self.values.setdefault(key, []).append(" ".join(" ".join(parts).split()))
+                        del self.stack[i:]
+                        break
+
+        parser = Calendar()
+        parser.feed(html)
+        parser.close()
+        if (parser.invalid or parser.ids != {
+                "event_title_container": 1, "page_block_datetime": 1,
+                "page_block_organizer": 1}
+                or any(len(v) != 1 for v in parser.values.values())
+                or site not in parser.backlinks):
+            return None
+        fields = {k: v[0] for k, v in parser.values.items()}
+        expected = {"name", "header_city", "detail_city", "header_date", "detail_date",
+                    "atc_title", "atc_date_start", "atc_date_end", "atc_timezone",
+                    "atc_location", "atc_organizer"}
+        if set(fields) != expected or fields["name"] != fields["atc_title"]:
+            return None
+        # The signed name may omit a printed numbered-edition suffix only.
+        if not re.fullmatch(re.escape(name) + r"(?: #[1-9]\d{0,2})?", fields["name"]):
+            return None
+        if normalize(target.path[1:]) != normalize(fields["name"]):
+            return None
+        if fields["atc_timezone"] != "Europe/Paris":
+            return None
+        raw_dates = [fields["atc_date_start"], fields["atc_date_end"]]
+        if not all(re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", v) for v in raw_dates):
+            return None
+        first, last = (datetime.fromisoformat(v) for v in raw_dates)
+        if (first.date() != start or last.date() != end or first > last):
+            return None
+
+        # Exact public English header observed in production. Fail closed on
+        # any other presentation until separately demonstrated and tested.
+        def displayed(dt):
+            weekdays = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+            months = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+            return (f"{weekdays[dt.weekday()]} {months[dt.month - 1]} {dt.day}, "
+                    f"{dt.year} at {dt.hour % 12 or 12}:{dt.minute:02d} "
+                    + ("AM" if dt.hour < 12 else "PM"))
+        visible_date = displayed(first) + " to " + displayed(last)
+        if fields["header_date"] != visible_date or fields["detail_date"] != visible_date:
+            return None
+        city_text = fields["atc_location"]
+        if fields["header_city"] != city_text or fields["detail_city"] != city_text:
+            return None
+        match = re.fullmatch(r"([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’ -]{1,79}), France", city_text)
+        if not match or not fields["atc_organizer"]:
+            return None
+        city = match[1]
+        if edition.get("city") and normalize(city) != normalize(edition["city"]):
+            return None
+        if any(re.search(r"\b(?:annule|annulee|reporte|reportee|cancelled|postponed|rescheduled)\b",
+                         normalize(v)) for v in fields.values()):
+            return None
+        return {"city": city, "publication_authorized": False,
+                "proof_mode": "billetweb_calendar_visible_city_review.v1"}
+    except (ValueError, TypeError, UnicodeError, RecursionError):
+        return None
+
+
 def independently_linked_location(edition, today, *, fetch=fetch_public_html, diagnostic=None):
     """Reprove a vendor location from a signed edition, without trusting leads.
 
