@@ -29,7 +29,7 @@ from grossesondes_archived_html_intake import organizer_homepage
 from grossesondes_official_browser_probe import rendered_html, BrowserEvidenceError
 from grossesondes_existing_official_updates import (
     linked_pages, page, signed_rotation, signed_historical_programme_audit,
-    historical_programme_links,
+    historical_programme_links, literal_reservation_button_leads,
 )
 
 SCHEMA = "grossesondes.browser-official-evidence.v1"
@@ -161,6 +161,15 @@ def prioritize_unavailable(published, history, today, slot, *,
                and row.get("status") == "Dates à venir"
                and row.get("startDate") is None and row.get("endDate") is None
                and not row.get("cancelled")}
+    # A real raw CMS action rejected solely by its HTML context may be
+    # visible after the browser constructs the DOM. Reserve at most one
+    # existing priority slot for a signed dated edition still missing GPS.
+    ticket_context_candidates = {row.get("officialSite")
+        for row in published["festivals"] if isinstance(row, dict)
+        and row.get("startDate") and row.get("endDate")
+        and row.get("lat") is None and row.get("lon") is None
+        and not row.get("cancelled") and row.get("status") not in ("Annulé", "Reporté")}
+
     def probe(url):
         try:
             html = fetch(url)
@@ -168,6 +177,13 @@ def prioritize_unavailable(published, history, today, slot, *,
             if (slot % 3 == 1 and url in undated
                     and undated_vendor_targets(undated[url], html, today.isoformat()) == set()):
                 return "undated_ticket_linkless"
+            if url in ticket_context_candidates:
+                diagnostic = {}
+                literal_reservation_button_leads(html, diagnostic=diagnostic)
+                if (diagnostic["literal_actions"] > 0
+                        and diagnostic["literal_actions"] == diagnostic["rejected_context"]
+                        and not diagnostic["accepted_targets"]):
+                    return "ticket_context_rejected"
             if url in incomplete and not linked_pages(url, parsed, prefer_programme=True):
                 return "linkless"
             return "ok"
@@ -218,6 +234,16 @@ def prioritize_unavailable(published, history, today, slot, *,
         if preferred not in selected:
             # One existing priority slot, never a ninth browser root.
             # Ordinary failure rotation resumes on the other two ticks.
+            if len(selected) == MAX_FAILURE_SLOTS:
+                selected[-1] = preferred
+            else:
+                selected.append(preferred)
+    context_roots = [url for url, state in outcomes if state == "ticket_context_rejected"]
+    if context_roots and not calendar_roots:
+        preferred = _rotate([(url, url) for url in context_roots], rotation, 1)[0][1]
+        if preferred not in selected:
+            # Reuse the same priority quota. Reserve the existing rotating
+            # cohort slots below, and never displace a calendar-priority root.
             if len(selected) == MAX_FAILURE_SLOTS:
                 selected[-1] = preferred
             else:
@@ -290,6 +316,13 @@ def collect(urls, renderer=rendered_html, *, diagnostics=None,
     audit_budget = 1
     if diagnostics is None:
         diagnostics = []
+    def record_ticket_context(html, detail):
+        counts = {}
+        literal_reservation_button_leads(html, diagnostic=counts)
+        if counts["cms_action_buttons"]:
+            # Numeric review-only telemetry; no vendor URL or HTML here.
+            detail["literal_reservation_button_review"] = counts
+
     for url in urls:
         if url in seen:
             continue
@@ -306,6 +339,7 @@ def collect(urls, renderer=rendered_html, *, diagnostics=None,
             seen.add(url)
             diagnostics.append({"url": url, "status": "root_rendered",
                                 "bytes": len(html.encode("utf-8"))})
+            record_ticket_context(html, diagnostics[-1])
             # A link is only a bounded research target discovered in CURRENT
             # same-host rendered HTML; it cannot grant publication authority.
             parsed = page(html, rendered=True)
@@ -366,6 +400,7 @@ def collect(urls, renderer=rendered_html, *, diagnostics=None,
                         linked.encode("utf-8")).hexdigest(), "html": linked})
                     diagnostics.append(dict(detail, status="link_rendered",
                                             bytes=len(linked.encode("utf-8"))))
+                    record_ticket_context(linked, diagnostics[-1])
                 except Exception as exc:
                     reason = exc.reason if isinstance(exc, BrowserEvidenceError) else (
                         "network_error" if isinstance(exc, OSError) else
