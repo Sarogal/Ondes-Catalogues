@@ -163,6 +163,44 @@ class CurrentEditionPostalAccessTests(unittest.TestCase):
         self.assertIsNone(updated["venue"])
         self.assertTrue(_verified_official_update_delta(row, updated))
 
+    def test_single_day_semantic_address_requires_access_heading_and_exact_banner(self):
+        from grossesondes_existing_official_updates import current_edition_postal_access
+        from official_admin_communes import search_url
+        row = self.row(("2027-04-10", "2027-04-10"))
+        html = self.SINGLE.replace(
+            "<p>Samedi 10 avril 2027</p>",
+            '<div class="date-banner">Samedi 10 avril 2027</div>').replace(
+            "<p>Salle des Musiques<br>59500 Douai</p>",
+            "<address>Salle des Musiques<br/>59500 Douai</address>")
+        self.assertEqual(current_edition_postal_access(html, row, DAY),
+                         ("Douai", "59500"))
+        for invalid in (
+            html.replace("<address>", "<address hidden>"),
+            html.replace("<address>", '<address style="visibility:hidden">'),
+            html.replace("<h3>Comment venir ?</h3>", "<h3>Contact</h3>"),
+            html.replace("<address>", "<footer><address>").replace(
+                "</address>", "</address></footer>"),
+            html.replace("59500 Douai", "59000 Lille"),
+            html.replace("59500 Douai", "75000 Paris"),
+            html.replace("Salle des Musiques<br/>", "Autre Salle<br/>"),
+            html.replace("</address>", "</address><address>Salle des Musiques<br/>59000 Lille</address>"),
+        ):
+            with self.subTest(invalid=invalid):
+                self.assertIsNone(current_edition_postal_access(invalid, row, DAY))
+        before = doc(row)
+        def admin(city, dept):
+            self.assertEqual((city, dept), ("Douai", "59"))
+            return {"city": city, "lat": 50.37, "lon": 3.08,
+                    "codeInsee": "59178", "geoSource": search_url(city)}
+        after, report = apply_independently_verified_updates(
+            before, before, DAY, limit=1, tick=0,
+            fetch={self.SITE: html}.__getitem__, commune_resolver=admin)
+        updated = after["festivals"][0]
+        self.assertTrue(updated["showOnMap"])
+        self.assertEqual(updated["geoPrecision"], "commune")
+        self.assertIsNone(updated["venue"])
+        self.assertTrue(_verified_official_update_delta(row, updated))
+
     def test_signed_delta_uses_only_administrative_centre_not_venue_pin(self):
         from official_admin_communes import search_url
         for row, pages in (
