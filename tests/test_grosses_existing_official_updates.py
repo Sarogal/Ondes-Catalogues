@@ -255,6 +255,48 @@ class CurrentEditionPostalAccessTests(unittest.TestCase):
         diagnostics = report["official_edition_diagnostics"][0]["postal_access_diagnostic"]
         self.assertEqual(diagnostics, [{"outcome": "CALENDAR_GATE_REJECTED"}])
 
+    def test_signed_one_evening_calendar_requires_explicit_bounded_local_times(self):
+        import json
+        from datetime import date
+        from grossesondes_existing_official_updates import (
+            signed_evening_structured_date, artist_profile_calendar_intervals,
+            current_edition_postal_access,
+        )
+        row = self.row(("2027-04-10", "2027-04-10"))
+        event = {"@type": "MusicEvent", "name": row["name"],
+                 "startDate": "2027-04-10T18:00:00+02:00",
+                 "endDate": "2027-04-11T02:00:00+02:00",
+                 "eventStatus": "https://schema.org/EventScheduled"}
+        def html(events, base=self.SINGLE):
+            return base + '<script type="application/ld+json">' + json.dumps(
+                {"@graph": events}) + "</script>"
+        dates = (date(2027, 4, 10), date(2027, 4, 10))
+        good = html([event])
+        diagnostic = {}
+        self.assertEqual(signed_evening_structured_date(good, row, diagnostic=diagnostic), dates)
+        self.assertEqual(diagnostic["outcome"], "SIGNED_EVENING_CORROBORATED")
+        self.assertEqual(artist_profile_calendar_intervals([(self.SITE, good)], row, DAY), {dates})
+        self.assertEqual(current_edition_postal_access(good, row, DAY), ("Douai", "59500"))
+        for bad in (
+            html([dict(event, endDate="2027-04-11")]),
+            html([dict(event, endDate=None)]),
+            html([dict(event, endDate="2027-04-11T10:00:00+02:00")]),
+            html([dict(event, startDate="2027-04-10T12:00:00+02:00")]),
+            html([dict(event, endDate="2027-04-11T02:00:00+01:00")]),
+            html([dict(event, endDate="2027-04-12T02:00:00+02:00")]),
+            html([dict(event, eventStatus="https://schema.org/EventPostponed")]),
+            html([event, dict(event, endDate="2027-04-11T03:00:00+02:00")]),
+            html([event], self.SINGLE.replace("10 avril 2027", "11 avril 2027")),
+            html([event], self.SINGLE + "<p>Festival annulé</p>"),
+            html([event], self.SINGLE + "<p>Festival Exemple 2027 : dimanche 11 avril 2027</p>"),
+        ):
+            with self.subTest(bad=bad):
+                self.assertIsNone(signed_evening_structured_date(bad, row))
+                self.assertIsNone(current_edition_postal_access(bad, row, DAY))
+        self.assertIsNone(signed_evening_structured_date(
+            good, dict(row, endDate="2027-04-11")))
+        self.assertIsNone(signed_evening_structured_date(good, dict(row, cancelled=True)))
+
     def test_signed_delta_uses_only_administrative_centre_not_venue_pin(self):
         from official_admin_communes import search_url
         for row, pages in (
