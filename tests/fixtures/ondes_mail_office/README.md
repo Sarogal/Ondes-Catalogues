@@ -715,3 +715,16 @@ salle ou programmation inférée, aucun enregistrement de données
 réelles. Rejet des transferts, restrictions, annulations, ambiguïtés,
 autre application. Quatre tests, CI à confirmer. Ce prototype ne
 change ni la collecte, ni le Publisher, ni les règles éditoriales.
+
+### Concordance géométrique de l'affiche avec le mail
+
+Module expérimental ondes_mail_festival_poster_confirmation. Seul
+le lecteur raster isolé existant est appelé, sans lecteur de secours.
+Enveloppe et texte d'origine validés avant lecture. Segments OCR
+alignés, confiance >=85 pour chaque champ. Date et commune explicites
+comparées au mail ; code postal seulement signalé pour revue.
+PAF, prévente et sur place distincts ; heures explicitement libellées
+seulement. Prix et heures ne sont pas confrontés au catalogue à ce
+stade. Conflits et ambiguïtés bloquent ; absence de lecture ne vaut
+pas concordance. Aucun logo, salle ou programmation inféré. Cinq tests
+avec géométrie synthétique ; aucune image réelle dans Git, CI à confirmer.

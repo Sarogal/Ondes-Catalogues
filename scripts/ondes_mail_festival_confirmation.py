@@ -47,7 +47,7 @@ def guarded(value):
         and not blocks.PERSONAL.search(value))
 
 
-def parse(raw,app):
+def _parse(raw,app):
     """Transient partial fields only, never a full structured event."""
     require(app==APP and type(raw) is bytes and 0<len(raw)<=pipeline.MAX_BYTES)
     message=BytesParser(policy=email.policy.default).parsebytes(raw)
@@ -76,6 +76,7 @@ def parse(raw,app):
     require(content.analyze(message,app)["classification"] in
             {"discovery_hint","attachment_review","unclassified"})
     image_count=0
+    image=None
     if len(leaves)==2:
         part=leaves[1]
         mime=part.get_content_type()
@@ -83,7 +84,9 @@ def parse(raw,app):
         require(mime in IMAGE_TYPES and type(name) is str and
                 bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_. -]{0,127}",name)))
         guarded(subject+"\n"+body+"\n"+name)
-        require(documents.signature_matches(mime,pipeline.decode_attachment(part)))
+        data=pipeline.decode_attachment(part)
+        require(documents.signature_matches(mime,data))
+        image=(mime,data)
         image_count=1
     paragraphs=re.split(r"\n[ \t]*\n+",body.replace("\r\n","\n").strip())
     candidates=[]
@@ -101,7 +104,12 @@ def parse(raw,app):
                                "date":date,"city":city,"imageCount":image_count})
     require(len(candidates)==1 and
             content.date_hints(content.folded(body))==[candidates[0]["date"]])
-    return candidates[0]
+    return candidates[0],image
+
+
+def parse(raw,app):
+    claim,_=_parse(raw,app)
+    return claim
 
 
 def normalized(value):
