@@ -2359,6 +2359,7 @@ def apply_independently_verified_updates(
     ticket_roster_review_budget = 1
     report["ticket_roster_review"] = []
     report["signed_direct_ticket_review"] = []
+    report["undated_ticket_calendar_review"] = []
     # Share the existing one-vendor budget, alternating direct signed event
     # pages and organizer-linked vendors. No extra network budget.
     if type(tick) is int and tick % 2 == 0:
@@ -3295,6 +3296,33 @@ def apply_independently_verified_updates(
                     # incompatible calendar announcements.
                     dates = (reconcile_official_date_ranges(proposed_ranges)
                              if not contradicted else None)
+                    if (dates is None and not contradicted and not proposed_ranges
+                            and raw_root_available and ticket_roster_review_budget
+                            and site not in poster_rate_limited_hosts):
+                        from undated_ticket_calendar_review import (
+                            linked_undated_vendor, reciprocal_vendor_date_review,
+                        )
+                        vendor = linked_undated_vendor(old, root_html, today)
+                        if vendor:
+                            ticket_roster_review_budget -= 1
+                            report["rechecked_pages"] += 1
+                            proof, outcome = None, "VENDOR_CALENDAR_UNPROVEN"
+                            try:
+                                proof = reciprocal_vendor_date_review(
+                                    old, root_html, vendor, fetch(vendor), today)
+                            except OfficialHTTPStatusError as exc:
+                                outcome = "VENDOR_HTTP_" + str(exc.status_code)
+                                if exc.status_code == 429:
+                                    poster_rate_limited_hosts.add(site)
+                            except (OSError, TimeoutError, ValueError, UnicodeError,
+                                    TypeError, KeyError, RecursionError):
+                                outcome = "VENDOR_FETCH_FAILED"
+                            report["undated_ticket_calendar_review"].append({
+                                "slug": slug,
+                                "outcome": "RECIPROCAL_CALENDAR_PROOF" if proof else outcome,
+                                "publication_authorized": False,
+                                **({"proof": proof} if proof else {}),
+                            })
                     if (dates and dates[0] > date.fromisoformat(today)
                             and dates[1] > dates[0]
                             and (dates[1] - dates[0]).days <= 7):
