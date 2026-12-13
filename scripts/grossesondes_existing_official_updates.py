@@ -91,7 +91,7 @@ def key(s):
 
 
 
-def literal_reservation_button_leads(html):
+def literal_reservation_button_leads(html, *, diagnostic=None):
     """Recognize a literal CMS navigation declaration, for diagnostics ONLY.
 
     Never execute JavaScript, click, fetch a destination or grant publication
@@ -100,10 +100,22 @@ def literal_reservation_button_leads(html):
     """
     from official_ticket_links import provider_for_host
 
+    if diagnostic is None:
+        diagnostic = {}
+    diagnostic.update(outcome="INVALID_INPUT", html_bytes=0, buttons=0,
+                      onclick_buttons=0, cms_action_buttons=0, literal_actions=0,
+                      rejected_context=0, rejected_attributes=0, rejected_target=0,
+                      rejected_label=0, accepted_targets=0)
+
+    def bump(field):
+        diagnostic[field] = min(10000, diagnostic[field] + 1)
+
     if not isinstance(html, str):
         return set()
     try:
-        if not 0 < len(html.encode("utf-8")) <= 650_000:
+        diagnostic["html_bytes"] = len(html.encode("utf-8"))
+        if not 0 < diagnostic["html_bytes"] <= 650_000:
+            diagnostic["outcome"] = "HTML_SIZE_LIMIT"
             return set()
 
         class Buttons(VisibleText):
@@ -123,29 +135,42 @@ def literal_reservation_button_leads(html):
                 super().handle_starttag(tag, attrs)
                 if tag != "button":
                     return
+                bump("buttons")
+                action = a.get("onclick") or ""
+                if action:
+                    bump("onclick_buttons")
+                if "x5engine.utils.location" in action:
+                    bump("cms_action_buttons")
                 if self.active is not None:
                     self.active = None
                     return
-                if (self.hidden() or duplicate_attrs
+                if (duplicate_attrs
                         or a.get("role") != "link" or a.get("type") != "button"
                         or any(k in a for k in ("form", "formaction", "href"))
                         or any(k.startswith("on") and k != "onclick" for k in a)):
+                    if "x5engine.utils.location" in action:
+                        bump("rejected_attributes")
                     return
-                action = a.get("onclick") or ""
                 match = re.fullmatch(
                     r"""x5engine\.utils\.location\((['"])(https://[^'"\\\s]+)\1\);?""",
                     action.strip())
                 if not match:
                     return
+                bump("literal_actions")
+                if self.hidden():
+                    bump("rejected_context")
+                    return
                 target = match[2]
                 if (len(target) > 500 or any(c in target for c in ("%", "\\", "?", "#"))
                         or any(ord(c) < 33 for c in target)):
+                    bump("rejected_target")
                     return
                 parts = urlsplit(target)
                 if (not provider_for_host(parts.hostname) or parts.username is not None
                         or parts.password is not None or parts.port not in (None, 443)
                         or parts.path in ("", "/") or ".." in parts.path.split("/")
                         or safe_public_url(target) != target):
+                    bump("rejected_target")
                     return
                 self.active = (len(self.stack), len(self.parts), target)
 
@@ -156,6 +181,8 @@ def literal_reservation_button_leads(html):
                         if fold(" ".join(self.parts[begin:])) in (
                                 "reserver", "reserver vos billets", "reserver votre billet"):
                             self.targets.add(target)
+                        else:
+                            bump("rejected_label")
                         self.active = None
                 super().handle_endtag(tag)
                 if self.active is not None and len(self.stack) < self.active[0]:
@@ -164,8 +191,15 @@ def literal_reservation_button_leads(html):
         parser = Buttons()
         parser.feed(html)
         parser.close()
-        return parser.targets if len(parser.targets) <= 12 else set()
+        if len(parser.targets) > 12:
+            diagnostic["outcome"] = "TARGET_LIMIT"
+            return set()
+        diagnostic["accepted_targets"] = len(parser.targets)
+        diagnostic["outcome"] = ("TARGETS_FOUND" if parser.targets else
+                                 "NO_ACCEPTED_TARGET")
+        return parser.targets
     except (ValueError, TypeError, UnicodeError, RecursionError):
+        diagnostic["outcome"] = "PARSE_FAILED"
         return set()
 
 
@@ -4277,6 +4311,14 @@ def apply_independently_verified_updates(
                         fields.append("notes")
                         sources.extend(split_sources)
             if len(report["official_edition_diagnostics"]) < 75:
+                literal_button_targets, literal_button_pages = set(), []
+                if (old.get("lat") is None and old.get("lon") is None
+                        and old.get("startDate") and old.get("endDate")):
+                    for slot, (url, html) in enumerate(html_pages):
+                        button_diagnostic = {"page_slot": slot, "root": url == site}
+                        literal_button_targets.update(literal_reservation_button_leads(
+                            html, diagnostic=button_diagnostic))
+                        literal_button_pages.append(button_diagnostic)
                 report["official_edition_diagnostics"].append({
                     "slug": slug, "official_site": site,
                     "raw_root_outcome": raw_root_outcome,
@@ -4297,10 +4339,8 @@ def apply_independently_verified_updates(
                     "seasonal_ticket_rendered_proof": rendered_ticket_offers,
                     "ticket_location_diagnostic": ticket_location_diagnostic,
                     # No target URL is exported or used as publication evidence.
-                    "literal_reservation_button_targets_review_only": len(set().union(*(
-                        literal_reservation_button_leads(html) for _, html in html_pages
-                    ))) if (old.get("lat") is None and old.get("lon") is None
-                            and old.get("startDate") and old.get("endDate")) else 0,
+                    "literal_reservation_button_targets_review_only": len(literal_button_targets),
+                    "literal_reservation_button_page_diagnostics": literal_button_pages,
                     "commune_diagnostic": ("accepted" if "geoVerification" in fields
                                            else commune_diagnostic),
                     "municipal_venue_diagnostic": municipal_diagnostic.get("municipal_venue"),

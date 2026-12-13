@@ -727,6 +727,25 @@ class ExistingOfficialFestivalTests(unittest.TestCase):
         diagnostic = report["official_edition_diagnostics"][0]
         self.assertEqual(diagnostic["literal_reservation_button_targets_review_only"], 1)
         self.assertNotIn(target, str(report))
+        page_diagnostics = diagnostic["literal_reservation_button_page_diagnostics"]
+        self.assertEqual([x["accepted_targets"] for x in page_diagnostics], [0, 1])
+        self.assertEqual(page_diagnostics[1]["literal_actions"], 1)
+        self.assertEqual(page_diagnostics[1]["outcome"], "TARGETS_FOUND")
+
+        for source, counter in (
+                ('<div hidden>' + button + '</div>', "rejected_context"),
+                (button.replace('type="button"', 'type="submit"'), "rejected_attributes"),
+                (button.replace(target, target + "?token=private"), "rejected_target"),
+                (button.replace("RESERVER", "Contact"), "rejected_label")):
+            details = {}
+            self.assertEqual(literal_reservation_button_leads(source, diagnostic=details), set())
+            self.assertEqual(details[counter], 1)
+            self.assertNotIn(target, str(details))
+        details = {}
+        self.assertEqual(literal_reservation_button_leads("x" * 650001, diagnostic=details), set())
+        self.assertEqual(details["outcome"], "HTML_SIZE_LIMIT")
+        self.assertEqual(details["html_bytes"], 650001)
+
 
     def test_current_official_poster_discovery_is_review_only(self):
         from grossesondes_existing_official_updates import current_official_poster_candidates
