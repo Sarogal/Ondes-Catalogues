@@ -6447,20 +6447,21 @@
     {
       "officialSite": "https://xtremefest.fr/",
       "notes": "Retour de l'édition future explicitement annoncé sur le site officiel; Artistes, lieu futur et coordonnées non établis. Ne pas déduire les informations de l'édition précédente.",
-      "price": null,
+      "price": "Tarifs annoncés — Pass 2 jours : 95 € (+ frais de location)",
       "startDate": "2027-07-30",
       "lon": 2.1711,
-      "bands": 3,
-      "region": null,
+      "bands": 4,
+      "region": "Occitanie",
       "lineup": [
         "The Casualties",
         "Chaser",
-        "Get The Shot"
+        "Get The Shot",
+        "Ten 56"
       ],
       "endDate": "2027-07-31",
       "status": "Annoncé",
       "sourceConfidence": "Site officiel (édition future confirmée, sans dates)",
-      "department": null,
+      "department": "81",
       "venue": null,
       "verificationStatus": "Dates confirmées sur le site officiel",
       "source": "https://xtremefest.fr/",
@@ -6478,7 +6479,9 @@
         "https://xtremefest.fr/the-casualties-2/",
         "https://xtremefest.fr/chaser/",
         "https://xtremefest.fr/get-the-shot/",
-        "https://xtremefest.fr/"
+        "https://xtremefest.fr/",
+        "https://xtremefest.fr/ten56/",
+        "https://xtremefest.fr/billetterie/"
       ],
       "geoCity": "Le Garric",
       "geoPrecision": "commune",
