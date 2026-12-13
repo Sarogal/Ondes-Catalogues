@@ -466,6 +466,92 @@ def current_official_access_city(home_html, access_html, row, today):
         return None
 
 
+def signed_evening_structured_date(html, row, *, diagnostic=None):
+    """Corroborate an already signed one-night event ending after midnight.
+
+    Never authorizes a new date, shortens a multi-day festival or guesses an
+    absent end time. Require exact visible calendar and a current named
+    JSON-LD event with explicit Paris-local offsets and bounded overnight
+    times. Every matching structured event must agree. No archive changes.
+    """
+    from datetime import datetime, timedelta, time
+    from zoneinfo import ZoneInfo
+    from grossesondes_structured_roster import JsonLD, walk, ALLOWED_EVENT_TYPES, SENSITIVE_STATUSES
+    from grossesondes_official_html_edition import festival_visible_content
+    def stage(value):
+        if diagnostic is not None:
+            diagnostic["outcome"] = value
+    stage("INELIGIBLE")
+    try:
+        if not isinstance(html, str) or not 0 < len(html.encode("utf-8")) <= 650_000:
+            return None
+        start = date.fromisoformat(row["startDate"])
+        end = date.fromisoformat(row["endDate"])
+        name = row["name"]
+        if (start != end or not name.endswith(" " + str(start.year))
+                or row.get("cancelled") is True
+                or row.get("status") in ("Annulé", "Reporté")):
+            return None
+        parent = {"name": re.sub(r"\s+20[2-4]\d$", "", name)}
+        parser = JsonLD()
+        parser.feed(html)
+        parser.close()
+        events = []
+        for document in parser.documents[:30]:
+            for event in walk(document):
+                types = event.get("@type")
+                if not isinstance(types, list):
+                    types = [types]
+                if (isinstance(event.get("name"), str)
+                        and event["name"].strip() == name
+                        and {str(t).rsplit("/", 1)[-1].casefold() for t in types}
+                           .intersection(ALLOWED_EVENT_TYPES)):
+                    events.append(event)
+        if diagnostic is not None:
+            diagnostic["matching_event_count"] = len(events)
+        if not events:
+            stage("NO_MATCHING_STRUCTURED_EVENT")
+            return None
+        pairs = set()
+        for event in events:
+            if str(event.get("eventStatus", "")).rsplit("/", 1)[-1].casefold() in SENSITIVE_STATUSES:
+                stage("SENSITIVE_STRUCTURED_STATUS")
+                return None
+            raw_start, raw_end = event.get("startDate"), event.get("endDate")
+            if diagnostic is not None:
+                # Only calendar shape flags, never raw untrusted JSON values.
+                diagnostic["end_present"] = raw_end is not None
+            pattern = r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?[+-]\d{2}:\d{2}"
+            if not all(isinstance(v, str) and re.fullmatch(pattern, v)
+                       for v in (raw_start, raw_end)):
+                stage("MISSING_OR_NONEXPLICIT_TIMES")
+                return None
+            first, last = map(datetime.fromisoformat, (raw_start, raw_end))
+            paris = ZoneInfo("Europe/Paris")
+            if any(v.astimezone(paris).replace(tzinfo=None) != v.replace(tzinfo=None)
+                   for v in (first, last)):
+                stage("LOCAL_OFFSET_CONFLICT")
+                return None
+            if (first.date() != start or last.date() != start + timedelta(days=1)
+                    or first.time() < time(16) or last.time() > time(6)
+                    or not timedelta(0) < last - first <= timedelta(hours=12)):
+                stage("NOT_ONE_BOUNDED_OVERNIGHT_EVENT")
+                return None
+            pairs.add((first, last))
+        if len(pairs) != 1:
+            stage("CONFLICTING_STRUCTURED_TIMES")
+            return None
+        stage("VISIBLE_CALENDAR_UNPROVEN")
+        content, _outside = festival_visible_content(html)
+        if (OFFICIAL_CANCELLATION.search(content)
+                or official_date(html, parent, start.year) != (start, end)):
+            return None
+        stage("SIGNED_EVENING_CORROBORATED")
+        return start, end
+    except (ValueError, KeyError, TypeError, UnicodeError, RecursionError):
+        return None
+
+
 def current_edition_postal_access(html, row, today, *, diagnostic=None):
     """Prove a current venue + postal town within the same official page.
 
@@ -494,7 +580,8 @@ def current_edition_postal_access(html, row, today, *, diagnostic=None):
             return None
         stage("STRUCTURED_CALENDAR_CONFLICT")
         if matching_official_jsonld_present(html, parent, start.year):
-            if official_structured_date(html, parent, start.year) != (start, end):
+            if (official_structured_date(html, parent, start.year) != (start, end)
+                    and signed_evening_structured_date(html, row) != (start, end)):
                 return None
         # A current one-day banner may use a text-only div for its date
         # rather than a paragraph. Retain only an isolated calendar-shaped
@@ -1684,7 +1771,7 @@ def individual_artist_profile_proof(html, name, row, intervals):
         return False
 
 
-def artist_profile_calendar_intervals(html_pages, row, today):
+def artist_profile_calendar_intervals(html_pages, row, today, *, diagnostic=None):
     """Allow a global period only with freshly corroborated main dates."""
     try:
         start, end = date.fromisoformat(row["startDate"]), date.fromisoformat(row["endDate"])
@@ -1697,8 +1784,19 @@ def artist_profile_calendar_intervals(html_pages, row, today):
             visible = official_date(html, parent, start.year)
             structured = official_structured_date(html, parent, start.year)
             weekdays = weekday_labelled_official_dates(html, row, start.year)
-            if matching_official_jsonld_present(html, parent, start.year) and structured is None:
-                return set()
+            if matching_official_jsonld_present(html, parent, start.year) and structured != main:
+                evening_diagnostic = {}
+                evening = signed_evening_structured_date(html, row, diagnostic=evening_diagnostic)
+                if evening:
+                    structured = evening
+                elif structured is None:
+                    if diagnostic is not None:
+                        diagnostic.update(reason="STRUCTURED_CALENDAR_UNPROVEN",
+                                          evening=evening_diagnostic)
+                    return set()
+                elif diagnostic is not None:
+                    diagnostic.update(reason="STRUCTURED_RANGE_CONFLICT",
+                                      evening=evening_diagnostic)
             split = explicitly_split_warmup_dates(html, parent, start.year)
             if split:
                 if split[0] != main or (structured and structured != main):
@@ -3494,7 +3592,9 @@ def apply_independently_verified_updates(
                 # Postal access evidence is an independent current-edition
                 # claim. Do not ignore disagreements with other city routes.
                 postal_access_diagnostics = []
-                if artist_profile_calendar_intervals(html_pages, old, today):
+                calendar_diagnostic = {}
+                if artist_profile_calendar_intervals(
+                        html_pages, old, today, diagnostic=calendar_diagnostic):
                     for linked_url, html in html_pages:
                         access_diagnostic = {}
                         postal_claim = current_edition_postal_access(
@@ -3506,7 +3606,8 @@ def apply_independently_verified_updates(
                                 "slug": slug, "city": city, "source": site,
                                 "venue_source": linked_url, "access_postcode": postal})
                 else:
-                    postal_access_diagnostics.append({"outcome": "CALENDAR_GATE_REJECTED"})
+                    postal_access_diagnostics.append({"outcome": "CALENDAR_GATE_REJECTED",
+                                                      **calendar_diagnostic})
                 municipal_diagnostic["postal_access"] = postal_access_diagnostics
                 # Reuse the exact direct-edition contract for published
                 # festivals, including daily programmes + official ticket
