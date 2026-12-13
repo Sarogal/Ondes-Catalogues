@@ -688,6 +688,56 @@ def clean_obsolete_date_notes(notes):
 
 
 
+def reconciled_split_edition_notes(row):
+    """Deterministic reconciliation of the exact legacy future-edition note.
+
+    Only previously signed dates, announced names and a certified commune
+    are described. The caller must freshly prove the separate warm-up;
+    this helper alone cannot authorize a factual update.
+    """
+    notes = row.get("notes")
+    if not isinstance(notes, str) or not re.fullmatch(
+            r"Retour de l'édition future explicitement annoncé sur le site officiel\s*;\s*"
+            r"Artistes, lieu futur et coordonnées non établis\. "
+            r"Ne pas déduire les informations de l'édition précédente\.", notes):
+        return notes
+    try:
+        from datetime import timedelta
+        start = date.fromisoformat(row["startDate"])
+        end = date.fromisoformat(row["endDate"])
+        if ((end - start).days != 1 or row.get("days") != "2"
+                or row.get("dateRangeIsContinuous") is not True
+                or row.get("cancelled") is True
+                or row.get("status") not in ("Annoncé", "Confirmé")
+                or row.get("verificationStatus") != "Dates confirmées sur le site officiel"):
+            return notes
+        lineup = row.get("lineup")
+        geo = row.get("geoVerification")
+        if (not isinstance(lineup, list) or not lineup
+                or not all(isinstance(n, str) and n.strip() for n in lineup)
+                or row.get("bands") != len(lineup)
+                or row.get("venue") is not None
+                or row.get("showOnMap") is not True
+                or row.get("geoPrecision") != "commune"
+                or not isinstance(row.get("city"), str) or not row["city"].strip()
+                or row.get("geoCity") != row["city"]
+                or not isinstance(geo, dict)
+                or geo.get("proofMode") != "current-edition-commune-direct-official.v1"
+                or geo.get("markerMeaning") != "centre_indicatif_de_commune"
+                or geo.get("officialSite") != row.get("officialSite")):
+            return notes
+        warmup = start - timedelta(days=1)
+        return ("Retour de l'édition future explicitement annoncé sur le site officiel ; "
+                "artistes annoncés sur le site officiel, programmation susceptible d'être complétée ; "
+                "commune confirmée, lieu précis et coordonnées exactes à confirmer. "
+                "Repère indicatif au centre de la commune. "
+                "Ne pas déduire les informations de l'édition précédente. "
+                "Warm-up distinct le " + warmup.strftime("%d/%m/%Y") +
+                " (hors dates principales du festival).")
+    except (ValueError, KeyError, TypeError, OverflowError):
+        return notes
+
+
 TICKET_EARLY_BIRD_CURRENT = (
     "Actualisation officielle : les trois paliers Early Bird "
     "du pass 4 jours sont épuisés."
@@ -3850,6 +3900,24 @@ def apply_independently_verified_updates(
                     if "notes" not in fields:
                         fields.append("notes")
                     sources.append(site)
+            # Only reconcile this historical template after the earlier
+            # date, lineup and commune updates are already signed. The
+            # warm-up remains prose, never an extra main festival date.
+            reconciled_notes = reconciled_split_edition_notes(old)
+            if ("notes" not in fields and reconciled_notes != old.get("notes")
+                    and raw_root_available):
+                intervals = artist_profile_calendar_intervals(html_pages, old, today)
+                if len(intervals) == 2:
+                    year = date.fromisoformat(old["startDate"]).year
+                    parent = {"name": re.sub(r"\s+20[2-4]\d$", "", old["name"])}
+                    split_sources = [url for url, html in html_pages
+                                     if explicitly_split_warmup_dates(html, parent, year)]
+                    previous = old.get("auditSources") or []
+                    if (split_sources and len(set(previous) | set(sources)
+                                             | set(split_sources)) <= 20):
+                        new["notes"] = reconciled_notes
+                        fields.append("notes")
+                        sources.extend(split_sources)
             if len(report["official_edition_diagnostics"]) < 75:
                 report["official_edition_diagnostics"].append({
                     "slug": slug, "official_site": site,
