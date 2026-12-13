@@ -490,7 +490,44 @@ def current_edition_postal_access(html, row, today):
         if matching_official_jsonld_present(html, parent, start.year):
             if official_structured_date(html, parent, start.year) != (start, end):
                 return None
-        parsed = _ArtistProfileContent()
+        # A current one-day banner may use a text-only div for its date
+        # rather than a paragraph. Retain only an isolated calendar-shaped
+        # leaf, not arbitrary div content or concatenated child sections.
+        class AccessCalendarPage(_ArtistProfileContent):
+            def __init__(self):
+                super().__init__()
+                self.date_divs = []
+
+            def handle_starttag(self, tag, attrs):
+                if self.date_divs:
+                    self.date_divs[-1] = None
+                super().handle_starttag(tag, attrs)
+                if tag == "div":
+                    self.date_divs.append([] if not self.hidden_tags else None)
+
+            def handle_data(self, value):
+                super().handle_data(value)
+                if self.date_divs and self.date_divs[-1] is not None and not self.hidden_tags:
+                    parts = self.date_divs[-1]
+                    if sum(map(len, parts)) + len(value) <= 160 and len(parts) < 20:
+                        parts.append(value)
+                    else:
+                        self.date_divs[-1] = None
+
+            def handle_endtag(self, tag):
+                if tag == "div" and self.date_divs:
+                    parts = self.date_divs.pop()
+                    if parts is not None and not self.hidden_tags:
+                        value = " ".join("".join(parts).split())
+                        if re.fullmatch(
+                                r"(?:" + WEEKDAY_NAMES + r") \d{1,2} (?:" +
+                                MONTH_NAMES + r") 20[2-4]\d", fold(value)):
+                            self.blocks.append({"tag": "div", "text": value,
+                                                "lead": "", "scope": "article" if self.article
+                                                else "main" if self.main else "other"})
+                super().handle_endtag(tag)
+
+        parsed = AccessCalendarPage() if start == end else _ArtistProfileContent()
         parsed.feed(html)
         parsed.close()
         blocks = parsed.blocks
@@ -515,6 +552,14 @@ def current_edition_postal_access(html, row, today):
             weekdays = ("lundi", "mardi", "mercredi", "jeudi",
                         "vendredi", "samedi", "dimanche")
             expected_date = f"{weekdays[start.weekday()]} {start.day} {month} {start.year}"
+            # An isolated explicit date (including a text-only div) must
+            # never conflict with the signed calendar of this one-day event.
+            # Do not silently skip a wrong weekday or a second date banner.
+            date_pattern = re.compile(r"(?:" + WEEKDAY_NAMES + r") \d{1,2} (?:" +
+                                      MONTH_NAMES + r") 20[2-4]\d")
+            if any(date_pattern.fullmatch(fold(b["text"]))
+                   and fold(b["text"]) != expected_date for b in blocks):
+                return None
             for i, block in enumerate(blocks[:-2]):
                 if block["tag"] != "h1" or fold(block["text"]) != fold(name):
                     continue
