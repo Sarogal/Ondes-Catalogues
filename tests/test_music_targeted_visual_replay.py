@@ -88,3 +88,31 @@ class TargetedVisualReplayTests(unittest.TestCase):
                 bridge.preview(self.args,transcript,visual.empty(),current=self.current,
                                history=self.history,today=DAY,now=NOW)
             inventory.assert_not_called()
+
+    def test_revision_opt_in_requests_same_three_calls_and_exact_replay(self):
+        raw=fresh()
+        raw["lastrevid"]=101
+        raw["claims"]["P154"]=[claim("Fixture logo.svg")]
+        req,calls=directory(raw)
+        transcript=targeted.collect(self.args,today=DAY,request=req,include_revision=True)
+        self.assertEqual(len(calls),3)
+        self.assertEqual(calls[-1]["props"],"labels|aliases|claims|info")
+        target=targeted.planner.plan(*self.args,today=DAY,limit=1,
+                                    route="wikidata_only")["candidates"][0]
+        with self.assertRaises(ValueError):
+            targeted.replay(self.args,transcript,today=DAY,target=target,now=NOW)
+        legacy=targeted.replay(self.args,self.transcript(raw),today=DAY,target=target,now=NOW)
+        musical,delay,proposal,r=bridge.preview(self.args,transcript,visual.empty(),
+                    current=self.current,history=self.history,today=DAY,now=NOW,
+                    include_revision=True)
+        self.assertEqual((musical,delay),legacy)
+        self.assertEqual(r["status"],"simulated")
+        self.assertEqual(proposal["artists"]["wikidata:"+Q]["revision"],101)
+        self.assertEqual(r["additionalNetworkRequests"],0)
+
+    def test_legacy_and_revision_transcripts_are_not_interchangeable(self):
+        raw=fresh()
+        legacy=self.transcript(raw)
+        with self.assertRaises(ValueError):
+            bridge.preview(self.args,legacy,visual.empty(),current=self.current,
+                           history=self.history,today=DAY,now=NOW,include_revision=True)

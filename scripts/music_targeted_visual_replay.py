@@ -16,13 +16,14 @@ from scripts import music_visual_inventory as inventory
 SCHEMA="grossesondes.music.targeted-visual-replay.preview.v1"
 
 
-def preview(args,transcript,state,*,current,history,today,now):
+def preview(args,transcript,state,*,current,history,today,now,include_revision=False):
     # Derive the target using the same authenticated planning inputs,
     # never accept a separate user-supplied identity hint.
     plan=targeted.planner.plan(*args,today=today,limit=1,route="wikidata_only")
     visual.require(len(plan["candidates"])==1)
     target=plan["candidates"][0]
-    musical,delay=targeted.replay(args,transcript,today=today,target=target,now=now)
+    musical,delay=targeted.replay(args,transcript,today=today,target=target,now=now,
+                                    include_revision=include_revision)
     # A visual fault must not rewrite a successful musical proposal,
     # the retry delay or the original input state.
     report={"schema":SCHEMA,"status":"not_applicable",

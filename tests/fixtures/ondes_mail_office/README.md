@@ -837,3 +837,12 @@ info. Si lastrevid manque, état revision_unavailable, aucun numéro
 inventé et aucune observation écrite. Pas de modification des paramètres
 réseau, du scheduler, des transactions ou de la production. Cinq tests
 avec le véritable rejeu et données fictives ; CI à confirmer.
+
+### Option de révision Wikidata ciblée
+
+Option include_revision explicite et désactivée par défaut, au niveau
+du parcours ciblé : props labels|aliases|claims|info, mêmes trois
+requêtes, même budget, même admission. Le rejeu exige le même profil
+que la collecte ; aucune substitution silencieuse des transcripts.
+Deux tests additionnels. Aucun changement de requête dans les workflows
+actuels ; pas d'activation, de collecte réelle ni de persistance.
