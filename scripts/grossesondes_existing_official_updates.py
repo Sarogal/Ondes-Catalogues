@@ -3000,43 +3000,81 @@ def apply_independently_verified_updates(
                 if grid_names:
                     claims.extend(grid_names)
                     sources.append(url)
-            # Bounded first-party profile observation. This route does not
-            # publish names until real HTML proves the contract. No profiles
-            # are guessed or followed beyond the visible programme links.
-            if (not claims and artist_profile_budget and old.get("bands") in (None, 0)
-                    and not old.get("lineup") and site not in poster_rate_limited_hosts
+            # Bounded first-party profile admission. Each new name needs a
+            # fresh individual proof in this run. Preserve all signed names;
+            # on later cycles spend the budget only on still-unknown artists.
+            signed_names = old.get("lineup")
+            roster_compatible = (
+                (signed_names is None and old.get("bands") is None)
+                or (isinstance(signed_names, list)
+                    and all(isinstance(n, str) for n in signed_names)
+                    and type(old.get("bands")) is int
+                    and old["bands"] == len(signed_names)))
+            if (not claims and roster_compatible and artist_profile_budget
+                    and site not in poster_rate_limited_hosts
                     and old.get("startDate") and old.get("endDate")):
                 intervals = artist_profile_calendar_intervals(html_pages, old, today)
                 candidates = {}
+                signed_keys = {key(n) for n in (signed_names or [])}
                 for url, html in html_pages:
                     for target, name in individual_artist_profile_candidates(url, html, old):
-                        candidates.setdefault(target, name)
-                if intervals and candidates:
-                    ordered = sorted(candidates)
+                        candidates.setdefault(target, (name, url))
+                remaining = {target: (name, programme_url)
+                             for target, (name, programme_url) in candidates.items()
+                             if key(name) not in signed_keys}
+                if intervals and remaining:
+                    ordered = sorted(remaining)
                     offset = (tick if type(tick) is int else date.fromisoformat(today).toordinal())
                     offset = (offset * 4) % len(ordered)
                     ordered = ordered[offset:] + ordered[:offset]
-                    proven, attempted = [], 0
+                    proven, checks, admitted = [], [], []
                     for target in ordered[:artist_profile_budget]:
                         artist_profile_budget -= 1
-                        attempted += 1
                         report["rechecked_pages"] += 1
+                        name, programme_url = remaining[target]
+                        outcome = "PROFILE_UNPROVEN"
                         try:
                             if individual_artist_profile_proof(
-                                    fetch(target), candidates[target], old, intervals):
-                                proven.append({"name": candidates[target], "source": target})
+                                    fetch(target), name, old, intervals):
+                                proven.append({"name": name, "source": target})
+                                outcome = "PROFILE_PROVEN"
                         except OfficialHTTPStatusError as exc:
+                            outcome = "HTTP_" + str(exc.status_code)
                             if exc.status_code == 429:
                                 poster_rate_limited_hosts.add(site)
                                 proven.clear()
-                                break
                         except (OSError, TimeoutError, ValueError, UnicodeError,
                                 TypeError, KeyError, RecursionError):
-                            pass
+                            outcome = "PROFILE_FETCH_FAILED"
+                        checks.append({"name": name, "source": target, "outcome": outcome})
+                        if site in poster_rate_limited_hosts:
+                            break
+                    # Keep the actual individual proof and programme link
+                    # in the bounded audit list. A global warm-up interval
+                    # additionally needs the fresh first-party split source.
+                    parent = {"name": re.sub(r"\s+20[2-4]\d$", "", old["name"])}
+                    year = date.fromisoformat(old["startDate"]).year
+                    split_sources = [url for url, html in html_pages
+                                     if explicitly_split_warmup_dates(html, parent, year)]
+                    previous = old.get("auditSources")
+                    audit = {u for u in previous if isinstance(u, str)} if isinstance(previous, list) else set()
+                    for proof in proven:
+                        name, target = proof["name"], proof["source"]
+                        required = [remaining[target][1], target, *split_sources]
+                        if key(name) in signed_keys or len(audit | set(sources) | set(required)) > 20:
+                            continue
+                        claims.append(name)
+                        sources.extend(required)
+                        admitted.append(name)
+                        signed_keys.add(key(name))
+                        audit.update(required)
                     report["individual_artist_profile_review"].append({
                         "slug": slug, "candidates": len(candidates),
-                        "attempted": attempted, "proven": proven,
-                        "publication_authorized": False,
+                        "already_signed": len(candidates) - len(remaining),
+                        "attempted": len(checks), "checks": checks,
+                        "unattempted": len(remaining) - len(checks),
+                        "proven": proven, "admitted": admitted,
+                        "publication_authorized": bool(admitted),
                     })
             if (sitemap_pages and "bands" in old and old["bands"] in (None, 0)
                     and not old.get("lineup")):
