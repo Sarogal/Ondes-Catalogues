@@ -688,3 +688,15 @@ Quatre tests avec worker simulé. Pas de scheduler ni d'admission
 réelle ; aucun changement de quarantaine, aucune écriture catalogue.
 CI à confirmer. Ce balayage revisite les pages, ne garantit pas une
 couverture stable si le stock de reçus change ou expire.
+
+CI 49077093643 : 4786 tests, 5 ignorés, un échec au changement
+d'époque du balayage. Calamine stabilisé, trois autres tests du
+balayage passent. Les preuves existantes sont identifiées par message
+et mode, mais scellent aussi UIDVALIDITY/UID : conflit voulu par défaut.
+Renouvellement expérimental explicite seulement pour le balayage :
+reçu courant retenu et exact, dernière occurrence, époque enregistrée,
+reconstruction complète de l'ancienne preuve avec worker, nouvelle
+preuve scellée, même identifiant et expiration. Ancien rejeu refusé.
+Pas de relâchement du comportement par défaut, pas de prolongation
+de rétention, compteur refreshedBatches séparé. Nouveau test négatif.
+CI corrective à confirmer.

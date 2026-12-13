@@ -124,13 +124,13 @@ def run(state_path,app,key,*,epoch,messages,now,today,snapshots):
                     cycle.plan_checked(jobs,source)
                     report["stage"]="qualification"
                     result={"stage":"setup","jobsPlanned":len(jobs),"jobsCompleted":0,
-                            "newBatches":0,"duplicateBatches":0,"verifiedFields":0,
+                            "newBatches":0,"duplicateBatches":0,"refreshedBatches":0,"verifiedFields":0,
                             "diagnosed":0,"changesReviewed":0,
                             "diagnosedByMotor":{r:0 for r in sorted(refs.ROUTES[app].values())},
                             "workerConcordanceVerified":False}
                     report["qualification"]=result
                     completed=cycle.qualify_locked(db,app,key,source,jobs=jobs,now=now,
-                                      today=today,snapshots=snapshots,result=result)
+                                      today=today,snapshots=snapshots,result=result,receipt_refresh=True)
                     gate.require(completed["status"]=="simulated" and
                                  completed["jobsCompleted"]==len(jobs),
                                  "spreadsheet_sweep_qualification_held")

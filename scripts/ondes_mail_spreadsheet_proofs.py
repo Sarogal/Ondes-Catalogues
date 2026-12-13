@@ -225,10 +225,39 @@ def decode(record,app,key):
     return value
 
 
-def record(db,app,key,source,*,uid,mode,now,worker_bound=False):
+def refresh_allowed(db,app,key,source,old,new,current):
+    """Only explicit fixture sweep may rebind a sealed proof to a newer receipt."""
+    before,after=old["reference"],new["reference"]
+    require(type(before) is dict and set(before)=={"uidValidity","uid"} and
+            all(type(before[k]) is int and 0<before[k]<=collector.MAX_UID for k in before)
+            and before!=after and (before["uidValidity"]!=after["uidValidity"]
+                 or before["uid"]<after["uid"]),"spreadsheet_proof_conflict")
+    epoch=after["uidValidity"]
+    require(epoch==source.uidvalidity==lifecycle.bound(db,app,key,current) and
+            db.execute("SELECT 1 FROM epochs WHERE epoch=?",
+                       (before["uidValidity"],)).fetchone() is not None,
+            "spreadsheet_proof_conflict")
+    receipt=db.execute(
+        "SELECT r.digest FROM receipts r "
+        "JOIN receipt_retention t ON r.epoch=t.epoch AND r.uid=t.uid "
+        "JOIN observations o ON r.digest=o.digest "
+        "JOIN observation_retention a ON o.digest=a.digest "
+        "WHERE r.epoch=? AND r.uid=? AND t.created<=? AND t.created>? "
+        "AND a.created<=? AND a.created>? "
+        "AND json_extract(o.hint,'$.classification')='quarantined' "
+        "AND json_extract(o.hint,'$.quarantineReason')='unsupported_attachment' "
+        "AND r.uid=(SELECT max(x.uid) FROM receipts x WHERE x.epoch=r.epoch AND x.digest=r.digest)",
+        (epoch,after["uid"],current,current-lifecycle.RETENTION_SECONDS,
+         current,current-lifecycle.RETENTION_SECONDS)).fetchone()
+    require(receipt==(new["message"],),"spreadsheet_proof_conflict")
+
+
+def record(db,app,key,source,*,uid,mode,now,worker_bound=False,receipt_refresh=False):
     base={"status":"held","reason":None,"newBatches":0,"duplicateBatches":0,
-          "fieldProofs":0,"workerConcordanceVerified":False,**FLAGS}
+          "fieldProofs":0,"refreshedBatches":0,"workerConcordanceVerified":False,**FLAGS}
     try:
+        require(type(receipt_refresh) is bool and (not receipt_refresh or worker_bound is True),
+                "spreadsheet_proof_mode")
         context(db,app,key,source,uid)
         current=refs.clock(now)
         raw=source.read(uid)
@@ -243,8 +272,24 @@ def record(db,app,key,source,*,uid,mode,now,worker_bound=False):
         if previous is not None:
             old=decode(previous,app,key)
             require(old["created"]<=current<old["expires"],"spreadsheet_proof_expired")
-            require(old=={**value,"created":old["created"],"expires":old["expires"]},
-                    "spreadsheet_proof_conflict")
+            replacement={**value,"created":old["created"],"expires":old["expires"]}
+            if old!=replacement:
+                require(receipt_refresh and "workerBinding" in old,"spreadsheet_proof_conflict")
+                refresh_allowed(db,app,key,source,old,value,current)
+                # Reconstruct the prior sealed content against the exact
+                # same raw message, never trust the old row alone.
+                previous_value=build(raw,app,key,mode,old["reference"],old["created"],
+                                     worker_bound=True)
+                require(previous_value==old and source.read(uid)==raw,
+                        "spreadsheet_proof_conflict")
+                refresh_allowed(db,app,key,source,old,value,current)
+                payload=organizers.canonical(replacement)
+                require(len(payload)<=MAX_PAYLOAD,"spreadsheet_proof_limit")
+                db.execute("UPDATE fixture_spreadsheet_proofs SET payload=?,tag=? WHERE id=?",
+                           (payload,seal(key,app,payload),ident))
+                db.commit()
+                return {**base,"status":"simulated","refreshedBatches":1,
+                        "workerConcordanceVerified":True}
             db.commit()
             return {**base,"status":"simulated","duplicateBatches":1,"workerConcordanceVerified":worker_bound}
         require(db.execute("SELECT count(*) FROM fixture_spreadsheet_proofs").fetchone()[0]<MAX_BATCHES,

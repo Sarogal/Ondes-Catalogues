@@ -37,7 +37,7 @@ def run(state_path,app,key,*,epoch,messages,jobs,now,today,snapshots):
     routes={r:0 for r in sorted(refs.ROUTES.get(app,{}).values())}
     base={"schema":"ondes.mail.spreadsheet.fixture-cycle.v1",
           "status":"held","stage":"setup","jobsPlanned":0,"jobsCompleted":0,
-          "newBatches":0,"duplicateBatches":0,"verifiedFields":0,
+          "newBatches":0,"duplicateBatches":0,"refreshedBatches":0,"verifiedFields":0,
           "diagnosed":0,"changesReviewed":0,"diagnosedByMotor":routes,
           "workerConcordanceVerified":False,"catalogueWrites":0,"publisherCalls":0,
           "receiptVerified":False,"senderAuthenticated":False,
@@ -67,16 +67,16 @@ def run(state_path,app,key,*,epoch,messages,jobs,now,today,snapshots):
         return {**result,"status":"partial" if result["stage"]!="setup" else "held"}
 
 
-def qualify_locked(db,app,key,source,*,jobs,now,today,snapshots,result):
+def qualify_locked(db,app,key,source,*,jobs,now,today,snapshots,result,receipt_refresh=False):
     """Internal shared stage; caller owns the per-state lock and preflight."""
     for uid,mode in jobs:
         result["stage"]="record"
         recorded=proof.record(db,app,key,source,uid=uid,mode=mode,
-                              now=now,worker_bound=True)
+                              now=now,worker_bound=True,receipt_refresh=receipt_refresh)
         gate.require(recorded["status"]=="simulated" and
                      recorded["workerConcordanceVerified"] is True,
                      "spreadsheet_record_held")
-        for field in ("newBatches","duplicateBatches"):
+        for field in ("newBatches","duplicateBatches","refreshedBatches"):
             result[field]+=recorded[field]
         result["stage"]="replay"
         replayed=proof.replay(db,app,key,source,uid=uid,mode=mode,

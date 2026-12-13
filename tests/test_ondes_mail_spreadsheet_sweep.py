@@ -99,4 +99,27 @@ class SpreadsheetSweepTests(unittest.TestCase):
         self.assertEqual(r["status"],"simulated",r)
         self.assertEqual(self.cursor()["epoch"],9)
         self.assertEqual(self.cursor()["afterUid"],1)
-        self.assertEqual(r["qualification"]["newBatches"],1)
+        self.assertEqual(r["qualification"]["newBatches"],0)
+        self.assertEqual(r["qualification"]["refreshedBatches"],1)
+        self.assertEqual(self.count(),1)
+
+    def test_refresh_requires_committed_current_receipt_and_keeps_old_expiry(self):
+        from scripts import ondes_mail_spreadsheet_proofs as proof
+        with patch.object(admission,"MAX_SCAN",1), \
+                patch.object(admission.documents,"sandbox_output",side_effect=emulate):
+            self.assertEqual(self.invoke()["status"],"simulated")
+            before=self.db.execute("SELECT id,payload,tag,expires FROM fixture_spreadsheet_proofs").fetchone()
+            fresh=fixture.FixtureSource(9,self.messages)
+            rejected=proof.record(self.db,GO,KEY,fresh,uid=1,mode="discovery",
+                                  now=NOW,worker_bound=True,receipt_refresh=True)
+            self.assertEqual(rejected["status"],"held")
+            self.assertEqual(self.db.execute("SELECT id,payload,tag,expires FROM fixture_spreadsheet_proofs").fetchone(),before)
+            collector.collect(fresh,self.db,GO,KEY,bootstrap="history",
+                              observed_at=int(NOW.timestamp()))
+            self.assertEqual(self.invoke(epoch=9)["qualification"]["refreshedBatches"],1)
+            after=self.db.execute("SELECT id,payload,tag,expires FROM fixture_spreadsheet_proofs").fetchone()
+            self.assertEqual((after[0],after[3]),(before[0],before[3]))
+            self.assertNotEqual(after[1],before[1])
+            stale=fixture.FixtureSource(8,self.messages)
+            self.assertEqual(proof.replay(self.db,GO,KEY,stale,uid=1,mode="discovery",
+                                         now=NOW,worker_bound=True)["status"],"held")
