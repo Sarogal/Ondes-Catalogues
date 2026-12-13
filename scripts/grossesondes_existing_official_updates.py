@@ -3959,8 +3959,11 @@ def apply_independently_verified_updates(
                             visible.close()
                             first = date.fromisoformat(old["startDate"])
                             last = date.fromisoformat(old["endDate"])
+                            # Date grammar needs punctuation: the word-only fold
+                            # turns "13 - 14 - 15 | AOUT | 2027" into a false
+                            # single-day claim on the 15th. Keep separators.
                             intervals = {(a, b) for _, _, a, b in current_visible_ranges(
-                                fold(" ".join(visible.parts)), first.year)}
+                                official_date_fold(" ".join(visible.parts)), first.year)}
                             if (explicit_statuses(current_rendered.blocks, old)
                                     or (intervals and intervals != {(first, last)})):
                                 rendered_review["admin_outcome"] = "CURRENT_EDITION_CONFLICT"

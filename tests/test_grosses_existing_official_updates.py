@@ -677,7 +677,12 @@ class ExistingOfficialFestivalTests(unittest.TestCase):
                   "x5engine.utils.location('" + url + "');"
                   '">RESERVER</button>')
         raw = '<main><div hidden>' + button + '</div></main>'
-        rendered = '<main>' + button + '</main>'
+        # Reproduce the actual isolated DOM calendar banner observed in production:
+        # the word-only fold previously turned it into an apparent single day.
+        banner = ('<div><span>13</span><span> - </span><span>14</span>'
+                  '<span> - </span><span>15</span><span> | AOUT | </span>'
+                  '<span>2027</span></div>')
+        rendered = '<main>' + banner + button + '</main>'
         calls = []
         def read(target):
             calls.append(target)
@@ -791,7 +796,11 @@ class ExistingOfficialFestivalTests(unittest.TestCase):
             dict(row, department="75"), dict(updated, department="75")))
         # No administrative call after failed vendor or conflicting DOM.
         for invalid in (rendered.replace("-2027-8", "-2027-9"),
-                        rendered + '<p>Festival Exemple 2027 : du 20 au 22 août 2027</p>'):
+                        rendered.replace("<span>13</span>", "<span>12</span>")
+                                .replace("<span>14</span>", "<span>13</span>")
+                                .replace("<span>15</span>", "<span>14</span>"),
+                        rendered + '<p>Festival Exemple 2027 : du 20 au 22 août 2027</p>',
+                        rendered + '<p>Festival Exemple 2027 est annulé.</p>'):
             admin_calls.clear()
             unchanged, _ = apply_independently_verified_updates(
                 before, before, DAY, limit=1, tick=0, fetch=fetch,
