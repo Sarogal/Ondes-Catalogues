@@ -11,6 +11,7 @@ class CalamineGeometryAuditTests(unittest.TestCase):
         self.assertEqual(len(cases),7)
         by_bytes={c[2]:(c[3],c[4]) for c in cases}
         with patch.object(audit.candidate,"dependency",return_value="reference"), \
+                patch.object(audit,"fixtures",return_value=iter(cases)), \
                 patch.object(audit,"read_grid",side_effect=by_bytes.__getitem__) as read:
             r=audit.run()
         self.assertEqual((r["status"],r["matched"]),("matched",7),r)

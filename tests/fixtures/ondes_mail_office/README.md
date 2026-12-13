@@ -669,3 +669,22 @@ changement de quarantaine, aucune écriture de preuve, ni admission
 réelle ni autorisation de publication. Pagination explicite non
 persistante ; raccordement du plan à la qualification sous le même
 verrou reste à faire. Cinq tests CI simulés. CI à confirmer.
+
+CI 49027639043 : 4782 tests, 5 ignorés, 1 échec ; les cinq
+nouveaux tests de sélection passent. Échec intermittent de l'audit
+Calamine simulé (8/12, 4 archives ZIP synthétiques candidate_held).
+Cause probable : génération répétée avec horodatages ZIP différents.
+Les deux tests de comparaison par octets utilisent désormais la
+même liste de fixtures pour construire les doublures et lancer l'audit.
+Pas de changement des lecteurs ou du contrat.
+
+Cycle de balayage synthétique ondes_mail_spreadsheet_sweep :
+initialisation explicite, curseur HMAC lié au compte et à UIDVALIDITY,
+sélection et qualification sous verrou commun, avance uniquement
+après succès de la page et revérification des reçus et empreintes.
+Rotation à zéro en fin de page, reprise après interruption par les
+preuves idempotentes, nouvelle époque réinitialise le curseur.
+Quatre tests avec worker simulé. Pas de scheduler ni d'admission
+réelle ; aucun changement de quarantaine, aucune écriture catalogue.
+CI à confirmer. Ce balayage revisite les pages, ne garantit pas une
+couverture stable si le stock de reçus change ou expire.

@@ -58,40 +58,46 @@ def run(state_path,app,key,*,epoch,messages,jobs,now,today,snapshots):
                 gate.require(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
                                         "AND name='fixture_spreadsheet_proofs'").fetchone()
                              is not None,"spreadsheet_setup_required")
-                for uid,mode in jobs:
-                    result["stage"]="record"
-                    recorded=proof.record(db,app,key,source,uid=uid,mode=mode,
-                                          now=now,worker_bound=True)
-                    gate.require(recorded["status"]=="simulated" and
-                                 recorded["workerConcordanceVerified"] is True,
-                                 "spreadsheet_record_held")
-                    for field in ("newBatches","duplicateBatches"):
-                        result[field]+=recorded[field]
-                    result["stage"]="replay"
-                    replayed=proof.replay(db,app,key,source,uid=uid,mode=mode,
-                                          now=now,worker_bound=True)
-                    gate.require(replayed["status"]=="simulated" and
-                                 replayed["workerConcordanceVerified"] is True,
-                                 "spreadsheet_replay_held")
-                    result["stage"]="qualification"
-                    preview=qualification.preview(db,app,key,source,uid=uid,mode=mode,
-                                  now=now,today=today,snapshots=snapshots,worker_bound=True)
-                    gate.require(preview["status"]=="simulated" and
-                                 preview["workerConcordanceVerified"] is True and
-                                 preview["catalogueWrites"]==preview["publisherCalls"]==0 and
-                                 preview["publicationAllowed"] is False and
-                                 preview["mutationAllowed"] is False,
-                                 "spreadsheet_qualification_held")
-                    result["verifiedFields"]+=replayed["verifiedFields"]
-                    for field in ("diagnosed","changesReviewed"):
-                        result[field]+=preview[field]
-                    for route,count in preview["diagnosedByMotor"].items():
-                        routes[route]+=count
-                    result["jobsCompleted"]+=1
-                return {**result,"status":"simulated","stage":"complete",
-                        "workerConcordanceVerified":True}
+                return qualify_locked(db,app,key,source,jobs=jobs,now=now,
+                                      today=today,snapshots=snapshots,result=result)
             finally:
                 db.close()
     except Exception:
         # Counts of earlier committed work are not a complete batch.
         return {**result,"status":"partial" if result["stage"]!="setup" else "held"}
+
+
+def qualify_locked(db,app,key,source,*,jobs,now,today,snapshots,result):
+    """Internal shared stage; caller owns the per-state lock and preflight."""
+    for uid,mode in jobs:
+        result["stage"]="record"
+        recorded=proof.record(db,app,key,source,uid=uid,mode=mode,
+                              now=now,worker_bound=True)
+        gate.require(recorded["status"]=="simulated" and
+                     recorded["workerConcordanceVerified"] is True,
+                     "spreadsheet_record_held")
+        for field in ("newBatches","duplicateBatches"):
+            result[field]+=recorded[field]
+        result["stage"]="replay"
+        replayed=proof.replay(db,app,key,source,uid=uid,mode=mode,
+                              now=now,worker_bound=True)
+        gate.require(replayed["status"]=="simulated" and
+                     replayed["workerConcordanceVerified"] is True,
+                     "spreadsheet_replay_held")
+        result["stage"]="qualification"
+        preview=qualification.preview(db,app,key,source,uid=uid,mode=mode,
+                      now=now,today=today,snapshots=snapshots,worker_bound=True)
+        gate.require(preview["status"]=="simulated" and
+                     preview["workerConcordanceVerified"] is True and
+                     preview["catalogueWrites"]==preview["publisherCalls"]==0 and
+                     preview["publicationAllowed"] is False and
+                     preview["mutationAllowed"] is False,
+                     "spreadsheet_qualification_held")
+        result["verifiedFields"]+=replayed["verifiedFields"]
+        for field in ("diagnosed","changesReviewed"):
+            result[field]+=preview[field]
+        for route,count in preview["diagnosedByMotor"].items():
+            routes[route]+=count
+        result["jobsCompleted"]+=1
+    return {**result,"status":"simulated","stage":"complete",
+            "workerConcordanceVerified":True}

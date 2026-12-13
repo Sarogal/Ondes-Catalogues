@@ -27,6 +27,7 @@ class CalamineAuditTests(unittest.TestCase):
         self.assertEqual(sum(c[0].startswith("native_") for c in cases),6)
         by_bytes={case[4]:self.reference_rows(case) for case in cases}
         with patch.object(audit,"dependency",return_value="reference"), \
+                patch.object(audit,"fixtures",return_value=iter(cases)), \
                 patch.object(audit,"read_candidate",side_effect=by_bytes.__getitem__) as reader:
             r=audit.run()
         self.assertEqual((r["status"],r["matched"]),("matched",12),r)
