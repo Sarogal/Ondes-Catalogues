@@ -8,6 +8,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "festival-automation"))
 
+from grossesondes_cloud_sync import _verified_official_update_delta
 from grossesondes_existing_official_updates import (
     individual_artist_profile_candidates, individual_artist_profile_proof,
     artist_profile_calendar_intervals, apply_independently_verified_updates,
@@ -84,7 +85,7 @@ class LinkedIndividualArtistProofTests(unittest.TestCase):
         self.assertEqual(artist_profile_calendar_intervals(
             [(INFO, PRACTICAL), (SITE, conflict)], ROW, DAY), set())
 
-    def test_publisher_reports_profiles_without_publication_with_bounded_fetch(self):
+    def test_publisher_admits_fresh_profiles_with_bounded_fetch(self):
         before = {"schema": 1, "generatedAt": DAY, "festivals": [deepcopy(ROW)]}
         calls = []
         pages = {SITE: HOME, PROGRAMME: GRID, INFO: PRACTICAL,
@@ -98,14 +99,76 @@ class LinkedIndividualArtistProofTests(unittest.TestCase):
         after, report = apply_independently_verified_updates(
             before, before, DAY, fetch=fetch, limit=1, tick=1,
             commune_resolver=lambda *_: None)
-        self.assertEqual(after, before)
-        self.assertEqual(report["accepted"], [])
+        updated = after["festivals"][0]
+        self.assertEqual(set(updated["lineup"]),
+                         {"Iron Sound", "Loud River", "Third Noise", "Fourth Echo"})
+        self.assertEqual(updated["bands"], 4)
+        self.assertEqual(report["accepted"], [ROW["slug"]])
+        self.assertTrue(_verified_official_update_delta(ROW, updated))
+        self.assertIn(PROGRAMME, updated["auditSources"])
+        self.assertIn(INFO, updated["auditSources"])
+        self.assertTrue(all(u in updated["auditSources"] for u in pages))
         reviews = report["individual_artist_profile_review"]
         self.assertEqual(len(reviews), 1)
         self.assertEqual(reviews[0]["attempted"], 4)
         self.assertEqual(len(reviews[0]["proven"]), 4)
-        self.assertFalse(reviews[0]["publication_authorized"])
+        self.assertTrue(reviews[0]["publication_authorized"])
         self.assertEqual(len(calls), 7)
+        calls.clear()
+        stable, report = apply_independently_verified_updates(
+            after, after, DAY, fetch=fetch, limit=1, tick=2,
+            commune_resolver=lambda *_: None)
+        self.assertEqual(stable, after)
+        self.assertEqual(report["accepted"], [])
+        self.assertEqual(set(calls), {SITE, PROGRAMME, INFO})
+
+    def test_partial_roster_is_extended_without_rereading_signed_artists(self):
+        row = dict(ROW, lineup=["Iron Sound", "Loud River"], bands=2)
+        before = {"schema": 1, "generatedAt": DAY, "festivals": [deepcopy(row)]}
+        calls = []
+        pages = {SITE: HOME, PROGRAMME: GRID, INFO: PRACTICAL,
+                 SITE + "third-noise/": profile("Other Band"),
+                 SITE + "fourth-echo/": profile("Fourth Echo")}
+        def fetch(url):
+            calls.append(url)
+            return pages[url]
+        after, report = apply_independently_verified_updates(
+            before, before, DAY, fetch=fetch, limit=1, tick=1,
+            commune_resolver=lambda *_: None)
+        updated = after["festivals"][0]
+        self.assertEqual(updated["lineup"], ["Iron Sound", "Loud River", "Fourth Echo"])
+        self.assertTrue(_verified_official_update_delta(row, updated))
+        self.assertEqual(set(calls), set(pages))
+        review = report["individual_artist_profile_review"][0]
+        self.assertEqual(review["already_signed"], 2)
+        self.assertEqual(review["admitted"], ["Fourth Echo"])
+        self.assertEqual({c["outcome"] for c in review["checks"]},
+                         {"PROFILE_PROVEN", "PROFILE_UNPROVEN"})
+        # The missing name can be admitted on a subsequent fresh recheck.
+        pages[SITE + "third-noise/"] = profile("Third Noise")
+        calls.clear()
+        final, report = apply_independently_verified_updates(
+            after, after, DAY, fetch=fetch, limit=1, tick=2,
+            commune_resolver=lambda *_: None)
+        self.assertEqual(final["festivals"][0]["lineup"],
+                         ["Iron Sound", "Loud River", "Fourth Echo", "Third Noise"])
+        self.assertTrue(_verified_official_update_delta(updated, final["festivals"][0]))
+        self.assertNotIn(SITE + "fourth-echo/", calls)
+
+    def test_audit_capacity_prevents_untraceable_admission(self):
+        row = dict(ROW, auditSources=[SITE] + [SITE + "archive-" + str(i) for i in range(19)])
+        before = {"schema": 1, "generatedAt": DAY, "festivals": [row]}
+        pages = {SITE: HOME, PROGRAMME: GRID, INFO: PRACTICAL,
+                 SITE + "iron-sound/": profile("Iron Sound"),
+                 SITE + "loud-river-2/": profile("Loud River"),
+                 SITE + "third-noise/": profile("Third Noise"),
+                 SITE + "fourth-echo/": profile("Fourth Echo")}
+        after, report = apply_independently_verified_updates(
+            before, before, DAY, fetch=pages.__getitem__, limit=1, tick=1,
+            commune_resolver=lambda *_: None)
+        self.assertEqual(after, before)
+        self.assertEqual(report["individual_artist_profile_review"][0]["admitted"], [])
+        self.assertFalse(report["individual_artist_profile_review"][0]["publication_authorized"])
 
 
 if __name__ == "__main__":
