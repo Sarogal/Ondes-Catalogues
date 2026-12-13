@@ -466,7 +466,7 @@ def current_official_access_city(home_html, access_html, row, today):
         return None
 
 
-def current_edition_postal_access(html, row, today):
+def current_edition_postal_access(html, row, today, *, diagnostic=None):
     """Prove a current venue + postal town within the same official page.
 
     Two explicit forms: a named split warm-up announcement with a venue,
@@ -475,6 +475,11 @@ def current_edition_postal_access(html, row, today):
     organiser address, parking address, historical venue or map iframe.
     Returns a commune claim, not venue coordinates.
     """
+    def stage(value):
+        if diagnostic is not None:
+            diagnostic["outcome"] = value
+
+    stage("INVALID_INPUT")
     try:
         if not isinstance(html, str) or not 0 < len(html.encode("utf-8")) <= 650_000:
             return None
@@ -487,6 +492,7 @@ def current_edition_postal_access(html, row, today):
         brand = fold(parent["name"])
         if len(brand.replace(" ", "")) < 8:
             return None
+        stage("STRUCTURED_CALENDAR_CONFLICT")
         if matching_official_jsonld_present(html, parent, start.year):
             if official_structured_date(html, parent, start.year) != (start, end):
                 return None
@@ -539,10 +545,12 @@ def current_edition_postal_access(html, row, today):
                 else:
                     super().handle_endtag(tag)
 
+        stage("PARSE_FAILED")
         parsed = AccessCalendarPage() if start == end else _ArtistProfileContent()
         parsed.feed(html)
         parsed.close()
         blocks = parsed.blocks
+        stage("NO_MATCHING_EDITION_VENUE_BANNER")
         venues = set()
         expected_city, expected_dept = None, None
         split = explicitly_split_warmup_dates(html, parent, start.year)
@@ -571,7 +579,13 @@ def current_edition_postal_access(html, row, today):
                                       MONTH_NAMES + r") 20[2-4]\d")
             if any(date_pattern.fullmatch(fold(b["text"]))
                    and fold(b["text"]) != expected_date for b in blocks):
+                stage("VISIBLE_DATE_CONFLICT")
                 return None
+            if diagnostic is not None:
+                diagnostic["exact_title_blocks"] = sum(
+                    b["tag"] == "h1" and fold(b["text"]) == fold(name) for b in blocks)
+                diagnostic["exact_date_blocks"] = sum(
+                    fold(b["text"]) == expected_date for b in blocks)
             for i, block in enumerate(blocks[:-2]):
                 if block["tag"] != "h1" or fold(block["text"]) != fold(name):
                     continue
@@ -595,7 +609,13 @@ def current_edition_postal_access(html, row, today):
         if len(venues) != 1:
             return None
         venue = next(iter(venues))
+        stage("NO_MATCHING_ACCESS_ADDRESS")
         claims = {}
+        if diagnostic is not None:
+            diagnostic["access_headings"] = sum(
+                b["tag"] in ("h2", "h3") and fold(b["text"]) in
+                ("venir", "comment venir", "acces", "adresse du festival") for b in blocks)
+            diagnostic["semantic_address_blocks"] = sum(b["tag"] == "address" for b in blocks)
         for i, block in enumerate(blocks[:-1]):
             if (block["tag"] not in ("h2", "h3") or fold(block["text"]) not in
                     ("venir", "comment venir", "acces", "adresse du festival")):
@@ -626,11 +646,13 @@ def current_edition_postal_access(html, row, today):
                         or row.get("department") not in (None, "", dept)
                         or (expected_city and (normal_city(city) != expected_city
                                                or dept != expected_dept))):
+                    stage("ADDRESS_ADMINISTRATIVE_CONFLICT")
                     return None
                 claims[(normal_city(city), postal)] = city
         if len(claims) != 1:
             return None
         (_, postal), city = next(iter(claims.items()))
+        stage("MATCHED_POSTAL_ACCESS")
         return city, postal
     except (ValueError, KeyError, TypeError, UnicodeError):
         return None
@@ -3471,14 +3493,21 @@ def apply_independently_verified_updates(
                         claims_city.append(claim)
                 # Postal access evidence is an independent current-edition
                 # claim. Do not ignore disagreements with other city routes.
+                postal_access_diagnostics = []
                 if artist_profile_calendar_intervals(html_pages, old, today):
                     for linked_url, html in html_pages:
-                        postal_claim = current_edition_postal_access(html, old, today)
+                        access_diagnostic = {}
+                        postal_claim = current_edition_postal_access(
+                            html, old, today, diagnostic=access_diagnostic)
+                        postal_access_diagnostics.append(access_diagnostic)
                         if postal_claim:
                             city, postal = postal_claim
                             claims_city.append({
                                 "slug": slug, "city": city, "source": site,
                                 "venue_source": linked_url, "access_postcode": postal})
+                else:
+                    postal_access_diagnostics.append({"outcome": "CALENDAR_GATE_REJECTED"})
+                municipal_diagnostic["postal_access"] = postal_access_diagnostics
                 # Reuse the exact direct-edition contract for published
                 # festivals, including daily programmes + official ticket
                 # pages. Only this run's already fetched, same-origin pages
@@ -4006,6 +4035,7 @@ def apply_independently_verified_updates(
                                            else commune_diagnostic),
                     "municipal_venue_diagnostic": municipal_diagnostic.get("municipal_venue"),
                     "multivenue_postcode_diagnostic": municipal_diagnostic.get("multivenue_postcode"),
+                    "postal_access_diagnostic": municipal_diagnostic.get("postal_access"),
                     "fields_proposed": list(fields),
                     "ticket_note_proof": ({
                         "old_note_outdated": (
