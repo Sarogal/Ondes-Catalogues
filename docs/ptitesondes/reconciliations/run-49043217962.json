@@ -1,0 +1,27 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-13",
+  "slot": 0,
+  "source_series_checked": 30,
+  "total_source_series": 282,
+  "before_count": 1468,
+  "after_count": 1469,
+  "source_summary": {
+    "official_new_session_admitted": 1,
+    "official_new_session_held": 1,
+    "official_unchanged": 28,
+    "official_venue_or_title_changed": 1
+  },
+  "catalogue_before_sha256": "191fa8c39c61f19263bba1f8d59e3d9d529a7cfe5be3b6a794291d54dc0e8704",
+  "catalogue_after_sha256": "2cffcbac42a2a6fc6154dd6da4886aea04e2acce97da68a8674c171f32a83e46",
+  "operations": [
+    {
+      "id": "openagenda-61685555-2027-01-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-blanquefort/events/61685555_t-2902539",
+      "new_event_sha256": "7be678f5ecd7cb5a2a5f27d036ea01b3ebbc2111827c2bef57ad1e257f9aecf0"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}
