@@ -803,3 +803,21 @@ restent en revue. Les champs auteur/crédit/permission HTML ne sont
 ni rendus ni conservés ; aucune autorisation d'analyse ou d'affichage
 n'est accordée. SVG signalé pour traitement séparé. Aucun réseau ni
 image réelle, cinq tests synthétiques. CI à confirmer.
+
+CI 49087310895 : 4821 tests, 5 ignorés, zéro échec ; 20 GPS.
+
+### Inventaire visuel hors ligne
+
+Module music_visual_inventory : lot de dix entités au plus, déjà
+obtenues et authentifiées par le futur appelant, sans nouvelle requête.
+Dénominateur explicite : enregistrements musicaux admis, admissions
+liées à un QID et identités QID non ambiguës encore éligibles. Les
+observations fraîches (moins de 30 jours, seuil provisoire), périmées,
+non observées et inactives sont séparées. Comptage des associations et
+fichiers distincts, collisions de fichiers signalées, pas de fusion.
+Valeur P154 inconnue (somevalue) désormais bloquée plutôt que traitée
+comme une absence de logo. Les erreurs individuelles conservent la
+preuve précédente ; aucune écriture du registre ni requête réseau.
+Cinq tests synthétiques ; CI à confirmer. Ce module ne mesure pas
+encore la couverture réelle de production et n'est pas raccordé au
+cycle autonome.

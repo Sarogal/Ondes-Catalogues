@@ -86,10 +86,12 @@ def files_from_entity(entity):
         snak=row.get("mainsnak")
         require(type(snak) is dict and snak.get("property")=="P154" and
                 snak.get("datatype")=="commonsMedia")
-        if snak.get("snaktype") in {"novalue","somevalue"}:
-            # Unknown or absent values mixed with real claims are ambiguous.
+        if snak.get("snaktype")=="novalue":
+            # Explicit absence is distinct from an unknown value.
             require(len(rows)==1)
             continue
+        # An unknown value must not erase a previously observed logo.
+        require(snak.get("snaktype")!="somevalue")
         require(snak.get("snaktype")=="value")
         data=snak.get("datavalue")
         require(type(data) is dict and data.get("type")=="string")
