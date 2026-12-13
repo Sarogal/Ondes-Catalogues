@@ -279,7 +279,6 @@ class CurrentEditionPostalAccessTests(unittest.TestCase):
         self.assertEqual(current_edition_postal_access(good, row, DAY), ("Douai", "59500"))
         for bad in (
             html([dict(event, endDate="2027-04-11")]),
-            html([dict(event, endDate=None)]),
             html([dict(event, endDate="2027-04-11T10:00:00+02:00")]),
             html([dict(event, startDate="2027-04-10T12:00:00+02:00")]),
             html([dict(event, endDate="2027-04-11T02:00:00+01:00")]),
@@ -296,6 +295,70 @@ class CurrentEditionPostalAccessTests(unittest.TestCase):
         self.assertIsNone(signed_evening_structured_date(
             good, dict(row, endDate="2027-04-11")))
         self.assertIsNone(signed_evening_structured_date(good, dict(row, cancelled=True)))
+
+    def test_signed_single_day_missing_end_is_not_a_calendar_conflict(self):
+        import json
+        from datetime import date
+        from grossesondes_existing_official_updates import (
+            signed_single_day_missing_structured_end, artist_profile_calendar_intervals,
+            current_edition_postal_access,
+        )
+        from official_admin_communes import search_url
+        row = self.row(("2027-04-10", "2027-04-10"))
+        event = {"@type": "MusicEvent", "name": row["name"],
+                 "startDate": "2027-04-10T18:00:00+02:00",
+                 "eventStatus": "https://schema.org/EventScheduled"}
+        def html(events, base=self.SINGLE):
+            return base + '<script type="application/ld+json">' + json.dumps(
+                {"@graph": events}) + "</script>"
+        dates = (date(2027, 4, 10), date(2027, 4, 10))
+        good = html([event])
+        diagnostic = {}
+        self.assertEqual(signed_single_day_missing_structured_end(
+            good, row, diagnostic=diagnostic), dates)
+        self.assertEqual(diagnostic["outcome"], "SIGNED_DAY_CORROBORATED_WITHOUT_END")
+        self.assertEqual(artist_profile_calendar_intervals([(self.SITE, good)], row, DAY), {dates})
+        self.assertEqual(current_edition_postal_access(good, row, DAY), ("Douai", "59500"))
+        for raw in ("2027-04-10", "2027-04-10T18:00:00"):
+            self.assertEqual(signed_single_day_missing_structured_end(
+                html([dict(event, startDate=raw)]), row), dates)
+        for bad in (
+            html([dict(event, startDate="2027-04-11")]),
+            html([dict(event, startDate="2027-04-10T18:00:00+01:00")]),
+            html([dict(event, startDate="2027-04-10T99:00:00")]),
+            html([dict(event, startDate=None)]),
+            html([dict(event, endDate="2027-04-11")]),
+            html([dict(event, endDate="")]),
+            html([dict(event, eventStatus="https://schema.org/EventCancelled")]),
+            html([dict(event, eventStatus="https://schema.org/EventPostponed")]),
+            html([event, dict(event, startDate="2027-04-11")]),
+            html([event, dict(event, endDate="2027-04-11")]),
+            html([event, dict(event, startDate="2027-04-10T19:00:00+02:00")]),
+            html([event], self.SINGLE.replace("10 avril 2027", "11 avril 2027")),
+            html([event], self.SINGLE + "<p>Festival annulé</p>"),
+            html([event], self.SINGLE + "<p>Festival Exemple 2027 : dimanche 11 avril 2027</p>"),
+        ):
+            with self.subTest(bad=bad):
+                self.assertIsNone(signed_single_day_missing_structured_end(bad, row))
+                self.assertIsNone(current_edition_postal_access(bad, row, DAY))
+        self.assertIsNone(signed_single_day_missing_structured_end(
+            good, dict(row, endDate="2027-04-11")))
+        self.assertIsNone(signed_single_day_missing_structured_end(good, dict(row, cancelled=True)))
+        before = doc(row)
+        def admin(city, dept):
+            self.assertEqual((city, dept), ("Douai", "59"))
+            return {"city": city, "lat": 50.37, "lon": 3.08,
+                    "codeInsee": "59178", "geoSource": search_url(city)}
+        after, report = apply_independently_verified_updates(
+            before, before, DAY, limit=1, tick=0,
+            fetch={self.SITE: good}.__getitem__, commune_resolver=admin)
+        updated = after["festivals"][0]
+        self.assertTrue(updated["showOnMap"])
+        self.assertEqual(updated["geoPrecision"], "commune")
+        self.assertEqual((updated["startDate"], updated["endDate"]),
+                         (row["startDate"], row["endDate"]))
+        self.assertIsNone(updated["venue"])
+        self.assertTrue(_verified_official_update_delta(row, updated))
 
     def test_signed_delta_uses_only_administrative_centre_not_venue_pin(self):
         from official_admin_communes import search_url
