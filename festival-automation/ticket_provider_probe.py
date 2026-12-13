@@ -10,7 +10,9 @@ import re
 from urllib.parse import urlsplit
 
 from official_ticket_links import provider_for_host
-from official_ticket_offer_links import structured_offer_links, visible_year_ticket_links
+from official_ticket_offer_links import (
+    structured_offer_links, visible_year_ticket_links, visible_dated_reservation_links,
+)
 from dns_pinned_https import safe_public_url, fetch_public_html
 from structured_evidence import StructuredData, event_date, event_objects, root_name, normalize
 from ticket_status_watch import categories, schema_term, SENSITIVE
@@ -241,8 +243,12 @@ def independently_linked_location(edition, today, *, fetch=fetch_public_html, di
                                        lambda url: safe_public_url(url) == url, limit=2)
         visible = visible_year_ticket_links(root, site, edition,
                                             lambda url: safe_public_url(url) == url)
-        targets = {link["ticket_url"] for link in links} | set(visible)
+        reservation = visible_dated_reservation_links(
+            root, site, edition, lambda url: safe_public_url(url) == url)
+        targets = {link["ticket_url"] for link in links} | set(visible) | set(reservation)
         diagnostic.update(structured_links=len(links), dated_visible_links=len(visible))
+        if reservation:
+            diagnostic["dated_reservation_links"] = len(reservation)
         if len(targets) != 1:
             diagnostic["outcome"] = "NO_EDITION_LINK" if not targets else "AMBIGUOUS_EDITION_LINK"
             return None
