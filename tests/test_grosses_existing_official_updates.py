@@ -809,6 +809,51 @@ class ExistingOfficialFestivalTests(unittest.TestCase):
             self.assertEqual(unchanged, before)
             self.assertEqual(admin_calls, [])
 
+    def test_signed_archive_commune_metadata_only_preserves_verification_date(self):
+        from official_admin_communes import search_url
+        from grossesondes_existing_official_updates import reconciled_archive_commune_metadata
+        from grossesondes_cloud_sync import _verified_official_update_delta
+        site = "https://festival-exemple.fr/"
+        row = festival("festival-exemple-2027", site)
+        row.update(name="Festival Exemple 2027", city="Douai", geoCity="Douai",
+                   geoPrecision="commune", geoInsee="59178", geoSource=search_url("Douai"),
+                   lat=50.37, lon=3.08, showOnMap=True, venue=None,
+                   status="Annoncé",
+                   sourceConfidence="Site officiel (HTML visible vérifié indépendamment)",
+                   notes="Édition annoncée sur une page du site officiel ; dates visibles revérifiées. Lieu, séances, tarifs et coordonnées à confirmer.",
+                   verificationStatus="Édition vérifiée sur le site officiel de l'archive ; lieu et coordonnées 2027 non confirmés",
+                   geoVerification={"proofMode": "current-edition-commune-direct-official.v1",
+                                    "firstObserved": "2026-11-18", "verifiedAt": "2026-11-18",
+                                    "officialSite": site, "markerMeaning": "centre_indicatif_de_commune"})
+        metadata = reconciled_archive_commune_metadata(row)
+        self.assertIsNotNone(metadata)
+        new = dict(row, **metadata)
+        self.assertTrue(_verified_official_update_delta(row, new))
+        self.assertIsNone(reconciled_archive_commune_metadata(new))
+        before = doc(row)
+        after, report = apply_independently_verified_updates(
+            before, before, DAY, limit=1, tick=0,
+            fetch=lambda _: "<main><p>Accueil officiel</p></main>",
+            commune_resolver=lambda *_: self.fail("No new location lookup"))
+        self.assertEqual(after["festivals"][0], new)
+        self.assertEqual(report["accepted_changes"][0]["fields"], ["notes", "verificationStatus"])
+        self.assertEqual(new["lastVerified"], row["lastVerified"])
+        self.assertEqual(new["auditSources"], row["auditSources"])
+        for field, value in (("notes", "Texte libre"), ("lat", None),
+                             ("geoSource", search_url("Paris")),
+                             ("geoPrecision", "lieu"), ("venue", "Salle"),
+                             ("geoCity", "Autre commune"), ("cancelled", True),
+                             ("status", "Reporté"), ("startDate", "2028-07-23")):
+            invalid = dict(row, **{field: value})
+            self.assertIsNone(reconciled_archive_commune_metadata(invalid))
+        for field, value in (("lat", 42.0), ("lastVerified", DAY),
+                             ("auditSources", [site, site + "infos"]),
+                             ("verificationStatus", "Lieu confirmé")):
+            self.assertFalse(_verified_official_update_delta(row, dict(new, **{field: value})))
+        invalid = deepcopy(row)
+        invalid["geoVerification"]["historicalInsee"] = "59178"
+        self.assertIsNone(reconciled_archive_commune_metadata(invalid))
+
     def test_literal_reservation_button_is_review_only(self):
         from grossesondes_existing_official_updates import literal_reservation_button_leads
         target = "https://www.billetweb.fr/festival-exemple-2027-8"
