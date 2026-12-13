@@ -507,8 +507,9 @@ def current_edition_postal_access(html, row, today):
                 if match:
                     venues.add(fold(match[1]))
         elif start == end:
-            months = {v: k for k, v in OFFICIAL_MONTHS.items()}
-            month = months.get(start.month)
+            month = ("janvier", "fevrier", "mars", "avril", "mai", "juin",
+                     "juillet", "aout", "septembre", "octobre", "novembre",
+                     "decembre")[start.month - 1]
             weekdays = ("lundi", "mardi", "mercredi", "jeudi",
                         "vendredi", "samedi", "dimanche")
             expected_date = f"{weekdays[start.weekday()]} {start.day} {month} {start.year}"
@@ -3346,15 +3347,23 @@ def apply_independently_verified_updates(
                 commune_diagnostic = ("no_current_city_proof" if not distinct_cities
                                       else "conflicting_current_cities" if len(distinct_cities) > 1
                                       else "city_claim_not_accepted")
-                claim = (claims_city[0] if len(distinct_cities) == 1
+                postal_claims = {c["access_postcode"] for c in claims_city
+                                 if c.get("access_postcode")}
+                claim = (next((c for c in claims_city if c.get("access_postcode")),
+                              claims_city[0])
+                         if len(distinct_cities) == 1 and len(postal_claims) <= 1
                          else None)
+                if len(postal_claims) > 1:
+                    commune_diagnostic = "conflicting_current_postcodes"
                 if (claim and claim.get("source") == site
                         and claim.get("slug") == slug
                         and (not old.get("city")
                              or normal_city(old["city"]) == normal_city(claim["city"]))):
                     try:
                         commune = commune_resolver(
-                            claim["city"], claim.get("ticket_department", old.get("department")))
+                            claim["city"], claim.get("ticket_department") or
+                            old.get("department") or
+                            (claim.get("access_postcode") or "")[:2] or None)
                     except (OSError, TimeoutError, ValueError, UnicodeError):
                         commune = None
                     commune_diagnostic = ("admin_resolution_returned" if commune
