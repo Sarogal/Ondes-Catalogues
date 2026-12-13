@@ -760,3 +760,18 @@ Concordance date/commune et édition unique requises. Compteurs et
 statuts seulement ; conflits bloquent, données absentes ne sont pas
 des divergences. Aucun changement de schéma du catalogue ni d'écriture.
 Cinq tests synthétiques ; CI à confirmer.
+
+### Premier profil de référence visuelle (fixtures uniquement)
+
+Module ondes_mail_logo_reference : silhouettes binaires explicites,
+provenant uniquement de régions synthétiques. Canonicalisation exacte
+par retrait des marges et réduction d'un facteur entier commun, sans
+rotation, déformation, approximation ni modèle entraîné. Manifestes
+HMAC versionnés, liés au périmètre Grosses Ondes, au nom et à l'identité
+musicale existante ; références obsolètes conservées comme bloqueurs
+de collision. Concordance d'édition et artiste déjà dans le programme
+requis ; formes ambiguës, inconnues, révoquées ou hors programmation
+ne donnent aucun indice accepté. Compteurs uniquement ; aucun logo
+réel stocké ni droit d'usage attesté. Cinq tests synthétiques.
+Cette étape ne découpe pas encore les affiches et ne certifie pas la
+reconnaissance visuelle réelle ; intégration isolée à concevoir.
