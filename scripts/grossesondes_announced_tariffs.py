@@ -52,12 +52,16 @@ def parse_announced_tariffs(value, row):
         offers, age = {}, None
         for chunk in value[len(PREFIX):].split(" ; "):
             m = re.fullmatch(r"Pass (" + LABEL + r") : (dès )?(" + AMOUNT +
-                             r") €(?:, sur place (" + AMOUNT + r") €)?", chunk)
+                             r") €(?:, sur place (" + AMOUNT + r") €)?"
+                             r"( \(\+ frais de location\))?", chunk)
             if m:
                 label = m[1]
                 if label in offers or not _valid_label(label, start, end) or (m[2] and m[4]):
                     return None
-                offers[label] = (bool(m[2]), _money(m[3]), _money(m[4]) if m[4] else None)
+                if m[5] and (m[2] or m[4]):
+                    return None
+                offers[label] = (bool(m[2]), _money(m[3]) + (m[5] or ""),
+                                 _money(m[4]) if m[4] else None)
                 continue
             m = re.fullmatch(r"Moins de (\d{1,2}) ans : gratuit", chunk)
             if not m or age is not None or not 1 <= int(m[1]) <= 17:
@@ -144,5 +148,66 @@ def announced_tariffs(html, row, today, edition_city):
             if summary:
                 candidates.append(summary)
         return candidates[0] if candidates and len(set(candidates)) == 1 else None
+    except (ValueError, KeyError, TypeError, UnicodeError):
+        return None
+
+
+def linked_split_calendar_tariffs(html, row, today):
+    """Narrow yearless official tariff page format, after external edition proof.
+
+    Caller must independently establish the exact main interval and split
+    warm-up, and discover this ticket page on the signed first-party site in
+    the current run. Only the complete main-event pass is quoted. Never infer
+    ticket availability, the extra warm-up charge or an unknown single day.
+    """
+    try:
+        start, end = date.fromisoformat(row["startDate"]), date.fromisoformat(row["endDate"])
+        duration = (end - start).days + 1
+        if not date.fromisoformat(today) <= start <= end or duration != 2:
+            return None
+        if not isinstance(html, str) or not 0 < len(html.encode("utf-8")) <= 650_000:
+            return None
+        brand = re.sub(r"\s+20[2-4]\d$", "", fold(row["name"]))
+        if len(re.sub(r"\W", "", brand)) < 8:
+            return None
+        parser = TariffBlocks()
+        parser.feed(html)
+        parser.close()
+        blocks = [" ".join(fold(s).split()) for s in
+                  " ".join(parser.parts).split(parser.SEP) if s.strip()]
+        if not blocks or "billetterie" not in blocks or blocks.count("tarifs") != 1:
+            return None
+        i = blocks.index("tarifs")
+        # A visible, explicitly named ticket section must precede the grid.
+        if not any(re.fullmatch(r"votre billet pour (?:l['’] ?|le |la )?" +
+                                re.escape(brand) + r" inclus(?:t)?", b)
+                   for b in blocks[:i]):
+            return None
+        # Reject any visible year other than the signed year within content.
+        if any(y != str(start.year) for y in re.findall(
+                r"(?<!\d)20[2-4]\d(?!\d)", " ".join(blocks))):
+            return None
+        if re.search(r"\b(?:festival annule|edition annulee|festival reporte|edition reportee)\b",
+                     " ".join(blocks)):
+            return None
+        full = []
+        j = i + 1
+        while j < len(blocks) and blocks[j].startswith("pass "):
+            block = blocks[j]
+            m = re.fullmatch(r"pass 2 jours\s*:\s*(" + AMOUNT +
+                             r")\s*(?:euros?|€)\s*\(\+\s*frais de location\)\.?", block)
+            if m:
+                full.append(_money(m[1]) + " (+ frais de location)")
+            elif not (re.fullmatch(r"pass 1 jour\s*:\s*a venir\.?", block)
+                      or re.fullmatch(r"pass warm[\s-]*up du jeudi\s*:\s*" + AMOUNT +
+                                      r"\s*(?:euros?|€)\s*\(\+\s*frais de location\)\.?", block)):
+                return None
+            j += 1
+        if len(full) != 1:
+            return None
+        # No additional pass claims after the list (possibly conflicting).
+        if any(b.startswith("pass 2 jours :") for b in blocks[j:]):
+            return None
+        return _render({"2 jours": (False, full[0], None)}, None)
     except (ValueError, KeyError, TypeError, UnicodeError):
         return None
