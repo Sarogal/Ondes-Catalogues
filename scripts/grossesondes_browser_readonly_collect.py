@@ -153,9 +153,21 @@ def prioritize_unavailable(published, history, today, slot, *,
     dated_incomplete = {row.get("officialSite") for row in published["festivals"]
                         if isinstance(row, dict) and row.get("officialSite") in incomplete
                         and row.get("startDate") and row.get("endDate")}
+    # A periodic date-review slot can also need a browser root, even
+    # when the signed edition already has valid coordinates.
+    from undated_ticket_calendar_review import undated_vendor_targets
+    undated = {row["officialSite"]: row for row in published["festivals"]
+               if isinstance(row, dict) and row.get("officialSite")
+               and row.get("status") == "Dates à venir"
+               and row.get("startDate") is None and row.get("endDate") is None
+               and not row.get("cancelled")}
     def probe(url):
         try:
-            parsed = page(fetch(url))
+            html = fetch(url)
+            parsed = page(html)
+            if (slot % 3 == 1 and url in undated
+                    and undated_vendor_targets(undated[url], html, today.isoformat()) == set()):
+                return "undated_ticket_linkless"
             if url in incomplete and not linked_pages(url, parsed, prefer_programme=True):
                 return "linkless"
             return "ok"
@@ -200,6 +212,16 @@ def prioritize_unavailable(published, history, today, slot, *,
     selected += failure_cohort(other, MAX_FAILURE_SLOTS - len(selected))
     selected += [url for _, url in _rotate(
         [(url, url) for url in linkless], rotation, MAX_FAILURE_SLOTS - len(selected))]
+    calendar_roots = [url for url, state in outcomes if state == "undated_ticket_linkless"]
+    if calendar_roots:
+        preferred = _rotate([(url, url) for url in calendar_roots], rotation, 1)[0][1]
+        if preferred not in selected:
+            # One existing priority slot, never a ninth browser root.
+            # Ordinary failure rotation resumes on the other two ticks.
+            if len(selected) == MAX_FAILURE_SLOTS:
+                selected[-1] = preferred
+            else:
+                selected.append(preferred)
     if not selected:
         return baseline, len(candidates), len(failures)
     # Reserve one rotating root from each cohort before filling spare

@@ -125,6 +125,33 @@ class IsolatedBrowserCollectionTests(unittest.TestCase):
             pub, hist, date.fromisoformat(DAY), 0, event_name="push", fetch=fetch)
         self.assertEqual(known_targets, baseline)
 
+    def test_undated_located_shell_gets_periodic_browser_priority(self):
+        pub, hist = fixtures()
+        pub["festivals"] = [
+            {"slug": f"festival-{i}-2027",
+             "name": f"Festival Exemple {i} 2027",
+             "officialSite": f"https://festival-exemple-{i}.fr/",
+             "startDate": "2027-08-19", "endDate": "2027-08-20",
+             "lat": 47.0, "lon": 2.0, "showOnMap": True, "bands": 5}
+            for i in range(14)]
+        baseline = signed_targets(pub, hist, date.fromisoformat(DAY), slot=1)
+        candidate = next(row for row in pub["festivals"]
+                         if row["officialSite"] not in baseline)
+        candidate.update(status="Dates à venir", startDate=None, endDate=None)
+        target = candidate["officialSite"]
+        targets, probed, unavailable = prioritize_unavailable(
+            pub, hist, date.fromisoformat(DAY), 1, event_name="push",
+            fetch=lambda _: '<main><a href="/programmation/">Programme</a></main>')
+        self.assertEqual((probed, unavailable), (14, 0))
+        self.assertEqual(targets[0], target)
+        self.assertIn(OTHER, targets)
+        self.assertLessEqual(len(targets), 8)
+        self.assertEqual(len(targets), len(set(targets)))
+        targets, _, _ = prioritize_unavailable(
+            pub, hist, date.fromisoformat(DAY), 1, event_name="push",
+            fetch=lambda _: '<main><a href="https://www.billetweb.fr/example">Billetterie</a></main>')
+        self.assertEqual(targets, signed_targets(pub, hist, date.fromisoformat(DAY), 1))
+
     def test_no_https_failure_preserves_original_rotation(self):
         pub, hist = fixtures()
         targets, probed, unavailable = prioritize_unavailable(
