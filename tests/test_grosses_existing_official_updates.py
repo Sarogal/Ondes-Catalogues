@@ -609,6 +609,67 @@ class SplitWarmupDatesTests(unittest.TestCase):
 
 
 class ExistingOfficialFestivalTests(unittest.TestCase):
+    def test_billetweb_calendar_city_is_independent_review_only(self):
+        from ticket_provider_probe import billetweb_calendar_city_review
+        site = "https://festival-exemple.fr/"
+        url = "https://www.billetweb.fr/festival-exemple-2027-8"
+        row = festival("festival-exemple-2027", site,
+                       dates=("2027-08-13", "2027-08-15"))
+        row["name"] = "Festival Exemple 2027"
+        title = "Festival Exemple 2027 #8"
+        date_text = "Fri Aug 13, 2027 at 12:00 PM to Sun Aug 15, 2027 at 11:00 PM"
+        date_block = ('<div class="event_start_time"><span class="text">'
+                      + date_text + '</span></div>')
+        city_block = '<div class="location_summary">Douai, France</div>'
+        calendar = (
+            '<var class="atc_event">'
+            '<var class="atc_title">' + title + '</var>'
+            '<var class="atc_date_start">2027-08-13 12:00:00</var>'
+            '<var class="atc_date_end">2027-08-15 23:00:00</var>'
+            '<var class="atc_timezone">Europe/Paris</var>'
+            '<var class="atc_location">Douai, France</var>'
+            '<var class="atc_organizer">Association Exemple</var></var>')
+        header = ('<div id="event_title_container"><div class="event_name">'
+                  + title + '</div>' + date_block + city_block + '</div>')
+        detail = ('<div id="page_block_datetime">' + date_block
+                  + calendar + city_block + '</div>')
+        organizer = ('<div id="page_block_organizer">'
+                     '<div class="organizer_address">75000 Paris, France</div>'
+                     '<div class="organizer_link_container"><a href="'
+                     + site + '"></a></div></div>')
+        html = header + detail + organizer
+        proof = billetweb_calendar_city_review(html, row, url)
+        self.assertEqual(proof, {"city": "Douai", "publication_authorized": False,
+                                 "proof_mode": "billetweb_calendar_visible_city_review.v1"})
+        for bad in (
+                html.replace("2027-08-15 23:00:00", "2027-08-16 23:00:00"),
+                html.replace(date_text, "Fri Aug 13, 2027 at 12:00 PM", 1),
+                html.replace("Douai, France", "Paris, France", 1),
+                html.replace('class="atc_location"', 'class="other"'),
+                html.replace('class="atc_timezone">Europe/Paris',
+                             'class="atc_timezone">UTC'),
+                html.replace(title, "Festival Exemple 2027 #9"),
+                html.replace(site, "https://other.example/"),
+                html.replace('class="organizer_link_container"',
+                             'class="organizer_link_container" hidden'),
+                html.replace('id="event_title_container"',
+                             'id="event_title_container" style="display:none"'),
+                html.replace("Association Exemple", "Association Exemple annulé"),
+                html.replace(city_block, "", 1),
+                html.replace(calendar, calendar + calendar),
+                html + header,
+                html.replace('class="atc_title"', 'class="atc_title" hidden'),
+                html.replace('class="atc_location"', 'class="atc_location" class="atc_location"'),
+        ):
+            with self.subTest(bad=bad):
+                self.assertIsNone(billetweb_calendar_city_review(bad, row, url))
+        self.assertIsNone(billetweb_calendar_city_review(
+            html, dict(row, city="Paris"), url))
+        self.assertIsNone(billetweb_calendar_city_review(
+            html, row, url.replace("billetweb.fr", "example.org")))
+        self.assertIsNone(billetweb_calendar_city_review(
+            html, row, url + "?token=private"))
+
     def test_literal_reservation_button_is_review_only(self):
         from grossesondes_existing_official_updates import literal_reservation_button_leads
         target = "https://www.billetweb.fr/festival-exemple-2027-8"
