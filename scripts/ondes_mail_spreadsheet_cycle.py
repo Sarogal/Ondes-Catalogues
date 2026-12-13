@@ -97,7 +97,7 @@ def qualify_locked(db,app,key,source,*,jobs,now,today,snapshots,result):
         for field in ("diagnosed","changesReviewed"):
             result[field]+=preview[field]
         for route,count in preview["diagnosedByMotor"].items():
-            routes[route]+=count
+            result["diagnosedByMotor"][route]+=count
         result["jobsCompleted"]+=1
     return {**result,"status":"simulated","stage":"complete",
             "workerConcordanceVerified":True}
