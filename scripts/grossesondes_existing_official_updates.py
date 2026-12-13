@@ -1864,7 +1864,7 @@ def explicitly_split_warmup_dates(html, parent, year):
     for raw in " ".join(parser.parts).split(VisibleParagraphs.SEP):
         if not 0 < len(raw) <= 1600:
             continue
-        block = " ".join(fold(raw).split())
+        block = " ".join(official_date_fold(raw).split())
         if not brand.search(block):
             continue
         years = set(re.findall(r"\b20[2-4]\d\b", block))
@@ -1875,7 +1875,8 @@ def explicitly_split_warmup_dates(html, parent, year):
         named_ranges.update((a, b) for _, _, a, b in
                             current_visible_ranges(block, year))
         for m in split.finditer(block):
-            if not brand.search(block[:m.start()]):
+            if not re.search(brand.pattern + r"\s+(?:aura lieu|se tiendra|se deroulera)\s*$",
+                             block[:m.start()]):
                 continue
             if (int(m[4]) != year or m[3] != m[7] or m[3] != m[12]):
                 return None
