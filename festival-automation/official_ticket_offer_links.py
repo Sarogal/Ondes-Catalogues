@@ -125,3 +125,120 @@ def visible_year_ticket_links(html, organizer_url, edition, permitted_url):
         except (ValueError, TypeError, UnicodeError):
             continue
     return sorted(found)[:2]
+
+
+
+def visible_dated_reservation_links(html, organizer_url, edition, permitted_url):
+    """Discover a numbered edition's ticket button after a signed one-day date.
+
+    Not an authorization or an event proof. Only a unique, visible, explicitly
+    named current-year event URL on a known seller qualifies; no guessed path,
+    shortened URL, private token or other edition. The provider must still
+    independently establish the identity, exact dates and location.
+    """
+    import re
+    from source_qualification import Anchors
+    from structured_evidence import normalize
+    if (not isinstance(html, str) or not 0 < len(html.encode("utf-8")) <= 650_000
+            or not isinstance(edition, dict) or not permitted_url(organizer_url)):
+        return []
+    start = event_date(edition.get("startDate"))
+    end = event_date(edition.get("endDate"))
+    if (not start or start != end or edition.get("cancelled") is True
+            or edition.get("status") in ("Annulé", "Reporté")):
+        return []
+    name = edition.get("name")
+    if not isinstance(name, str) or not re.fullmatch(r".+ 20[2-4]\d", name):
+        return []
+    brand = root_name(name)
+    if (len(brand.replace(" ", "")) < 8
+            or not name.endswith(" " + str(start.year))
+            or not str(edition.get("slug", "")).endswith("-" + str(start.year))):
+        return []
+    months = ("janvier", "fevrier", "mars", "avril", "mai", "juin",
+              "juillet", "aout", "septembre", "octobre", "novembre", "decembre")
+    date_text = f"{start.day} {months[start.month - 1]} {start.year}"
+
+    class VisibleReservation(Anchors):
+        def handle_starttag(self, tag, attrs):
+            if (tag in ("nav", "footer", "header", "aside")
+                    or re.search(r"visibility\s*:\s*hidden",
+                                 dict(attrs).get("style") or "", re.I)):
+                attrs = list(attrs) + [("hidden", None)]
+            super().handle_starttag(tag, attrs)
+
+    # Read visible paragraphs separately: the date cannot come from script,
+    # metadata or a menu linking to an archived edition.
+    from html.parser import HTMLParser
+    class Paragraphs(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.stack, self.parts, self.blocks = [], None, []
+
+        def handle_starttag(self, tag, attrs):
+            a = dict(attrs)
+            hidden = (bool(self.stack and self.stack[-1][1]) or
+                      tag in ("nav", "footer", "header", "aside", "head", "script",
+                              "style", "noscript", "template", "svg", "iframe")
+                      or "hidden" in a or a.get("aria-hidden") == "true"
+                      or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden",
+                                   a.get("style") or "", re.I))
+            if tag not in Anchors.VOID:
+                self.stack.append((tag, bool(hidden)))
+            if tag == "p" and not hidden:
+                self.parts = []
+
+        def handle_data(self, data):
+            if self.parts is not None and not (self.stack and self.stack[-1][1]):
+                self.parts.append(data)
+
+        def handle_endtag(self, tag):
+            if tag == "p" and self.parts is not None:
+                self.blocks.append(normalize(" ".join(self.parts)))
+                self.parts = None
+            for i in range(len(self.stack) - 1, -1, -1):
+                if self.stack[i][0] == tag:
+                    del self.stack[i:]
+                    break
+    try:
+        p = Paragraphs()
+        p.feed(html)
+        p.close()
+        announcements = [b for b in p.blocks if re.search(
+            r"\b(?:preparez vous pour le|rendez vous le|aura lieu le|se tiendra le)\s+"
+            + re.escape(date_text) + r"\b", b)]
+        if not announcements or any(re.search(
+                r"\b(?:annule|annulee|reporte|reportee|cancelled|postponed)\b", b)
+                for b in p.blocks):
+            return []
+        # Every explicitly announced one-day date must agree.
+        calendar = set(re.findall(
+            r"\b(?:preparez vous pour le|rendez vous le|aura lieu le|se tiendra le)\s+"
+            r"(\d{1,2} (?:" + "|".join(months) + r") 20[2-4]\d)\b",
+            " ".join(p.blocks)))
+        if calendar != {date_text}:
+            return []
+        a = VisibleReservation()
+        a.feed(html)
+        a.close()
+        found = set()
+        for raw, label, _ in a.anchors:
+            if normalize(label) not in ("click ici pour reserver", "cliquez ici pour reserver",
+                                        "reserver", "reserver vos billets", "reserver votre billet"):
+                continue
+            if (not isinstance(raw, str) or not 0 < len(raw) <= 500
+                    or any(c in raw for c in ("%", "\\", "?", "#"))
+                    or ".." in urlsplit(raw).path.split("/")):
+                continue
+            url = urljoin(organizer_url, raw)
+            parts = urlsplit(url)
+            slug = parts.path.rstrip("/").rsplit("/", 1)[-1]
+            if (not provider_for_host(parts.hostname) or not permitted_url(url)
+                    or not re.fullmatch(r"[a-zA-Z0-9-]+", slug)):
+                continue
+            if re.fullmatch(re.escape(brand) + " " + str(start.year) +
+                            r"(?: [1-9]\d{0,2}(?:e|eme) edition)?", normalize(slug)):
+                found.add(url)
+        return sorted(found)
+    except (ValueError, TypeError, UnicodeError, RecursionError):
+        return []
