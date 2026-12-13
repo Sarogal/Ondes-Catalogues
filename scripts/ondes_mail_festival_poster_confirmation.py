@@ -69,7 +69,7 @@ def preview(raw,app,festivals,*,artist_snapshots=None,today=None):
           "cityOutcome":"unread","postalCodeOutcome":"unread",
           "priceLabelsRead":0,"timeLabelsRead":0,"priceAmbiguities":0,
           "timeAmbiguities":0,"lineupInferred":False,"venueInferred":False,
-          "logoRecognitionVerified":False,"artistReview":None,**confirmation.FLAGS}
+          "logoRecognitionVerified":False,"artistReview":None,"practicalReview":None,**confirmation.FLAGS}
     try:
         claim,image=confirmation._parse(raw,app)
         identity,entry=confirmation.match_entry(claim,festivals)
@@ -94,6 +94,11 @@ def preview(raw,app,festivals,*,artist_snapshots=None,today=None):
         conflicts=(date_status in {"ambiguous","conflict"} or
                    city_status in {"ambiguous","conflict"} or len(cities)>1 or
                    price_ambiguities or time_ambiguities)
+        practical_review=None
+        if entry is not None and (date_status,city_status)==("matching","matching"):
+            from scripts import ondes_mail_poster_practical_review as practical
+            practical_review=practical.review(entry,cities,prices,hours)
+            conflicts=conflicts or practical_review["conflictCount"]>0
         artist_review=None
         if artist_snapshots is not None and not conflicts and entry is not None and (
                 date_status,city_status)==("matching","matching"):
@@ -105,6 +110,7 @@ def preview(raw,app,festivals,*,artist_snapshots=None,today=None):
                 "cityOutcome":city_status,"postalCodeOutcome":postal,
                 "priceLabelsRead":sum(len(v)==1 for v in prices.values()),
                 "timeLabelsRead":sum(len(v)==1 for v in hours.values()),
-                "priceAmbiguities":price_ambiguities,"timeAmbiguities":time_ambiguities,"artistReview":artist_review}
+                "priceAmbiguities":price_ambiguities,"timeAmbiguities":time_ambiguities,"artistReview":artist_review,
+                "practicalReview":practical_review}
     except Exception:
         return base

@@ -741,3 +741,22 @@ supplémentaires et identités acceptées séparés ; collisions d'alias
 comptées sans doubler une identité. Aucune identité créée, aucune
 programmation remplacée ; ni complétude, ni publication autorisées.
 Cinq tests synthétiques avec index réel, CI à confirmer.
+
+CI 49081963245 : 4801 tests, 5 ignorés, zéro échec ; rapprochement
+musical et géométrie d'affiche validés en simulation.
+
+### Comparaison des informations pratiques du catalogue
+
+Nouveau module ondes_mail_poster_practical_review. Le catalogue
+actuel porte des prix en texte libre et ne dispose pas de champs
+horaires/code postal systématiques. Analyse intégrale du prix seulement
+pour une journée, clauses explicites prévente, sur place, PAF,
+avec éventuelle gratuité enfant séparée ; les autres formes, dates,
+pass, frais et réductions non pris en charge restent non comparables.
+Les champs optionnels explicites postalCode, liveTime, doorsTime sont
+comparés seulement s'ils existent et sont valides ; pas d'inférence
+à partir des notes, coordonnées, département ni de l'autre horaire.
+Concordance date/commune et édition unique requises. Compteurs et
+statuts seulement ; conflits bloquent, données absentes ne sont pas
+des divergences. Aucun changement de schéma du catalogue ni d'écriture.
+Cinq tests synthétiques ; CI à confirmer.
