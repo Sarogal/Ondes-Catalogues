@@ -152,6 +152,52 @@ class IsolatedBrowserCollectionTests(unittest.TestCase):
             fetch=lambda _: '<main><a href="https://www.billetweb.fr/example">Billetterie</a></main>')
         self.assertEqual(targets, signed_targets(pub, hist, date.fromisoformat(DAY), 1))
 
+    def test_signed_ticket_context_reject_gets_bounded_rendered_review(self):
+        pub, hist = fixtures()
+        pub["festivals"] = [
+            {"slug": f"festival-{i:02d}-2027",
+             "name": f"Festival Exemple {i} 2027",
+             "officialSite": f"https://festival-exemple-{i:02d}.fr/",
+             "startDate": "2027-08-19", "endDate": "2027-08-20",
+             "lat": None, "lon": None, "showOnMap": False}
+            for i in range(14)]
+        baseline = signed_targets(pub, hist, date.fromisoformat(DAY), slot=0)
+        row = next(r for r in pub["festivals"] if r["officialSite"] not in baseline)
+        target = row["officialSite"]
+        vendor = "https://www.billetweb.fr/festival-exemple-2027-8"
+        button = ('<button role="link" type="button" onclick="'
+                  "x5engine.utils.location('" + vendor + "');"
+                  '">RESERVER</button>')
+        raw = '<main><div hidden>' + button + '</div></main>'
+        def fetch(url):
+            return raw if url == target else HTML
+        selected, probed, unavailable = prioritize_unavailable(
+            pub, hist, date.fromisoformat(DAY), 0, event_name="push", fetch=fetch)
+        self.assertEqual((probed, unavailable), (14, 0))
+        self.assertEqual(selected[0], target)
+        self.assertLessEqual(len(selected), 8)
+        self.assertIn(OTHER, selected)
+        self.assertEqual(len(selected), len(set(selected)))
+        # Only the already signed root is rendered; no vendor navigation.
+        calls, diagnostics = [], []
+        def render(url):
+            calls.append(url)
+            return '<main>' + button + '</main>'
+        report = collect([target], renderer=render, diagnostics=diagnostics)
+        self.assertEqual(calls, [target])
+        self.assertEqual(diagnostics[0]["literal_reservation_button_review"]["accepted_targets"], 1)
+        self.assertNotIn(vendor, str(diagnostics))
+        self.assertEqual(len(report["entries"]), 1)
+        # A still-hidden DOM must remain refused.
+        diagnostics = []
+        collect([target], renderer=lambda _: raw, diagnostics=diagnostics)
+        self.assertEqual(diagnostics[0]["literal_reservation_button_review"]["accepted_targets"], 0)
+        # Already located editions do not receive this new priority.
+        row.update(lat=47.0, lon=2.0, showOnMap=True)
+        selected, _, _ = prioritize_unavailable(
+            pub, hist, date.fromisoformat(DAY), 0, event_name="push", fetch=fetch)
+        self.assertEqual(selected, signed_targets(pub, hist, date.fromisoformat(DAY), 0))
+
     def test_no_https_failure_preserves_original_rotation(self):
         pub, hist = fixtures()
         targets, probed, unavailable = prioritize_unavailable(
