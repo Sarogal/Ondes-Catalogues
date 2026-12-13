@@ -670,6 +670,71 @@ class ExistingOfficialFestivalTests(unittest.TestCase):
         self.assertIsNone(billetweb_calendar_city_review(
             html, row, url + "?token=private"))
 
+        # Full review lane: raw and independently rendered signed home must
+        # corroborate exactly one edition URL. Even a proven city stays private.
+        from grossesondes_existing_official_updates import rendered_ticket_calendar_review
+        button = ('<button role="link" type="button" onclick="'
+                  "x5engine.utils.location('" + url + "');"
+                  '">RESERVER</button>')
+        raw = '<main><div hidden>' + button + '</div></main>'
+        rendered = '<main>' + button + '</main>'
+        calls = []
+        def read(target):
+            calls.append(target)
+            self.assertEqual(target, url)
+            return html
+        diagnostic = {}
+        rendered_ticket_calendar_review(
+            raw, rendered, row, DAY, fetch=read, diagnostic=diagnostic)
+        self.assertEqual(calls, [url])
+        self.assertEqual(diagnostic["outcome"], "EXACT_CALENDAR_CITY_REVIEW")
+        self.assertFalse(diagnostic["publication_authorized"])
+        self.assertNotIn(url, str(diagnostic))
+        self.assertNotIn("Douai", str(diagnostic))
+        for bad_raw, bad_rendered in (
+                ("<main></main>", rendered),
+                (raw, raw),
+                (raw, rendered.replace("-2027-8", "-2027-9")),
+                (raw + raw.replace("-2027-8", "-2027-9"), rendered),
+                (raw.replace("-2027-8", "-2026-8"),
+                 rendered.replace("-2027-8", "-2026-8")),
+                (raw.replace("billetweb.fr", "example.org"),
+                 rendered.replace("billetweb.fr", "example.org")),
+        ):
+            calls.clear()
+            diagnostic = {}
+            rendered_ticket_calendar_review(
+                bad_raw, bad_rendered, row, DAY, fetch=read, diagnostic=diagnostic)
+            self.assertEqual(calls, [])
+            self.assertFalse(diagnostic["publication_authorized"])
+        from dns_pinned_https import OfficialHTTPStatusError
+        def refused(target):
+            calls.append(target)
+            raise OfficialHTTPStatusError(403)
+        calls.clear()
+        diagnostic = {}
+        rendered_ticket_calendar_review(raw, rendered, row, DAY,
+                                        fetch=refused, diagnostic=diagnostic)
+        self.assertEqual(calls, [url])
+        self.assertEqual(diagnostic["http_status"], 403)
+
+        before = doc(row)
+        calls.clear()
+        def fetch(target):
+            calls.append(target)
+            return {site: raw, url: html}[target]
+        after, report = apply_independently_verified_updates(
+            before, before, DAY, limit=1, tick=0, fetch=fetch,
+            browser_fetch=lambda _: rendered, browser_sites={site},
+            commune_resolver=lambda *_: self.fail("Review cannot resolve GPS"))
+        self.assertEqual(after, before)
+        self.assertEqual(calls.count(url), 1)
+        self.assertEqual(report["ticket_location_checks"], 1)
+        self.assertNotIn(url, str(report))
+        self.assertEqual(report["official_edition_diagnostics"][0]
+                         ["ticket_location_diagnostic"]["rendered_calendar_review"]
+                         ["outcome"], "EXACT_CALENDAR_CITY_REVIEW")
+
     def test_literal_reservation_button_is_review_only(self):
         from grossesondes_existing_official_updates import literal_reservation_button_leads
         target = "https://www.billetweb.fr/festival-exemple-2027-8"
