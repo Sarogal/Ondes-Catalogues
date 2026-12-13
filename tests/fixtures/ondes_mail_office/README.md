@@ -775,3 +775,18 @@ ne donnent aucun indice accepté. Compteurs uniquement ; aucun logo
 réel stocké ni droit d'usage attesté. Cinq tests synthétiques.
 Cette étape ne découpe pas encore les affiches et ne certifie pas la
 reconnaissance visuelle réelle ; intégration isolée à concevoir.
+
+### Encyclopédie musicale : registre visuel commun
+
+Les CI 49083224009 et 49083695985 sont vertes. Nouveau module
+scripts/music_visual_encyclopedia.py, indépendant du collecteur de mails :
+registre annexe privé d'observations de P154 (commonsMedia) par identité
+musicale admise Wikidata ou réciproque. Contrôle du QID, du nom, du type,
+des liens P434, du NameIndex, de la révision et de la date. Variantes
+multiples, absence de logo autorisée, références retirées conservées
+séparément. Les noms de fichiers ne sont pas des chemins ni des URLs.
+Aucun octet image, droit d'analyse ou d'affichage, ni validation visuelle
+n'est déduit de Wikidata. Aucun changement des admissions, des moteurs
+ni du planificateur. Cinq tests hors ligne ; CI à confirmer. Prochaines
+étapes : vérification des métadonnées Commons et alimentation bornée
+par les réponses Wikidata déjà obtenues dans le cycle existant.
