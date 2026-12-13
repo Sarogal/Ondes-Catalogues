@@ -6198,9 +6198,9 @@
     {
       "bands": 0,
       "endDate": "2027-08-15",
-      "lastVerified": "2026-11-20",
+      "lastVerified": "2026-12-13",
       "slug": "festival-666-2027",
-      "lon": null,
+      "lon": -0.2144,
       "officialSite": "https://www.festival666.com/",
       "venue": null,
       "notes": "Édition annoncée sur une page du site officiel ; dates visibles revérifiées. Lieu, séances, tarifs et coordonnées à confirmer.",
@@ -6208,16 +6208,31 @@
       "price": null,
       "region": null,
       "department": null,
-      "city": null,
+      "city": "Cercoux",
       "status": "Annoncé",
       "verificationStatus": "Édition vérifiée sur le site officiel de l'archive ; lieu et coordonnées 2027 non confirmés",
       "dateRangeIsContinuous": false,
       "name": "Festival 666 2027",
       "source": "https://www.festival666.com/",
       "lineup": [],
-      "showOnMap": false,
+      "showOnMap": true,
       "sourceConfidence": "Site officiel (HTML visible vérifié indépendamment)",
-      "lat": null
+      "lat": 45.1273,
+      "geoCity": "Cercoux",
+      "geoPrecision": "commune",
+      "geoInsee": "17077",
+      "geoSource": "https://geo.api.gouv.fr/communes?nom=Cercoux&fields=nom%2Ccode%2CcodeDepartement%2Cdepartement%2Ccentre&format=geojson&geometry=centre&zone=metro%2Cdrom%2Ccom",
+      "geoVerification": {
+        "proofMode": "current-edition-commune-billetweb-calendar.v1",
+        "firstObserved": "2026-12-13",
+        "verifiedAt": "2026-12-13",
+        "officialSite": "https://www.festival666.com/",
+        "markerMeaning": "centre_indicatif_de_commune",
+        "ticketSource": "https://www.billetweb.fr/festival-666-2027-8"
+      },
+      "auditSources": [
+        "https://www.festival666.com/"
+      ]
     },
     {
       "bands": 0,
