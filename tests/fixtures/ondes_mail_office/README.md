@@ -700,3 +700,18 @@ preuve scellée, même identifiant et expiration. Ancien rejeu refusé.
 Pas de relâchement du comportement par défaut, pas de prolongation
 de rétention, compteur refreshedBatches séparé. Nouveau test négatif.
 CI corrective à confirmer.
+
+### Confirmation spontanée d'une édition existante
+
+Nouveau prototype indépendant ondes_mail_festival_confirmation :
+cas anonymisé inspiré d'un communiqué réel, sujet Confirmation +
+nom, phrase explicite de confirmation de notre édition dans un
+paragraphe mentionnant notre festival et le site. Date et jour de
+semaine vérifiés, une seule date, comparaison privée du nom, de la
+commune (St/Saint), de l'année et du suffixe d'édition explicite.
+Concordance, date/édition divergente, identité non résolue ou ambiguë.
+Image optionnelle seulement inventoriée/signature : aucun OCR, aucune
+salle ou programmation inférée, aucun enregistrement de données
+réelles. Rejet des transferts, restrictions, annulations, ambiguïtés,
+autre application. Quatre tests, CI à confirmer. Ce prototype ne
+change ni la collecte, ni le Publisher, ni les règles éditoriales.
