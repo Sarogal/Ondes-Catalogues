@@ -23,7 +23,7 @@ from future_city_preflight import (
     current_edition_description, _city_from_multivenue_edition,
 )
 from future_geo_preflight import official_access_links
-from official_admin_communes import verified_commune
+from official_admin_communes import verified_commune, verified_unique_current_commune
 from grossesondes_official_status import (
     CANCELLED, POSTPONED, explicit_statuses, apply_status,
 )
@@ -264,7 +264,9 @@ def rendered_ticket_calendar_review(raw, rendered, row, today, *, fetch, diagnos
         proof = billetweb_calendar_city_review(html, row, target)
         diagnostic["outcome"] = ("EXACT_CALENDAR_CITY_REVIEW" if proof else
                                  "VENDOR_CALENDAR_CITY_UNPROVEN")
-        # No city, raw vendor URL, or GPS is emitted. No claim is created.
+        # Return fresh proof only in-process; never export the raw URL/city in diagnostics.
+        if proof:
+            return {"city": proof["city"], "ticket_source": target}
     except (ValueError, TypeError, UnicodeError, KeyError, RecursionError):
         return
 
@@ -3097,7 +3099,7 @@ def apply_independently_verified_updates(
         target, published, today, fetch=fetch_public_html, limit=MAX_HOSTS,
         tick=None, commune_resolver=verified_commune, browser_fetch=None,
         browser_sites=(), poster_reader=None, sitemap_reader=None,
-        external_poster_reader=None):
+        external_poster_reader=None, calendar_commune_resolver=verified_unique_current_commune):
     """Recheck signed artists/prices and exact first-party city proof.
 
     A commune marker is only an indicative administrative centre: no precise
@@ -3944,9 +3946,27 @@ def apply_independently_verified_updates(
                         report["rechecked_pages"] += 1
                         return fetch(url)
                     try:
-                        rendered_ticket_calendar_review(
-                            root_html, browser_fetch(site), old, today,
+                        rendered = browser_fetch(site)
+                        proof = rendered_ticket_calendar_review(
+                            root_html, rendered, old, today,
                             fetch=read_calendar_vendor, diagnostic=rendered_review)
+                        if proof:
+                            # Check the rendered root too for an explicit current-edition
+                            # cancellation or date conflict before accepting its nomination.
+                            current_rendered = page(rendered, rendered=True)
+                            visible = VisibleText()
+                            visible.feed(rendered)
+                            visible.close()
+                            first = date.fromisoformat(old["startDate"])
+                            last = date.fromisoformat(old["endDate"])
+                            intervals = {(a, b) for _, _, a, b in current_visible_ranges(
+                                fold(" ".join(visible.parts)), first.year)}
+                            if (explicit_statuses(current_rendered.blocks, old)
+                                    or (intervals and intervals != {(first, last)})):
+                                rendered_review["admin_outcome"] = "CURRENT_EDITION_CONFLICT"
+                            else:
+                                claims_city.append({"slug": slug, "city": proof["city"],
+                                    "source": site, "calendar_ticket_source": proof["ticket_source"]})
                     except (OSError, TimeoutError, ValueError, UnicodeError, TypeError, KeyError):
                         rendered_review.setdefault("outcome", "RENDERED_EVIDENCE_UNAVAILABLE")
                 distinct_cities = {
@@ -3967,15 +3987,19 @@ def apply_independently_verified_updates(
                         and (not old.get("city")
                              or normal_city(old["city"]) == normal_city(claim["city"]))):
                     try:
-                        commune = commune_resolver(
-                            claim["city"], claim.get("ticket_department") or
-                            old.get("department") or
-                            (claim.get("access_postcode") or "")[:2] or None)
+                        if claim.get("calendar_ticket_source"):
+                            commune = calendar_commune_resolver(claim["city"], old.get("department"))
+                        else:
+                            commune = commune_resolver(
+                                claim["city"], claim.get("ticket_department") or
+                                old.get("department") or
+                                (claim.get("access_postcode") or "")[:2] or None)
                     except (OSError, TimeoutError, ValueError, UnicodeError):
                         commune = None
                     commune_diagnostic = ("admin_resolution_returned" if commune
                                           else "admin_resolution_unavailable_or_ambiguous")
                     if (not commune and not claim.get("ticket_source")
+                            and not claim.get("calendar_ticket_source")
                             and old.get("department") in (None, "")):
                         # Only after the current event has proved its city:
                         # use one explicitly named venue's official postal
@@ -4032,7 +4056,9 @@ def apply_independently_verified_updates(
                             "geoSource": commune["geoSource"],
                             "showOnMap": True,
                             "geoVerification": {
-                                "proofMode": ("current-edition-commune-linked-ticket.v1"
+                                "proofMode": ("current-edition-commune-billetweb-calendar.v1"
+                                              if claim.get("calendar_ticket_source") else
+                                              "current-edition-commune-linked-ticket.v1"
                                               if claim.get("ticket_source") else
                                               "current-edition-commune-direct-official.v1"),
                                 "firstObserved": today,
@@ -4042,11 +4068,28 @@ def apply_independently_verified_updates(
                                 **({"ticketSource": claim["ticket_source"],
                                     "ticketPostalCode": claim["ticket_postal"]}
                                    if claim.get("ticket_source") else {}),
+                                **({"ticketSource": claim["calendar_ticket_source"]}
+                                   if claim.get("calendar_ticket_source") else {}),
                                 **historical_proof(commune),
                             },
                         })
-                        fields.extend(sorted(COMMUNE_FIELDS))
-                        sources.append(site)
+                        if claim.get("calendar_ticket_source"):
+                            from grossesondes_admin_marker import valid_commune_marker_identity
+                            if not valid_commune_marker_identity(new):
+                                # Fail closed without losing unrelated independently proven fields.
+                                for field in COMMUNE_FIELDS:
+                                    if field in old:
+                                        new[field] = deepcopy(old[field])
+                                    else:
+                                        new.pop(field, None)
+                                commune_diagnostic = "calendar_marker_guard_rejected"
+                            else:
+                                rendered_review["admin_outcome"] = "EXACT_CURRENT_COMMUNE"
+                                fields.extend(sorted(COMMUNE_FIELDS))
+                                sources.append(site)
+                        else:
+                            fields.extend(sorted(COMMUNE_FIELDS))
+                            sources.append(site)
                         if claim.get("venue_source"):
                             sources.append(claim["venue_source"])
             # A published, SIGNED future-edition city is already an accepted
