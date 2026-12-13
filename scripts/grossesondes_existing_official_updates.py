@@ -558,6 +558,15 @@ def clean_obsolete_date_notes(notes):
                 wrong_range = ("periode continue inventee" in normalized)
                 if wrong_end or wrong_empty or wrong_range:
                     removed_obsolete_claim = True
+                elif re.fullmatch(
+                        r"dates exactes, artistes, lieu futur et coordonn[ée]es non [ée]tablis\.?",
+                        clause.strip(), re.I):
+                    # Only remove the now-proved date assertion. The other
+                    # unknown fields remain explicitly unknown.
+                    clauses.append(re.sub(r"^dates exactes,\s*", "",
+                                          clause.strip(), flags=re.I)
+                                   .replace("artistes,", "Artistes,", 1))
+                    removed_obsolete_claim = True
                 elif clause.strip():
                     clauses.append(clause.strip())
             if clauses:
@@ -3356,18 +3365,37 @@ def apply_independently_verified_updates(
                         r"\s+20[2-4]\d$", "", str(old.get("name") or ""))
                     parent_name = {"name": parent_name}
                     ranges, official_date_urls = set(), []
+                    contradicted = False
                     for official_url, official_html in html_pages:
-                        proofs = (
-                            official_date(official_html, parent_name, edition_year),
-                            official_structured_date(
-                                official_html, parent_name, edition_year),
-                            weekday_labelled_official_dates(
-                                official_html, old, edition_year))
-                        valid = [d for d in proofs if d is not None]
+                        visible = official_date(
+                            official_html, parent_name, edition_year)
+                        structured = official_structured_date(
+                            official_html, parent_name, edition_year)
+                        weekdays = weekday_labelled_official_dates(
+                            official_html, old, edition_year)
+                        if (matching_official_jsonld_present(
+                                official_html, parent_name, edition_year)
+                                and structured is None):
+                            contradicted = True
+                            break
+                        valid = [d for d in (visible, structured, weekdays)
+                                 if d is not None]
+                        split_dates = explicitly_split_warmup_dates(
+                            official_html, parent_name, edition_year)
+                        if split_dates:
+                            main, overall = split_dates
+                            if (structured is not None and structured != main
+                                    or any(d not in (main, overall) and not (
+                                        d[0] == d[1] and main[0] <= d[0] <= main[1])
+                                           for d in valid)):
+                                contradicted = True
+                                break
+                            valid = [main]
                         if valid:
                             ranges.update(valid)
                             official_date_urls.append(official_url)
-                    if (reconcile_official_date_ranges(ranges) == signed_range
+                    if (not contradicted
+                            and reconcile_official_date_ranges(ranges) == signed_range
                             and official_date_urls):
                         new["notes"] = fresh_notes
                         fields.append("notes")
