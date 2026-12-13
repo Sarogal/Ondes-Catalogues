@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-13T12:02:13+01:00",
+  "updated_at": "2026-12-13T23:54:07+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -30161,6 +30161,26 @@
       "geo_precision": "venue",
       "lat": 50.719023,
       "lng": 2.535866
+    },
+    {
+      "id": "openagenda-73446790-2027-01-04",
+      "title": "Exposition Méchants ? L'envers des contes",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2027-01-04",
+      "date_end": "2027-01-04",
+      "time": "13:00",
+      "city": "Bordeaux",
+      "department": "Gironde",
+      "region": "Nouvelle-Aquitaine",
+      "venue": "Bibliothèque Mériadeck",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "source_label": "Bibliothèques de Bordeaux — Licence Ouverte 2.0 — données mises à jour le 03/12/2026",
+      "verified_at": "2026-12-13",
+      "geo_verified_at": "2026-12-13",
+      "geo_precision": "venue",
+      "lat": 44.835305,
+      "lng": -0.586878
     }
   ]
 }
