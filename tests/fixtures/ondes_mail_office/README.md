@@ -790,3 +790,16 @@ n'est déduit de Wikidata. Aucun changement des admissions, des moteurs
 ni du planificateur. Cinq tests hors ligne ; CI à confirmer. Prochaines
 étapes : vérification des métadonnées Commons et alimentation bornée
 par les réponses Wikidata déjà obtenues dans le cycle existant.
+
+### Qualification Commons (métadonnées seulement)
+
+Nouveau module music_commons_logo_metadata : réponse imageinfo v2
+strictement liée à une référence P154 active et à une identité encore
+admise. Fichier original Commons, titre exact, pas de redirection,
+dimensions/poids/type bornés, SHA-1 déclaré et date de version,
+révision Wikidata conservée. Licence CC0/BY/BY-SA reconnue seulement
+comme déclaration à examiner ; restrictions et métadonnées manquantes
+restent en revue. Les champs auteur/crédit/permission HTML ne sont
+ni rendus ni conservés ; aucune autorisation d'analyse ou d'affichage
+n'est accordée. SVG signalé pour traitement séparé. Aucun réseau ni
+image réelle, cinq tests synthétiques. CI à confirmer.
