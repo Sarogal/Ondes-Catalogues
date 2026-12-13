@@ -6449,10 +6449,14 @@
       "notes": "Retour de l'édition future explicitement annoncé sur le site officiel; Artistes, lieu futur et coordonnées non établis. Ne pas déduire les informations de l'édition précédente.",
       "price": null,
       "startDate": "2027-07-30",
-      "lon": null,
-      "bands": 0,
+      "lon": 2.1711,
+      "bands": 3,
       "region": null,
-      "lineup": [],
+      "lineup": [
+        "The Casualties",
+        "Chaser",
+        "Get The Shot"
+      ],
       "endDate": "2027-07-31",
       "status": "Annoncé",
       "sourceConfidence": "Site officiel (édition future confirmée, sans dates)",
@@ -6460,17 +6464,33 @@
       "venue": null,
       "verificationStatus": "Dates confirmées sur le site officiel",
       "source": "https://xtremefest.fr/",
-      "city": null,
+      "city": "Le Garric",
       "name": "Xtreme Fest 2027",
       "dateRangeIsContinuous": true,
-      "showOnMap": false,
+      "showOnMap": true,
       "lastVerified": "2026-12-13",
       "slug": "xtreme-fest-2027",
-      "lat": null,
+      "lat": 44.0029,
       "days": "2",
       "auditSources": [
-        "https://xtremefest.fr/infos-pratiques/"
-      ]
+        "https://xtremefest.fr/infos-pratiques/",
+        "https://xtremefest.fr/programmation/",
+        "https://xtremefest.fr/the-casualties-2/",
+        "https://xtremefest.fr/chaser/",
+        "https://xtremefest.fr/get-the-shot/",
+        "https://xtremefest.fr/"
+      ],
+      "geoCity": "Le Garric",
+      "geoPrecision": "commune",
+      "geoInsee": "81101",
+      "geoSource": "https://geo.api.gouv.fr/communes?nom=Le+Garric&fields=nom%2Ccode%2CcodeDepartement%2Cdepartement%2Ccentre&format=geojson&geometry=centre&zone=metro%2Cdrom%2Ccom",
+      "geoVerification": {
+        "proofMode": "current-edition-commune-direct-official.v1",
+        "firstObserved": "2026-12-13",
+        "verifiedAt": "2026-12-13",
+        "officialSite": "https://xtremefest.fr/",
+        "markerMeaning": "centre_indicatif_de_commune"
+      }
     },
     {
       "verificationStatus": "Site et édition officielle revérifiés",
