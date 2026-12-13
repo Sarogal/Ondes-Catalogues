@@ -20,8 +20,9 @@ def _words(text):
         if not unicodedata.combining(c))))
 
 
-def _anchors(html):
-    if not isinstance(html, str) or not 0 < len(html.encode("utf-8")) <= 650_000:
+def _anchors(html, *, rendered=False):
+    limit = 1_400_000 if rendered else 650_000
+    if not isinstance(html, str) or not 0 < len(html.encode("utf-8")) <= limit:
         return []
     class Visible(Anchors):
         def handle_starttag(self, tag, attrs):
@@ -64,8 +65,13 @@ def _identity(edition, today):
     return brand, year
 
 
-def linked_undated_vendor(edition, organizer_html, today):
-    """Only one visible direct ticket destination on the signed organizer."""
+def undated_vendor_targets(edition, organizer_html, today, *, rendered=False):
+    """Distinguish no visible seller from conflicting visible sellers.
+
+    The isolated browser snapshot may be used for review only. Never read
+    script state, hidden menu entries, arbitrary third-party or guessed URLs.
+    None indicates an invalid input; an empty set means no visible target.
+    """
     try:
         if not _identity(edition, date.fromisoformat(today)):
             return None
@@ -73,8 +79,11 @@ def linked_undated_vendor(edition, organizer_html, today):
         if (not isinstance(site, str) or safe_public_url(site) != site
                 or provider_for_host(urlsplit(site).hostname)):
             return None
+        limit = 1_400_000 if rendered else 650_000
+        if not isinstance(organizer_html, str) or not 0 < len(organizer_html.encode("utf-8")) <= limit:
+            return None
         targets = set()
-        for raw, label, _ in _anchors(organizer_html):
+        for raw, label, _ in _anchors(organizer_html, rendered=rendered):
             if _words(label) not in ("billetterie", "billetterie en ligne",
                                       "billetterie officielle", "tickets",
                                       "ticket office", "acheter des billets"):
@@ -83,9 +92,14 @@ def linked_undated_vendor(edition, organizer_html, today):
             if (url and provider_for_host(urlsplit(url).hostname)
                     and urlsplit(url).path not in ("", "/")):
                 targets.add(url)
-        return next(iter(targets)) if len(targets) == 1 else None
+        return targets
     except (ValueError, TypeError, UnicodeError, RecursionError):
         return None
+
+
+def linked_undated_vendor(edition, organizer_html, today, *, rendered=False):
+    targets = undated_vendor_targets(edition, organizer_html, today, rendered=rendered)
+    return next(iter(targets)) if targets is not None and len(targets) == 1 else None
 
 
 WEEKDAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
@@ -95,12 +109,13 @@ RANGE = re.compile(r"du\s+(" + "|".join(WEEKDAYS) + r")\s+" + DAY
 
 
 def reciprocal_vendor_date_review(edition, organizer_html, vendor_url,
-                                  vendor_html, today):
+                                  vendor_html, today, *, rendered_organizer=False):
     """Return date evidence for review only, never automatic publication."""
     try:
         now = date.fromisoformat(today)
         identity = _identity(edition, now)
-        if not identity or linked_undated_vendor(edition, organizer_html, today) != vendor_url:
+        if (not identity or linked_undated_vendor(
+                edition, organizer_html, today, rendered=rendered_organizer) != vendor_url):
             return None
         brand, year = identity
         site = edition["officialSite"]
