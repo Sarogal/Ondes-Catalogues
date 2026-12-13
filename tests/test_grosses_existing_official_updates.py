@@ -726,7 +726,8 @@ class ExistingOfficialFestivalTests(unittest.TestCase):
         after, report = apply_independently_verified_updates(
             before, before, DAY, limit=1, tick=0, fetch=fetch,
             browser_fetch=lambda _: rendered, browser_sites={site},
-            commune_resolver=lambda *_: self.fail("Review cannot resolve GPS"))
+            commune_resolver=lambda *_: self.fail("Review cannot resolve GPS"),
+            calendar_commune_resolver=lambda *_: None)
         self.assertEqual(after, before)
         self.assertEqual(calls.count(url), 1)
         self.assertEqual(report["ticket_location_checks"], 1)
@@ -734,6 +735,70 @@ class ExistingOfficialFestivalTests(unittest.TestCase):
         self.assertEqual(report["official_edition_diagnostics"][0]
                          ["ticket_location_diagnostic"]["rendered_calendar_review"]
                          ["outcome"], "EXACT_CALENDAR_CITY_REVIEW")
+
+        # A separate, strict administrative resolver authorizes only an
+        # indicative current commune, not the organizer's postal address.
+        from official_admin_communes import search_url, verified_unique_current_commune
+        from grossesondes_cloud_sync import _verified_official_update_delta
+        admin_calls = []
+        def admin(city, department):
+            admin_calls.append((city, department))
+            return verified_unique_current_commune(city, department, lambda _: {
+                "type": "FeatureCollection", "features": [{
+                    "type": "Feature", "properties": {"nom": "Douai",
+                        "code": "59178", "codeDepartement": "59",
+                        "departement": {"code": "59", "nom": "Nord"}},
+                    "geometry": {"type": "Point", "coordinates": [3.08, 50.37]}}]})
+        calls.clear()
+        after, report = apply_independently_verified_updates(
+            before, before, DAY, limit=1, tick=0, fetch=fetch,
+            browser_fetch=lambda _: rendered, browser_sites={site},
+            commune_resolver=lambda *_: self.fail("Legacy GPS resolver forbidden"),
+            calendar_commune_resolver=admin)
+        updated = after["festivals"][0]
+        self.assertEqual(admin_calls, [("Douai", None)])
+        self.assertEqual(calls.count(url), 1)
+        self.assertEqual(updated["city"], "Douai")
+        self.assertEqual(updated["geoInsee"], "59178")
+        self.assertEqual(updated["geoPrecision"], "commune")
+        self.assertTrue(updated["showOnMap"])
+        self.assertEqual(updated["geoVerification"]["proofMode"],
+                         "current-edition-commune-billetweb-calendar.v1")
+        self.assertEqual(updated["geoVerification"]["ticketSource"], url)
+        self.assertNotIn("ticketPostalCode", updated["geoVerification"])
+        self.assertEqual(updated.get("venue"), row.get("venue"))
+        self.assertEqual(updated["startDate"], row["startDate"])
+        self.assertEqual(updated["endDate"], row["endDate"])
+        self.assertTrue(_verified_official_update_delta(row, updated))
+        for field, value in (
+                ("ticketSource", url.replace("-2027", "-2026")),
+                ("ticketSource", url.replace("billetweb.fr", "example.org")),
+                ("ticketPostalCode", "75000"),
+                ("historicalInsee", "59178"),
+                ("verifiedAt", "2028-01-01")):
+            bad = deepcopy(updated)
+            bad["geoVerification"][field] = value
+            self.assertFalse(_verified_official_update_delta(row, bad))
+        for field, value in (
+                ("geoSource", search_url("Paris")),
+                ("geoInsee", "2A004"),
+                ("venue", "Adresse inventée"),
+                ("startDate", "2027-08-14")):
+            bad = deepcopy(updated)
+            bad[field] = value
+            self.assertFalse(_verified_official_update_delta(row, bad))
+        self.assertFalse(_verified_official_update_delta(
+            dict(row, department="75"), dict(updated, department="75")))
+        # No administrative call after failed vendor or conflicting DOM.
+        for invalid in (rendered.replace("-2027-8", "-2027-9"),
+                        rendered + '<p>Festival Exemple 2027 : du 20 au 22 août 2027</p>'):
+            admin_calls.clear()
+            unchanged, _ = apply_independently_verified_updates(
+                before, before, DAY, limit=1, tick=0, fetch=fetch,
+                browser_fetch=lambda _: invalid, browser_sites={site},
+                commune_resolver=lambda *_: None, calendar_commune_resolver=admin)
+            self.assertEqual(unchanged, before)
+            self.assertEqual(admin_calls, [])
 
     def test_literal_reservation_button_is_review_only(self):
         from grossesondes_existing_official_updates import literal_reservation_button_leads
