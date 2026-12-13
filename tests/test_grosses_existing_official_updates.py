@@ -278,6 +278,71 @@ class SplitWarmupDatesTests(unittest.TestCase):
         self.assertEqual(rejected, before)
         self.assertEqual(report["accepted"], [])
 
+    def test_signed_split_edition_notes_reconcile_artists_commune_and_warmup(self):
+        row = festival("fiction-metal-fest-2027", self.SITE,
+                       dates=("2027-07-30", "2027-07-31"), lineup=["Iron Sound"])
+        row.update(name="Fiction Metal Fest 2027", status="Annoncé", days="2",
+                   dateRangeIsContinuous=True,
+                   verificationStatus="Dates confirmées sur le site officiel",
+                   city="Douai", geoCity="Douai", venue=None,
+                   lat=50.37, lon=3.08, showOnMap=True, geoPrecision="commune",
+                   geoVerification={"proofMode": "current-edition-commune-direct-official.v1",
+                                    "officialSite": self.SITE,
+                                    "markerMeaning": "centre_indicatif_de_commune"},
+                   notes="Retour de l'édition future explicitement annoncé sur le site officiel; "
+                         "Artistes, lieu futur et coordonnées non établis. "
+                         "Ne pas déduire les informations de l'édition précédente.")
+        before = doc(row)
+        home = ("<main><h1>Fiction Metal Fest</h1>"
+                '<a href="/infos-pratiques/">Infos pratiques</a></main>')
+        info = "<main><p>" + self.SENTENCE + "</p></main>"
+        pages = {self.SITE: home, self.INFO: info}
+        def run(signed):
+            return apply_independently_verified_updates(
+                signed, signed, DAY, limit=1, tick=0,
+                fetch=pages.__getitem__, commune_resolver=lambda *_: None)
+        after, report = run(before)
+        updated = after["festivals"][0]
+        self.assertIn("artistes annoncés", updated["notes"])
+        self.assertIn("lieu précis et coordonnées exactes à confirmer", updated["notes"])
+        self.assertIn("Warm-up distinct le 29/07/2027", updated["notes"])
+        self.assertEqual(updated["lineup"], row["lineup"])
+        self.assertEqual((updated["startDate"], updated["endDate"]),
+                         (row["startDate"], row["endDate"]))
+        self.assertIsNone(updated["venue"])
+        self.assertIn(self.INFO, updated["auditSources"])
+        self.assertTrue(_verified_official_update_delta(row, updated))
+        forged = dict(updated, notes=updated["notes"].replace("29/07/2027", "28/07/2027"))
+        self.assertFalse(_verified_official_update_delta(row, forged))
+        forged = dict(updated, notes=updated["notes"].replace(
+            "lieu précis et coordonnées exactes à confirmer", "lieu exact confirmé"))
+        self.assertFalse(_verified_official_update_delta(row, forged))
+        stable, _ = run(after)
+        self.assertEqual(stable, after)
+        for invalid in (
+            info.replace("2027", "2026"),
+            info.replace("jeudi 29", "mercredi 29"),
+            info.replace("<p>", "<p hidden>"),
+        ):
+            pages[self.INFO] = invalid
+            unchanged, report = run(before)
+            self.assertEqual(unchanged, before)
+            self.assertEqual(report["accepted"], [])
+
+    def test_split_note_requires_signed_roster_and_commune(self):
+        from grossesondes_existing_official_updates import reconciled_split_edition_notes
+        row = festival("fiction-metal-fest-2027", self.SITE,
+                       dates=("2027-07-30", "2027-07-31"))
+        row.update(name="Fiction Metal Fest 2027", status="Annoncé", days="2",
+                   dateRangeIsContinuous=True,
+                   verificationStatus="Dates confirmées sur le site officiel",
+                   notes="Retour de l'édition future explicitement annoncé sur le site officiel; "
+                         "Artistes, lieu futur et coordonnées non établis. "
+                         "Ne pas déduire les informations de l'édition précédente.")
+        self.assertEqual(reconciled_split_edition_notes(row), row["notes"])
+        self.assertEqual(reconciled_split_edition_notes(dict(
+            row, lineup=["Iron Sound"], bands=1)), row["notes"])
+
     def test_publisher_stages_only_dates_and_retains_signed_delta_guard(self):
         # Synthetic organizer HTML using the real-world structure: a separate
         # practical-information page explicitly distinguishes the two passes.
