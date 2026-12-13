@@ -70,6 +70,94 @@ MOTO_ARTICLE = (
     "</article></main>")
 
 
+class CurrentEditionPostalAccessTests(unittest.TestCase):
+    SITE = "https://festival-exemple.fr/"
+    INFO = SITE + "infos-pratiques/"
+    SPLIT = ("<main><h1>Infos pratiques</h1><p>La 14ème édition de "
+             "Festival Exemple aura lieu du 29 au 31 juillet 2027 "
+             "à Parc des Musiques, avec une soirée warm up le jeudi 29 juillet "
+             "et 2 jours de festival vendredi 30 et samedi 31 juillet !</p>"
+             "<h3>Venir</h3><p>Parc des Musiques, 59500 Douai - FRANCE</p>"
+             "<h3>Parking</h3><p>Parking de secours, 75000 Paris</p>"
+             "<p>En cas d'annulation, voir les conditions générales.</p></main>")
+    SINGLE = ("<main><h1>Festival Exemple 2027</h1>"
+              "<p>Samedi 10 avril 2027</p>"
+              "<p>Dès 18h · Concerts à 20h · Salle des Musiques · Douai (59)</p>"
+              "<h3>Comment venir ?</h3><p>Salle des Musiques<br>59500 Douai</p>"
+              "</main>")
+
+    def row(self, dates):
+        row = festival("festival-exemple-2027", self.SITE, dates=dates)
+        row.update(name="Festival Exemple 2027", city=None, department=None, venue=None)
+        return row
+
+    def test_explicit_split_warmup_and_current_venue_postal_address(self):
+        from grossesondes_existing_official_updates import current_edition_postal_access
+        row = self.row(("2027-07-30", "2027-07-31"))
+        self.assertEqual(current_edition_postal_access(self.SPLIT, row, DAY),
+                         ("Douai", "59500"))
+        for invalid in (
+            self.SPLIT.replace("2027", "2026"),
+            self.SPLIT.replace("le jeudi 29", "le vendredi 29"),
+            self.SPLIT.replace("à Parc des Musiques", "à Autre Salle"),
+            self.SPLIT.replace("<h3>Venir</h3>", "<h3>Contact</h3>"),
+            self.SPLIT.replace("<p>Parc des Musiques,", "<p hidden>Parc des Musiques,"),
+            self.SPLIT.replace("<h3>Parking</h3><p>Parking de secours, 75000 Paris",
+                               "<h3>Venir</h3><p>Parc des Musiques, 75000 Paris"),
+        ):
+            with self.subTest(invalid=invalid):
+                self.assertIsNone(current_edition_postal_access(invalid, row, DAY))
+
+    def test_single_day_banner_and_postal_address_must_agree(self):
+        from grossesondes_existing_official_updates import current_edition_postal_access
+        row = self.row(("2027-04-10", "2027-04-10"))
+        self.assertEqual(current_edition_postal_access(self.SINGLE, row, DAY),
+                         ("Douai", "59500"))
+        for invalid in (
+            self.SINGLE.replace("Samedi", "Vendredi"),
+            self.SINGLE.replace("10 avril", "11 avril"),
+            self.SINGLE.replace("2027", "2026"),
+            self.SINGLE.replace("Douai (59)", "Lille (59)"),
+            self.SINGLE.replace("Douai (59)", "Douai (62)"),
+            self.SINGLE.replace("59500 Douai", "75000 Paris"),
+            self.SINGLE.replace("Salle des Musiques<br>", "Autre Salle<br>"),
+            self.SINGLE.replace("<h1>", "<h1 hidden>"),
+        ):
+            with self.subTest(invalid=invalid):
+                self.assertIsNone(current_edition_postal_access(invalid, row, DAY))
+
+    def test_signed_delta_uses_only_administrative_centre_not_venue_pin(self):
+        from official_admin_communes import search_url
+        for row, pages in (
+            (self.row(("2027-07-30", "2027-07-31")),
+             {self.SITE: ('<main><h1>Festival Exemple</h1>'
+                          '<a href="/infos-pratiques/">Infos pratiques</a></main>'),
+              self.INFO: self.SPLIT}),
+            (self.row(("2027-04-10", "2027-04-10")), {self.SITE: self.SINGLE}),
+        ):
+            with self.subTest(row=row):
+                before = doc(row)
+                def admin(city, department):
+                    self.assertEqual((city, department), ("Douai", "59"))
+                    return {"city": city, "lat": 50.37, "lon": 3.08,
+                            "codeInsee": "59178", "geoSource": search_url(city)}
+                after, report = apply_independently_verified_updates(
+                    before, before, DAY, limit=1, tick=0,
+                    fetch=pages.__getitem__, commune_resolver=admin)
+                updated = after["festivals"][0]
+                self.assertTrue(updated["showOnMap"])
+                self.assertEqual(updated["geoPrecision"], "commune")
+                self.assertIsNone(updated["venue"])
+                self.assertEqual(updated["city"], "Douai")
+                self.assertEqual(updated["startDate"], row["startDate"])
+                self.assertTrue(_verified_official_update_delta(row, updated))
+                rejected, _ = apply_independently_verified_updates(
+                    before, before, DAY, limit=1, tick=0,
+                    fetch=pages.__getitem__,
+                    commune_resolver=lambda city, dept: dict(admin(city, dept), codeInsee="75056"))
+                self.assertFalse(rejected["festivals"][0]["showOnMap"])
+
+
 class SplitWarmupDatesTests(unittest.TestCase):
     SITE = "https://www.fictionmetalfest.fr/"
     INFO = SITE + "infos-pratiques/"

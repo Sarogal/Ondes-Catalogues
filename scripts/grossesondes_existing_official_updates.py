@@ -464,6 +464,112 @@ def current_official_access_city(home_html, access_html, row, today):
         return None
 
 
+def current_edition_postal_access(html, row, today):
+    """Prove a current venue + postal town within the same official page.
+
+    Two explicit forms: a named split warm-up announcement with a venue,
+    or a one-day signed edition heading/date/venue-town banner. Both need
+    a matching address under a visible access heading. Never use an
+    organiser address, parking address, historical venue or map iframe.
+    Returns a commune claim, not venue coordinates.
+    """
+    try:
+        if not isinstance(html, str) or not 0 < len(html.encode("utf-8")) <= 650_000:
+            return None
+        start, end = date.fromisoformat(row["startDate"]), date.fromisoformat(row["endDate"])
+        if (not date.fromisoformat(today) <= start <= end or start.year != end.year
+                or (end - start).days > 7 or row.get("cancelled") is True):
+            return None
+        name = row["name"]
+        parent = {"name": re.sub(r"\s+20[2-4]\d$", "", name)}
+        brand = fold(parent["name"])
+        if len(brand.replace(" ", "")) < 8:
+            return None
+        if matching_official_jsonld_present(html, parent, start.year):
+            if official_structured_date(html, parent, start.year) != (start, end):
+                return None
+        parsed = _ArtistProfileContent()
+        parsed.feed(html)
+        parsed.close()
+        blocks = parsed.blocks
+        venues = set()
+        expected_city, expected_dept = None, None
+        split = explicitly_split_warmup_dates(html, parent, start.year)
+        if split and split[0] == (start, end):
+            for block in blocks:
+                text = " ".join(official_date_fold(block["text"]).split())
+                match = re.search(
+                    r"(?<![a-z0-9])" + re.escape(brand) +
+                    r"\s+(?:aura lieu|se tiendra|se deroulera)\s+du\s+\d{1,2}\s+au\s+"
+                    r"\d{1,2}\s+(?:" + MONTH_NAMES + r")\s+" + str(start.year) +
+                    r"\s+a\s+([a-z0-9][a-z0-9'’ -]{2,100}),\s+avec\s+",
+                    text)
+                if match:
+                    venues.add(fold(match[1]))
+        elif start == end:
+            month = ("janvier", "fevrier", "mars", "avril", "mai", "juin",
+                     "juillet", "aout", "septembre", "octobre", "novembre",
+                     "decembre")[start.month - 1]
+            weekdays = ("lundi", "mardi", "mercredi", "jeudi",
+                        "vendredi", "samedi", "dimanche")
+            expected_date = f"{weekdays[start.weekday()]} {start.day} {month} {start.year}"
+            for i, block in enumerate(blocks[:-2]):
+                if block["tag"] != "h1" or fold(block["text"]) != fold(name):
+                    continue
+                dated, banner = blocks[i+1:i+3]
+                if (fold(dated["text"]) != expected_date
+                        or banner["tag"] not in ("p", "h2", "h3")):
+                    continue
+                parts = [p.strip() for p in banner["text"].split("·")]
+                if len(parts) < 2:
+                    continue
+                locality = re.fullmatch(
+                    r"([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’ -]{1,60})\s*\((\d{2})\)", parts[-1])
+                venue = fold(parts[-2])
+                if not locality or not 3 <= len(venue) <= 100:
+                    continue
+                if expected_city and (normal_city(locality[1]) != expected_city
+                                      or locality[2] != expected_dept):
+                    return None
+                expected_city, expected_dept = normal_city(locality[1]), locality[2]
+                venues.add(venue)
+        if len(venues) != 1:
+            return None
+        venue = next(iter(venues))
+        claims = {}
+        for i, block in enumerate(blocks[:-1]):
+            if (block["tag"] not in ("h2", "h3") or fold(block["text"]) not in
+                    ("venir", "comment venir", "acces", "adresse du festival")):
+                continue
+            next_block = blocks[i+1]
+            if next_block["tag"] != "p":
+                continue
+            raw = [next_block["text"]]
+            if i+2 < len(blocks) and blocks[i+2]["tag"] == "p":
+                raw.append(next_block["text"] + " " + blocks[i+2]["text"])
+            for candidate in raw:
+                m = re.fullmatch(
+                    r"([A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9'’ -]{2,100})\s*,?\s+"
+                    r"(\d{5})\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’ -]{1,60}?)"
+                    r"(?:\s+[-–—]\s+France)?\.?", candidate, re.I)
+                if not m or fold(m[1]) != venue:
+                    continue
+                city, postal = m[3].strip(), m[2]
+                dept = postal[:2]
+                if (dept in ("00", "20", "97", "98", "99")
+                        or row.get("department") not in (None, "", dept)
+                        or (expected_city and (normal_city(city) != expected_city
+                                               or dept != expected_dept))):
+                    return None
+                claims[(normal_city(city), postal)] = city
+        if len(claims) != 1:
+            return None
+        (_, postal), city = next(iter(claims.items()))
+        return city, postal
+    except (ValueError, KeyError, TypeError, UnicodeError):
+        return None
+
+
 def current_official_ticket_city(html, row):
     """Exact summer-edition locality printed on a CURRENT first-party ticket page.
 
@@ -3180,6 +3286,16 @@ def apply_independently_verified_updates(
                                      "venue_source": linked_url, "access_postcode": postcode}
                     if claim is not None:
                         claims_city.append(claim)
+                # Postal access evidence is an independent current-edition
+                # claim. Do not ignore disagreements with other city routes.
+                if artist_profile_calendar_intervals(html_pages, old, today):
+                    for linked_url, html in html_pages:
+                        postal_claim = current_edition_postal_access(html, old, today)
+                        if postal_claim:
+                            city, postal = postal_claim
+                            claims_city.append({
+                                "slug": slug, "city": city, "source": site,
+                                "venue_source": linked_url, "access_postcode": postal})
                 # Reuse the exact direct-edition contract for published
                 # festivals, including daily programmes + official ticket
                 # pages. Only this run's already fetched, same-origin pages
@@ -3240,15 +3356,23 @@ def apply_independently_verified_updates(
                 commune_diagnostic = ("no_current_city_proof" if not distinct_cities
                                       else "conflicting_current_cities" if len(distinct_cities) > 1
                                       else "city_claim_not_accepted")
-                claim = (claims_city[0] if len(distinct_cities) == 1
+                postal_claims = {c["access_postcode"] for c in claims_city
+                                 if c.get("access_postcode")}
+                claim = (next((c for c in claims_city if c.get("access_postcode")),
+                              claims_city[0])
+                         if len(distinct_cities) == 1 and len(postal_claims) <= 1
                          else None)
+                if len(postal_claims) > 1:
+                    commune_diagnostic = "conflicting_current_postcodes"
                 if (claim and claim.get("source") == site
                         and claim.get("slug") == slug
                         and (not old.get("city")
                              or normal_city(old["city"]) == normal_city(claim["city"]))):
                     try:
                         commune = commune_resolver(
-                            claim["city"], claim.get("ticket_department", old.get("department")))
+                            claim["city"], claim.get("ticket_department") or
+                            old.get("department") or
+                            (claim.get("access_postcode") or "")[:2] or None)
                     except (OSError, TimeoutError, ValueError, UnicodeError):
                         commune = None
                     commune_diagnostic = ("admin_resolution_returned" if commune
