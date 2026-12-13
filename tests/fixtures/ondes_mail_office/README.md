@@ -846,3 +846,17 @@ requêtes, même budget, même admission. Le rejeu exige le même profil
 que la collecte ; aucune substitution silencieuse des transcripts.
 Deux tests additionnels. Aucun changement de requête dans les workflows
 actuels ; pas d'activation, de collecte réelle ni de persistance.
+
+### Socle de stockage privé visuel
+
+Nouveau music_visual_storage : chemin fixe dans le dépôt privé
+GrossesOndes (automation/concerts/intake/music-visual-encyclopedia.json).
+Réutilisation des protections du stockage musical : origine attendue,
+HEAD et origin/main épinglés, historique complet, arbre propre, blob
+ordinaire borné, contenu du checkout identique au blob, absence de
+liens symboliques. Initialisation explicite seulement, lecture par
+défaut ; une mémoire supprimée ne peut pas être recréée. Écriture locale
+atomique de l'état vide seulement, aucun commit/push automatique.
+Cinq tests Git locaux synthétiques. Le stockage des transitions
+validées et le raccordement au verrou autonome restent à développer.
+Aucun dépôt privé réel n'a été initialisé.
