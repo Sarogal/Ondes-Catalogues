@@ -6222,9 +6222,9 @@
     {
       "bands": 0,
       "endDate": "2027-04-10",
-      "lastVerified": "2026-11-20",
+      "lastVerified": "2026-12-13",
       "slug": "festival-des-gueules-rouges-2027",
-      "lon": null,
+      "lon": 4.0797,
       "officialSite": "https://lesgueulesrouges-festival.com/",
       "venue": null,
       "notes": "Édition annoncée sur une page du site officiel ; dates visibles revérifiées. Lieu, séances, tarifs et coordonnées à confirmer.",
@@ -6232,16 +6232,30 @@
       "price": null,
       "region": null,
       "department": null,
-      "city": null,
+      "city": "Saint-Martin-de-Valgalgues",
       "status": "Annoncé",
       "verificationStatus": "Édition vérifiée sur le site officiel de l'archive ; lieu et coordonnées 2027 non confirmés",
       "dateRangeIsContinuous": false,
       "name": "Festival des Gueules Rouges 2027",
       "source": "https://lesgueulesrouges-festival.com/",
       "lineup": [],
-      "showOnMap": false,
+      "showOnMap": true,
       "sourceConfidence": "Site officiel (HTML visible vérifié indépendamment)",
-      "lat": null
+      "lat": 44.1648,
+      "geoCity": "Saint-Martin-de-Valgalgues",
+      "geoPrecision": "commune",
+      "geoInsee": "30284",
+      "geoSource": "https://geo.api.gouv.fr/communes?nom=Saint-Martin-de-Valgalgues&fields=nom%2Ccode%2CcodeDepartement%2Cdepartement%2Ccentre&format=geojson&geometry=centre&zone=metro%2Cdrom%2Ccom",
+      "geoVerification": {
+        "proofMode": "current-edition-commune-direct-official.v1",
+        "firstObserved": "2026-12-13",
+        "verifiedAt": "2026-12-13",
+        "officialSite": "https://lesgueulesrouges-festival.com/",
+        "markerMeaning": "centre_indicatif_de_commune"
+      },
+      "auditSources": [
+        "https://lesgueulesrouges-festival.com/"
+      ]
     },
     {
       "bands": 0,
