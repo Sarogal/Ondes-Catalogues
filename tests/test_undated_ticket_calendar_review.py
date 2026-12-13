@@ -76,6 +76,55 @@ class UndatedTicketCalendarReviewTests(unittest.TestCase):
     def test_multiple_full_passes_are_not_reconciled(self):
         self.assertIsNone(self.proof(TICKETS + TICKETS.replace(EVENT, "/other.html")))
 
+    def test_calendar_lane_preserves_one_vendor_budget_against_direct_review(self):
+        from unittest.mock import patch
+        before = {"schema": 1, "generatedAt": DAY, "festivals": [deepcopy(ROW)]}
+        calls = []
+        direct = "https://www.billetweb.fr/other-festival"
+        def fetch(url):
+            calls.append(url)
+            return {SITE: HOME, VENDOR: TICKETS, direct: "<p>Other</p>"}[url]
+        # Tick 4 is even, when the legacy direct-ticket lane would consume
+        # the only vendor request before the unknown-date festival.
+        with patch("grossesondes_existing_official_updates.signed_direct_ticket_targets",
+                   return_value=[(direct, ROW)]), patch(
+                   "grossesondes_existing_official_updates.review_signed_direct_ticket",
+                   return_value=("UNPROVEN", 0, 0)):
+            after, report = apply_independently_verified_updates(
+                before, before, DAY, fetch=fetch, limit=1, tick=4,
+                commune_resolver=lambda *_: None)
+            self.assertEqual(after, before)
+            self.assertTrue(report["ticket_calendar_reserved_lane"])
+            self.assertEqual(report["signed_direct_ticket_review"], [])
+            self.assertEqual(calls.count(VENDOR), 1)
+            self.assertNotIn(direct, calls)
+            self.assertEqual(report["undated_ticket_calendar_review"][0]["outcome"],
+                             "RECIPROCAL_CALENDAR_PROOF")
+            calls.clear()
+            after, report = apply_independently_verified_updates(
+                before, before, DAY, fetch=fetch, limit=1, tick=2,
+                commune_resolver=lambda *_: None)
+            self.assertEqual(after, before)
+            self.assertFalse(report["ticket_calendar_reserved_lane"])
+            self.assertEqual(calls.count(direct), 1)
+            self.assertNotIn(VENDOR, calls)
+            self.assertEqual(report["undated_ticket_calendar_review"][0]["outcome"],
+                             "VENDOR_BUDGET_EXHAUSTED")
+
+    def test_missing_vendor_link_is_reported_without_network_request(self):
+        before = {"schema": 1, "generatedAt": DAY, "festivals": [deepcopy(ROW)]}
+        calls = []
+        def fetch(url):
+            calls.append(url)
+            return "<main><h1>Fiction Metal Fest</h1></main>"
+        after, report = apply_independently_verified_updates(
+            before, before, DAY, fetch=fetch, limit=1, tick=1,
+            commune_resolver=lambda *_: None)
+        self.assertEqual(after, before)
+        self.assertEqual(calls, [SITE])
+        self.assertEqual(report["undated_ticket_calendar_review"][0]["outcome"],
+                         "NO_UNIQUE_VISIBLE_VENDOR_LINK")
+
     def test_publisher_reports_proof_without_mutating_signed_catalogue(self):
         before = {"schema": 1, "generatedAt": DAY, "festivals": [deepcopy(ROW)]}
         calls = []

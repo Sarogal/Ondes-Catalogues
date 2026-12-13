@@ -2515,9 +2515,21 @@ def apply_independently_verified_updates(
     report["undated_ticket_calendar_review"] = []
     report["individual_artist_profile_review"] = []
     artist_profile_budget = 4
+    rotation = signed_rotation(
+        published, today, limit, tick, browser_sites=browser_sites,
+        rotate_within_batch=poster_reader is not None or sitemap_reader is not None)
+    # Reserve one of every three ticks for unknown-date editions in the
+    # actual selected rotation. Coprime to the legacy even/odd vendor lane.
+    # Preserve the total single-vendor budget and other ticks' behaviour.
+    calendar_lane = (type(tick) is int and tick % 3 == 1 and any(
+        row.get("status") == "Dates à venir"
+        and row.get("startDate") is None and row.get("endDate") is None
+        and not row.get("cancelled")
+        for _, rows in rotation for row in rows))
+    report["ticket_calendar_reserved_lane"] = calendar_lane
     # Share the existing one-vendor budget, alternating direct signed event
     # pages and organizer-linked vendors. No extra network budget.
-    if type(tick) is int and tick % 2 == 0:
+    if not calendar_lane and type(tick) is int and tick % 2 == 0:
         direct = signed_direct_ticket_targets(published, today)
         if direct:
             site, row = direct[(tick // 2) % len(direct)]
@@ -2536,9 +2548,6 @@ def apply_independently_verified_updates(
                 "outcome": verdict, "publication_authorized": False})
     report["sitemap_checks"] = []
     poster_rate_limited_hosts = set()
-    rotation = signed_rotation(
-        published, today, limit, tick, browser_sites=browser_sites,
-        rotate_within_batch=poster_reader is not None or sitemap_reader is not None)
 
     def needs_sitemap(rows):
         return any("bands" in row and row["bands"] in (None, 0) and not row.get("lineup")
@@ -3020,7 +3029,7 @@ def apply_independently_verified_updates(
             # Review-only: prove the new cross-origin roster contract on
             # live public bytes before enabling any publication. At most one
             # additional vendor fetch per pass, never a guessed URL.
-            if (not claims and raw_root_available and ticket_roster_review_budget
+            if (not calendar_lane and not claims and raw_root_available and ticket_roster_review_budget
                     and old.get("bands") in (None, 0) and not old.get("lineup")
                     and site not in poster_rate_limited_hosts):
                 review = ticket_roster_review_target(root_html, old, today)
@@ -3490,13 +3499,20 @@ def apply_independently_verified_updates(
                     dates = (reconcile_official_date_ranges(proposed_ranges)
                              if not contradicted else None)
                     if (dates is None and not contradicted and not proposed_ranges
-                            and raw_root_available and ticket_roster_review_budget
+                            and raw_root_available
                             and site not in poster_rate_limited_hosts):
                         from undated_ticket_calendar_review import (
                             linked_undated_vendor, reciprocal_vendor_date_review,
                         )
                         vendor = linked_undated_vendor(old, root_html, today)
-                        if vendor:
+                        if not vendor or not ticket_roster_review_budget:
+                            report["undated_ticket_calendar_review"].append({
+                                "slug": slug,
+                                "outcome": ("VENDOR_BUDGET_EXHAUSTED" if vendor
+                                            else "NO_UNIQUE_VISIBLE_VENDOR_LINK"),
+                                "publication_authorized": False,
+                            })
+                        else:
                             ticket_roster_review_budget -= 1
                             report["rechecked_pages"] += 1
                             proof, outcome = None, "VENDOR_CALENDAR_UNPROVEN"
