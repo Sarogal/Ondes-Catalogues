@@ -1829,6 +1829,83 @@ WEEKDAY_DATE_SEQUENCE = re.compile(
 )
 
 
+def explicitly_split_warmup_dates(html, parent, year):
+    """Prove a main festival interval separately from its one-day warm-up.
+
+    Require one visible paragraph with the signed brand, explicit edition
+    year, overall range, separately labelled warm-up and counted festival
+    days. No year, month, weekday, duration or unrelated date is guessed.
+    Returns (main interval, overall interval) or None.
+    """
+    if not isinstance(html, str) or not 0 < len(html) <= 650_000:
+        return None
+    words = re.findall(r"[a-z0-9]+", fold(parent.get("name", "")))
+    if len("".join(words)) < 8:
+        return None
+    brand = re.compile(r"(?<![a-z0-9])" + r"[\W_]+".join(
+        map(re.escape, words)) + r"(?![a-z0-9])")
+    # Keep the new route intentionally narrow: one preceding warm-up
+    # day, followed by two explicitly counted and weekday-labelled days.
+    split = re.compile(
+        r"\bdu\s+(\d{1,2})\s+au\s+(\d{1,2})\s+(" + MONTH_NAMES +
+        r")\s+(20[2-4]\d)\b[^.!?;]{0,160}?\bavec\s+(?:une\s+)?"
+        r"(?:soiree\s+)?warm[\s-]*up\s+(?:le\s+)?(" + WEEKDAY_NAMES +
+        r")\s+(\d{1,2})\s+(" + MONTH_NAMES + r")\s+et\s+"
+        r"(?:2|deux)\s+jours\s+de\s+festival\s+(?:le\s+)?(" +
+        WEEKDAY_NAMES + r")\s+(\d{1,2})\s+et\s+(?:le\s+)?(" +
+        WEEKDAY_NAMES + r")\s+(\d{1,2})\s+(" + MONTH_NAMES + r")\b")
+    parser = VisibleParagraphs()
+    try:
+        parser.feed(html)
+        parser.close()
+    except (ValueError, TypeError, UnicodeError):
+        return None
+    matches, named_ranges = set(), set()
+    for raw in " ".join(parser.parts).split(VisibleParagraphs.SEP):
+        if not 0 < len(raw) <= 1600:
+            continue
+        block = " ".join(fold(raw).split())
+        if not brand.search(block):
+            continue
+        years = set(re.findall(r"\b20[2-4]\d\b", block))
+        if str(year) not in years:
+            continue
+        if years != {str(year)} or OFFICIAL_CANCELLATION.search(block):
+            return None
+        named_ranges.update((a, b) for _, _, a, b in
+                            current_visible_ranges(block, year))
+        for m in split.finditer(block):
+            if not brand.search(block[:m.start()]):
+                continue
+            if (int(m[4]) != year or m[3] != m[7] or m[3] != m[12]):
+                return None
+            try:
+                month = OFFICIAL_MONTHS[m[3]]
+                begin, end, warm, first, last = (
+                    date(year, month, int(m[i])) for i in (1, 2, 6, 9, 11))
+            except (ValueError, KeyError):
+                return None
+            if (begin != warm or end != last
+                    or first.toordinal() != warm.toordinal() + 1
+                    or last.toordinal() != first.toordinal() + 1
+                    or any(d.weekday() != WEEKDAY_2027_LABELS[label]
+                           for d, label in ((warm, m[5]), (first, m[8]),
+                                            (last, m[10])))):
+                return None
+            matches.add(((first, last), (begin, end)))
+    if len(matches) != 1:
+        return None
+    main, overall = next(iter(matches))
+    # Other current-edition named calendar statements must corroborate
+    # this proof. Never reinterpret an independently conflicting range.
+    if any(interval not in (main, overall) and not (
+            interval[0] == interval[1] and
+            overall[0] <= interval[0] <= overall[1])
+           for interval in named_ranges):
+        return None
+    return main, overall
+
+
 def reconcile_official_date_ranges(ranges):
     """One fully dated range may contain corroborating single-day mentions.
 
@@ -3169,6 +3246,8 @@ def apply_independently_verified_updates(
                             official_html, old, year)
                         matching_jsonld = matching_official_jsonld_present(
                             official_html, parent, year)
+                        split_dates = explicitly_split_warmup_dates(
+                            official_html, parent, year)
                         undated_page_proof.append({
                             "page_role": ("registered_home" if official_url == site
                                           else "same_host_link"),
@@ -3177,6 +3256,7 @@ def apply_independently_verified_updates(
                             "visible_date_validator": visible is not None,
                             "structured_date_validator": jsonld is not None,
                             "weekday_date_validator": weekdays is not None,
+                            "explicit_warmup_split_validator": split_dates is not None,
                             "visible_date_single_day": bool(
                                 visible and visible[0] == visible[1]),
                             "weekday_date_spans_days": bool(
@@ -3193,6 +3273,19 @@ def apply_independently_verified_updates(
                             break
                         found = [d for d in (visible, jsonld, weekdays)
                                  if d is not None]
+                        if split_dates:
+                            main, overall = split_dates
+                            # Only this same paragraph explicitly proves that
+                            # the overall period includes an ancillary day.
+                            # Structured and other contradictory readings
+                            # retain their existing veto.
+                            if (jsonld is not None and jsonld != main
+                                    or any(d not in (main, overall) and not (
+                                        d[0] == d[1] and main[0] <= d[0] <= main[1])
+                                           for d in found)):
+                                contradicted = True
+                                break
+                            found = [main]
                         if found:
                             proposed_ranges.update(found)
                             verified_urls.append(official_url)
