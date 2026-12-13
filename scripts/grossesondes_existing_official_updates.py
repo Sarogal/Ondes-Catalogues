@@ -501,7 +501,13 @@ def current_edition_postal_access(html, row, today):
             def handle_starttag(self, tag, attrs):
                 if self.date_divs:
                     self.date_divs[-1] = None
-                super().handle_starttag(tag, attrs)
+                # Only this access-specific reader recognizes the semantic
+                # postal address tag. Keep the general profile reader's
+                # exclusion of organizer addresses unchanged.
+                if tag == "address":
+                    Page.handle_starttag(self, "p", attrs)
+                else:
+                    super().handle_starttag(tag, attrs)
                 if tag == "div":
                     self.date_divs.append([] if not self.hidden_tags else None)
 
@@ -525,7 +531,13 @@ def current_edition_postal_access(html, row, today):
                             self.blocks.append({"tag": "div", "text": value,
                                                 "lead": "", "scope": "article" if self.article
                                                 else "main" if self.main else "other"})
-                super().handle_endtag(tag)
+                if tag == "address":
+                    count = len(self.blocks)
+                    Page.handle_endtag(self, "p")
+                    if len(self.blocks) > count:
+                        self.blocks[-1]["tag"] = "address"
+                else:
+                    super().handle_endtag(tag)
 
         parsed = AccessCalendarPage() if start == end else _ArtistProfileContent()
         parsed.feed(html)
@@ -589,11 +601,18 @@ def current_edition_postal_access(html, row, today):
                     ("venir", "comment venir", "acces", "adresse du festival")):
                 continue
             next_block = blocks[i+1]
-            if next_block["tag"] != "p":
+            if next_block["tag"] not in ("p", "address"):
                 continue
             raw = [next_block["text"]]
-            if i+2 < len(blocks) and blocks[i+2]["tag"] == "p":
+            if next_block["tag"] == "p" and i+2 < len(blocks) and blocks[i+2]["tag"] == "p":
                 raw.append(next_block["text"] + " " + blocks[i+2]["text"])
+            # Consecutive semantic addresses under one access heading
+            # must not silently conceal a second, incompatible venue town.
+            if next_block["tag"] == "address":
+                j = i + 2
+                while j < len(blocks) and blocks[j]["tag"] == "address":
+                    raw.append(blocks[j]["text"])
+                    j += 1
             for candidate in raw:
                 m = re.fullmatch(
                     r"([A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9'’ -]{2,100})\s*,?\s+"
