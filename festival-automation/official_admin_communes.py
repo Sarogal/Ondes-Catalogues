@@ -213,3 +213,64 @@ def verified_commune(city, known_department=None, reader=fetch_admin_communes,
                 "markerMeaning": "centre_indicatif_de_commune"}
     except (OSError, TimeoutError, ValueError, TypeError, UnicodeError):
         return None
+
+
+def verified_unique_current_commune(city, known_department=None, reader=fetch_admin_communes):
+    """Review a city-only claim with one ordinary national administrative read.
+
+    Unlike the legacy resolver, this lane requires a unique exact name among
+    all returned current communes, even if a signed department is available.
+    No postal address, historical/delegated fallback, or publication authority.
+    Reject a malformed exact homonym rather than silently dropping it.
+    """
+    try:
+        url = search_url(city)
+        if known_department not in (None, "") and (
+                not isinstance(known_department, str)
+                or DEPT.fullmatch(known_department) is None):
+            return None
+        payload = reader(url)
+        if (not isinstance(payload, dict) or payload.get("type") != "FeatureCollection"
+                or not isinstance(payload.get("features"), list)
+                or len(payload["features"]) > MAX_RESULTS):
+            return None
+        exact = []
+        expected = normalize(city)
+        for item in payload["features"]:
+            if (not isinstance(item, dict) or item.get("type") != "Feature"
+                    or not isinstance(item.get("properties"), dict)
+                    or not isinstance(item["properties"].get("nom"), str)):
+                return None
+            if normalize(item["properties"]["nom"]) == expected:
+                exact.append(item)
+        if len(exact) != 1:
+            return None
+        props = exact[0]["properties"]
+        code, dep = props.get("code"), props.get("codeDepartement")
+        # Ordinary mainland municipalities only for this initial lane.
+        if (not isinstance(dep, str) or re.fullmatch(r"(?:0[1-9]|[1-8]\d|9[0-5])", dep) is None
+                or dep == "20"
+                or not isinstance(code, str) or re.fullmatch(r"\d{5}", code) is None
+                or not code.startswith(dep)
+                or known_department not in (None, "", dep)
+                or any(k in props for k in ("chefLieu", "type"))):
+            return None
+        department = props.get("departement")
+        if (not isinstance(department, dict) or department.get("code") != dep
+                or not isinstance(department.get("nom"), str)
+                or not department["nom"].strip()):
+            return None
+
+        def same_read(requested):
+            if requested != url:
+                raise ValueError("No secondary administrative lookup")
+            return payload
+
+        result = verified_commune(city, dep, same_read)
+        if (not result or result["geoSource"] != url
+                or result["codeInsee"] != code
+                or "historicalInsee" in result or "geoCity" in result):
+            return None
+        return dict(result, publication_authorized=False)
+    except (OSError, TimeoutError, ValueError, TypeError, UnicodeError, KeyError):
+        return None

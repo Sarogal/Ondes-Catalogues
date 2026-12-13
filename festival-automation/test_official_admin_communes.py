@@ -22,6 +22,55 @@ def response(*items):
 
 
 class AdminCommuneTests(unittest.TestCase):
+    def test_unique_current_city_only_review_never_falls_back(self):
+        from official_admin_communes import verified_unique_current_commune
+        item = feature()
+        item["properties"]["departement"] = {"code": "39", "nom": "Jura"}
+        calls = []
+        def reader(url):
+            calls.append(url)
+            self.assertEqual(url, search_url("Colonne"))
+            return response(item, feature(name="Colombes", code="92025", dep="92"))
+        got = verified_unique_current_commune("Colonne", None, reader)
+        self.assertEqual(calls, [search_url("Colonne")])
+        self.assertEqual(got["codeInsee"], "39161")
+        self.assertEqual(got["geoPrecision"], "commune")
+        self.assertFalse(got["publication_authorized"])
+        self.assertNotIn("postalCode", got)
+        self.assertEqual(verified_unique_current_commune("Colonne", "39", reader), got)
+        for payload in (
+            response(),
+            response(feature(name="Colombes")),
+            response(item, item),
+            response(item, feature(code="69001", dep="69")),
+            response(item, feature(code="bad")),
+            response(item, None),
+            response(feature()),
+            response(dict(item, properties=dict(item["properties"], code="75001"))),
+            response(dict(item, properties=dict(item["properties"], chefLieu="39162"))),
+            response(dict(item, properties=dict(item["properties"], type="commune-deleguee"))),
+            response(dict(item, properties=dict(item["properties"], departement={"code": "75", "nom": "Paris"}))),
+            response(dict(item, geometry={"type": "Point", "coordinates": [0, 0]})),
+            response(dict(item, geometry={"type": "Point", "coordinates": [float("nan"), 46]})),
+            response(*[item] * 51),
+        ):
+            calls.clear()
+            def invalid_reader(url):
+                calls.append(url)
+                return payload
+            self.assertIsNone(verified_unique_current_commune("Colonne", "39", invalid_reader))
+            self.assertEqual(calls, [search_url("Colonne")])
+        self.assertIsNone(verified_unique_current_commune("Colonne", "75", reader))
+        self.assertIsNone(verified_unique_current_commune("Colonne", "Jura",
+                            lambda _: self.fail("Invalid signed department")))
+        self.assertIsNone(verified_unique_current_commune("https://127.0.0.1", None,
+                            lambda _: self.fail("Unsafe city")))
+        for code, dep in (("2A004", "2A"), ("97502", "975"), ("20001", "20")):
+            outside = feature(code=code, dep=dep)
+            outside["properties"]["departement"] = {"code": dep, "nom": "Other"}
+            self.assertIsNone(verified_unique_current_commune(
+                "Colonne", None, lambda _: response(outside)))
+
     def test_fixed_canonical_api_search_with_zone_overseas(self):
         url = search_url("Colonne")
         self.assertTrue(url.startswith("https://geo.api.gouv.fr/communes?"))
