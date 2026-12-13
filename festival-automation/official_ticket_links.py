@@ -15,6 +15,8 @@ PROVIDERS = {
     "festik.net": "Festik",
     "fnacspectacles.com": "Fnac Spectacles",
     "mapado.com": "Mapado",
+    "seetickets.fr": "See Tickets",
+    "seetickets.com": "See Tickets",
 }
 
 
