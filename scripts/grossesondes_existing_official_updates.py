@@ -91,7 +91,7 @@ def key(s):
 
 
 
-def literal_reservation_button_leads(html, *, diagnostic=None):
+def literal_reservation_button_leads(html, *, diagnostic=None, context_targets=None):
     """Recognize a literal CMS navigation declaration, for diagnostics ONLY.
 
     Never execute JavaScript, click, fetch a destination or grant publication
@@ -157,20 +157,28 @@ def literal_reservation_button_leads(html, *, diagnostic=None):
                 if not match:
                     return
                 bump("literal_actions")
-                if self.hidden():
+                hidden = self.hidden()
+                if hidden:
                     bump("rejected_context")
-                    return
+                    if context_targets is None:
+                        return
                 target = match[2]
                 if (len(target) > 500 or any(c in target for c in ("%", "\\", "?", "#"))
                         or any(ord(c) < 33 for c in target)):
-                    bump("rejected_target")
+                    if not hidden:
+                        bump("rejected_target")
                     return
                 parts = urlsplit(target)
                 if (not provider_for_host(parts.hostname) or parts.username is not None
                         or parts.password is not None or parts.port not in (None, 443)
                         or parts.path in ("", "/") or ".." in parts.path.split("/")
                         or safe_public_url(target) != target):
-                    bump("rejected_target")
+                    if not hidden:
+                        bump("rejected_target")
+                    return
+                if hidden:
+                    if len(context_targets) <= 12:
+                        context_targets.add(target)
                     return
                 self.active = (len(self.stack), len(self.parts), target)
 
@@ -201,6 +209,64 @@ def literal_reservation_button_leads(html, *, diagnostic=None):
     except (ValueError, TypeError, UnicodeError, RecursionError):
         diagnostic["outcome"] = "PARSE_FAILED"
         return set()
+
+
+def rendered_ticket_calendar_review(raw, rendered, row, today, *, fetch, diagnostic):
+    """Bounded independent vendor read; no location publication authority."""
+    from ticket_provider_probe import billetweb_calendar_city_review
+    from structured_evidence import normalize
+    diagnostic.update(outcome="INELIGIBLE", publication_authorized=False)
+    try:
+        begin = date.fromisoformat(row["startDate"])
+        end = date.fromisoformat(row["endDate"])
+        site = row["officialSite"]
+        name = row["name"]
+        if (safe_public_url(site) != site or not isinstance(name, str)
+                or not date.fromisoformat(today) <= begin <= end
+                or begin.year != end.year or not name.endswith(" " + str(begin.year))
+                or row.get("cancelled") is True
+                or row.get("status") in (CANCELLED, POSTPONED)):
+            return
+        hidden_targets, raw_counts = set(), {}
+        visible = literal_reservation_button_leads(
+            raw, diagnostic=raw_counts, context_targets=hidden_targets)
+        rendered_counts = {}
+        targets = literal_reservation_button_leads(rendered, diagnostic=rendered_counts)
+        diagnostic.update(raw_context_targets=len(hidden_targets),
+                          rendered_targets=len(targets))
+        if (visible or raw_counts["outcome"] != "NO_ACCEPTED_TARGET"
+                or not raw_counts["literal_actions"]
+                or raw_counts["literal_actions"] != raw_counts["rejected_context"]
+                or rendered_counts["outcome"] != "TARGETS_FOUND"
+                or len(targets) != 1 or hidden_targets != targets):
+            diagnostic["outcome"] = "NO_UNIQUE_CORROBORATED_TARGET"
+            return
+        target = next(iter(targets))
+        parts = urlsplit(target)
+        if (parts.hostname not in ("www.billetweb.fr", "billetweb.fr")
+                or not re.fullmatch(r"/[a-zA-Z0-9-]+", parts.path)):
+            diagnostic["outcome"] = "UNSUPPORTED_VENDOR"
+            return
+        # Nominate only a path containing the exact signed brand and year,
+        # optionally followed by the printed positive ordinal edition.
+        if not re.fullmatch(re.escape(normalize(name)) + r"(?: [1-9]\d{0,2})?",
+                            normalize(parts.path[1:])):
+            diagnostic["outcome"] = "TARGET_EDITION_MISMATCH"
+            return
+        diagnostic["outcome"] = "VENDOR_FETCH_FAILED"
+        try:
+            html = fetch(target)
+        except OfficialHTTPStatusError as exc:
+            diagnostic["http_status"] = exc.status_code
+            return
+        except (OSError, TimeoutError, ValueError, UnicodeError, TypeError, KeyError):
+            return
+        proof = billetweb_calendar_city_review(html, row, target)
+        diagnostic["outcome"] = ("EXACT_CALENDAR_CITY_REVIEW" if proof else
+                                 "VENDOR_CALENDAR_CITY_UNPROVEN")
+        # No city, raw vendor URL, or GPS is emitted. No claim is created.
+    except (ValueError, TypeError, UnicodeError, KeyError, RecursionError):
+        return
 
 
 def signed_programmer_city_url(row):
@@ -3862,6 +3928,27 @@ def apply_independently_verified_updates(
                                 "ticket_source": ticket_proof["ticket_url"],
                                 "ticket_postal": postal, "ticket_department": dept,
                                 "access_postcode": postal})
+                # A separately rendered signed root can nominate a vendor for
+                # review, only if its unique destination also occurs literally
+                # in the fresh raw root. No browser-only URL is fetched.
+                if (not claims_city and raw_root_available and ticket_location_budget > 0
+                        and ticket_location_diagnostic.get("outcome") == "NO_EDITION_LINK"
+                        and browser_fetch is not None and site in browser_sites
+                        and site not in poster_rate_limited_hosts):
+                    rendered_review = {}
+                    ticket_location_diagnostic["rendered_calendar_review"] = rendered_review
+                    def read_calendar_vendor(url):
+                        nonlocal ticket_location_budget
+                        ticket_location_budget -= 1
+                        report["ticket_location_checks"] += 1
+                        report["rechecked_pages"] += 1
+                        return fetch(url)
+                    try:
+                        rendered_ticket_calendar_review(
+                            root_html, browser_fetch(site), old, today,
+                            fetch=read_calendar_vendor, diagnostic=rendered_review)
+                    except (OSError, TimeoutError, ValueError, UnicodeError, TypeError, KeyError):
+                        rendered_review.setdefault("outcome", "RENDERED_EVIDENCE_UNAVAILABLE")
                 distinct_cities = {
                     normal_city(c["city"]) for c in claims_city}
                 commune_diagnostic = ("no_current_city_proof" if not distinct_cities
