@@ -159,6 +159,37 @@ class SplitWarmupDatesTests(unittest.TestCase):
                 self.assertEqual(after, before)
                 self.assertEqual(report["accepted"], [])
 
+    def test_dated_split_recheck_cleans_only_stale_date_note(self):
+        row = festival("fiction-metal-fest-2027", self.SITE,
+                       dates=("2027-07-30", "2027-07-31"))
+        row.update(name="Fiction Metal Fest 2027", status="Annoncé",
+                   notes="Retour de l'édition future confirmé ; dates exactes, artistes, "
+                         "lieu futur et coordonnées non établis. "
+                         "Ne pas déduire les informations de l'édition précédente.")
+        before = doc(row)
+        home = ("<main><h1>Fiction Metal Fest</h1>"
+                '<a href="/infos-pratiques/">Infos pratiques</a></main>')
+        info = ("<main><p>" + self.SENTENCE +
+                "</p><p>En cas d'annulation, voir les conditions.</p></main>")
+        pages = {self.SITE: home, self.INFO: info}
+        after, report = apply_independently_verified_updates(
+            before, before, DAY, limit=1, tick=0,
+            fetch=lambda u: pages[u], commune_resolver=lambda *_: None)
+        updated = after["festivals"][0]
+        self.assertEqual(report["accepted"], [row["slug"]])
+        self.assertNotIn("dates exactes", updated["notes"])
+        self.assertIn("Artistes, lieu futur et coordonnées non établis.", updated["notes"])
+        self.assertIn("Ne pas déduire les informations", updated["notes"])
+        self.assertEqual(updated["startDate"], row["startDate"])
+        self.assertTrue(_verified_official_update_delta(row, updated))
+        # The same stale note must not be rewritten from a mismatching proof.
+        pages[self.INFO] = info.replace("2027", "2026")
+        rejected, report = apply_independently_verified_updates(
+            before, before, DAY, limit=1, tick=0,
+            fetch=lambda u: pages[u], commune_resolver=lambda *_: None)
+        self.assertEqual(rejected, before)
+        self.assertEqual(report["accepted"], [])
+
     def test_publisher_stages_only_dates_and_retains_signed_delta_guard(self):
         # Synthetic organizer HTML using the real-world structure: a separate
         # practical-information page explicitly distinguishes the two passes.
