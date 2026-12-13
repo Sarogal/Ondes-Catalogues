@@ -50,6 +50,40 @@ class UndatedTicketCalendarReviewTests(unittest.TestCase):
                          ("2027-07-30", "2027-08-01"))
         self.assertFalse(proof["publication_authorized"])
 
+    def test_legacy_reciprocal_reference_requires_exact_https_charter(self):
+        charter = SITE + "charte"
+        old = TICKETS.replace(SITE, SITE.replace("https://", "http://"))
+        link = '<a href="' + charter + '">' + charter + '</a>'
+        proof = self.proof(old + link)
+        self.assertEqual((proof["startDate"], proof["endDate"]),
+                         ("2027-07-30", "2027-08-01"))
+        self.assertFalse(proof["publication_authorized"])
+        for invalid in (
+            old,
+            old + link.replace("https://", "http://"),
+            old + link.replace("/charte", "/contact"),
+            old + link.replace("<a ", "<a hidden "),
+            old + link.replace("www.fictionmetalfest.fr", "www.fictionmetalfest.fr.evil.example"),
+            old + link.replace("https://", "https://user@"),
+            old.replace("http://www.", "http://evil.") + link,
+            old + link + '<a href="https://other.example/">Site officiel</a>',
+        ):
+            with self.subTest(invalid=invalid):
+                self.assertIsNone(self.proof(invalid))
+        before = {"schema": 1, "generatedAt": DAY, "festivals": [deepcopy(ROW)]}
+        calls = []
+        def fetch(url):
+            calls.append(url)
+            return {SITE: HOME, VENDOR: old + link}[url]
+        after, report = apply_independently_verified_updates(
+            before, before, DAY, fetch=fetch, limit=1, tick=1,
+            commune_resolver=lambda *_: None)
+        self.assertEqual(after, before)
+        self.assertEqual(calls, [SITE, VENDOR])
+        self.assertEqual(report["undated_ticket_calendar_review"][0]["outcome"],
+                         "RECIPROCAL_CALENDAR_PROOF")
+        self.assertFalse(report["undated_ticket_calendar_review"][0]["publication_authorized"])
+
     def test_wrong_year_identity_duration_weekday_and_unbound_date(self):
         for tickets in (
             TICKETS.replace("2027", "2026"),

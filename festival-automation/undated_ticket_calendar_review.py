@@ -121,10 +121,31 @@ def reciprocal_vendor_date_review(edition, organizer_html, vendor_url,
         site = edition["officialSite"]
         anchors = _anchors(vendor_html)
         # Exact registered homepage, not a social link or a similar hostname.
-        if not any(_words(label) in ("site officiel", "official website")
-                   and _url(vendor_url, raw) == site
-                   for raw, label, _ in anchors):
+        # A legacy literal HTTP reference is never fetched, redirected, or
+        # authorized as a destination. For review only, recognize it when
+        # it is exactly the signed HTTPS homepage with only its scheme
+        # changed AND the vendor visibly prints a separate HTTPS festival
+        # charter URL on the same origin. The signed forward link remains
+        # mandatory, as does independent full-pass calendar proof.
+        official_refs = [raw for raw, label, _ in anchors
+                         if _words(label) in ("site officiel", "official website")]
+        if not official_refs:
             return None
+        legacy = "http://" + site[len("https://"):]
+        if any(_url(vendor_url, raw) != site and raw != legacy
+               for raw in official_refs):
+            return None
+        if not any(_url(vendor_url, raw) == site for raw in official_refs):
+            origin = urlsplit(site)
+            if origin.path != "/" or not all(raw == legacy for raw in official_refs):
+                return None
+            if not any(
+                    isinstance(raw, str) and raw == label.strip()
+                    and _url(vendor_url, raw) == raw
+                    and urlsplit(raw).hostname == origin.hostname
+                    and urlsplit(raw).path.rstrip("/") in ("/charte", "/charter")
+                    for raw, label, _ in anchors):
+                return None
         groups = {}
         for raw, label, _ in anchors:
             url = _url(vendor_url, raw)
