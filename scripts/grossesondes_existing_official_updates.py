@@ -3695,14 +3695,35 @@ def apply_independently_verified_updates(
                             and raw_root_available
                             and site not in poster_rate_limited_hosts):
                         from undated_ticket_calendar_review import (
-                            linked_undated_vendor, reciprocal_vendor_date_review,
+                            undated_vendor_targets, reciprocal_vendor_date_review,
                         )
-                        vendor = linked_undated_vendor(old, root_html, today)
+                        organizer_evidence, evidence_rendered = root_html, False
+                        targets = undated_vendor_targets(old, root_html, today)
+                        # Raw ambiguity is a veto, not an excuse to choose
+                        # a more convenient rendered link. Only a genuinely
+                        # empty raw result may use this secretless snapshot.
+                        if (targets == set() and browser_fetch is not None
+                                and site in browser_sites):
+                            try:
+                                rendered = browser_fetch(site)
+                                rendered_targets = undated_vendor_targets(
+                                    old, rendered, today, rendered=True)
+                                if rendered_targets is not None:
+                                    targets = rendered_targets
+                                    organizer_evidence, evidence_rendered = rendered, True
+                            except (OSError, TimeoutError, ValueError, UnicodeError,
+                                    TypeError, KeyError, RecursionError):
+                                pass
+                        vendor = (next(iter(targets))
+                                  if targets is not None and len(targets) == 1 else None)
                         if not vendor or not ticket_roster_review_budget:
                             report["undated_ticket_calendar_review"].append({
                                 "slug": slug,
                                 "outcome": ("VENDOR_BUDGET_EXHAUSTED" if vendor
+                                            else "AMBIGUOUS_VISIBLE_VENDOR_LINKS"
+                                            if targets and len(targets) > 1
                                             else "NO_UNIQUE_VISIBLE_VENDOR_LINK"),
+                                "organizer_evidence": "rendered" if evidence_rendered else "raw",
                                 "publication_authorized": False,
                             })
                         else:
@@ -3711,7 +3732,8 @@ def apply_independently_verified_updates(
                             proof, outcome = None, "VENDOR_CALENDAR_UNPROVEN"
                             try:
                                 proof = reciprocal_vendor_date_review(
-                                    old, root_html, vendor, fetch(vendor), today)
+                                    old, organizer_evidence, vendor, fetch(vendor), today,
+                                    rendered_organizer=evidence_rendered)
                             except OfficialHTTPStatusError as exc:
                                 outcome = "VENDOR_HTTP_" + str(exc.status_code)
                                 if exc.status_code == 429:
@@ -3722,6 +3744,7 @@ def apply_independently_verified_updates(
                             report["undated_ticket_calendar_review"].append({
                                 "slug": slug,
                                 "outcome": "RECIPROCAL_CALENDAR_PROOF" if proof else outcome,
+                                "organizer_evidence": "rendered" if evidence_rendered else "raw",
                                 "publication_authorized": False,
                                 **({"proof": proof} if proof else {}),
                             })
