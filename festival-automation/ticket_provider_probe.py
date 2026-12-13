@@ -13,7 +13,9 @@ from official_ticket_links import provider_for_host
 from official_ticket_offer_links import (
     structured_offer_links, visible_year_ticket_links, visible_dated_reservation_links,
 )
-from dns_pinned_https import safe_public_url, fetch_public_html
+from dns_pinned_https import (
+    safe_public_url, fetch_public_html, OfficialHTTPStatusError, OfficialHTMLSizeError,
+)
 from structured_evidence import StructuredData, event_date, event_objects, root_name, normalize
 from ticket_status_watch import categories, schema_term, SENSITIVE
 
@@ -225,6 +227,9 @@ def independently_linked_location(edition, today, *, fetch=fetch_public_html, di
     """
     if diagnostic is None:
         diagnostic = {}
+    # A caller may reuse a diagnostic object for another independent check.
+    for field in ("fetch_failure", "http_status", "dated_reservation_links"):
+        diagnostic.pop(field, None)
     diagnostic.update(outcome="INELIGIBLE", structured_links=0, dated_visible_links=0)
     if not isinstance(edition, dict):
         return None
@@ -256,7 +261,32 @@ def independently_linked_location(edition, today, *, fetch=fetch_public_html, di
         if safe_public_url(target) != target:
             return None
         diagnostic["outcome"] = "VENDOR_FETCH_FAILED"
-        vendor_html = fetch(target)
+        # Expose only fixed categories and a validated HTTP status. Never
+        # include response text, exception messages, headers or vendor URLs.
+        # This is observability, not permission to retry a blocked request
+        # or bypass the bounded HTTPS transport.
+        try:
+            vendor_html = fetch(target)
+        except OfficialHTTPStatusError as exc:
+            diagnostic["fetch_failure"] = "HTTP_STATUS"
+            if type(exc.status_code) is int and 100 <= exc.status_code <= 599:
+                diagnostic["http_status"] = exc.status_code
+            return None
+        except OfficialHTMLSizeError:
+            diagnostic["fetch_failure"] = "HTML_SIZE_LIMIT"
+            return None
+        except TimeoutError:
+            diagnostic["fetch_failure"] = "TIMEOUT"
+            return None
+        except UnicodeError:
+            diagnostic["fetch_failure"] = "ENCODING"
+            return None
+        except OSError:
+            diagnostic["fetch_failure"] = "TRANSPORT"
+            return None
+        except (ValueError, TypeError, KeyError, RecursionError):
+            diagnostic["fetch_failure"] = "REJECTED_OR_INVALID_RESPONSE"
+            return None
         diagnostic["outcome"] = "VENDOR_EXACT_LOCATION_UNPROVEN"
         location = provider_edition_location(vendor_html, edition)
         if location is None:
