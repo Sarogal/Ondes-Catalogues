@@ -1327,6 +1327,150 @@ def linked_artist_grid(url, html, row, today):
         return []
 
 
+class _ArtistProfileContent(Page):
+    """Exclude global navigation/footer from programme and profile evidence."""
+    def handle_starttag(self, tag, attrs):
+        if tag in ("nav", "footer", "aside", "header", "address"):
+            attrs = list(attrs) + [("hidden", None)]
+        super().handle_starttag(tag, attrs)
+
+
+def individual_artist_profile_candidates(url, html, row):
+    """Visible programme heading and individually named same-host links."""
+    try:
+        site = row["officialSite"]
+        if (safe_public_url(url) != url or urlsplit(url).hostname != urlsplit(site).hostname
+                or not re.search(r"/(?:lineup|line-up|programmation|programme|program|artists|artistes)/?$",
+                                 urlsplit(url).path, re.I)
+                or not isinstance(html, str) or not 0 < len(html.encode("utf-8")) <= 650_000):
+            return []
+        parsed = _ArtistProfileContent()
+        parsed.feed(html)
+        parsed.close()
+        if not any(b["tag"] == "h1" and fold(b["text"]) in
+                   ("programmation", "programme", "line up", "lineup", "artists", "artistes")
+                   for b in parsed.blocks):
+            return []
+        found = {}
+        for raw, label in parsed.links:
+            name = good_artist(label)
+            if (not name or not isinstance(raw, str) or len(raw) > 500
+                    or any(c in raw for c in ("%", "\\", "#", "?"))
+                    or ".." in urlsplit(raw).path.split("/")):
+                continue
+            target = urljoin(url, raw)
+            parts = urlsplit(target)
+            if (safe_public_url(target) != target or
+                    parts.hostname != urlsplit(site).hostname or target in (site, url)):
+                continue
+            match = re.fullmatch(r"/([a-zA-Z0-9-]+)/?", parts.path)
+            if not match:
+                continue
+            slug = match[1]
+            # CMS duplicate-slug suffix is not part of the artist name.
+            if key(slug) != key(name) and key(re.sub(r"-[2-9]\d*$", "", slug)) != key(name):
+                continue
+            if key(name) in ("merch", "contact", "accueil", "billetterie", "partenaires",
+                             "tickets", "infospratiques", "facebook", "instagram", "spotify"):
+                continue
+            if target in found and key(found[target]) != key(name):
+                return []
+            found.setdefault(target, name)
+        return list(found.items()) if len(found) <= 120 else []
+    except (ValueError, TypeError, KeyError, UnicodeError):
+        return []
+
+
+_PROFILE_WEEKDAYS = {"lun": 0, "mar": 1, "mer": 2, "jeu": 3,
+                     "ven": 4, "sam": 5, "dim": 6}
+_PROFILE_RANGE = re.compile(
+    r"(" + "|".join(_PROFILE_WEEKDAYS) + r")\.\s*(\d{1,2})\.(\d{1,2})"
+    r"\s*>\s*(" + "|".join(_PROFILE_WEEKDAYS) +
+    r")\.\s*(\d{1,2})\.(\d{1,2})\.(20[2-4]\d)")
+
+
+def individual_artist_profile_proof(html, name, row, intervals):
+    """Match a repeated artist H1 and a named edition/calendar heading pair.
+
+    Only prove festival-level participation, never a particular performance
+    day, biography claim, genre or GPS. A global warm-up period is eligible
+    only if the caller separately proved the split in this same run.
+    """
+    try:
+        if not isinstance(html, str) or not 0 < len(html.encode("utf-8")) <= 650_000:
+            return False
+        brand = fold(re.sub(r"\s+20[2-4]\d$", "", row["name"]))
+        if len(brand.replace(" ", "")) < 8 or not intervals:
+            return False
+        parsed = _ArtistProfileContent()
+        parsed.feed(html)
+        parsed.close()
+        headings = [b for b in parsed.blocks if b["tag"] in ("h1", "h2", "h3")]
+        titles = [b["text"] for b in headings if b["tag"] == "h1"]
+        if len(titles) < 2 or any(key(t) != key(name) for t in titles):
+            return False
+        if not headings or headings[0]["tag"] != "h1":
+            return False
+        if SENSITIVE.search(fold(" ".join(b["text"] for b in parsed.blocks))):
+            return False
+        edition = re.compile(re.escape(brand) + r"\s+\d{1,3}")
+        seen = set()
+        for i, b in enumerate(headings[:-1]):
+            if b["tag"] != "h2" or not edition.fullmatch(fold(b["text"])):
+                continue
+            # Explicit numbered-edition marker, not a year or arbitrary ID.
+            if not re.search(r"#\s*\d{1,3}\s*$", b["text"]):
+                return False
+            nxt = headings[i+1]
+            if nxt["tag"] != "h2":
+                return False
+            m = _PROFILE_RANGE.fullmatch(official_date_fold(nxt["text"]))
+            if not m:
+                return False
+            year = int(m[7])
+            start = date(year, int(m[3]), int(m[2]))
+            end = date(year, int(m[6]), int(m[5]))
+            if (start.weekday() != _PROFILE_WEEKDAYS[m[1]]
+                    or end.weekday() != _PROFILE_WEEKDAYS[m[4]]
+                    or (start, end) not in intervals):
+                return False
+            seen.add((start, end))
+        return len(seen) == 1
+    except (ValueError, TypeError, KeyError, UnicodeError):
+        return False
+
+
+def artist_profile_calendar_intervals(html_pages, row, today):
+    """Allow a global period only with freshly corroborated main dates."""
+    try:
+        start, end = date.fromisoformat(row["startDate"]), date.fromisoformat(row["endDate"])
+        if not date.fromisoformat(today) <= start <= end or start.year != end.year:
+            return set()
+        main = (start, end)
+        parent = {"name": re.sub(r"\s+20[2-4]\d$", "", row["name"])}
+        intervals, observations = {main}, set()
+        for _, html in html_pages:
+            visible = official_date(html, parent, start.year)
+            structured = official_structured_date(html, parent, start.year)
+            weekdays = weekday_labelled_official_dates(html, row, start.year)
+            if matching_official_jsonld_present(html, parent, start.year) and structured is None:
+                return set()
+            split = explicitly_split_warmup_dates(html, parent, start.year)
+            if split:
+                if split[0] != main or (structured and structured != main):
+                    return set()
+                intervals.add(split[1])
+            observations.update(d for d in (visible, structured, weekdays) if d)
+        if len(intervals) > 2 or any(
+                observed not in intervals and not (
+                    observed[0] == observed[1] and start <= observed[0] <= end)
+                for observed in observations):
+            return set()
+        return intervals
+    except (ValueError, TypeError, KeyError, UnicodeError):
+        return set()
+
+
 def daily_programme_artists(doc, html, row, today):
     """A complete printed day-by-day programme with explicit concert billing.
 
@@ -2369,6 +2513,8 @@ def apply_independently_verified_updates(
     report["ticket_roster_review"] = []
     report["signed_direct_ticket_review"] = []
     report["undated_ticket_calendar_review"] = []
+    report["individual_artist_profile_review"] = []
+    artist_profile_budget = 4
     # Share the existing one-vendor budget, alternating direct signed event
     # pages and organizer-linked vendors. No extra network budget.
     if type(tick) is int and tick % 2 == 0:
@@ -2739,6 +2885,44 @@ def apply_independently_verified_updates(
                 if grid_names:
                     claims.extend(grid_names)
                     sources.append(url)
+            # Bounded first-party profile observation. This route does not
+            # publish names until real HTML proves the contract. No profiles
+            # are guessed or followed beyond the visible programme links.
+            if (not claims and artist_profile_budget and old.get("bands") in (None, 0)
+                    and not old.get("lineup") and site not in poster_rate_limited_hosts
+                    and old.get("startDate") and old.get("endDate")):
+                intervals = artist_profile_calendar_intervals(html_pages, old, today)
+                candidates = {}
+                for url, html in html_pages:
+                    for target, name in individual_artist_profile_candidates(url, html, old):
+                        candidates.setdefault(target, name)
+                if intervals and candidates:
+                    ordered = sorted(candidates)
+                    offset = (tick if type(tick) is int else date.fromisoformat(today).toordinal())
+                    offset = (offset * 4) % len(ordered)
+                    ordered = ordered[offset:] + ordered[:offset]
+                    proven, attempted = [], 0
+                    for target in ordered[:artist_profile_budget]:
+                        artist_profile_budget -= 1
+                        attempted += 1
+                        report["rechecked_pages"] += 1
+                        try:
+                            if individual_artist_profile_proof(
+                                    fetch(target), candidates[target], old, intervals):
+                                proven.append({"name": candidates[target], "source": target})
+                        except OfficialHTTPStatusError as exc:
+                            if exc.status_code == 429:
+                                poster_rate_limited_hosts.add(site)
+                                proven.clear()
+                                break
+                        except (OSError, TimeoutError, ValueError, UnicodeError,
+                                TypeError, KeyError, RecursionError):
+                            pass
+                    report["individual_artist_profile_review"].append({
+                        "slug": slug, "candidates": len(candidates),
+                        "attempted": attempted, "proven": proven,
+                        "publication_authorized": False,
+                    })
             if (sitemap_pages and "bands" in old and old["bands"] in (None, 0)
                     and not old.get("lineup")):
                 # Sitemap-discovered pages may prove only an artist roster.
