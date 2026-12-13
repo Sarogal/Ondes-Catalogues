@@ -114,6 +114,7 @@ def literal_reservation_button_leads(html):
 
             def handle_starttag(self, tag, attrs):
                 a = dict(attrs)
+                duplicate_attrs = len(a) != len(attrs)
                 if (tag in ("nav", "footer", "header", "aside", "form", "template")
                         or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden",
                                      a.get("style") or "", re.I)
@@ -125,8 +126,7 @@ def literal_reservation_button_leads(html):
                 if self.active is not None:
                     self.active = None
                     return
-                if (self.hidden() or len(a) != len(set(k for k, _ in attrs))
-                        or len(a) != len(dict(attrs))
+                if (self.hidden() or duplicate_attrs
                         or a.get("role") != "link" or a.get("type") != "button"
                         or any(k in a for k in ("form", "formaction", "href"))
                         or any(k.startswith("on") and k != "onclick" for k in a)):
