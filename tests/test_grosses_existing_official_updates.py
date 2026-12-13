@@ -70,6 +70,126 @@ MOTO_ARTICLE = (
     "</article></main>")
 
 
+class SplitWarmupDatesTests(unittest.TestCase):
+    SITE = "https://www.fictionmetalfest.fr/"
+    INFO = SITE + "infos-pratiques/"
+    PARENT = {"name": "Fiction Metal Fest"}
+    SENTENCE = (
+        "La prochaine édition de Fiction Metal Fest aura lieu du "
+        "29 au 31 juillet 2027 sur le site, avec une soirée warm-up "
+        "le jeudi 29 juillet et deux jours de festival vendredi 30 "
+        "et samedi 31 juillet !")
+
+    def proof(self, sentence):
+        from grossesondes_existing_official_updates import explicitly_split_warmup_dates
+        return explicitly_split_warmup_dates(
+            "<main>" + sentence + "</main>", self.PARENT, 2027)
+
+    def test_explicit_main_dates_do_not_include_warmup(self):
+        from datetime import date
+        self.assertEqual(self.proof("<p>" + self.SENTENCE + "</p>"),
+                         ((date(2027, 7, 30), date(2027, 7, 31)),
+                          (date(2027, 7, 29), date(2027, 7, 31))))
+
+    def test_no_guessing_from_wrong_weekdays_years_or_unrelated_events(self):
+        for sentence in (
+            self.SENTENCE.replace("jeudi 29", "mercredi 29"),
+            self.SENTENCE.replace("2027", "2026"),
+            self.SENTENCE.replace("samedi 31", "samedi 30"),
+            self.SENTENCE.replace("deux jours de festival", "deux jours de camping"),
+            self.SENTENCE.replace("Fiction Metal Fest aura lieu",
+                                  "Fiction Metal Fest présente Other Fest qui aura lieu"),
+            self.SENTENCE.replace("29 juillet et", "29 juin et"),
+            self.SENTENCE.replace("avec une soirée warm-up", "avec une soirée"),
+        ):
+            with self.subTest(sentence=sentence):
+                self.assertIsNone(self.proof("<p>" + sentence + "</p>"))
+
+    def test_hidden_and_contradictory_named_announcements_are_not_proof(self):
+        self.assertIsNone(self.proof("<p hidden>" + self.SENTENCE + "</p>"))
+        self.assertIsNone(self.proof("<p>" + self.SENTENCE + "</p>"
+                                    "<p>Fiction Metal Fest aura lieu du "
+                                    "12 au 13 août 2027.</p>"))
+        self.assertIsNone(self.proof("<p>" + self.SENTENCE + "</p>"
+                                    "<p>Fiction Metal Fest 2027 est annulé.</p>"))
+
+    def test_practical_page_with_refund_calendar_and_old_footer(self):
+        # Reproduce the structure of the real organizer's practical page,
+        # without making this festival/domain a special production case.
+        from datetime import date
+        sentence = self.SENTENCE.replace(
+            "La prochaine édition de Fiction",
+            "La 14ème édition de Fiction").replace(
+            "warm-up", "warm up").replace("deux jours", "2 jours")
+        html = ("<footer>Copyright 2024 Fiction Metal Fest</footer>"
+                "<h1>Infos pratiques</h1><p>" + sentence + "</p>"
+                "<h3>Billetterie</h3><p>En cas d’annulation, "
+                "consulter les conditions de remboursement.</p>"
+                "<h3>Cashless</h3><p>Remboursement du 1er au 31 août 2027.</p>")
+        self.assertEqual(self.proof(html),
+                         ((date(2027, 7, 30), date(2027, 7, 31)),
+                          (date(2027, 7, 29), date(2027, 7, 31))))
+
+    def test_conflicting_first_party_page_or_jsonld_blocks_date_update(self):
+        row = festival("fiction-metal-fest-2027", self.SITE,
+                       dates=(None, None))
+        row.update(name="Fiction Metal Fest 2027", status="Dates à venir")
+        before = doc(row)
+        other = self.SITE + "programmation/"
+        home = ("<main><h1>Fiction Metal Fest</h1>"
+                '<a href="/infos-pratiques/">Infos pratiques</a>'
+                '<a href="/programmation/">Programmation</a></main>')
+        info = "<main><p>" + self.SENTENCE + "</p></main>"
+        conflict = ("<main><h1>Fiction Metal Fest 2027</h1>"
+                    "<p>Fiction Metal Fest 2027 : 12 au 13 août 2027.</p></main>")
+        structured = ('<script type="application/ld+json">'
+                      '{"@context":"https://schema.org","@type":"MusicEvent",'
+                      '"name":"Fiction Metal Fest 2027",'
+                      '"startDate":"2027-08-12","endDate":"2027-08-13"}'
+                      '</script>')
+        for pages in (
+            {self.SITE: home, self.INFO: info, other: conflict},
+            {self.SITE: home, self.INFO: info + structured,
+             other: "<h1>Programmation</h1>"},
+        ):
+            with self.subTest(pages=list(pages)):
+                after, report = apply_independently_verified_updates(
+                    before, before, DAY, limit=1, tick=0,
+                    fetch=lambda u: pages[u], commune_resolver=lambda *_: None)
+                self.assertEqual(after, before)
+                self.assertEqual(report["accepted"], [])
+
+    def test_publisher_stages_only_dates_and_retains_signed_delta_guard(self):
+        # Synthetic organizer HTML using the real-world structure: a separate
+        # practical-information page explicitly distinguishes the two passes.
+        # Generic cancellation terms in ticket/refund conditions are not a
+        # cancellation of the named festival.
+        row = festival("fiction-metal-fest-2027", self.SITE,
+                       dates=(None, None))
+        row.update(name="Fiction Metal Fest 2027", status="Dates à venir")
+        home = ("<main><h1>Fiction Metal Fest</h1>"
+                '<a href="/infos-pratiques/">Infos pratiques</a></main>')
+        info = ("<main><h1>Infos pratiques</h1><p>" + self.SENTENCE +
+                "</p><p>En cas d'annulation, voir les conditions.</p></main>")
+        before = doc(row)
+        after, report = apply_independently_verified_updates(
+            before, before, DAY, limit=1, tick=0,
+            fetch=lambda u: {self.SITE: home, self.INFO: info}[u],
+            commune_resolver=lambda *_: None)
+        updated = after["festivals"][0]
+        self.assertEqual(report["accepted"], [row["slug"]])
+        self.assertEqual((updated["startDate"], updated["endDate"]),
+                         ("2027-07-30", "2027-07-31"))
+        self.assertEqual(updated["days"], "2")
+        self.assertEqual(updated["lineup"], row["lineup"])
+        self.assertEqual(updated["price"], row["price"])
+        self.assertIn(self.INFO, updated["auditSources"])
+        self.assertTrue(_verified_official_update_delta(row, updated))
+        self.assertTrue(any(p["explicit_warmup_split_validator"]
+                            for p in report["official_edition_diagnostics"][0]
+                            ["undated_page_proof"]))
+
+
 class ExistingOfficialFestivalTests(unittest.TestCase):
     def test_current_official_poster_discovery_is_review_only(self):
         from grossesondes_existing_official_updates import current_official_poster_candidates
