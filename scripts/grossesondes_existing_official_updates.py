@@ -1439,7 +1439,7 @@ def artist_profile_calendar_intervals(html_pages, row, today):
             return set()
         main = (start, end)
         parent = {"name": re.sub(r"\s+20[2-4]\d$", "", row["name"])}
-        intervals = {main}
+        intervals, observations = {main}, set()
         for _, html in html_pages:
             visible = official_date(html, parent, start.year)
             structured = official_structured_date(html, parent, start.year)
@@ -1451,10 +1451,12 @@ def artist_profile_calendar_intervals(html_pages, row, today):
                 if split[0] != main or (structured and structured != main):
                     return set()
                 intervals.add(split[1])
-            for observed in (visible, structured, weekdays):
-                if observed and observed not in intervals and not (
-                        observed[0] == observed[1] and start <= observed[0] <= end):
-                    return set()
+            observations.update(d for d in (visible, structured, weekdays) if d)
+        if len(intervals) > 2 or any(
+                observed not in intervals and not (
+                    observed[0] == observed[1] and start <= observed[0] <= end)
+                for observed in observations):
+            return set()
         return intervals
     except (ValueError, TypeError, KeyError, UnicodeError):
         return set()
