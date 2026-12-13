@@ -821,3 +821,19 @@ preuve précédente ; aucune écriture du registre ni requête réseau.
 Cinq tests synthétiques ; CI à confirmer. Ce module ne mesure pas
 encore la couverture réelle de production et n'est pas raccordé au
 cycle autonome.
+
+CI 49089449261 : 4826 tests, 5 ignorés, zéro échec ; 20 GPS.
+
+### Réutilisation du transcript Wikidata ciblé
+
+Nouveau music_targeted_visual_replay : enveloppe hors ligne du rejeu
+protégé existant, cible recalculée par le planificateur et séquence de
+requêtes intégralement vérifiée avant tout enrichissement visuel.
+La réponse wbgetentities déjà capturée est réutilisée uniquement après
+une proposition d'admission musicale validée. Le résultat musical et
+le délai de service sont retournés intacts ; l'échec visuel est séparé.
+La requête historique labels|aliases|claims ne demande pas explicitement
+info. Si lastrevid manque, état revision_unavailable, aucun numéro
+inventé et aucune observation écrite. Pas de modification des paramètres
+réseau, du scheduler, des transactions ou de la production. Cinq tests
+avec le véritable rejeu et données fictives ; CI à confirmer.
