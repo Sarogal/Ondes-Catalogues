@@ -29,7 +29,9 @@ from grossesondes_official_status import (
 )
 from grossesondes_admin_marker import historical_proof
 from grossesondes_dated_ticket_tables import dated_ticket_table_summary, parse_dated_ticket_summary
-from grossesondes_announced_tariffs import announced_tariffs, parse_announced_tariffs
+from grossesondes_announced_tariffs import (
+    announced_tariffs, parse_announced_tariffs, linked_split_calendar_tariffs,
+)
 from grossesondes_institutional_edition import VisibleInstitutionHeadings
 from grossesondes_archived_html_intake import (
     official_date, official_structured_date, matching_official_jsonld_present,
@@ -3259,6 +3261,35 @@ def apply_independently_verified_updates(
                     new["price"] = summary
                     fields.append("price")
                     sources.extend(announced)
+
+            # A yearless first-party ticket page can quote the exact main
+            # pass only when the independently fetched current calendar
+            # proves the main festival and its separately priced warm-up.
+            if (old.get("price") is None and new.get("price") is None
+                    and not prices and not seasonal_offers and not seasonal_conflict
+                    and not dated_grids and not announced and raw_root_available):
+                intervals = artist_profile_calendar_intervals(html_pages, old, today)
+                if len(intervals) == 2:
+                    year = date.fromisoformat(old["startDate"]).year
+                    parent = {"name": re.sub(r"\s+20[2-4]\d$", "", old["name"])}
+                    split_sources = [url for url, html in html_pages
+                                     if explicitly_split_warmup_dates(html, parent, year)]
+                    ticket_summaries = {}
+                    for url, html in html_pages:
+                        if (url != site and urlsplit(url).hostname == urlsplit(site).hostname
+                                and re.search(r"/(?:billetterie|tickets|ticketing)/?$",
+                                              urlsplit(url).path, re.I)):
+                            summary = linked_split_calendar_tariffs(html, old, today)
+                            if summary and parse_announced_tariffs(summary, old):
+                                ticket_summaries[url] = summary
+                    previous = old.get("auditSources") or []
+                    if (split_sources and len(set(ticket_summaries.values())) == 1
+                            and len(set(previous) | set(sources) | set(split_sources)
+                                    | set(ticket_summaries)) <= 20):
+                        new["price"] = next(iter(ticket_summaries.values()))
+                        fields.append("price")
+                        sources.extend(split_sources)
+                        sources.extend(ticket_summaries)
 
             if prices and not seasonal_offers and not previous_tiers and not old_grid and not dated_grids and not previous_announced and not announced:
                 summary = " ; ".join(
