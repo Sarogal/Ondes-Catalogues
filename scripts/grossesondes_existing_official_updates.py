@@ -1122,6 +1122,60 @@ def clean_obsolete_date_notes(notes):
 
 
 
+def reconciled_archive_commune_metadata(row):
+    """Repair exact stale archive prose using already signed current-city proof.
+
+    No new facts or verification dates are inferred. Historical/delegated
+    localities, arbitrary notes, precise venues and cancelled editions remain
+    outside this narrow metadata-only lane.
+    """
+    from math import isfinite
+    from official_admin_communes import search_url
+    from grossesondes_admin_marker import valid_commune_marker_identity
+    if (row.get("notes") != "Édition annoncée sur une page du site officiel ; dates visibles revérifiées. Lieu, séances, tarifs et coordonnées à confirmer."
+            or row.get("verificationStatus") != "Édition vérifiée sur le site officiel de l'archive ; lieu et coordonnées 2027 non confirmés"
+            or row.get("sourceConfidence") != "Site officiel (HTML visible vérifié indépendamment)"
+            or row.get("showOnMap") is not True or row.get("geoPrecision") != "commune"
+            or row.get("venue") is not None or row.get("futureVenueConfirmed") is True
+            or row.get("cancelled") is True or row.get("status") not in ("Annoncé", "Confirmé")):
+        return None
+    geo = row.get("geoVerification")
+    try:
+        # The old status template includes a literal year; never rewrite
+        # a different edition using that stale historical text.
+        begin, end = date.fromisoformat(row["startDate"]), date.fromisoformat(row["endDate"])
+        observed = date.fromisoformat(geo["verifiedAt"])
+        if (begin.year != 2027 or end.year != begin.year or end < begin
+                or not isinstance(row.get("name"), str) or not row["name"].endswith(" 2027")
+                or not isinstance(geo, dict)
+                or geo.get("proofMode") not in ("current-edition-commune-direct-official.v1",
+                                                "current-edition-commune-billetweb-calendar.v1")
+                or geo.get("officialSite") != row.get("officialSite")
+                or safe_public_url(row["officialSite"]) != row["officialSite"]
+                or geo.get("markerMeaning") != "centre_indicatif_de_commune"
+                or geo.get("firstObserved") != geo.get("verifiedAt")
+                or observed > begin or observed > date.fromisoformat(row["lastVerified"])
+                or historical_proof(geo)
+                or row.get("geoCity") != row.get("city")
+                or row.get("geoSource") != search_url(row["city"])
+                or not isinstance(row.get("geoInsee"), str)
+                or not re.fullmatch(r"[0-9AB]{5}", row["geoInsee"])
+                or not all(type(row.get(k)) in (int, float) and isfinite(row[k])
+                           for k in ("lat", "lon"))
+                or not -90 <= row["lat"] <= 90 or not -180 <= row["lon"] <= 180
+                or (row["lat"], row["lon"]) == (0, 0)
+                or not valid_commune_marker_identity(row)):
+            return None
+    except (ValueError, TypeError, KeyError, AttributeError, UnicodeError):
+        return None
+    return {
+        "notes": ("Édition annoncée sur une page du site officiel ; dates visibles revérifiées. "
+                  "Repère indicatif au centre de la commune ; lieu précis, séances et tarifs à confirmer."),
+        "verificationStatus": ("Édition vérifiée ; commune certifiée, repère indicatif au centre "
+                               "administratif ; lieu précis non confirmé"),
+    }
+
+
 def reconciled_split_edition_notes(row):
     """Deterministic reconciliation of the exact legacy future-edition note.
 
@@ -4500,6 +4554,14 @@ def apply_independently_verified_updates(
                                else "no_changed_fields_from_official_evidence"),
                 })
             if not fields:
+                # Metadata-only normalization of already signed evidence.
+                # Preserve lastVerified and auditSources: no fresh GPS claim.
+                metadata = reconciled_archive_commune_metadata(old) if raw_root_available else None
+                if metadata and not prior_fields:
+                    new.update(metadata)
+                    report["accepted"].append(slug)
+                    report["accepted_changes"].append({
+                        "slug": slug, "fields": sorted(metadata), "artists_added": 0})
                 continue
             if isinstance(old.get("lastVerified"), str):
                 new["lastVerified"] = today
