@@ -4,12 +4,13 @@ import unittest
 
 from scripts import ondes_mail_logo_reference as logo
 from test_ondes_mail_festival_confirmation import CAT
-from test_ondes_mail_referral_consumer import ConsumerTests,TODAY
+import test_ondes_mail_referral_consumer as fixtures
 from test_music_publisher_directory_scope import wd_state
 
 KEY=b"l"*32
-MASK=("00000000","01110000","01010000","01111000",
-      "01001100","01100100","00111100","00000000")
+MASK=("0000000000","0111000010","0101000110","0111100100",
+      "0100110000","0110010100","0011110000","0100001010",
+      "0110011110","0000000000")
 CLAIM={"title":"Fixture Metal Night","edition":3,"date":"2027-05-22","city":"St Exemple"}
 
 
@@ -23,7 +24,7 @@ def region(mask=MASK,x=0,y=0):
 
 class LogoReferenceTests(unittest.TestCase):
     def setUp(self):
-        self.case=ConsumerTests()
+        self.case=fixtures.ConsumerTests()
         self.case.setUp()
         self.addCleanup(self.case.doCleanups)
         self.snapshots=self.case.go
@@ -41,7 +42,7 @@ class LogoReferenceTests(unittest.TestCase):
         r=logo.review("grossesondes",regions,self.manifest,
                       logo.seal(self.manifest,KEY) if tag is None else tag,KEY,
                       claim=CLAIM,festivals=self.festivals,
-                      snapshots=self.snapshots,today=TODAY)
+                      snapshots=self.snapshots,today=fixtures.TODAY)
         self.assertEqual(self.festivals,before)
         self.assertFalse(r["publicationAllowed"])
         self.assertFalse(r["visualRecognitionCertified"])
@@ -50,7 +51,7 @@ class LogoReferenceTests(unittest.TestCase):
         return r
 
     def test_exact_translation_and_integral_scale_only(self):
-        padded=("0000000000",)+tuple("0"+row+"0" for row in MASK)+("0000000000",)
+        padded=("0"*(len(MASK[0])+2),)+tuple("0"+row+"0" for row in MASK)+("0"*(len(MASK[0])+2),)
         self.assertEqual(logo.silhouette(MASK),logo.silhouette(padded))
         self.assertEqual(logo.silhouette(MASK),logo.silhouette(scaled(MASK)))
         r=self.review(region(),region(scaled(MASK),x=20))
@@ -59,7 +60,7 @@ class LogoReferenceTests(unittest.TestCase):
                          ("simulated",2,1,1),r)
 
     def test_changed_shape_and_solid_masks(self):
-        changed=MASK[:4]+("01011100",)+MASK[5:]
+        changed=MASK[:4]+("0101110000",)+MASK[5:]
         self.assertNotEqual(logo.silhouette(MASK),logo.silhouette(changed))
         self.assertEqual(self.review(region(changed))["unknownRegions"],1)
         self.assertEqual(self.review(region(("11111111",)*8))["status"],"held")
