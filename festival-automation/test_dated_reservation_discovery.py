@@ -68,6 +68,40 @@ class DatedReservationDiscoveryTests(unittest.TestCase):
                                                        diagnostic=diagnostic))
         self.assertEqual(diagnostic["outcome"], "VENDOR_EXACT_LOCATION_UNPROVEN")
 
+    def test_fetch_failure_is_classified_without_disclosing_details(self):
+        from dns_pinned_https import OfficialHTTPStatusError, OfficialHTMLSizeError
+        diagnostic = {}
+        for failure, category, status in (
+            (OfficialHTTPStatusError(429), "HTTP_STATUS", 429),
+            (OfficialHTTPStatusError(403), "HTTP_STATUS", 403),
+            (OfficialHTMLSizeError("PRIVATE"), "HTML_SIZE_LIMIT", None),
+            (TimeoutError("PRIVATE"), "TIMEOUT", None),
+            (OSError("PRIVATE"), "TRANSPORT", None),
+            (ValueError("PRIVATE"), "REJECTED_OR_INVALID_RESPONSE", None),
+            (UnicodeError("PRIVATE"), "ENCODING", None),
+        ):
+            with self.subTest(category=category, status=status):
+                calls = []
+                def fetch(url):
+                    calls.append(url)
+                    if url == SITE:
+                        return HOME
+                    raise failure
+                self.assertIsNone(independently_linked_location(
+                    ROW, DAY, fetch=fetch, diagnostic=diagnostic))
+                self.assertEqual(calls, [SITE, VENDOR])
+                self.assertEqual(diagnostic["outcome"], "VENDOR_FETCH_FAILED")
+                self.assertEqual(diagnostic["fetch_failure"], category)
+                self.assertEqual(diagnostic.get("http_status"), status)
+                self.assertNotIn("PRIVATE", str(diagnostic))
+                self.assertNotIn(VENDOR, str(diagnostic))
+        self.assertIsNone(independently_linked_location(
+            ROW, DAY, fetch={SITE: HOME, VENDOR: "<p>Not proof</p>"}.__getitem__,
+            diagnostic=diagnostic))
+        self.assertEqual(diagnostic["outcome"], "VENDOR_EXACT_LOCATION_UNPROVEN")
+        self.assertNotIn("fetch_failure", diagnostic)
+        self.assertNotIn("http_status", diagnostic)
+
     def test_conflicting_visible_destinations_do_not_consume_vendor_budget(self):
         raw = HOME + HOME.replace(VENDOR, "https://www.billetweb.fr/festival-exemple-2027")
         calls, diagnostic = [], {}
