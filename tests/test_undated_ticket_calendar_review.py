@@ -125,6 +125,43 @@ class UndatedTicketCalendarReviewTests(unittest.TestCase):
         self.assertEqual(report["undated_ticket_calendar_review"][0]["outcome"],
                          "NO_UNIQUE_VISIBLE_VENDOR_LINK")
 
+    def test_rendered_organizer_proof_is_review_only(self):
+        before = {"schema": 1, "generatedAt": DAY, "festivals": [deepcopy(ROW)]}
+        calls = []
+        raw = "<main><h1>Fiction Metal Fest</h1></main>"
+        # The isolated snapshot has a larger, separately bounded byte limit.
+        rendered = HOME + "<!--" + "x" * 650_000 + "-->"
+        def fetch(url):
+            calls.append(url)
+            return {SITE: raw, VENDOR: TICKETS}[url]
+        after, report = apply_independently_verified_updates(
+            before, before, DAY, fetch=fetch, limit=1, tick=1,
+            commune_resolver=lambda *_: None,
+            browser_fetch={SITE: rendered}.__getitem__, browser_sites={SITE})
+        self.assertEqual(after, before)
+        self.assertEqual(calls.count(VENDOR), 1)
+        review = report["undated_ticket_calendar_review"][0]
+        self.assertEqual(review["outcome"], "RECIPROCAL_CALENDAR_PROOF")
+        self.assertEqual(review["organizer_evidence"], "rendered")
+        self.assertFalse(review["publication_authorized"])
+
+    def test_raw_ambiguity_vetoes_rendered_seller_choice(self):
+        before = {"schema": 1, "generatedAt": DAY, "festivals": [deepcopy(ROW)]}
+        calls = []
+        raw = HOME + '<a href="https://www.billetweb.fr/other">Billetterie</a>'
+        def fetch(url):
+            calls.append(url)
+            return {SITE: raw, VENDOR: TICKETS}[url]
+        after, report = apply_independently_verified_updates(
+            before, before, DAY, fetch=fetch, limit=1, tick=1,
+            commune_resolver=lambda *_: None,
+            browser_fetch={SITE: HOME}.__getitem__, browser_sites={SITE})
+        self.assertEqual(after, before)
+        self.assertNotIn(VENDOR, calls)
+        review = report["undated_ticket_calendar_review"][0]
+        self.assertEqual(review["outcome"], "AMBIGUOUS_VISIBLE_VENDOR_LINKS")
+        self.assertEqual(review["organizer_evidence"], "raw")
+
     def test_publisher_reports_proof_without_mutating_signed_catalogue(self):
         before = {"schema": 1, "generatedAt": DAY, "festivals": [deepcopy(ROW)]}
         calls = []
