@@ -113,6 +113,52 @@ class SplitWarmupDatesTests(unittest.TestCase):
         self.assertIsNone(self.proof("<p>" + self.SENTENCE + "</p>"
                                     "<p>Fiction Metal Fest 2027 est annulé.</p>"))
 
+    def test_practical_page_with_refund_calendar_and_old_footer(self):
+        # Reproduce the structure of the real organizer's practical page,
+        # without making this festival/domain a special production case.
+        from datetime import date
+        sentence = self.SENTENCE.replace(
+            "La prochaine édition de Fiction",
+            "La 14ème édition de Fiction").replace(
+            "warm-up", "warm up").replace("deux jours", "2 jours")
+        html = ("<footer>Copyright 2024 Fiction Metal Fest</footer>"
+                "<h1>Infos pratiques</h1><p>" + sentence + "</p>"
+                "<h3>Billetterie</h3><p>En cas d’annulation, "
+                "consulter les conditions de remboursement.</p>"
+                "<h3>Cashless</h3><p>Remboursement du 1er au 31 août 2027.</p>")
+        self.assertEqual(self.proof(html),
+                         ((date(2027, 7, 30), date(2027, 7, 31)),
+                          (date(2027, 7, 29), date(2027, 7, 31))))
+
+    def test_conflicting_first_party_page_or_jsonld_blocks_date_update(self):
+        row = festival("fiction-metal-fest-2027", self.SITE,
+                       dates=(None, None))
+        row.update(name="Fiction Metal Fest 2027", status="Dates à venir")
+        before = doc(row)
+        other = self.SITE + "programmation/"
+        home = ("<main><h1>Fiction Metal Fest</h1>"
+                '<a href="/infos-pratiques/">Infos pratiques</a>'
+                '<a href="/programmation/">Programmation</a></main>')
+        info = "<main><p>" + self.SENTENCE + "</p></main>"
+        conflict = ("<main><h1>Fiction Metal Fest 2027</h1>"
+                    "<p>Fiction Metal Fest 2027 : 12 au 13 août 2027.</p></main>")
+        structured = ('<script type="application/ld+json">'
+                      '{"@context":"https://schema.org","@type":"MusicEvent",'
+                      '"name":"Fiction Metal Fest 2027",'
+                      '"startDate":"2027-08-12","endDate":"2027-08-13"}'
+                      '</script>')
+        for pages in (
+            {self.SITE: home, self.INFO: info, other: conflict},
+            {self.SITE: home, self.INFO: info + structured,
+             other: "<h1>Programmation</h1>"},
+        ):
+            with self.subTest(pages=list(pages)):
+                after, report = apply_independently_verified_updates(
+                    before, before, DAY, limit=1, tick=0,
+                    fetch=lambda u: pages[u], commune_resolver=lambda *_: None)
+                self.assertEqual(after, before)
+                self.assertEqual(report["accepted"], [])
+
     def test_publisher_stages_only_dates_and_retains_signed_delta_guard(self):
         # Synthetic organizer HTML using the real-world structure: a separate
         # practical-information page explicitly distinguishes the two passes.
