@@ -198,8 +198,11 @@ def explicit_ranges(text, year):
             continue
         if first <= last and (last - first).days <= 7:
             results.append((match.start(), match.end(), first, last))
+    full_index = 0
     for match in DATE_EXPRESSION.finditer(text):
-        if any(match.start() < item.end() and item.start() < match.end() for item in full):
+        while full_index < len(full) and full[full_index].end() <= match.start():
+            full_index += 1
+        if full_index < len(full) and full[full_index].start() < match.end():
             continue
         if int(match.group("year")) != year:
             continue
