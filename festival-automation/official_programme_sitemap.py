@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
 from dns_pinned_https import DNSPinnedHTTPSConnection, safe_public_url
-from ondes_robots_policy import parse_policy
+from ondes_robots_policy import excluded_source, parse_policy
 
 MAX_XML = 350_000
 MAX_ROBOTS = 32_768
@@ -23,13 +23,13 @@ PROGRAMME = re.compile(
 
 
 def sitemap_url(site):
-    if not isinstance(site, str) or safe_public_url(site) != site:
+    if not isinstance(site, str) or safe_public_url(site) != site or excluded_source(site):
         return None
     return "https://" + urlsplit(site).hostname + "/sitemap.xml"
 
 
 def valid_xml_url(url):
-    if not isinstance(url, str) or safe_public_url(url) != url:
+    if not isinstance(url, str) or safe_public_url(url) != url or excluded_source(url):
         return False
     path = urlsplit(url).path
     return (len(path) <= 500 and "%" not in path
@@ -63,7 +63,7 @@ def read_sitemap(url):
     # The caller independently constrains the origin and nomination.
     robots = (safe_public_url(url) == url and isinstance(url, str)
               and urlsplit(url).path == "/robots.txt")
-    if not robots and not valid_xml_url(url):
+    if excluded_source(url) or (not robots and not valid_xml_url(url)):
         raise ValueError("Invalid sitemap URL")
     host = urlsplit(url).hostname
     cap = MAX_ROBOTS if robots else MAX_XML

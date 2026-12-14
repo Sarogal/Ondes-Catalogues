@@ -38,6 +38,32 @@ class OfficialWatchTests(unittest.TestCase):
             self.assertFalse(permitted_url(url), url)
         self.assertTrue(permitted_url("https://metal.fr/2027"))
 
+    def test_competitor_excluded_before_legacy_network_or_inventory(self):
+        from unittest.mock import patch
+        from official_watch import get_page, get_json, SafeRedirects
+        from urllib.request import Request
+        for host in ("sueurdemetal.com", "www.sueurdemetal.com",
+                     "agenda.sueurdemetal.com", "SUEURDEMETAL.COM",
+                     "sueurdemetal.com."):
+            url = "https://" + host + "/agenda"
+            self.assertFalse(permitted_url(url))
+            with patch("official_watch.build_opener") as opener:
+                with self.assertRaises(ValueError):
+                    get_page(url)
+                with self.assertRaises(ValueError):
+                    get_json(url)
+                opener.assert_not_called()
+            with self.assertRaises(ValueError):
+                SafeRedirects().redirect_request(Request("https://festival.fr/"),
+                                                 None, 302, "Found", {}, url)
+        self.assertTrue(permitted_url("https://festival.fr/agenda"))
+        self.assertTrue(permitted_url("https://sueurdemetal.com.other.fr/agenda"))
+        doc = catalogue()
+        doc["festivals"][0]["officialSite"] = "https://sueurdemetal.com/agenda"
+        sources, missing = source_inventory(doc, date(2026, 12, 14))
+        self.assertNotIn("https://sueurdemetal.com/agenda", sources)
+        self.assertIn("festival-0", missing)
+
     def test_fingerprint_ignores_script_but_detects_programme(self):
         a = "<html><script>random 123</script><p>" + "Festival de Metal " * 10 + "</p></html>"
         b = a.replace("random 123", "random 456")

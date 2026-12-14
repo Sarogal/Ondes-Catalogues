@@ -210,3 +210,24 @@ class ProgrammeSitemapTests(unittest.TestCase):
         self.assertEqual(calls, [SITE + "robots.txt", declared])
         self.assertEqual(diagnostic["robotsPolicyObservation"]["policyOutcome"],
                          "ROBOTS_OBSERVATION_UNAVAILABLE")
+
+
+    def test_competitor_is_excluded_before_sitemap_or_robots_reader(self):
+        from unittest.mock import Mock, patch
+        from official_programme_sitemap import read_sitemap, sitemap_url, valid_xml_url
+        for host in ("sueurdemetal.com", "www.sueurdemetal.com",
+                     "agenda.sueurdemetal.com"):
+            site = "https://" + host + "/"
+            fetch = Mock()
+            self.assertIsNone(sitemap_url(site))
+            self.assertFalse(valid_xml_url(site + "sitemap.xml"))
+            for robots_first in (True, False):
+                self.assertEqual(discover_programme_urls(
+                    site, fetch=fetch, robots_first=robots_first), [])
+            fetch.assert_not_called()
+            with patch("official_programme_sitemap.DNSPinnedHTTPSConnection") as conn:
+                for path in ("robots.txt", "sitemap.xml"):
+                    with self.assertRaises(ValueError):
+                        read_sitemap(site + path)
+                conn.assert_not_called()
+        self.assertEqual(sitemap_url(SITE), SITE + "sitemap.xml")
