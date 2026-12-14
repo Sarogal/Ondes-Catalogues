@@ -1,0 +1,558 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-14",
+  "slot": 0,
+  "source_series_checked": 30,
+  "total_source_series": 278,
+  "before_count": 1474,
+  "after_count": 1551,
+  "source_summary": {
+    "official_new_session_admitted": 1,
+    "official_unchanged": 28,
+    "official_venue_or_title_changed": 1
+  },
+  "catalogue_before_sha256": "49578acd653063d852464d04b66a110b3391e2064a5079cb8a106746cf5a0211",
+  "catalogue_after_sha256": "2d8d748c9fd6f60d65b3f9830b925c4fee7a5542c47e01da15229e59490fd7a6",
+  "operations": [
+    {
+      "id": "openagenda-73446790-2026-12-14",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "9b210ab0c92260e57745c914f1e80ba90779c62cd8f530e1e6913e43a1289afd"
+    },
+    {
+      "id": "openagenda-73446790-2026-12-15",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "731c109503ad4abe9d0c47a787fbd1735350c7c1c383edd4b1f8aba955a557b5"
+    },
+    {
+      "id": "openagenda-73446790-2026-12-16",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "0063e975206e7d4a4b2e1d3b3e6eb24c92ac9668d6064d406374cfe7adcb1ae9"
+    },
+    {
+      "id": "openagenda-73446790-2026-12-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "16d2aaeb7f128653188e1a6507a96a43297cb5faf3fb6543ca22f4b0599e6825"
+    },
+    {
+      "id": "openagenda-73446790-2026-12-18",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "fbc1d5d6f6ca38f02a438f2bd8a890d8d76da777ce16244f7785ae622145887e"
+    },
+    {
+      "id": "openagenda-73446790-2026-12-19",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "16609cf44035b11e13136b5b49a0c683000b7aa1d65f013a0c2666d05cf6d729"
+    },
+    {
+      "id": "openagenda-73446790-2026-12-20",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "1bce9d5d4635e082232dbf76a2e1f036880839e69ef0de1c1aca05430693d904"
+    },
+    {
+      "id": "openagenda-73446790-2026-12-21",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "ac941357f4afb03c48071e8fe44151276b665f3a97f1a8da09f8800c156b5939"
+    },
+    {
+      "id": "openagenda-73446790-2026-12-22",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "18fa146447466ae837a6760c2134e60e83fdcdd8adfeef691d1bc2b7b1f734fd"
+    },
+    {
+      "id": "openagenda-73446790-2026-12-23",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "d2aa218b15c0bec4e39454155469b5f336601be51fbbe7821441bd5b2fa44dde"
+    },
+    {
+      "id": "openagenda-73446790-2026-12-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "148a0eeea0dacb5cc42a37ed7304ff9534c131082047a853bdbb7697430bcce7"
+    },
+    {
+      "id": "openagenda-73446790-2026-12-28",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "0665f695e671b6bf87a38e46a9adcfc988d7e9b85ed472e61efc361d1d223031"
+    },
+    {
+      "id": "openagenda-73446790-2026-12-29",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "200c05c97f9171a5e26ce11d4e28f9cb876ebd1c4f3a418986acd6cdb7972a2d"
+    },
+    {
+      "id": "openagenda-73446790-2026-12-30",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "1c64e169e6854584e0a02e1d4a5024f2fb449958b72c5d4a5fdcd75ea85ad86d"
+    },
+    {
+      "id": "openagenda-73446790-2026-12-31",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "7ab9a6dd68b2d62ef958e8498a6d330f60440898908d6925e740e009b519eed6"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-02",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "8cab5d1b44fe822a8e206dcb0361c39e31a58119ad66cda2c8f5315a95c999f4"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-03",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "ce43fd574a6b278c9b4fbb736ec80f6ca4fedb2fdbd15398d6fcc4ab2e66193c"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-05",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "1730b8df7435c6205da45a112f8372e811a6377dc30b5ac32ce278a4c4e10b14"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "409a18c9c893a3db01d1573ae2a9433abfab5ce9409d84b1b790f9b6af2c4651"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-07",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "c8137b70a76e24dc35e85ab461827febd5749a6d8ccce7bf12e67fb5b9b4ba77"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-08",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "73a502f93765c11e5c2418be2cd1769822df11fd2039b31b950704ec7bf81469"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-09",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "797b5076f37048e108d7747b36b97d95173d8dc25872af411fd49347fb45f9ff"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "7e2e63486926e23d2fa85f0f465715f34af6e69864c90e208af818953434fd73"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-11",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "d526cefc331ba1e22dc6d4fa4026452c616e80bab83ab3f8a02bff77c47c32c7"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-12",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "195358e51afc44304c21c8b2bc244d7f2308c126673d3ec37ad374cd2397e132"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "7526aacd911dc559fd3aa8fd6e1043daf35b91ce4d1da62067ce45abc7fb04ad"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-14",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "7a2bbf5be9f673a273e487f6c8bb934569baf72e5a19c9926899d8c6863d10da"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-15",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "9300e3974bdea899458185afb19ebd7e922a8b628c88681c4d4ef601e59c8e24"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-16",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "9629b6c4b9750ece8052e2b1d4b759f452ea44f8c336ab17f0e6c6fd31d63338"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "8f8dfeaa0567225f315fd8ae507985a186aea6e86bf4ad13db0b72550fc066f2"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-18",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "adfecea035f29658a3d0839f96ae4fb778d067d78776ff4c16a02719563dd77a"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-19",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "2187e1be53cc1ace6b02ad88554d3854c4d916ed50dda98a50d1bc3b88a20f80"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-20",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "75d21c10d75519c8edb747e084d232280e9a41f49f398040f08d4583af5b8d86"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-21",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "635aef37aceb7e0fcb90c04a8607b529afff3bd27b68eebfe2ceec992790d4d0"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-22",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "fb87788ae1deb9d6d501936462d84eeb9e1773a1d25c3e415133730bc25efd4a"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-23",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "43f4c134de1ec786b07c9b08d822eea98415f7917329c65a606cbc53af38a6d6"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "df5c610b03631880a3ebb5963e8086b3b62d8110a5db75dbfadb13c2976185c1"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-25",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "51256c9bdcb199a515171ceaab1e49f6158531847d9ac3eecdbffba4e6f27c99"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-26",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "61028729c3dda37e2b426878c3ba537ccc535601423417137116328519cbec02"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "a28a4d32f00f2218ac7d288dd6036e29eb92773e7d82e178d48da46c5fe71a23"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-28",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "9ce982400d8c6b78926c39ae3a529fe28b53530d856a7e5884b2d9e9956b1ba1"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-29",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "e495a8f84654179334d139b062d596290e612125c42033744760a3d2e9e6d04f"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-30",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "f92ebc5fccbac303bd9dd79a0daeba3cb84b954891eaa61998a08c818f624f93"
+    },
+    {
+      "id": "openagenda-73446790-2027-01-31",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "1da273adadb9cdb66752a7d8df6587f66347b831966b491dbe603e084ed7f998"
+    },
+    {
+      "id": "openagenda-73446790-2027-02-01",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "0ecd75c96e8e8932300ba7578d0c2c91d6723756a440ba6055997795cb49fcdd"
+    },
+    {
+      "id": "openagenda-73446790-2027-02-02",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "208e28957b7de9555cf5c974c07b2d9e651a6b82f0fbd0e9a7bc4639cd326f50"
+    },
+    {
+      "id": "openagenda-73446790-2027-02-03",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "cc588478605168ef24c40cc336f458eb9bf7663a6f13008b3dd767e89a9e97a2"
+    },
+    {
+      "id": "openagenda-73446790-2027-02-04",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "300fcfb3c503829833f9ac5868d6d7215e5493902a9becbf5c6b84f9029f7040"
+    },
+    {
+      "id": "openagenda-73446790-2027-02-05",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "7f9b437cb41a719e66f079081504b51b55e485f218298f67cbce8862899cf8be"
+    },
+    {
+      "id": "openagenda-73446790-2027-02-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "9540bd144c2c19afefb31f2a71f3aefe8ef7971000f8709e87e325166fc59b61"
+    },
+    {
+      "id": "openagenda-73446790-2027-02-07",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "a278dafb2e2adedb5b1414386ec704c8f7e22ce63c15269d9d2602c47aaf43f7"
+    },
+    {
+      "id": "openagenda-73446790-2027-02-08",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "6e03282fb6e0b037c3ca418da450527adb9920eda36862b778f2a42ea335c31a"
+    },
+    {
+      "id": "openagenda-73446790-2027-02-09",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "7a8f600113fad776300e4757540513828cadfe3b181606761592df110759e0e0"
+    },
+    {
+      "id": "openagenda-73446790-2027-02-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "6eb5d8ce1a32403110373f4eec9d7c9c8004c7fe6c5973dc83751513f96614c3"
+    },
+    {
+      "id": "openagenda-73446790-2027-02-11",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "c3e5b976268ff0966b300ca8283d3ddf3e720899c99dbf109fe6d73b1a3380b6"
+    },
+    {
+      "id": "openagenda-73446790-2027-02-12",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "f74a1683f2508fbfc7a3258c847df8b106f8f1fadffaba1636d6b403a823b240"
+    },
+    {
+      "id": "openagenda-73446790-2027-02-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "d7eb2fa7ee3613953deb1e5807d495708e73dce604b8bf5398c58b29b8b8306c"
+    },
+    {
+      "id": "openagenda-73446790-2027-02-14",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "854a2838a45b50ff3381f4ea1d87f1dfac4a6b3bc14873d15dd3b852fb488c4f"
+    },
+    {
+      "id": "openagenda-73446790-2027-02-15",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "b08b76eb4ae8c32540dc8ed99ebdcfbe061d7253f99ae2d6f18630623f1af536"
+    },
+    {
+      "id": "openagenda-73446790-2027-02-16",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "8483826584e09772c7940fbbfa749909691a1d8fcdaf2e55498fe061a9cd9207"
+    },
+    {
+      "id": "openagenda-73446790-2027-02-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "88fe4fedbd2613e873ef08d6a38e5d8017087c452e3cf6300ee571d16aa9df45"
+    },
+    {
+      "id": "openagenda-73446790-2027-02-18",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "28570b6f4ea32e4a9afd709df8cd349b98f20482310c19fb5cf4fdeb2d58410c"
+    },
+    {
+      "id": "openagenda-73446790-2027-02-19",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "232388ea70d7a28dcdbff6877ab240c5509389250a4cafe667659e71dafac4c3"
+    },
+    {
+      "id": "openagenda-73446790-2027-02-20",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "48718281b155fae201b9da938eb87ff414e8eaeb10609ff09c27e02b55c11d62"
+    },
+    {
+      "id": "openagenda-73446790-2027-02-22",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "1c3c45fe117a4f9c27584030a01452b2e71e5bdf96d68fbc7b1de6cb913a0260"
+    },
+    {
+      "id": "openagenda-73446790-2027-02-23",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "8ef5a24eeb0955c7fba8964ae195b3a71e1195cf1e712822723d00ca04c51818"
+    },
+    {
+      "id": "openagenda-73446790-2027-02-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "d078e49855272fd23d95cd0b0d4cf748ebf01aa3243e06e37344127422eba109"
+    },
+    {
+      "id": "openagenda-73446790-2027-02-25",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "0fd6c0efe4ae17f2c4a7cae6761942a06c4499b6ae9f38e71df2fd983def3e60"
+    },
+    {
+      "id": "openagenda-73446790-2027-02-26",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "9f03a2a61631ecaf6b0d68e46f5abd97cd9344c496471586af52c7694dc8ba77"
+    },
+    {
+      "id": "openagenda-73446790-2027-02-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "9224625da36c0178365915f73c06b42f8888b347741bb15fcfe7c2087c707b2a"
+    },
+    {
+      "id": "openagenda-73446790-2027-03-01",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "9ba8bb9c3b8b148deacf211ae32eda71a7df3a0b5bb8ee716571f68e4fd35fc7"
+    },
+    {
+      "id": "openagenda-73446790-2027-03-02",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "525fb02a17d8b97811ead33cebb3361b1253de5408a7428777436f54cab010d3"
+    },
+    {
+      "id": "openagenda-73446790-2027-03-03",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "ccc05162aef0f62131aeb60a2908b7c294f91808e968a9449934a4e19b5f34d0"
+    },
+    {
+      "id": "openagenda-73446790-2027-03-04",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "6b923f95a492eab6a8d80c5ea71c82785a0445fb71c92c4064c73cf37dac1d97"
+    },
+    {
+      "id": "openagenda-73446790-2027-03-05",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "00ee6edf4a8d0a314d07ede5c5a07fc6e29905f6fddc24ae1614fb25bf97e3a0"
+    },
+    {
+      "id": "openagenda-73446790-2027-03-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "e37be30f5feb561b5e9c537d95dc8f3ed2839b84d7f55373c1788cbbe028b599"
+    },
+    {
+      "id": "openagenda-73446790-2027-03-07",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/73446790_3355327",
+      "new_event_sha256": "0c2951d85a48006acc14c9b93f76a1e23c027f365256b2109b3ce387cf101f1e"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}
