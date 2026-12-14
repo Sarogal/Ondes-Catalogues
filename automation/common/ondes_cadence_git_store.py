@@ -13,6 +13,7 @@ import json
 import re
 import subprocess
 from pathlib import Path
+from time import monotonic_ns
 
 from ondes_origin_cadence import validate
 
@@ -68,20 +69,37 @@ class GitOriginStore:
             raise ValueError("Invalid bounded pilot configuration")
         self.refs = {key: ref_for(key) for key in keys}
         self.clock = clock
+        self._metrics = {"localCommands": 0, "remoteCommands": 0,
+                         "failedCommands": 0, "remoteElapsedNs": 0,
+                         "localElapsedNs": 0}
         if self.git("rev-parse", "--show-object-format").strip() != b"sha1":
             raise GitStoreError("Unsupported Git object format")
 
+    def metrics(self):
+        """Aggregate process-local counts and time; no URLs, refs or tokens."""
+        return dict(self._metrics)
+
     def git(self, *args, data=None):
+        remote = args[0] in ("ls-remote", "fetch", "push")
+        prefix = "remote" if remote else "local"
+        started = monotonic_ns()
+        self._metrics[prefix + "Commands"] += 1
         try:
-            result = subprocess.run(
-                ["git", "-C", str(self.repo), *args], input=data,
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                timeout=30, check=False)
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            raise GitStoreError("Cadence Git operation unavailable") from exc
-        if result.returncode:
-            raise GitStoreError("Cadence Git operation not confirmed")
-        return result.stdout
+            try:
+                result = subprocess.run(
+                    ["git", "-C", str(self.repo), *args], input=data,
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    timeout=30, check=False)
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                raise GitStoreError("Cadence Git operation unavailable") from exc
+            if result.returncode:
+                raise GitStoreError("Cadence Git operation not confirmed")
+            return result.stdout
+        except GitStoreError:
+            self._metrics["failedCommands"] += 1
+            raise
+        finally:
+            self._metrics[prefix + "ElapsedNs"] += max(0, monotonic_ns() - started)
 
     @staticmethod
     def sha(raw):

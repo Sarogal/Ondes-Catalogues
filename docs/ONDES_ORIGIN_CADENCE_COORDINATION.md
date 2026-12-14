@@ -35,3 +35,20 @@ Périmètre du pilote : 16 origines configurées maximum, références préprovi
 Les tests utilisent uniquement un dépôt bare temporaire et deux dépôts locaux indépendants, avec une véritable course entre deux push. Aucun dépôt distant réel n'est provisionné. L'horloge de référence est injectée et simulée : ce pilote n'apporte pas de preuve d'horloge distribuée. Une erreur Git, un résultat ambigu ou une réservation expirée sans confirmation de fin n'accordent aucun droit de collecte.
 
 Avant toute activation, mesurer les latences et le volume de requêtes Git, établir une stratégie de rétention des références et de leur historique, définir la récupération authentifiée après disparition d'un runner et tester l'accès à un stockage privé partagé sans élargir les accès éditoriaux des applications. Ne pas mettre chaque requête ordinaire derrière un aller-retour Git sans évaluation du coût : commencer par des origines à cadence positive et un échantillon limité, avec suivi des reports et de la couverture. Aucun workflow ne consomme ce pilote.
+
+
+## Lot 5e — coût et observation sans mutation
+
+Le pilote mesure le nombre de commandes Git locales et distantes, leur temps cumulé monotone en nanosecondes et les commandes en échec. Aucun identifiant d'origine, chemin, URL, jeton, stderr ou résultat de collecte n'est inclus dans ces métriques agrégées. Les compteurs sont propres à l'instance et ne constituent pas une mesure de facturation.
+
+Budget structurel de l'implémentation actuelle :
+- Réservation acceptée : 5 commandes Git distantes.
+- Libération confirmée : 5 commandes Git distantes.
+- Refus temporaire ou lecture de diagnostic : 2 commandes Git distantes, aucune écriture.
+- Un téléchargement coordonné avec réservation et libération représente donc 10 commandes distantes (hors initialisation, conflits et observation supplémentaire). Pour 100 téléchargements, 1 000 commandes distantes seraient nécessaires ; il s'agit d'une projection, pas de trafic mesuré en production.
+
+Le test de coût exécute les commandes sur le dépôt bare local de référence, contrôle les comptes et imprime les durées mesurées. La latence de GitHub et le coût réel d'un stockage privé distant ne sont pas établis par ces tests.
+
+L'observation en lecture seule distingue les origines libres, occupées, en délai, avec horloge incohérente, et celles dont la réservation a expiré sans confirmation d'arrêt. Elle ne libère pas une réservation, ne fournit pas son jeton et ne permet pas de lancer une collecte. L'origine orpheline nécessite toujours une preuve authentifiée d'arrêt avant récupération ; aucun déblocage par expiration seule.
+
+Décision : ne pas généraliser le stockage Git à chaque page. Conserver ce pilote inactif tant que les mesures de latence distante, de récupération et de couverture ne justifient pas son coût. La migration des collecteurs historiques vers la politique commune peut progresser indépendamment, sans imposer cette dépendance aux sites ordinaires ni aux Publisher.
