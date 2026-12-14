@@ -170,6 +170,68 @@ def _ban_result(site, fetch, *, include_region=False, min_score=0.78):
     return center, region
 
 
+STREET_TYPES = frozenset({"rue", "avenue", "boulevard", "allee", "impasse",
+                          "chemin", "route", "place", "quai", "passage"})
+
+
+def numbered_street_variant(site, fetch, lat, lon):
+    """Research one canonical numbered BAN address after a street mismatch.
+
+    Only the street type may differ; fresh source GPS and a second exact
+    government query are mandatory. The caller still verifies named OSM.
+    """
+    house, street = _street_parts(site["address"])
+    kind, _, name = street.partition(" ")
+    if (not house or kind not in STREET_TYPES or len(name)<4
+            or not _geo((lon,lat))):
+        return None
+    url = BAN + "?" + urlencode({
+        "q": f"{site['address']} {site['postalCode']} {site['city']}, France",
+        "limit": 5, "autocomplete": 0,
+    })
+    body, final = fetch(url,130_000)
+    require(final==url and isinstance(body,str) and len(body)<=130_000,
+            "French government address lookup unavailable")
+    report = json.loads(body)
+    rows = report.get("features") if isinstance(report,dict) else None
+    require(isinstance(rows,list) and len(rows)<=5,
+            "ambiguous or invalid government response")
+    matches = []
+    for row in rows:
+        if not isinstance(row,dict):
+            continue
+        p,g = row.get("properties"),row.get("geometry")
+        if not isinstance(p,dict) or not isinstance(g,dict):
+            continue
+        if (p.get("postcode")!=site["postalCode"]
+                or clean(p.get("city"))!=clean(site["city"])
+                or p.get("type")!="housenumber"
+                or clean(p.get("housenumber"))!=house):
+            continue
+        other_kind, _, other_name = clean(p.get("street")).partition(" ")
+        if other_name!=name or other_kind not in STREET_TYPES:
+            continue
+        if other_kind==kind:
+            return None
+        coords = g.get("coordinates")
+        if (g.get("type")!="Point" or not _geo(coords)
+                or _distance_meters(lat,lon,coords[1],coords[0])>MAX_DISTANCE_METERS):
+            continue
+        if not isinstance(p.get("street"),str) or not isinstance(p.get("housenumber"),str):
+            continue
+        matches.append((p["housenumber"]+" "+p["street"],coords[1],coords[0]))
+    if len(matches)!=1:
+        return None
+    address, first_lat, first_lon = matches[0]
+    canonical = dict(site,address=address)
+    center, region = _ban_result(canonical,fetch,include_region=True)
+    if (_distance_meters(*center,first_lat,first_lon)>1
+            or _distance_meters(*center,lat,lon)>MAX_DISTANCE_METERS):
+        return None
+    canonical["region"] = region
+    return canonical
+
+
 def independently_resolve_postcode(site, fetch, *, min_score=0.78):
     """Resolve only a missing postcode from an exact official street and city.
 

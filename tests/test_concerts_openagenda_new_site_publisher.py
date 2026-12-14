@@ -128,6 +128,52 @@ class OpenAgendaNewNamedSitePublisherTests(unittest.TestCase):
         self.assertEqual(published["events"][-1]["venueId"],
                          published["venues"][-1]["id"])
 
+    def test_numbered_street_type_recovery_replays_at_publisher(self):
+        from urllib.parse import parse_qs, urlsplit
+        base = geo_fixture.test_catalogue()
+        previous = geo_fixture.before()
+        location = json.loads(official())["events"][0]["location"]
+        location["address"] = "1 avenue des Lilas, 37000 Tours, France"
+        body = official(location=location)
+
+        def fetch(url, cache):
+            if url == OFFICIAL_EXPORT:
+                return body
+            if url.startswith("https://data.geopf.fr/geocodage/search/"):
+                query = parse_qs(urlsplit(url).query)["q"][0].lower()
+                return json.dumps({"features":[{
+                    "geometry":{"type":"Point","coordinates":[0.688,47.395]},
+                    "properties":{"postcode":"37000","city":"Tours","street":"Rue des Lilas",
+                                  "housenumber":"1","type":"housenumber",
+                                  "score":0.68 if "avenue" in query else 0.81,
+                                  "context":"37, Indre-et-Loire, Centre-Val de Loire"}}]})
+            if url.startswith("https://api.openstreetmap.org/api/0.6/map?"):
+                return geo_fixture.osm_xml().replace(
+                    '<tag k="addr:city"', '<tag k="addr:street" v="Rue des Lilas"/>'
+                    '<tag k="addr:housenumber" v="1"/><tag k="addr:city"')
+            raise AssertionError(url)
+
+        proposed, report = producer.build(observation(),base,previous,TODAY,fetch=fetch)
+        self.assertEqual(len(proposed["approvals"]),1,report)
+        self.assertEqual(proposed["venueApprovals"][0]["venue"]["address"],"1 Rue des Lilas")
+        with mock.patch.object(signer.probe,"safe_fetch",side_effect=fetch):
+            self.assertEqual(len(approval_preflight.check_append_only(previous,proposed,TODAY)),1)
+            published, stats = publisher.merge(base,base,proposed,TODAY)
+        self.assertEqual(stats["newEvents"],1,stats)
+        self.assertEqual(stats["newVenues"],1,stats)
+        self.assertEqual(published["venues"][-1]["address"],"1 Rue des Lilas")
+        for change in ({"latitude":None,"longitude":None},
+                       {"latitude":48.395},
+                       {"address":"2 avenue des Lilas, 37000 Tours, France"},
+                       {"address":"1 avenue des Roses, 37000 Tours, France"}):
+            body = official(location=dict(location,**change))
+            denied, reason = producer.build(observation(),base,previous,TODAY,fetch=fetch)
+            self.assertEqual(denied,previous,reason)
+            with self.assertRaises(ValueError):
+                signer.verify_openagenda(proposed["approvals"][0],
+                    proposed["venueApprovals"][0],{v["id"]:v for v in base["venues"]},
+                    {a["id"]:a for a in base["artists"]},TODAY,fetch=fetch)
+
     def test_generic_metal_headline_uses_corroborated_named_bill(self):
         base = geo_fixture.test_catalogue()
         previous = geo_fixture.before()

@@ -565,11 +565,8 @@ def _openagenda_new_basics(event_approval, site_approval):
 def verify_openagenda(event_approval, site_approval, published_venues,
                       published_artists, today, *, fetch=None):
     """Publisher-bound fresh OA event + independent named-site verification."""
-    import copy
-    import math
     import openagenda_official_concert as oa
-    from automation.concerts import dynamic_new_site_approval_proposals as geo
-    from automation.concerts.independent_named_site_geo import _distance_meters
+    from automation.concerts import openagenda_new_site_proposals as original
     if fetch is None:
         fetch = probe.safe_fetch
     require(isinstance(today, dt.date) and not isinstance(today, dt.datetime)
@@ -593,8 +590,16 @@ def verify_openagenda(event_approval, site_approval, published_venues,
     url = oa.official_export_url(proof["officialOpenAgendaUid"],
                                  proof["officialOpenAgendaEventUid"])
     raw = fetch(url, cache)
+    try:
+        source_record = __import__("json").loads(raw)["events"][0]
+        source_place = original._unpublished_location(source_record)
+    except (KeyError, ValueError, IndexError, TypeError):
+        raise ValueError("OpenAgenda original venue location missing")
+    require(all(source_place.get(k)==venue.get(k)
+                for k in ("name","city","postalCode","department")),
+            "OpenAgenda source and signed venue identity differ")
     names, genres = oa.verified_export(
-        raw, event["officialUrl"], event["date"], venue,
+        raw, event["officialUrl"], event["date"], source_place,
         agenda_uid=proof["officialOpenAgendaUid"],
         event_uid=proof["officialOpenAgendaEventUid"])
     require(names == proof["officialArtistNames"] and
@@ -605,25 +610,9 @@ def verify_openagenda(event_approval, site_approval, published_venues,
     require(event.get("artistIds") == ids and
             event_approval.get("newArtists", []) == fresh,
             "OpenAgenda original artist identities differ")
-    try:
-        source_place = __import__("json").loads(raw)["events"][0]["location"]
-    except (KeyError, ValueError, IndexError, TypeError):
-        raise ValueError("OpenAgenda original venue location missing")
-    official_lat, official_lon = source_place.get("latitude"), source_place.get("longitude")
-    if official_lat is not None or official_lon is not None:
-        require(type(official_lat) in (int, float) and
-                type(official_lon) in (int, float) and
-                all(math.isfinite(x) for x in (official_lat, official_lon))
-                and -90 <= official_lat <= 90 and -180 <= official_lon <= 180
-                and _distance_meters(
-                    official_lat, official_lon,
-                    venue["latitude"], venue["longitude"]) <= 125,
-                "OpenAgenda event GPS contradicts named OSM site")
-    # A claimed point is never accepted: recompute independently via exact
-    # government BAN address + one named OSM feature at every initial replay.
-    mapped = {k: venue[k] for k in ("name", "city", "address",
-               "postalCode", "department", "region")}
-    geo._independent_geo(mapped, fetch, cache)
+    # Recompute from the original authenticated source, not a signed address.
+    mapped = original.verified_openagenda_geography(
+        source_place, source_record["location"], fetch, cache)
     require(all(venue.get(k) == mapped.get(k)
                 for k in ("id", "geoSource", "latitude", "longitude",
                           "geoPrecision", "region", "department", "postalCode",
