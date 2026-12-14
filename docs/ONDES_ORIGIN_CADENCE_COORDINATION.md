@@ -10,10 +10,17 @@ Le stockage SQLite fourni est une référence locale de transaction atomique pou
 
 - Choisir un stockage partagé privé doté de transactions atomiques et d'une horloge de référence commune ; aucune nouvelle infrastructure, permission ni secret n'est créé dans ce lot.
 - Prévoir un délai absolu et **effectivement interruptible** pour l'ensemble du transport (DNS, connexion, lecture, redirections, reprises). Un timeout par opération socket ne suffit pas. Ne jamais commencer une requête qui ne peut plus finir avant l'échéance de sa réservation.
-- Une réservation expirée ne peut être récupérée en sécurité que si l'ancien transport est garanti arrêté à son échéance. Le modèle de récupération testé suppose cette garantie. Les transports actuels n'ont pas encore été raccordés à cette obligation.
+- Une réservation expirée ne peut être récupérée en sécurité que si l'ancien transport est garanti arrêté. Depuis le lot 5c, l'expiration seule ne libère plus la réservation : seul le détenteur peut confirmer sa fin ; une récupération authentifiée après disparition du détenteur reste à développer. Les transports actuels n'ont pas encore été raccordés à cette obligation.
 - Ne pas transformer une réservation en autorisation robots : les règles restent évaluées par agent et chemin ; TLS, DNS, plafonds, et autorisations contractuelles restent indépendants.
 - En cas d'erreur de stockage ou de résultat transactionnel ambigu, ne pas effectuer de requête prétendument coordonnée. Prévoir un report et son diagnostic, sans perdre les candidats ; pas de mécanisme de contournement silencieux.
 - Définir la rétention/compaction de l'état et un budget raisonnable, ainsi que l'observation des reports et des gains réels de couverture avant activation.
 - Tester le backend partagé avec deux runners, et vérifier les différences de temps, interruptions et conflits. Ne pas utiliser un groupe de concurrence unique pour les cinq moteurs.
 
 Aucun workflow n'importe le coordinateur dans ce lot. Les tests locaux ne prouvent pas la coordination distribuée effective.
+
+
+## Lot 5c — échéance absolue locale
+
+Le superviseur POSIX `ondes_bounded_worker.py` exécute un worker de confiance sans shell dans une session distincte. Il surveille le temps monotone total et le volume de stdout (maximum 1 200 000 octets), tue le groupe en cas d'échec ou d'expiration et attend la fin du processus direct. Le worker ne doit pas créer de descendants. Aucun résultat partiel n'est rendu exploitable. Le budget maximal de référence est de 120 s ; les limites spécifiques aux transports restent à conserver.
+
+Ce mécanisme n'est pas une garantie distribuée : un superviseur suspendu ou disparu ne peut pas certifier la fermeture des connexions, et une création de processus peut elle-même dépasser l'échéance. Le code n'est donc raccordé à aucun téléchargement de production. Il faudra une conversion conservatrice entre horloge de stockage et temps monotone, une marge avant échéance, une stratégie d'arrêt/confirmation indépendante, et une récupération authentifiée des réservations orphelines. Les autres origines restent libres pendant cette récupération. Aucun délai supplémentaire n'est appliqué aux moteurs actuels.
