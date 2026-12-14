@@ -74,6 +74,27 @@ class LegacyRobotsObservationTests(unittest.TestCase):
             fetch.assert_called_once()
         self.assertEqual(cache.summary()["legacyAllowedCommonDeferred"], 2)
 
+    def test_cadence_duration_bands_and_origin_values_without_extra_fetch(self):
+        import hashlib
+        cache = discover.RobotsObservationCache()
+        intervals = (1, 3, 4, 10, 11, 60, 61, 86400)
+        expected = {}
+        for interval in intervals:
+            root = "https://festival-" + str(interval) + ".fr"
+            body = "User-agent: *\nCrawl-delay: " + str(interval) + "\n"
+            with patch.object(discover, "download", return_value=(
+                    body, root + "/robots.txt")) as fetch:
+                self.assertTrue(discover.robots_allow(root + "/agenda", cache))
+                self.assertTrue(discover.robots_allow(root + "/concert", cache))
+                fetch.assert_called_once()
+            expected[hashlib.sha256(root.encode("utf-8")).hexdigest()] = interval
+        report = cache.summary()
+        self.assertEqual(report["cadenceChecksByIntervalBand"],
+                         {"1-3": 4, "4-10": 4, "11-60": 4, "61-86400": 4})
+        self.assertEqual(report["cadenceSecondsByOriginDigest"], expected)
+        self.assertEqual(report["legacyAllowedCommonDeferred"], 16)
+        self.assertEqual(report["additionalNetworkRequests"], 0)
+
     def test_invalid_document_and_redirect_are_different_diagnostics(self):
         root = "https://rockfest.fr"
         cache = discover.RobotsObservationCache()
