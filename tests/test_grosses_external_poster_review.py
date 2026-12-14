@@ -239,6 +239,44 @@ class ExternalRasterTests(unittest.TestCase):
             self.assertEqual(report["rows"][0]["linked_surfaces_rejected"], 1)
             self.assertFalse(report["publication_authorized"])
 
+    def test_postal_venue_role_is_explicit_geometric_and_review_only(self):
+        from grossesondes_external_poster_review import postal_hint_venue_role
+        def line(value, y=0, x=0, confidence=99):
+            words = []
+            for token in value.split():
+                width = len(token) * 9
+                words.append({"text": token, "box": [x, y, width, 18],
+                              "confidence": confidence, "review_only": True})
+                x += width + 6
+            return words
+        address = line("34000 Montpellier", 25)
+        for words, expected in (
+                (address, "POSTAL_HINT_WITHOUT_VENUE_ROLE"),
+                (line("Lieu : 34000 Montpellier"), "EXPLICIT_LOCATION_LABEL_REVIEW_ONLY"),
+                (line("Lieu du festival") + address, "EXPLICIT_LOCATION_LABEL_REVIEW_ONLY"),
+                (line("Salle polyvalente") + address, "ADJACENT_VENUE_TYPE_REVIEW_ONLY"),
+                (line("Partenaire") + address, "POSTAL_HINT_WITHOUT_VENUE_ROLE"),
+                (line("Adresse organisateur") + address, "POSTAL_HINT_WITHOUT_VENUE_ROLE"),
+                (line("Parking") + address, "POSTAL_HINT_WITHOUT_VENUE_ROLE"),
+                (line("Salle polyvalente", x=400) + address, "POSTAL_HINT_WITHOUT_VENUE_ROLE"),
+                (line("Salle polyvalente", confidence=80) + address,
+                 "POSTAL_HINT_WITHOUT_VENUE_ROLE"),
+                (line("Salle polyvalente") + line("34000 Montpellier", 80),
+                 "POSTAL_HINT_WITHOUT_VENUE_ROLE"),
+                (line("Salle polyvalente") + line("Sponsor", x=400) + address,
+                 "POSTAL_HINT_WITHOUT_VENUE_ROLE"),
+                (line("Salle polyvalente") + address + line("Sponsor", 25, x=400),
+                 "AMBIGUOUS_POSTAL_CONTEXT"),
+                (address + line("34000 Montpellier", 80), "AMBIGUOUS_POSTAL_CONTEXT"),
+                (address + line("30000 Nîmes", 80), "NO_UNIQUE_POSTAL_HINT")):
+            with self.subTest(expected=expected, words=words):
+                verdict = postal_hint_venue_role(words)
+                self.assertEqual(verdict["outcome"], expected)
+                self.assertFalse(verdict["event_location_confirmed"])
+                self.assertFalse(verdict["publication_authorized"])
+                self.assertNotIn("34000", str(verdict))
+                self.assertNotIn("Montpellier", str(verdict))
+
     def test_postal_admin_review_confirms_only_current_commune_department(self):
         from grossesondes_external_poster_review import postal_hint_admin_review
         from official_admin_communes import search_url
