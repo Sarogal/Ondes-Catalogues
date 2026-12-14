@@ -11,6 +11,7 @@ import argparse
 import datetime as dt
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import re
 from urllib.parse import urlencode, urlsplit
@@ -179,7 +180,8 @@ def candidate(row, today, published):
     }
 
 
-def build(catalogue, today, *, slot=0, fetch=None):
+def build(catalogue, today, *, slot=0, fetch=None, public_read_key=None,
+          direct_reader=None):
     if (not isinstance(catalogue, dict) or
             not isinstance(catalogue.get("events"), list)):
         raise ValueError("OpenAgenda: missing public catalogue")
@@ -205,6 +207,22 @@ def build(catalogue, today, *, slot=0, fetch=None):
         except (ValueError, OSError, TimeoutError, TypeError):
             failures += 1
             continue
+    # The ODS mirror can miss events still present in their origin agenda.
+    # Direct v2 reads are optional and use the same private-lead contract;
+    # neither API response grants a signed approval.
+    from automation.concerts import official_openagenda_source_discovery as direct
+    try:
+        direct_report=(direct_reader or direct.discover)(today,slot,public_read_key)
+        for row in direct_report.get("rows",[]):
+            item=candidate(row,today,published)
+            if item is not None:
+                # Broad Rock description is a review priority only, never
+                # a genre attestation. The original exporter still verifies.
+                if re.search(r"\brock\b",str(row.get("description_fr","")),re.I):
+                    item["reviewBucket"]="genre_tag_review"
+                found.setdefault(item["candidateId"],item)
+    except (ValueError,OSError,TimeoutError,TypeError,KeyError,AttributeError):
+        direct_report={"status":"unavailable"}
     choices = list(found.values())
     # Discovery is NOT admission; no result may carry an approval.
     return {
@@ -214,6 +232,8 @@ def build(catalogue, today, *, slot=0, fetch=None):
         "candidates": choices,
         "triageCounts": {"unverified_official_agenda": len(choices)},
         "failedPublicIndexRequests": failures,
+        "directOpenAgenda": {k:direct_report[k] for k in (
+            "status","agendasRead","pagesRead","heldRows","truncated") if k in direct_report},
     }
 
 
@@ -227,7 +247,8 @@ def main():
     slot = args.slot if args.slot is not None else (
         dt.datetime.now(ZoneInfo("Europe/Paris")).hour // 8)
     public = json.loads(args.catalogue.read_text(encoding="utf-8"))
-    data = build(public, today, slot=slot)
+    data = build(public, today, slot=slot,
+                 public_read_key=os.environ.get("OPENAGENDA_READ_KEY"))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(
         data, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
@@ -235,6 +256,7 @@ def main():
     print(json.dumps({
         "source": "OpenAgenda index", "leads": len(data["candidates"]),
         "failedRequests": data["failedPublicIndexRequests"],
+        "directOpenAgenda": data["directOpenAgenda"],
         "publicWrites": 0,
     }))
 

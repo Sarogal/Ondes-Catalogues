@@ -66,6 +66,9 @@ on:
       # Updated private approval contracts must be checked in a trusted run.
       - 'automation/concerts/test_approved_snapshot.py'
       - 'automation/concerts/national_openagenda_concert_candidates.py'
+      - 'automation/concerts/official_openagenda_source_discovery.py'
+      - 'scripts/ptitesondes_openagenda_slug_discovery.py'
+      - 'scripts/ptitesondes_openagenda_national_event_research.py'
       - 'automation/concerts/dynamic_new_site_approval_proposals.py'
       - 'automation/concerts/dynamic_self_attributed_new_site_proposals.py'
       - 'automation/concerts/openagenda_new_site_proposals.py'
@@ -203,6 +206,8 @@ jobs:
       - name: "Veille nationale OpenAgenda : une fiche publiée suffit"
         if: steps.access.outputs.ready == 'true'
         shell: bash
+        env:
+          OPENAGENDA_READ_KEY: ${{ secrets.OPENAGENDA_READ_KEY }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/concerts-openagenda"
