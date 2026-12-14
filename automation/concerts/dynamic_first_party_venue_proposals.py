@@ -55,6 +55,59 @@ def _unique_site(catalogue, row):
     return matches[0]
 
 
+class StructuredEventHeld(ValueError):
+    """Fixed structural diagnostics only; never retain source text or names."""
+    CODES = frozenset({
+        "location_missing", "location_text", "location_multiple_or_list",
+        "location_unsupported_type", "location_name_missing",
+        "location_name_unsupported_type", "location_city_suffix_unconfirmed",
+        "location_name_conflict", "bill_absent", "bill_empty",
+        "bill_text", "bill_object_unusable", "bill_list_unusable",
+        "bill_unsupported_type",
+    })
+
+    def __init__(self, message, codes):
+        super().__init__(message)
+        self.structured_diagnostics = tuple(sorted(set(codes) & self.CODES))
+
+
+def _location_diagnostic(place, venue):
+    if place is None or place == "":
+        return "location_missing"
+    if isinstance(place, str):
+        return "location_text"
+    if isinstance(place, list):
+        return "location_multiple_or_list"
+    if not isinstance(place, dict):
+        return "location_unsupported_type"
+    name = place.get("name")
+    if name is None or name == "":
+        return "location_name_missing"
+    if not isinstance(name, str):
+        return "location_name_unsupported_type"
+    actual = intake.normalized(name)
+    if not actual:
+        return "location_name_missing"
+    expected, city = (intake.normalized(venue.get(k)) for k in ("name", "city"))
+    if expected and city and actual in {expected+" "+city, expected+" de "+city}:
+        return "location_city_suffix_unconfirmed"
+    return "location_name_conflict"
+
+
+def _bill_diagnostic(performer):
+    if performer is None:
+        return "bill_absent"
+    if performer in ("", [], {}):
+        return "bill_empty"
+    if isinstance(performer, str):
+        return "bill_text"
+    if isinstance(performer, dict):
+        return "bill_object_unusable"
+    if isinstance(performer, list):
+        return "bill_list_unusable"
+    return "bill_unsupported_type"
+
+
 def _individual_event(html, url, when, venue, *, accept_generic=False,
                       fetch=None, cache=None, profile_scan_day=None):
     """Extract exactly one official concert, not genres from unrelated cards.
@@ -67,6 +120,7 @@ def _individual_event(html, url, when, venue, *, accept_generic=False,
     """
     matches = []
     rejected = Counter()
+    shape_diagnostics = {}
     nodes = dynamic.individual_event_nodes(html, accept_generic=accept_generic)
     if accept_generic and nodes:
         detail = dynamic.sparse_visible_event_detail(html, nodes, url, when, venue)
@@ -115,6 +169,8 @@ def _individual_event(html, url, when, venue, *, accept_generic=False,
                     accept_generic and dynamic.official_place_city_suffix(
                         node, venue, url))):
             rejected["venue_name_or_location_mismatch"] += 1
+            shape_diagnostics.setdefault("venue_name_or_location_mismatch", set()).add(
+                _location_diagnostic(place, venue))
             continue
         if accept_generic:
             node = dynamic.canonical_dated_artist_badge(node, nodes, html, url, when)
@@ -131,6 +187,8 @@ def _individual_event(html, url, when, venue, *, accept_generic=False,
         bill = bridge.official_named_bill(node.get("performer"))
         if not bill:
             rejected["named_bill_missing_or_ambiguous"] += 1
+            shape_diagnostics.setdefault("named_bill_missing_or_ambiguous", set()).add(
+                _bill_diagnostic(node.get("performer")))
             continue
         names, unnamed = bill
         genres, scope = dynamic.event_genres(
@@ -162,6 +220,10 @@ def _individual_event(html, url, when, venue, *, accept_generic=False,
         reason = ("multiple_matching_events" if len(matches) > 1 else
                   next((stage for stage in stages if rejected[stage]),
                        "no_structured_event"))
+        if reason in shape_diagnostics:
+            raise StructuredEventHeld(
+                "Source admission: unique first-party music event not found: " + reason,
+                shape_diagnostics[reason])
         require(False, "unique first-party music event not found: " + reason)
     return matches[0]
 
