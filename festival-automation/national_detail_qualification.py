@@ -20,7 +20,7 @@ from national_structured_clues import detail_event_clues, valid_clues
 from official_watch import get_page, permitted_url
 from regional_agenda_pagination import canonical_page_url
 from regional_festival_discovery import (
-    APPROVED, RegionalEventAnchors, municipal_event_title,
+    APPROVED, RegionalEventAnchors, municipal_event_title, fetch_for_index,
 )
 from source_qualification import normalized
 
