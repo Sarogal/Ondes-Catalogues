@@ -290,7 +290,8 @@ def scan(state, queue, today, fetch=get_page, limit=MAX_CHECKS):
         status = "INDEX_UNAVAILABLE"
         observations.pop(url, None)  # Failed rechecks cannot preserve positives.
         try:
-            html = fetch(source["index_page"])
+            reader = fetch_for_index(source["index_url"], fetch)
+            html = reader(source["index_page"])
             if not _seen_again(html, source):
                 status = "INDEX_LINK_NOT_FOUND"
             else:
