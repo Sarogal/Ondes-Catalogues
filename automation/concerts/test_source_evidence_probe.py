@@ -383,6 +383,54 @@ class SourceProbeTests(unittest.TestCase):
                 probe.safe_fetch("https://newbar.fr/hidden/secret/", cache)
             self.assertEqual(len(calls), 2)
 
+    def test_common_robots_policy_preserves_access_and_cache_budget(self):
+        for status, body in (
+                (404, ""),
+                (200, ""),
+                (200, "# No exclusions"),
+                (200, "Sitemap: https://unknown-venue.fr/sitemap.xml"),
+                (200, "User-agent: OtherBot\nDisallow: /"),
+                (200, "User-agent: *\nDisallow: /\nAllow: /agenda/"),
+        ):
+            with self.subTest(status=status, body=body):
+                calls = []
+                def request(url, host, ip, cap=probe.MAX_BYTES):
+                    calls.append((url, ip, cap))
+                    return (status, body) if url.endswith("/robots.txt") else (200, "official HTML")
+                with patch.object(probe, "public_ip_addresses", return_value=["8.8.8.8"]), \
+                     patch.object(probe, "request_pinned", side_effect=request):
+                    cache = {}
+                    self.assertEqual(probe.safe_fetch(LISTING, cache), "official HTML")
+                    self.assertEqual(probe.safe_fetch(DETAIL, cache), "official HTML")
+                    self.assertEqual([x[0] for x in calls],
+                                     ["https://unknown-venue.fr/robots.txt", LISTING, DETAIL])
+                    self.assertTrue(all(x[1] == "8.8.8.8" for x in calls))
+
+    def test_common_robots_policy_holds_only_access_not_publication(self):
+        for status, body in (
+                (200, "<html>Not a robots policy</html>"),
+                (200, "User-agent: *\nDisallow: /*metal-show/$"),
+                (403, ""), (429, ""), (503, ""),
+        ):
+            with self.subTest(status=status, body=body):
+                calls = []
+                def request(url, host, ip, cap=probe.MAX_BYTES):
+                    calls.append(url)
+                    return status, body
+                with patch.object(probe, "public_ip_addresses", return_value=["8.8.8.8"]), \
+                     patch.object(probe, "request_pinned", side_effect=request):
+                    with self.assertRaises(probe.FetchHeld) as caught:
+                        probe.safe_fetch(DETAIL, {})
+                    self.assertEqual(caught.exception.code, "robots_denied")
+                    self.assertEqual(calls, ["https://unknown-venue.fr/robots.txt"])
+        with patch.object(probe, "public_ip_addresses") as dns, \
+             patch.object(probe, "request_pinned") as request:
+            for host in ("sueurdemetal.com", "www.sueurdemetal.com", "agenda.sueurdemetal.com"):
+                with self.assertRaisesRegex(probe.FetchHeld, "editorial collection policy"):
+                    probe.safe_fetch("https://" + host + "/agenda/", {})
+            dns.assert_not_called()
+            request.assert_not_called()
+
     def test_registered_html_cap_keeps_default_robots_and_pinned_limits(self):
         calls = []
         def request(url, host, ip, cap=probe.MAX_BYTES):
