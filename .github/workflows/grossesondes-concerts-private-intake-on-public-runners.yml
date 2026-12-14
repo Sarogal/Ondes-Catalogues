@@ -1331,7 +1331,7 @@ jobs:
             if ! python public/automation/concerts/source_evidence_probe.py \
                 --intake confidential/automation/concerts/intake/source-admission-intake.json \
                 --output confidential/automation/concerts/intake/source-evidence-probe.json \
-                --scan-slot "$SCAN_SLOT" --max-hosts 3 \
+                --scan-slot "$SCAN_SLOT" --max-hosts 3 --resume-cadence \
                 > "$RUNNER_TEMP/concerts-private-logs/source-evidence-probe.log" 2>&1; then
               echo "::warning::Sondage sécurisé des nouveaux domaines indisponible : aucune admission."
             else
