@@ -25,6 +25,25 @@ class EditorialPreviewTests(unittest.TestCase):
                     "https://radio.example.org:8080/"):
             self.assertIsNone(homepage_url(url))
 
+    def test_excluded_homepage_never_enters_editorial_queue(self):
+        from unittest.mock import patch
+        from radio_daily_editorial_preview import fetch_html
+        for host in ("sueurdemetal.com", "www.sueurdemetal.com",
+                     "agenda.sueurdemetal.com"):
+            url = "https://" + host + "/agenda"
+            self.assertIsNone(homepage_url(url))
+            with patch("radio_daily_editorial_preview.public_resolved_ips") as resolve:
+                with self.assertRaises(ValueError):
+                    fetch_html(url)
+                resolve.assert_not_called()
+            discovery, reconciliation = inputs()
+            for row in discovery["candidates"]:
+                row["homepage"] = url
+            result = collect(discovery, reconciliation, limit=1,
+                             fetch=lambda url: self.fail("excluded source fetched"))
+            self.assertEqual(result["attemptedPageCount"], 0)
+            self.assertFalse(result["publicationAllowed"])
+
     def test_identity_bound_signal_and_logo_hint(self):
         a = inspect_page("Iron Test Radio", URL, HTML)
         self.assertEqual(a["signal"], "identity_and_target_indication")

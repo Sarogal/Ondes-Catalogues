@@ -89,6 +89,19 @@ class PilotGuardTests(unittest.TestCase):
             with self.subTest(url=url), self.assertRaises(ValueError):
                 checked_https_url(url, host)
 
+    def test_common_editorial_exclusion_precedes_logo_dns(self):
+        for host in ("sueurdemetal.com", "www.sueurdemetal.com",
+                     "agenda.sueurdemetal.com", "SUEURDEMETAL.COM"):
+            url = "https://" + host + "/logo.png"
+            with patch("radio_catalog_logo_pilot_probe.socket.getaddrinfo") as resolve:
+                with self.assertRaisesRegex(ValueError, "editorial collection"):
+                    checked_https_url(url, host.lower())
+                with self.assertRaisesRegex(ValueError, "editorial collection"):
+                    fetch_strict_https(url, host.lower())
+                resolve.assert_not_called()
+        self.assertEqual(checked_https_url(URL_A, "radio.example.org"),
+                         ("radio.example.org", "/assets/a.png"))
+
     def test_cross_station_source_must_exist_in_its_own_historical_map(self):
         pilot, stage, reuse = sample()
         pilot["entries"][0]["source_url"] = URL_B
