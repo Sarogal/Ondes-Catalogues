@@ -527,6 +527,73 @@ class OpenAgendaNewNamedSitePublisherTests(unittest.TestCase):
             chosen, leads + [duplicate], {**prior, "candidateChecks": [legacy]},
             set(), 4), (chosen, set()))
 
+    def test_changed_proof_retries_only_exact_prior_failure_and_keeps_rotation(self):
+        from automation.concerts import dynamic_new_site_approval_proposals as geo
+        rows = [(DAY, "https://example.org/events/"+str(i),
+                 {"candidateId":"lead-"+str(i),
+                  "reviewBucket":"genre_tag_review" if i<6 else "genre_unknown"})
+                for i in range(8)]
+        chosen = [rows[0],rows[1],rows[2],rows[6]]
+        row = rows[5]
+        key = geo.site_review_key(row)
+        check = {"candidateId":"lead-5","date":DAY,"reviewKey":key,
+                 "state":"held_original_or_named_site_unverified",
+                 "reason":"Independent BAN/OSM site: one exact government street address required",
+                 "geoDiagnostic":"ban_street_name_mismatch"}
+        prior = {"schema":producer.SCHEMA,"publicationAllowed":False,
+                 "privateApprovalApplied":False,"candidateChecks":[check]}
+        revisions = {"street":"a"*64,"genre":"b"*64}
+        memory = producer._proof_retry_memory(prior,rows)
+        self.assertEqual(memory,{key:{"kind":"street","revision":"legacy"}})
+        picked,retried = producer._prioritize_changed_proof(
+            chosen,rows,memory,revisions,set(),4)
+        self.assertEqual(picked,[rows[0],rows[1],row,rows[6]])
+        self.assertEqual(retried,{key})
+        same = {key:{"kind":"street","revision":"a"*64}}
+        self.assertEqual(producer._prioritize_changed_proof(
+            chosen,rows,same,revisions,set(),4),(chosen,set()))
+        self.assertEqual(producer._prioritize_changed_proof(
+            chosen,rows,memory,revisions,{"pair"},4),(chosen,set()))
+        self.assertEqual(producer._prioritize_changed_proof(
+            [rows[0],rows[6]],rows,memory,revisions,set(),2),
+            ([rows[0],rows[6]],set()))
+        for invalid in (dict(check,reviewKey="incorrect"),
+                        dict(check,geoDiagnostic="ban_score_insufficient"),
+                        dict(check,candidateId="other"),
+                        dict(check,state="approved")):
+            self.assertEqual(producer._proof_retry_memory(
+                dict(prior,candidateChecks=[invalid]),rows),{})
+
+    def test_changed_proof_failure_is_freshly_replayed_and_not_retried_twice(self):
+        from automation.concerts import dynamic_new_site_approval_proposals as geo
+        rows = [(DAY,"https://example.org/events/"+str(i),
+                 {"candidateId":"retry-"+str(i),"reviewBucket":"genre_tag_review"})
+                for i in range(8)]
+        key = geo.site_review_key(rows[-1])
+        prior = {"schema":producer.SCHEMA,"publicationAllowed":False,
+                 "privateApprovalApplied":False,"reviewMemory":[key],
+                 "proofRetryMemory":{key:{"kind":"genre","revision":"a"*64}}}
+        previous = geo_fixture.before()
+        calls = []
+        def reject(row,*args,**kwargs):
+            calls.append(geo.site_review_key(row))
+            raise ValueError("OpenAgenda: original metal/punk genre evidence missing")
+        with mock.patch.object(producer,"eligible",return_value=rows), \
+                mock.patch.object(producer,"_proof_revisions",return_value={"genre":"b"*64}), \
+                mock.patch.object(producer,"propose",side_effect=reject):
+            output,report = producer.build(observation(),geo_fixture.test_catalogue(),
+                previous,TODAY,slot=1,limit=4,prior=prior)
+            self.assertEqual(output,previous)
+            self.assertEqual(report["changedProofRetries"],1)
+            self.assertEqual(len(calls),4)
+            self.assertIn(key,calls)
+            self.assertEqual(report["proofRetryMemory"][key]["revision"],"b"*64)
+            output,second = producer.build(observation(),geo_fixture.test_catalogue(),
+                previous,TODAY,slot=1,limit=4,prior=report)
+            self.assertEqual(output,previous)
+            self.assertEqual(second["changedProofRetries"],0)
+            self.assertEqual(second["examined"],4)
+
     def test_replayed_pair_is_freshly_verified_and_failure_stays_private(self):
         base, previous = geo_fixture.test_catalogue(), geo_fixture.before()
         fetch, _ = official_get()

@@ -91,3 +91,8 @@ Le premier cycle Mapado a effectivement extrait trois annonces en trois lectures
 ## Treizième raccordement : variante de type de voie OpenAgenda
 
 Le Plan : CHEST est tenu pour `ban_street_name_mismatch`. BAN donne 1 Rue Louis Aragon à 0,8046 en requête exacte contre 0,6853 pour une requête avenue. Recours limité aux événements OpenAgenda authentifiés, aux adresses numérotées et au seul type de voie : même nom, numéro, code postal, commune. Point source explicite proche, unique proposition BAN, seconde requête exacte au seuil inchangé, lieu OSM nominatif indépendant. Le Publisher recalcule depuis l'export original ; ni point BAN ni point source ne sont publiés comme coordonnées du lieu. Adresse canonique si toute la chaîne passe. Aucun lieu ajouté en dur ; le Plan reste à vérifier en production. Les annonces suivantes sur une salle déjà publiée restent à traiter si nécessaire.
+
+
+## Quatorzième raccordement : reprise sur changement du vérificateur OpenAgenda
+
+Le moteur de nouveaux lieux mémorise uniquement les échecs exacts de genre original manquant et de nom de voie BAN divergent, associés à l'identifiant de revue et à l'empreinte du code de vérification concerné. Au changement de ce code, une reprise anticipée au maximum remplace une revue du même groupe de priorité, sans augmenter le budget ni évincer la reprise d'une paire déjà proposée. Un groupe ne disposant que d'une revue conserve sa rotation ordinaire. Le dernier rapport ancien peut amorcer la mémoire seulement pour les identités exactement corrélées ; aucun historique absent n'est reconstitué. Toute reprise refait les vérifications et actualise l'empreinte, même en cas d'échec. Pas de nouvelle autorité, pas d'ajout de concert, aucune modification du Publisher.
