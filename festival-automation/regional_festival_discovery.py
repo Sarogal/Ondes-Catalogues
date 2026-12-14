@@ -58,6 +58,10 @@ APPROVED = {
     "https://www.ouest-lareunion.com/agenda": "La Réunion",
     "https://pratique.cesecem.mq/agenda-culturel/": "Martinique",
     "https://www.maisondelaculture.pf/evenements/": "Polynésie française",
+    # Official venue calendars and dedicated venue-owned box offices.
+    # These are discovery indexes, not a blanket grant of publication authority.
+    "https://www.jardinmoderne.org/agenda/": "Bretagne",
+    "https://billetterie.leplan.com/en": "Île-de-France",
 }
 # Only these already reviewed, public first-party search URLs are allowed.
 # Queries from discovered HTML are NEVER added as new seeds.
@@ -134,7 +138,7 @@ def archive_hints(document, today):
             or not isinstance(document.get("knownFestivals"), list)
             or len(document["knownFestivals"]) > MAX_ARCHIVE_NAMES):
         raise ValueError("archives de festivals non conformes")
-    hints, slugs = {}, set()
+    hints, slugs, ambiguous = {}, set(), set()
     current = date.fromisoformat(today)
     for row in document["knownFestivals"]:
         if not isinstance(row, dict):
@@ -154,9 +158,28 @@ def archive_hints(document, today):
                 or first_day > last_day or last_day >= current):
             continue
         title = normalized(name)
-        if not 7 <= len(title) <= 110 or title in hints:
+        if not 7 <= len(title) <= 110:
             continue
-        hints[title] = {"slug": slug, "last_known_year": year}
+        names = [title]
+        aliases = row.get("aliases", [])
+        if isinstance(aliases, list) and len(aliases) <= 32:
+            names.extend(normalized(alias) for alias in aliases
+                         if isinstance(alias, str) and 7 <= len(alias) <= 160)
+        # A terminal generic "Festival" is often omitted by the venue.
+        # This is an exact alternative identity hint, never a fuzzy match.
+        if title.endswith(" festival"):
+            names.append(title[:-len(" festival")])
+        for identity in dict.fromkeys(names):
+            if (not 7 <= len(identity) <= 110
+                    or re.search(r"(?<!\d)20[2-4]\d(?!\d)", identity)
+                    or identity in ambiguous):
+                continue
+            existing = hints.get(identity)
+            if existing is not None and existing["slug"] != slug:
+                hints.pop(identity)
+                ambiguous.add(identity)
+                continue
+            hints[identity] = {"slug": slug, "last_known_year": year}
     return hints
 
 
@@ -902,7 +925,11 @@ def scan_regional_indexes(report, state, indexes, today, fetch=get_page,
     report["regional_festival_article_new_review_only"] = new_article_clues[:12]
     report["regional_festival_archive_status_review_only"] = archive_status
     report["regional_festival_archive_reference_count_review_only"] = archive_total
-    report["regional_festival_archive_hints_count_review_only"] = len(historical_hints or {})
+    report["regional_festival_archive_hints_count_review_only"] = len(
+        {entry.get("slug") for entry in (historical_hints or {}).values()
+         if isinstance(entry, dict) and isinstance(entry.get("slug"), str)})
+    report["regional_festival_archive_name_variants_count_review_only"] = len(
+        historical_hints or {})
     report["regional_festival_archive_links_new_review_only"] = sum(
         row.get("discovery_signal") == ARCHIVE_SIGNAL for row in new)
     report["regional_festival_contextual_links_new_review_only"] = sum(

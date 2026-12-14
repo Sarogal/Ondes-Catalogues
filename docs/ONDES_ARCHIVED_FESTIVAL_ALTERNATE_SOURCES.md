@@ -17,3 +17,12 @@ Pour une page de salle ou de billetterie expressément revue, une observation co
 ## Limites et suite
 
 Ce lot raccorde les deux routes contrôlées et fournit un modèle réutilisable ; il ne découvre pas encore automatiquement les nouvelles URL de salles/billetteries pour toutes les archives. Prochain raccordement : agendas des salles, liens professionnels vérifiés et alias, avec sélection bornée et preuve de provenance répétée par le Publisher. Les fixtures de tests sont synthétiques, représentatives des formats visibles ; la collecte réelle et la publication n'ont pas encore été observées. Les enrichissements actuels de ville, coordonnées et programmation restent à contrôler pour les nouvelles fiches. Le transport des routes alternatives réutilise le lecteur HTTPS épinglé ; le chantier de cadence robots multi-processus n'est pas terminé.
+
+
+## Deuxième raccordement : agendas officiels et variantes d'identité
+
+La collecte régionale réutilise désormais les alias des archives datées concordantes, ainsi que l'identité exacte obtenue en omettant un suffixe générique « Festival ». Les variantes doivent être non ambiguës : si deux archives revendiquent la même variante, aucune des deux n'est sélectionnée sur ce nom. Une variante historique ne constitue jamais une preuve de l'année suivante. Le titre de l'annonce doit toujours contenir une année future explicite pour le rapprochement historique.
+
+Les agendas officiels https://www.jardinmoderne.org/agenda/ et https://billetterie.leplan.com/en rejoignent la rotation nationale existante (28 à 30 index, 8 lectures au maximum par cycle inchangées). Ce sont des sources de pistes, pas des autorisations de publication. Les pages de détail restent à requalifier par les voies existantes ; les liens externes, les titres proches mais distincts et les années anciennes ne sont pas assimilés à l'archive.
+
+Le registre privé distingue le nombre d'identités historiques reconnues du nombre de variantes de nom. Ce raccordement est générique pour les archives mais les deux premiers index de salles sont explicitement qualifiés. L'extension automatique de la liste des index via les salles et les fournisseurs reste à développer. Les deux éditions 2027 de la PR précédente sont déjà entrées dans le patch privé du 14 décembre après collecte réelle ; leur publication et géolocalisation ne sont pas encore confirmées.
