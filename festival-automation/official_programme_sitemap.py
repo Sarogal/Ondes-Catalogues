@@ -3,8 +3,11 @@
 A sitemap URL is never evidence of edition identity or artist names.
 No browser policy change, guessed programme paths, redirects or private leads.
 """
+import hashlib
+import math
 import re
 import ssl
+from time import time
 from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
@@ -13,6 +16,8 @@ from ondes_robots_policy import excluded_source, parse_policy, PacedPolicy
 
 MAX_XML = 350_000
 MAX_ROBOTS = 32_768
+RETRY_TTL_SECONDS = 86_400
+RETRY_SCHEMA = "ondes.festival.declared-sitemap-retry.v1"
 SITEMAP_AGENT = "GrossesOndesSitemapResearch/1.0"
 HTML_AGENT = "GrossesOndesOrganizerDomainResearch/1.0"
 MAX_LOCS = 1000
@@ -194,9 +199,87 @@ def observe_robots(site, robots, selected=None, routes=()):
                 "rawProgrammeMaxIntervalSeconds": 0}
 
 
+class DeclaredSitemapRetry:
+    """One private serial retry checkpoint; no file IO or publication authority.
+
+    Only a trusted, origin-specific previous checkpoint may be supplied. The
+    record is intentionally separate from public diagnostics. A caller must
+    persist it privately and revisit it fairly; not yet used by production.
+    """
+    def __init__(self, previous=None, *, wall_clock=time):
+        self.wall_clock = wall_clock
+        self.record = dict(previous) if isinstance(previous, dict) else None
+
+    def clear(self):
+        self.record = None
+
+    def remember(self, site, robots, selected, fetched_epoch):
+        try:
+            body = robots.decode("utf-8", errors="strict")
+            record = {"schema": RETRY_SCHEMA, "origin": sitemap_url(site),
+                      "body": body, "selectedDigest": self.digest(selected),
+                      "fetchedEpoch": fetched_epoch}
+            self.record = record
+            if self.validate(site) is None:
+                self.clear()
+        except (AttributeError, UnicodeError, ValueError, TypeError):
+            self.clear()
+
+    @staticmethod
+    def digest(url):
+        return hashlib.sha256(url.encode("utf-8")).hexdigest()
+
+    def validate(self, site):
+        record = self.record
+        now = self.wall_clock()
+        if (not isinstance(record, dict)
+                or set(record) != {"schema", "origin", "body", "selectedDigest", "fetchedEpoch"}
+                or record["schema"] != RETRY_SCHEMA
+                or sitemap_url(site) is None or record["origin"] != sitemap_url(site)
+                or not isinstance(record["body"], str) or len(record["body"]) > MAX_ROBOTS
+                or not isinstance(record["selectedDigest"], str)
+                or type(record["fetchedEpoch"]) not in (int, float)
+                or type(now) not in (int, float)
+                or not math.isfinite(now) or not math.isfinite(record["fetchedEpoch"])
+                or not 0 < record["fetchedEpoch"] <= now
+                or now - record["fetchedEpoch"] >= RETRY_TTL_SECONDS):
+            return None
+        try:
+            robots = record["body"].encode("utf-8")
+            if len(robots) > MAX_ROBOTS:
+                return None
+            declared = robots_sitemap_urls(site, robots)
+            selected = next((url for url in declared
+                             if self.digest(url) == record["selectedDigest"]), None)
+            if selected is None:
+                return None
+            policy = parse_policy("https://" + urlsplit(site).hostname + "/robots.txt",
+                                  200, robots)
+            verdict = policy.verdict(SITEMAP_AGENT, selected, pacing=True)
+            if not verdict["allowed"] or not verdict.get("minimum_interval_seconds"):
+                return None
+            return robots, selected, policy, record["fetchedEpoch"]
+        except (ValueError, TypeError, UnicodeError):
+            return None
+
+    def restore(self, site, pacing_factory):
+        valid = self.validate(site)
+        if valid is None:
+            self.clear()
+            return None
+        robots, selected, policy, fetched_epoch = valid
+        pacer = pacing_factory(policy)
+        elapsed = max(0.0, self.wall_clock() - fetched_epoch)
+        pacer.last_completed = pacer.clock() - elapsed
+        return robots, selected, pacer, fetched_epoch
+
+    def export(self, site):
+        return dict(self.record) if self.validate(site) is not None else None
+
+
 def discover_programme_urls(site, *, fetch=read_sitemap, tick=0, diagnostic=None,
                             robots_first=False, enforce_declared_policy=False,
-                            pacing_factory=PacedPolicy):
+                            pacing_factory=PacedPolicy, retry=None):
     """At most two XML reads: one fixed root, one rotating indexed child.
 
     Alternate mode: one fixed robots.txt read and one declared same-host
@@ -214,18 +297,27 @@ def discover_programme_urls(site, *, fetch=read_sitemap, tick=0, diagnostic=None
     url = sitemap_url(site)
     if (url is None or type(tick) is not int or tick < 0
             or type(enforce_declared_policy) is not bool
-            or (enforce_declared_policy and not robots_first)):
+            or (enforce_declared_policy and not robots_first)
+            or (retry is not None and (not enforce_declared_policy
+                                        or not isinstance(retry, DeclaredSitemapRetry)))):
         return []
     try:
         if robots_first:
-            diagnostic.update(outcome="ROBOTS_UNAVAILABLE", robots_reads=1,
-                              declared_sitemaps=0)
-            robots = fetch("https://" + urlsplit(site).hostname + "/robots.txt")
-            pacer = None
-            if enforce_declared_policy:
-                robot_url = "https://" + urlsplit(site).hostname + "/robots.txt"
-                # Start the monotonic interval immediately after the response.
-                pacer = pacing_factory(parse_policy(robot_url, 200, robots))
+            restored = retry.restore(site, pacing_factory) if retry is not None else None
+            diagnostic.update(outcome="ROBOTS_UNAVAILABLE",
+                              robots_reads=0 if restored else 1, declared_sitemaps=0)
+            resumed_selected = None
+            fetched_epoch = None
+            if restored:
+                robots, resumed_selected, pacer, fetched_epoch = restored
+                diagnostic["declaredRetryRestored"] = True
+            else:
+                robots = fetch("https://" + urlsplit(site).hostname + "/robots.txt")
+                pacer = None
+                if enforce_declared_policy:
+                    robot_url = "https://" + urlsplit(site).hostname + "/robots.txt"
+                    fetched_epoch = retry.wall_clock() if retry is not None else None
+                    pacer = pacing_factory(parse_policy(robot_url, 200, robots))
             diagnostic["robotsPolicyObservation"] = observe_robots(site, robots)
             if robots is None:
                 return []
@@ -234,7 +326,7 @@ def discover_programme_urls(site, *, fetch=read_sitemap, tick=0, diagnostic=None
                               declared_sitemaps=len(declared))
             if not declared:
                 return []
-            selected = declared[tick % len(declared)]
+            selected = resumed_selected or declared[tick % len(declared)]
             if pacer is not None:
                 # Keep the existing rotation, preferring permitted alternatives
                 # within the explicitly declared list rather than losing a site
@@ -246,7 +338,7 @@ def discover_programme_urls(site, *, fetch=read_sitemap, tick=0, diagnostic=None
                     verdict = pacer.policy.verdict(SITEMAP_AGENT, item, pacing=True)
                     if verdict["allowed"]:
                         eligible.append((verdict.get("minimum_interval_seconds", 0), item))
-                if eligible:
+                if eligible and resumed_selected is None:
                     selected = min(eligible, key=lambda item: item[0])[1]
                 decision = pacer.before_fetch(SITEMAP_AGENT, selected)
                 diagnostic["declaredPolicyDecision"] = {
@@ -256,12 +348,20 @@ def discover_programme_urls(site, *, fetch=read_sitemap, tick=0, diagnostic=None
                         diagnostic["outcome"] = "DECLARED_SITEMAP_CADENCE_DEFERRED"
                         diagnostic["declaredPolicyDecision"]["retryAfterSeconds"] = decision[
                             "retry_after_seconds"]
+                        if retry is not None:
+                            retry.remember(site, robots, selected, fetched_epoch)
                     else:
                         diagnostic["outcome"] = "DECLARED_SITEMAP_POLICY_HELD"
                     diagnostic["robotsPolicyObservation"] = observe_robots(site, robots, selected)
                     return []
+            if restored and retry.validate(site) is None:
+                retry.clear()
+                diagnostic["outcome"] = "DECLARED_SITEMAP_RETRY_EXPIRED"
+                return []
             diagnostic.update(outcome="DECLARED_SITEMAP_UNAVAILABLE", xml_reads=1)
             diagnostic["robotsPolicyObservation"] = observe_robots(site, robots, selected)
+            if retry is not None:
+                retry.clear()
             try:
                 raw = fetch(selected)
             finally:
