@@ -66,6 +66,31 @@ class ArtistEventPairReviewTests(unittest.TestCase):
         self.assertEqual(result["outcome"], "ARTIST_ROBOTS_HELD")
         fetch.assert_called_once_with(SITE, max_redirects=0)
 
+    def test_robots_diagnostic_distinguishes_holds_without_fetching(self):
+        from dns_pinned_https import OfficialHTTPStatusError
+        from grossesondes_artist_event_pair_review import robots_verdict
+        for status in (301, 403, 404, 429, 503):
+            fetch = Mock()
+            reader = Mock(side_effect=OfficialHTTPStatusError(status))
+            result = review_pair(ROW, ARTIST, EVENT, "2026-12-14",
+                                 fetch=fetch, robots_reader=reader)
+            self.assertEqual(result["outcome"], "ORGANIZER_ROBOTS_HELD")
+            self.assertEqual(result["organizer_robots"],
+                             {"outcome": "ROBOTS_HTTP_STATUS", "http_status": status,
+                              "allowed": False})
+            fetch.assert_not_called()
+        for body, expected in (
+                (("ROBOTS_MIME_REJECTED", None), "ROBOTS_MIME_REJECTED"),
+                (("ROBOTS_ENCODING_REJECTED", None), "ROBOTS_ENCODING_REJECTED"),
+                (("ROBOTS_SIZE_REJECTED", None), "ROBOTS_SIZE_REJECTED"),
+                (b"<html>not robots</html>", "ROBOTS_INVALID"),
+                (None, "ROBOTS_UNAVAILABLE"),
+                (b"User-agent: *\nDisallow: /", "ROBOTS_DISALLOWED")):
+            verdict = robots_verdict(SITE, Mock(return_value=body))
+            self.assertEqual(verdict, {"outcome": expected, "allowed": False})
+        self.assertEqual(robots_verdict(SITE, Mock(return_value=("ROBOTS_READ", ALLOW))),
+                         {"outcome": "ROBOTS_ALLOWED", "allowed": True})
+
     def test_mismatch_and_cancelled_row(self):
         result, fetch, _ = self.run_pair(detail=ARTIST_HTML.replace("11 sept.", "12 sept."))
         self.assertEqual(result["outcome"], "ARTIST_DETAIL_UNPROVEN")
