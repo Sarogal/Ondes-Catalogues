@@ -2217,6 +2217,75 @@ def daily_programme_artists(doc, html, row, today):
         return []
 
 
+
+def reviewed_ticket_daily_artists(url, html, row, today):
+    """Read an explicit counted, day-labelled roster from a reviewed box office.
+
+    The signed event URL and the fresh edition dates authorize this reader.
+    Day headings and the declared total bound the roster; no artist registry,
+    historical names, guessed dates or extra network requests are involved.
+    Return only the flat roster supported by the existing public schema.
+    """
+    from grossesondes_reviewed_venue_city import blocks
+    from grossesondes_official_html_edition import visible_official_edition
+    from grossesondes_structured_edition import no_same_edition_jsonld_contradiction
+
+    if not reviewed_box_office(row) or url != row.get("officialSite"):
+        return []
+    try:
+        start, end = date.fromisoformat(row["startDate"]), date.fromisoformat(row["endDate"])
+        if (start < date.fromisoformat(today) or not 1 <= (end-start).days <= 7
+                or not visible_official_edition(html, row["name"], start, end)
+                or not no_same_edition_jsonld_contradiction(html, row["name"], start, end)):
+            return []
+        visible = "\n".join(blocks(html))
+        if SENSITIVE.search(fold(visible)):
+            return []
+        headings = list(re.finditer(
+            r"(?im)^[ \t]*(?:line[ -]*up|programmation)[ \t]*:[ \t]*", visible))
+        if len(headings) != 1:
+            return []
+        heading = headings[0]
+        counts = {int(n) for n in re.findall(
+            r"\b(?:line up|lineup|programmation)\s+de\s+(\d{1,2})\s+(?:artistes|groupes)\b",
+            fold(visible[:heading.start()]))}
+        if len(counts) != 1 or not 2 <= next(iter(counts)) <= 80:
+            return []
+        section = re.split(
+            r"\b(?:tarifs?|billetterie|horaires|infos pratiques)\s*:",
+            visible[heading.end():], maxsplit=1, flags=re.I)[0].strip()
+        day_pattern = re.compile(
+            r"\b(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+"
+            r"(\d{1,2})(?:er)?\s+([^\W\d_]+)(?:\s+(20\d{2}))?\s*:", re.I)
+        markers = list(day_pattern.finditer(section))
+        if not markers or section[:markers[0].start()].strip():
+            return []
+        days, names = [], []
+        for i, marker in enumerate(markers):
+            day = date(start.year, OFFICIAL_MONTHS[fold(marker[3])], int(marker[2]))
+            if (marker[4] not in (None, str(start.year))
+                    or day.weekday() != WEEKDAY_2027_LABELS[fold(marker[1])]
+                    or not start <= day <= end or (days and day <= days[-1])):
+                return []
+            days.append(day)
+            stop = markers[i+1].start() if i+1 < len(markers) else len(section)
+            billing = section[marker.end():stop].strip()
+            parts = re.split(r"\s+\+\s+", billing)
+            if not 1 <= len(parts) <= 40 or any(
+                    re.search(r"[\n:;!?]", part) for part in parts):
+                return []
+            valid = [good_artist(part) for part in parts]
+            if not all(valid) or len({key(n) for n in valid}) != len(valid):
+                return []
+            names.extend(valid)
+        # A partial daily announcement is useful if it accounts for the
+        # announced artist count; never infer that absent days share it.
+        unique = list({key(n): n for n in names}.values())
+        return unique if len(unique) == next(iter(counts)) else []
+    except (KeyError, ValueError, TypeError, UnicodeError, RecursionError):
+        return []
+
+
 def season_scoped_first_names(doc, html, row, today):
     """Read a locally labelled first-names list, not another seasonal edition.
 
@@ -3553,6 +3622,10 @@ def apply_independently_verified_updates(
                 daily_names = daily_programme_artists(parsed_doc, html, old, today)
                 if daily_names:
                     claims.extend(daily_names)
+                    sources.append(url)
+                ticket_names = reviewed_ticket_daily_artists(url, html, old, today)
+                if ticket_names:
+                    claims.extend(ticket_names)
                     sources.append(url)
                 grid_names = linked_artist_grid(url, html, old, today)
                 if grid_names:

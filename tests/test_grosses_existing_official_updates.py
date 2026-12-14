@@ -165,6 +165,66 @@ class ReviewedVenueCommuneTests(unittest.TestCase):
                 self.assertEqual(report["accepted"], [row["slug"]])
 
 
+    def daily_ticket(self):
+        names = ["Act Alpha", "Act Beta", "Act Gamma", "Act Delta",
+                 "Act Epsilon", "Act Zeta", "Act Eta", "Act Theta", "Act Iota",
+                 "Act Kappa", "Act Lambda", "Act Mu", "Act Nu", "Act Xi",
+                 "Act Omicron", "Act Pi", "Act Rho", "Act Sigma", "Act Tau",
+                 "Act Upsilon", "Act Phi", "Act Chi"]
+        html = self.TICKET.replace("</main>",
+            "<p>Un line-up de 22 artistes répartis sur les 3 jours.</p>"
+            "<h3>LINE UP :</h3>"
+            "<p>Vendredi 02 avril : " + " + ".join(names[:4]) + "</p>"
+            "<p>Samedi 03 avril : " + " + ".join(names[4:13]) + "</p>"
+            "<p>Dimanche 04 avril : " + " + ".join(names[13:]) + "</p>"
+            "<h3>TARIFS :</h3><p>PASS 3 Jours : 79€</p>"
+            "<footer><p>Autre artiste</p></footer></main>")
+        return html, names
+
+    def test_reviewed_ticket_daily_lineup_exact_count(self):
+        from grossesondes_existing_official_updates import reviewed_ticket_daily_artists
+        html, names = self.daily_ticket()
+        row = self.ticket_row()
+        self.assertEqual(reviewed_ticket_daily_artists(self.SITE, html, row, DAY), names)
+        self.assertEqual(reviewed_ticket_daily_artists(
+            self.SITE, html.replace("</p><p>Samedi", "<br>Samedi")
+                           .replace("</p><p>Dimanche", "<br>Dimanche"),
+            row, DAY), names)
+
+    def test_reviewed_ticket_daily_lineup_rejects_bad_evidence(self):
+        from grossesondes_existing_official_updates import reviewed_ticket_daily_artists
+        html, _ = self.daily_ticket()
+        row = self.ticket_row()
+        for bad in (html.replace("22 artistes", "23 artistes"),
+                    html.replace("Samedi 03 avril", "Vendredi 03 avril"),
+                    html.replace("Dimanche 04 avril", "Dimanche 11 avril"),
+                    html.replace("Act Chi", "Act Alpha"),
+                    html.replace("<p>Dimanche", "<p hidden>Dimanche"),
+                    html.replace("2027", "2026"),
+                    html.replace("LINE UP :", "PARTENAIRES :"),
+                    html.replace("Act Chi", "Act Chi; autre annonce")):
+            self.assertEqual(reviewed_ticket_daily_artists(self.SITE, bad, row, DAY), [])
+        self.assertEqual(reviewed_ticket_daily_artists(
+            "https://example.org/", html, row, DAY), [])
+        self.assertEqual(reviewed_ticket_daily_artists(
+            self.SITE, html, row, "2027-04-05"), [])
+
+    def test_reviewed_ticket_daily_lineup_publisher_delta(self):
+        html, names = self.daily_ticket()
+        row = self.ticket_row()
+        before = doc(row)
+        out, report = apply_independently_verified_updates(
+            before, before, DAY, fetch={self.SITE: html}.__getitem__,
+            commune_resolver=lambda *_: None, limit=1, tick=0)
+        updated = out["festivals"][0]
+        self.assertEqual(updated["lineup"], names)
+        self.assertEqual(updated["bands"], 22)
+        self.assertTrue(_verified_official_update_delta(row, updated))
+        self.assertEqual(report["accepted"], [row["slug"]])
+        self.assertEqual(report["accepted_changes"][0]["artists_added"], 22)
+
+
+
 class CurrentEditionPostalAccessTests(unittest.TestCase):
     SITE = "https://festival-exemple.fr/"
     INFO = SITE + "infos-pratiques/"
