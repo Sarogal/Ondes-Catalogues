@@ -1,0 +1,120 @@
+"""Bounded read-only artist/festival reciprocal link research.
+
+No arbitrary CLI URLs, redirects, provider reads, catalogue writes or
+publication authority. Artist candidate provenance is a separate concern.
+"""
+from datetime import date
+import re
+from urllib.parse import urljoin, urlsplit
+from urllib.robotparser import RobotFileParser
+
+from dns_pinned_https import fetch_public_html, OfficialHTTPStatusError
+from official_programme_sitemap import read_sitemap
+from grossesondes_existing_official_updates import page, home_matches_edition, fold
+from grossesondes_external_poster_review import exact_root_dates, titled_future_announcement
+from grossesondes_artist_event_location_review import _safe, artist_event_location_review
+from grossesondes_official_html_edition import CANCEL, fold as calendar_fold
+
+AGENT = "GrossesOndesOrganizerDomainResearch"
+
+
+def allowed_by_robots(url, reader):
+    """Fail closed on unavailable, malformed or disallowing robots files."""
+    try:
+        if not _safe(url):
+            return False
+        root = "https://" + urlsplit(url).hostname + "/robots.txt"
+        body = reader(root)
+        if not isinstance(body, bytes) or not 0 < len(body) <= 128_000:
+            return False
+        content = body.decode("utf-8", errors="strict")
+        if "\x00" in content or not re.search(r"(?im)^\s*user-agent\s*:\s*\S+", content):
+            return False
+        parser = RobotFileParser(root)
+        parser.parse(content.splitlines())
+        return parser.can_fetch(AGENT, url)
+    except (OSError, ValueError, TypeError, UnicodeError, RecursionError):
+        return False
+
+
+def explicit_edition_ticket_links(site, parsed, year):
+    """Only links on the organizer's current page, labelled and dated."""
+    links = set()
+    for href, label in parsed.links[:300]:
+        if not isinstance(href, str) or not 0 < len(href) <= 500:
+            continue
+        try:
+            target = urljoin(site, href)
+            if (not _safe(target) or target == site
+                    or urlsplit(target).hostname != urlsplit(site).hostname):
+                continue
+            words = fold(label)
+            path = fold(urlsplit(target).path)
+            years = set(re.findall(r"\b20[2-4]\d\b", words + " " + path))
+            if (years == {str(year)} and re.search(
+                    r"\b(?:billetterie|tickets|reserver)\b", words)
+                    and re.search(r"\b(?:billetterie|tickets|reservation)\b", path)):
+                links.add(target)
+        except (ValueError, TypeError, UnicodeError):
+            continue
+    return links if len(links) <= 5 else set()
+
+
+def review_pair(row, artist_site, event_url, today, *, fetch=fetch_public_html,
+                robots_reader=read_sitemap):
+    """A two-page research check on one explicitly nominated candidate.
+
+    No claim that artist_site is official. A positive result is only evidence
+    that the nominated page agrees with the signed organizer's current date
+    and links back to a dated ticket route on its site.
+    """
+    report = {"outcome": "INELIGIBLE", "html_reads": 0, "robots_checks": 0,
+              "artist_identity_authenticated": False,
+              "event_location_confirmed": False, "publication_authorized": False}
+    try:
+        site = row["officialSite"]
+        begin = date.fromisoformat(row["startDate"])
+        end = date.fromisoformat(row["endDate"])
+        if (not all(_safe(u) for u in (site, artist_site, event_url))
+                or urlsplit(artist_site).hostname != urlsplit(event_url).hostname
+                or urlsplit(site).hostname.removeprefix("www.") ==
+                   urlsplit(artist_site).hostname.removeprefix("www.")
+                or artist_site == event_url or not date.fromisoformat(today) <= begin == end
+                or row.get("cancelled") is True
+                or row.get("status") in ("Annulé", "Reporté")):
+            return report
+        def read(url, label):
+            report["robots_checks"] += 1
+            if not allowed_by_robots(url, robots_reader):
+                report["outcome"] = label + "_ROBOTS_HELD"
+                return None
+            report["html_reads"] += 1
+            report["outcome"] = label + "_HTML_UNAVAILABLE"
+            return fetch(url, max_redirects=0)
+        root = read(site, "ORGANIZER")
+        if root is None:
+            return report
+        parsed = page(root)
+        report["outcome"] = "ORGANIZER_EDITION_UNPROVEN"
+        if (not (home_matches_edition(parsed, row, today)
+                 or titled_future_announcement(root, parsed, row))
+                or not exact_root_dates(parsed, row)
+                or any(CANCEL.search(calendar_fold(b["text"])) for b in parsed.blocks)):
+            return report
+        links = explicit_edition_ticket_links(site, parsed, begin.year)
+        if not links:
+            report["outcome"] = "NO_DATED_ORGANIZER_TICKET_LINK"
+            return report
+        html = read(event_url, "ARTIST")
+        if html is None:
+            return report
+        proof = artist_event_location_review(row, artist_site, event_url, html, links, today)
+        report["outcome"] = ("ARTIST_LOCATION_BACKLINK_REVIEW_ONLY" if proof
+                             else "ARTIST_DETAIL_UNPROVEN")
+        # Never log the exact address, OCR, coordinates or candidate URL.
+        return report
+    except OfficialHTTPStatusError as exc:
+        report["http_status"] = exc.status_code
+        return report
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, UnicodeError, RecursionError):
+        return report
