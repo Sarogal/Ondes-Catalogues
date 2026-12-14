@@ -71,5 +71,53 @@ class CommonRobotsPolicyTests(unittest.TestCase):
         self.assertFalse(self.verdict(b"User-agent: *\nRequest-rate: 1/10")["allowed"])
 
 
+    def test_numeric_cadence_is_opt_in_and_conservative(self):
+        for body, seconds in (
+            (b"User-agent: *\nCrawl-delay: 2.5", 3),
+            (b"User-agent: *\nRequest-rate: 2/5", 3),
+            (b"User-agent: *\nCrawl-delay: 1\nRequest-rate: 1/5", 5),
+            (b"User-agent: *\nCrawl-delay: 0", 0),
+        ):
+            policy = parse_policy(ROOT, 200, body)
+            result = policy.verdict(AGENT, ROOT, pacing=True)
+            self.assertTrue(result["allowed"])
+            self.assertEqual(result.get("minimum_interval_seconds", 0), seconds)
+            self.assertEqual(policy.can_fetch(AGENT, ROOT), seconds == 0)
+        for body in (b"User-agent: *\nCrawl-delay: nonsense",
+                     b"User-agent: *\nRequest-rate: 0/10",
+                     b"User-agent: *\nCrawl-delay: 99999",
+                     b"User-agent: *\nCrawl-delay: 2\nDisallow: /"):
+            self.assertFalse(parse_policy(ROOT, 200, body).verdict(AGENT, ROOT, pacing=True)["allowed"])
+
+    def test_pacing_budget_and_reuse(self):
+        from ondes_robots_policy import PacedPolicy
+        now = [100.0]
+        waits = []
+        def sleep(seconds):
+            waits.append(seconds)
+            now[0] += seconds
+        paced = PacedPolicy(parse_policy(ROOT, 200, b"User-agent: *\nCrawl-delay: 5"),
+                           clock=lambda: now[0], sleeper=sleep)
+        for _ in range(2):
+            self.assertTrue(paced.before_fetch(AGENT, ROOT)["allowed"])
+            paced.completed()
+        self.assertEqual(waits, [5, 5])
+        self.assertEqual(paced.before_fetch(AGENT, ROOT),
+                         {"outcome": "ROBOTS_DELAY_DEFERRED", "allowed": False, "retry_after_seconds": 5})
+        now[0] += 5
+        self.assertTrue(paced.before_fetch(AGENT, ROOT)["allowed"])
+        paced.completed()
+        self.assertEqual(waits, [5, 5])
+
+    def test_delay_never_sleeps_on_excluded_path_or_long_interval(self):
+        from ondes_robots_policy import PacedPolicy
+        def no_sleep(seconds):
+            self.fail("No sleep permitted")
+        p = PacedPolicy(parse_policy(ROOT, 200, b"User-agent: *\nCrawl-delay: 30\nDisallow: /private"),
+                       clock=lambda: 0, sleeper=no_sleep)
+        self.assertEqual(p.before_fetch(AGENT, ROOT)["outcome"], "ROBOTS_DELAY_DEFERRED")
+        self.assertEqual(p.before_fetch(AGENT, ROOT + "private")["outcome"], "ROBOTS_DISALLOWED")
+
+
 if __name__ == "__main__":
     unittest.main()
