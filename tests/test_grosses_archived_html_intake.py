@@ -74,6 +74,19 @@ class AlternateArchiveRouteTests(unittest.TestCase):
             self.archive, set(), set(), state if state is not None else {},
             self.today)
 
+    def test_full_date_expression_does_not_fall_back_to_last_day(self):
+        for text, expected in (
+                ("du vendredi 02 avril au dimanche 04 avril 2027",
+                 [(date(2027, 4, 2), date(2027, 4, 4))]),
+                ("du 30 avril au 2 mai 2027",
+                 [(date(2027, 4, 30), date(2027, 5, 2))]),
+                ("du 31 avril au 4 mai 2027", []),
+                ("du 2 avril 2026 au 4 avril 2027", []),
+                ("du 10 avril au 2 avril 2027", [])):
+            with self.subTest(text=text):
+                self.assertEqual([(a, b) for _, _, a, b in engine.explicit_ranges(text, 2027)],
+                                 expected)
+
     def test_registered_venue_and_box_office_dates_without_archive_mutation(self):
         original = copy.deepcopy(self.archive)
         sources = self.sources()
