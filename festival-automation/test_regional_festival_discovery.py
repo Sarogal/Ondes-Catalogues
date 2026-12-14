@@ -927,7 +927,7 @@ class RegionalTests(unittest.TestCase):
         file = Path(__file__).with_name("regional_festival_indexes.json")
         source = json.loads(file.read_text(encoding="utf-8"))
         seeds = load_indexes(source)
-        self.assertEqual(len(seeds), 28)
+        self.assertEqual(len(seeds), 30)
         self.assertEqual(len({s["region"] for s in seeds}), 20)
         self.assertEqual(len({s["url"] for s in seeds}), 28)
         self.assertEqual({
@@ -1294,7 +1294,7 @@ class RegionalTests(unittest.TestCase):
         hints,status,total=load_verified_archive_hints(DAY,stable)
         self.assertEqual(status,"CONSISTENT")
         self.assertEqual(total,2)
-        self.assertEqual(len(hints),1)
+        self.assertEqual(set(hints), {"motocultor festival", "motocultor"})
         self.assertEqual(len(urls),2)
         self.assertTrue(all("festival-history.json" in u for u in urls))
         def changed(url):
