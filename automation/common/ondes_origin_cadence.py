@@ -150,9 +150,13 @@ class LocalSQLiteStore:
         if self.path == ":memory:" or not self.path:
             raise ValueError("A durable local file is required")
         self.clock = clock
-        with sqlite3.connect(self.path, timeout=5) as conn:
-            conn.execute("CREATE TABLE IF NOT EXISTS cadence ("
-                         "origin TEXT PRIMARY KEY, state TEXT NOT NULL)")
+        conn = sqlite3.connect(self.path, timeout=5)
+        try:
+            with conn:
+                conn.execute("CREATE TABLE IF NOT EXISTS cadence ("
+                             "origin TEXT PRIMARY KEY, state TEXT NOT NULL)")
+        finally:
+            conn.close()
 
     def transact(self, key, transition):
         conn = sqlite3.connect(self.path, timeout=5, isolation_level=None)
@@ -160,6 +164,8 @@ class LocalSQLiteStore:
             conn.execute("BEGIN IMMEDIATE")
             row = conn.execute("SELECT state FROM cadence WHERE origin = ?", (key,)).fetchone()
             state = json.loads(row[0]) if row else None
+            if row and state is None:
+                raise ValueError("Invalid persisted cadence state")
             validate(state)
             updated, result = transition(state, self.clock())
             if updated is not None:
