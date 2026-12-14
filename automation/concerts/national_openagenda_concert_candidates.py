@@ -211,6 +211,8 @@ def build(catalogue, today, *, slot=0, fetch=None, public_read_key=None,
     # Direct v2 reads are optional and use the same private-lead contract;
     # neither API response grants a signed approval.
     from automation.concerts import official_openagenda_source_discovery as direct
+    ods_count = len(found)
+    direct_ids = set()
     try:
         direct_report=(direct_reader or direct.discover)(today,slot,public_read_key)
         for row in direct_report.get("rows",[]):
@@ -220,7 +222,10 @@ def build(catalogue, today, *, slot=0, fetch=None, public_read_key=None,
                 # a genre attestation. The original exporter still verifies.
                 if re.search(r"\brock\b",str(row.get("description_fr","")),re.I):
                     item["reviewBucket"]="genre_tag_review"
+                direct_ids.add(item["candidateId"])
                 found.setdefault(item["candidateId"],item)
+        direct_report = dict(direct_report, candidateCount=len(direct_ids),
+                             additionalCandidates=len(found)-ods_count)
     except (ValueError,OSError,TimeoutError,TypeError,KeyError,AttributeError):
         direct_report={"status":"unavailable"}
     choices = list(found.values())
@@ -232,8 +237,10 @@ def build(catalogue, today, *, slot=0, fetch=None, public_read_key=None,
         "candidates": choices,
         "triageCounts": {"unverified_official_agenda": len(choices)},
         "failedPublicIndexRequests": failures,
+        "odsCandidateCount": ods_count,
         "directOpenAgenda": {k:direct_report[k] for k in (
-            "status","agendasRead","pagesRead","heldRows","truncated") if k in direct_report},
+            "status","agendasRead","pagesRead","heldRows","truncated",
+            "candidateCount","additionalCandidates") if k in direct_report},
     }
 
 

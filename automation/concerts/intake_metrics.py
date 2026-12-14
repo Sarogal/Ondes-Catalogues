@@ -310,9 +310,74 @@ def describe_preflight(report):
             "publisherRejectedProposals": rejected}
 
 
+
+def _archive_counts(report):
+    """Missing/invalid archives must never masquerade as a measured zero."""
+    if not isinstance(report, dict):
+        return None
+    values = (report.get("added"), report.get("seenAgain"))
+    if not all(type(v) is int and 0 <= v <= 100_000 for v in values):
+        return None
+    return {"added": values[0], "seenAgain": values[1]}
+
+
+def describe_openagenda(report, archive):
+    """Expose counters only, including the incremental yield over ODS."""
+    unknown = {"status": "not_measured", "candidateCount": None,
+               "odsCandidateCount": None, "failedPublicIndexRequests": None,
+               "directStatus": "not_measured", "directCandidateCount": None,
+               "directAdditionalCandidates": None, "agendasRead": None,
+               "pagesRead": None, "heldRows": None, "truncated": None,
+               "newPrivateCandidates": None, "rediscoveredPrivateCandidates": None}
+    if (not isinstance(report, dict)
+            or report.get("schema") != "grossesondes.concert.discovery.v1"
+            or report.get("publicationAllowed") is not False
+            or report.get("automaticPublication") is not False
+            or not isinstance(report.get("candidates"), list)
+            or len(report["candidates"]) > 100_000
+            or not all(isinstance(c, dict) and c.get("publicationAllowed") is False
+                       and c.get("reviewRequired") is True
+                       for c in report["candidates"])):
+        return unknown
+    def bounded(value, cap):
+        return value if type(value) is int and 0 <= value <= cap else None
+    direct = report.get("directOpenAgenda")
+    direct = direct if isinstance(direct, dict) else {}
+    status = direct.get("status")
+    if status not in ("not_configured", "public_read_key_unavailable",
+                      "invalid_agenda_configuration", "agenda_identity_unavailable",
+                      "read", "partial", "unavailable"):
+        status = "not_measured"
+    count = len(report["candidates"])
+    ods = bounded(report.get("odsCandidateCount"), count)
+    direct_count = bounded(direct.get("candidateCount"), min(count, 40))
+    extra = bounded(direct.get("additionalCandidates"), min(count, 40))
+    if (ods is None or direct_count is None or extra is None
+            or extra > direct_count or ods+extra != count
+            or direct_count-extra > ods):
+        direct_count = extra = None
+    archive_counts = _archive_counts(archive)
+    if archive_counts and sum(archive_counts.values()) != count:
+        archive_counts = None
+    return {
+        "status": "measured", "candidateCount": count,
+        "odsCandidateCount": ods,
+        "failedPublicIndexRequests": bounded(report.get("failedPublicIndexRequests"), 5),
+        "directStatus": status,
+        "directCandidateCount": direct_count, "directAdditionalCandidates": extra,
+        "agendasRead": bounded(direct.get("agendasRead"), 1),
+        "pagesRead": bounded(direct.get("pagesRead"), 2),
+        "heldRows": bounded(direct.get("heldRows"), 40),
+        "truncated": direct.get("truncated") if type(direct.get("truncated")) is bool else None,
+        "newPrivateCandidates": archive_counts["added"] if archive_counts else None,
+        "rediscoveredPrivateCandidates": archive_counts["seenAgain"] if archive_counts else None,
+    }
+
+
 def build(discovery, tours, registry, official, watch, archive_summaries, when,
           organizers=None, osm_venues=None, osm_archive=None, preflight=None,
-          open_world=None):
+          open_world=None, openagenda=None, openagenda_archive=None,
+          referral_archives=None):
     if discovery.get("schema") != "grossesondes.concert.discovery.v1":
         raise ValueError("Invalid venue discovery")
     if tours.get("schema") != "grossesondes.concert.discovery.v1":
@@ -338,12 +403,21 @@ def build(discovery, tours, registry, official, watch, archive_summaries, when,
     partner = [dict(x) for x in discovery.get("partnerChecks", [])]
     tour_checks = tours.get("sourceChecks", [])
     items = list(registry["items"].values())
+    oa = describe_openagenda(openagenda, openagenda_archive)
+    optional_archives = {"openagenda": _archive_counts(openagenda_archive)}
+    for key in ("festivalReferrals", "municipalReferrals", "publishedFestivals"):
+        optional_archives[key] = _archive_counts((referral_archives or {}).get(key))
+    extra_added = sum(v["added"] for v in optional_archives.values() if v is not None)
+    extra_seen = sum(v["seenAgain"] for v in optional_archives.values() if v is not None)
     return {
         "schema": "grossesondes.concert.intake.metrics.v1",
         **osm_metrics,
         **describe_preflight(preflight),
         **describe_open_world(open_world),
         "generatedAt": when,
+        "openAgendaDiscovery": oa,
+        "additionalArchiveChannels": optional_archives,
+        "additionalArchiveCoverageComplete": all(v is not None for v in optional_archives.values()),
         "publicCatalogueEventsObservedAtDiscovery": discovery.get(
             "catalogue", {}).get("events"),
         "venueSources": sources,
@@ -385,10 +459,10 @@ def build(discovery, tours, registry, official, watch, archive_summaries, when,
             x["individualPagesHeld"] for x in organizer_sources),
         "newPrivateCandidates": (sum(x.get("added", 0)
                                     for x in archive_summaries)
-                                 + osm_metrics["osmNewPrivateCandidates"]),
+                                 + osm_metrics["osmNewPrivateCandidates"] + extra_added),
         "rediscoveredPrivateCandidates": (sum(x.get("seenAgain", 0)
                                               for x in archive_summaries)
-                                           + osm_metrics["osmRediscoveredPrivateCandidates"]),
+                                           + osm_metrics["osmRediscoveredPrivateCandidates"] + extra_seen),
         "privateCandidatesTotal": len(items),
         "privatePending": sum(x.get("status") == "pending_review" for x in items),
         "privateEligibleStable": sum(
@@ -420,6 +494,11 @@ def main():
     parser.add_argument("--osm-archive")
     parser.add_argument("--preflight")
     parser.add_argument("--open-world")
+    parser.add_argument("--openagenda")
+    parser.add_argument("--openagenda-archive")
+    parser.add_argument("--festival-referrals-archive")
+    parser.add_argument("--municipal-referrals-archive")
+    parser.add_argument("--published-festivals-archive")
     def read_preflight(path):
         try:
             return read(path) if path else None
@@ -435,7 +514,14 @@ def main():
                  osm_venues=read(args.osm_venues) if args.osm_venues else None,
                  osm_archive=read(args.osm_archive) if args.osm_archive else None,
                  preflight=read_preflight(args.preflight),
-                 open_world=read_preflight(args.open_world))
+                 open_world=read_preflight(args.open_world),
+                 openagenda=read_preflight(args.openagenda),
+                 openagenda_archive=read_preflight(args.openagenda_archive),
+                 referral_archives={
+                     "festivalReferrals": read_preflight(args.festival_referrals_archive),
+                     "municipalReferrals": read_preflight(args.municipal_referrals_archive),
+                     "publishedFestivals": read_preflight(args.published_festivals_archive),
+                 })
     target = Path(args.out)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(

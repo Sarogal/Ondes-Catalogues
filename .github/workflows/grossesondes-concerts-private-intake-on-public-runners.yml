@@ -1276,6 +1276,11 @@ jobs:
               --official "$RUNNER_TEMP/concerts-official-review.json" \
               --preflight confidential/automation/concerts/intake/approval-preflight.json \
               --open-world "$RUNNER_TEMP/concerts-open-world/candidates.json" \
+              --openagenda "$RUNNER_TEMP/concerts-openagenda/candidates.json" \
+              --openagenda-archive "$RUNNER_TEMP/concerts-openagenda/archive-summary.json" \
+              --festival-referrals-archive "$RUNNER_TEMP/concerts-festival-referrals/archive-summary.json" \
+              --municipal-referrals-archive "$RUNNER_TEMP/concerts-municipal-referrals/archive-summary.json" \
+              --published-festivals-archive "$RUNNER_TEMP/concerts-festival-published/archive-summary.json" \
               --watch "$RUNNER_TEMP/concerts-published-watch.json" \
               --venue-archive "$RUNNER_TEMP/concerts-discovery/archive-summary.json" \
               --tour-archive "$RUNNER_TEMP/concerts-tours/archive-summary.json" \

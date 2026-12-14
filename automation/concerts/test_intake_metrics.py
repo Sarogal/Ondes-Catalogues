@@ -190,6 +190,59 @@ class PrivateMetricsTests(unittest.TestCase):
                     internationalPilotCandidateCount=0, candidates=[])
         self.assertEqual(m.describe_open_world(zero)["openWorldInternationalPilotCandidates"], 0)
 
+
+    def test_openagenda_incremental_yield_and_all_archive_totals(self):
+        leads = [{"publicationAllowed": False, "reviewRequired": True,
+                  "sourceUrl": "https://private.example/"}
+                 for _ in range(4)]
+        oa = {"schema": "grossesondes.concert.discovery.v1",
+              "publicationAllowed": False, "automaticPublication": False,
+              "candidates": leads, "odsCandidateCount": 3,
+              "failedPublicIndexRequests": 1,
+              "directOpenAgenda": {"status": "read", "agendasRead": 1,
+                                   "pagesRead": 2, "heldRows": 1,
+                                   "truncated": False, "candidateCount": 2,
+                                   "additionalCandidates": 1,
+                                   "secret": "oa_pk_example_should_not_escape"}}
+        discovery = {"schema":"grossesondes.concert.discovery.v1","candidates":[]}
+        registry = {"schema":"grossesondes.concert.intake.v1","items":{}}
+        archive = {"added": 1, "seenAgain": 3}
+        extra = {"festivalReferrals":{"added":2,"seenAgain":1},
+                 "municipalReferrals":{"added":3,"seenAgain":2},
+                 "publishedFestivals":{"added":0,"seenAgain":1}}
+        result = m.build(discovery, discovery, registry, {"results":[]},
+                         {"needsReview":[]}, [{"added":4,"seenAgain":5}],
+                         "2026-12-14", openagenda=oa, openagenda_archive=archive,
+                         referral_archives=extra)
+        a = result["openAgendaDiscovery"]
+        self.assertEqual(a["directCandidateCount"],2)
+        self.assertEqual(a["directAdditionalCandidates"],1)
+        self.assertEqual(a["newPrivateCandidates"],1)
+        self.assertEqual(result["newPrivateCandidates"],10)
+        self.assertEqual(result["rediscoveredPrivateCandidates"],12)
+        self.assertTrue(result["additionalArchiveCoverageComplete"])
+        self.assertNotIn("oa_pk_",str(result))
+        self.assertNotIn("https://",str(result))
+        self.assertEqual(result["actuallyPublishedByThisIntake"],0)
+
+    def test_missing_and_inconsistent_openagenda_metrics_are_not_zero(self):
+        self.assertIsNone(m.describe_openagenda(None,None)["candidateCount"])
+        oa = {"schema":"grossesondes.concert.discovery.v1",
+              "publicationAllowed":False,"automaticPublication":False,
+              "candidates":[],"odsCandidateCount":0,
+              "directOpenAgenda":{"status":"not_configured","candidateCount":0,
+                                  "additionalCandidates":0}}
+        report = m.describe_openagenda(oa,{"added":0,"seenAgain":0})
+        self.assertEqual(report["directStatus"],"not_configured")
+        self.assertEqual(report["directAdditionalCandidates"],0)
+        self.assertEqual(report["newPrivateCandidates"],0)
+        bad = dict(oa,directOpenAgenda={"status":"read","candidateCount":True,
+                                         "additionalCandidates":3})
+        report = m.describe_openagenda(bad,{"added":4,"seenAgain":0})
+        self.assertIsNone(report["directAdditionalCandidates"])
+        self.assertIsNone(report["newPrivateCandidates"])
+        self.assertIsNone(m._archive_counts({"added":True,"seenAgain":0}))
+
     def test_rejects_broken_or_missing_source_payload(self):
         with self.assertRaises(ValueError):
             m.build({"schema": "other"}, {}, {}, {}, {}, [], "2026-11-09")
