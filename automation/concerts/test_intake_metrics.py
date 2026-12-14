@@ -314,5 +314,31 @@ class RobotsObservationMetricsTests(unittest.TestCase):
             {"robotsPolicyObservation": raw})["status"], "observed")
 
 
+class ShortCadencePrivateMetricsTests(unittest.TestCase):
+    def test_pilot_report_preserves_only_valid_numeric_telemetry(self):
+        value = {"status": "observed", "mode": "short_cadence_pilot",
+                 "originDigest": "a" * 64, "intervalSeconds": 3,
+                 "waitedRequests": 6, "waitedSeconds": 18.0,
+                 "url": "https://private.fr/"}
+        out = m.describe_short_cadence_pilot({"shortCadencePilot": value})
+        self.assertEqual(out["waitedSeconds"], 18.0)
+        self.assertEqual(out["originDigest"], "a" * 64)
+        self.assertNotIn("url", out)
+        for key, bad in (("intervalSeconds", 4), ("waitedRequests", True),
+                         ("originDigest", "https://private.fr/"),
+                         ("waitedSeconds", float("inf"))):
+            self.assertEqual(m.describe_short_cadence_pilot({
+                "shortCadencePilot": dict(value, **{key: bad})}),
+                {"status": "invalid_observation"})
+
+    def test_disabled_missing_and_no_eligible_origin(self):
+        self.assertEqual(m.describe_short_cadence_pilot({}),
+                         {"status": "not_observed"})
+        for status in ("not_requested", "no_eligible_origin"):
+            self.assertEqual(m.describe_short_cadence_pilot({
+                "shortCadencePilot": {"status": status, "unexpected": "private"}}),
+                {"status": status})
+
+
 if __name__ == "__main__":
     unittest.main()
