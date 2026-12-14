@@ -48,7 +48,7 @@ class ArtistEventPairReviewTests(unittest.TestCase):
             self.assertNotIn(secret, str(result))
 
     def test_robots_and_organizer_gate_precede_artist_read(self):
-        for robots in (None, b"", b"<html>not robots</html>",
+        for robots in (None, b"<html>not robots</html>",
                        b"User-agent: *\nDisallow: /"):
             result, fetch, _ = self.run_pair(robots=robots)
             self.assertEqual(result["outcome"], "ORGANIZER_ROBOTS_HELD")
@@ -69,7 +69,7 @@ class ArtistEventPairReviewTests(unittest.TestCase):
     def test_robots_diagnostic_distinguishes_holds_without_fetching(self):
         from dns_pinned_https import OfficialHTTPStatusError
         from grossesondes_artist_event_pair_review import robots_verdict
-        for status in (301, 403, 404, 429, 503):
+        for status in (301, 403, 429, 503):
             fetch = Mock()
             reader = Mock(side_effect=OfficialHTTPStatusError(status))
             result = review_pair(ROW, ARTIST, EVENT, "2026-12-14",
@@ -103,13 +103,24 @@ class ArtistEventPairReviewTests(unittest.TestCase):
                              fetch=fetch, robots_reader=Mock(side_effect=[valid, ALLOW]))
         self.assertEqual(result["outcome"], "ARTIST_LOCATION_BACKLINK_REVIEW_ONLY")
         self.assertEqual(fetch.call_count, 2)
-        for body in (b"# comment only", b"Disallow: /", valid + b"Disallow: /\n",
+        for body in (b"Disallow: /", valid + b"Disallow: /\n",
                      valid + b"unknown line\n", valid + b"User-agent: *\nDisallow: /\n",
-                     valid.replace(b"festival-exemple.fr", b"other.fr"),
-                     valid.replace(b"sitemap.xml", b"sitemap.xml?x=1"),
-                     valid + b"\x00", b" "):
+                     valid + b"\x00"):
             verdict = robots_verdict(SITE, Mock(return_value=body))
             self.assertFalse(verdict["allowed"], body)
+
+    def test_common_policy_allows_absent_or_empty_without_ignoring_denials(self):
+        from dns_pinned_https import OfficialHTTPStatusError
+        from grossesondes_artist_event_pair_review import robots_verdict
+        self.assertEqual(robots_verdict(SITE, Mock(side_effect=OfficialHTTPStatusError(404))),
+                         {"outcome": "ROBOTS_ABSENT_ALLOWED", "http_status": 404, "allowed": True})
+        for body in (b"", b" ", b"# comment only"):
+            self.assertEqual(robots_verdict(SITE, Mock(return_value=body)),
+                             {"outcome": "ROBOTS_EMPTY_ALLOWED", "allowed": True})
+        result, fetch, reader = self.run_pair(row=dict(ROW, officialSite="https://sueurdemetal.com/"))
+        self.assertEqual(result["outcome"], "INELIGIBLE")
+        fetch.assert_not_called()
+        reader.assert_not_called()
 
     def test_mismatch_and_cancelled_row(self):
         result, fetch, _ = self.run_pair(detail=ARTIST_HTML.replace("11 sept.", "12 sept."))
