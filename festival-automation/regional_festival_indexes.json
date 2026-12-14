@@ -140,6 +140,16 @@
       "id": "pyf-maison-culture",
       "region": "Polynésie française",
       "url": "https://www.maisondelaculture.pf/evenements/"
+    },
+    {
+      "id": "bre-jardin-moderne",
+      "region": "Bretagne",
+      "url": "https://www.jardinmoderne.org/agenda/"
+    },
+    {
+      "id": "idf-le-plan-billetterie",
+      "region": "Île-de-France",
+      "url": "https://billetterie.leplan.com/en"
     }
   ]
 }
