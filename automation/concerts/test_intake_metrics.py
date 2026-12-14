@@ -195,5 +195,98 @@ class PrivateMetricsTests(unittest.TestCase):
             m.build({"schema": "other"}, {}, {}, {}, {}, [], "2026-11-09")
 
 
+class RobotsObservationMetricsTests(unittest.TestCase):
+    def observation(self):
+        return {
+            "mode": "shadow_only", "additionalNetworkRequests": 0,
+            "checks": 5, "sameDecision": 1,
+            "legacyAllowedCommonHeld": 1, "legacyHeldCommonAllowed": 1,
+            "legacyAllowedCommonDeferred": 1, "legacyHeldCommonDeferred": 0,
+            "observationErrors": 1, "differenceChecksBeyondCap": 0,
+            "commonOutcomes": {"ROBOTS_ALLOWED": 2, "ROBOTS_DISALLOWED": 1,
+                               "ROBOTS_ALLOWED_WITH_DELAY": 1,
+                               "ROBOTS_OBSERVATION_UNAVAILABLE": 1},
+            "differencesByOriginDigest": {
+                "a" * 64: {"legacyAllowedCommonHeld": 1},
+                "b" * 64: {"legacyHeldCommonAllowed": 1,
+                           "legacyAllowedCommonDeferred": 1,
+                           "observationErrors": 1},
+            },
+        }
+
+    def test_existing_private_report_keeps_observation_without_raw_data(self):
+        raw = self.observation()
+        raw["secret"] = "https://private.example/robots.txt"
+        discovery = {"schema": "grossesondes.concert.discovery.v1",
+                     "venueChecks": [], "candidates": [],
+                     "robotsPolicyObservation": raw}
+        report = m.build(discovery,
+                         {"schema": "grossesondes.concert.discovery.v1", "candidates": []},
+                         {"schema": "grossesondes.concert.intake.v1", "items": {}},
+                         {"results": []}, {"needsReview": []}, [], "2026-12-14")
+        observed = report["robotsPolicyObservation"]
+        self.assertEqual(observed["status"], "observed")
+        self.assertEqual(observed["legacyHeldCommonAllowed"], 1)
+        self.assertEqual(observed["differencesByOriginDigest"],
+                         raw["differencesByOriginDigest"])
+        self.assertNotIn("private.example", str(report))
+        self.assertEqual(report["actuallyPublishedByThisIntake"], 0)
+
+    def test_actual_legacy_cache_summary_survives_private_metrics(self):
+        import discover
+        from unittest.mock import patch
+        root = "https://rockfest.fr"
+        cache = discover.RobotsObservationCache()
+        with patch.object(discover, "download", return_value=(
+                "User-agent: *\nDisallow: /private\nAllow: /private/public\n",
+                root + "/robots.txt")) as fetch:
+            self.assertTrue(discover.robots_allow(root + "/agenda", cache))
+            self.assertFalse(discover.robots_allow(root + "/private/public", cache))
+            fetch.assert_called_once()
+        result = m.describe_robots_observation(
+            {"robotsPolicyObservation": cache.summary()})
+        self.assertEqual(result["status"], "observed")
+        self.assertEqual(result["checks"], 2)
+        self.assertEqual(result["legacyHeldCommonAllowed"], 1)
+        self.assertEqual(result["sameDecision"], 1)
+        self.assertNotIn(root, str(result))
+
+    def test_missing_and_measured_zero_are_distinct(self):
+        self.assertEqual(m.describe_robots_observation({}), {"status": "not_observed"})
+        raw = self.observation()
+        for key in ("checks", *m.ROBOTS_BUCKETS):
+            raw[key] = 0
+        raw["commonOutcomes"] = {}
+        raw["differencesByOriginDigest"] = {}
+        observed = m.describe_robots_observation({"robotsPolicyObservation": raw})
+        self.assertEqual(observed["status"], "observed")
+        self.assertEqual(observed["checks"], 0)
+
+    def test_invalid_payloads_never_escape_or_abort_metrics(self):
+        raw = self.observation()
+        cases = [
+            None, {}, dict(raw, checks=True), dict(raw, checks=6),
+            dict(raw, additionalNetworkRequests=1),
+            dict(raw, commonOutcomes={"https://secret.example": 5}),
+            dict(raw, differencesByOriginDigest={"https://secret.example": {}}),
+            dict(raw, differencesByOriginDigest={"c" * 64: {"legacyAllowedCommonHeld": 2}}),
+            dict(raw, differenceChecksBeyondCap=5),
+        ]
+        for invalid in cases:
+            with self.subTest(invalid=invalid):
+                self.assertEqual(m.describe_robots_observation(
+                    {"robotsPolicyObservation": invalid}), {"status": "invalid_observation"})
+
+    def test_bounded_overflow_and_partial_error_observation(self):
+        raw = self.observation()
+        raw["differencesByOriginDigest"] = {"a" * 64: {"legacyAllowedCommonHeld": 1}}
+        raw["differenceChecksBeyondCap"] = 3
+        self.assertEqual(m.describe_robots_observation(
+            {"robotsPolicyObservation": raw})["status"], "observed")
+        raw["commonOutcomes"].pop("ROBOTS_OBSERVATION_UNAVAILABLE")
+        self.assertEqual(m.describe_robots_observation(
+            {"robotsPolicyObservation": raw})["status"], "observed")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -57,3 +57,12 @@ Ces compteurs portent sur les vérifications de chemins, non sur des domaines un
 Avant la bascule, analyser les écarts et les sources touchées, préserver les autorisations ordinaires et mettre en place une reprise réelle pour les cadences positives. Aucun changement de qualification, de publication, de budget de lecture ou de fréquence de collecte dans ce lot.
 
 Les différences sont également regroupées par empreinte SHA-256 de la racine historique (128 origines maximum ; compteur de vérifications au-delà du plafond). Cette empreinte permet le rapprochement avec le registre privé, sans recopier les URL. Ce n'est pas une anonymisation.
+
+
+## Lot 6b — persistance dans le bilan privé existant
+
+Le fichier temporaire `concerts-discovery/candidates.json` n'est pas le bilan durable : le workflow de collecte privée transmet ce fichier à `intake_metrics.py`, qui écrit `automation/concerts/intake/daily-metrics.json` dans le dépôt privé. Le workflow versionne déjà ce bilan ; aucun nouveau workflow, droit d'écriture ou transfert public n'est requis.
+
+Le champ optionnel `robotsPolicyObservation` est recopié dans le bilan après vérification des compteurs, de leur cohérence, des diagnostics connus et des empreintes d'origine (128 maximum). Les champs inconnus ne sont pas repris ; les corps robots, URL et candidats ne sont pas transférés par ce champ. Trois états distincts : `observed` (y compris zéro vérification mesurée), `not_observed` (ancien rapport sans observation), `invalid_observation` (diagnostic incohérent). L'observation est facultative : elle ne doit pas faire échouer le bilan et encore moins la collecte ou les publications. Les données existantes du bilan ne sont pas modifiées.
+
+Le fichier conserve le dernier cycle réussi, et son historique Git permet de retrouver les cycles effectivement versionnés. Ce n'est pas un historique exhaustif des exécutions échouées ou non persistées. Les résultats réels restent à lire après un cycle de production utilisant les deux lots 6a et 6b. L'observation ne constitue ni une autorisation supplémentaire ni une décision de bascule.
