@@ -72,7 +72,50 @@ def raster_url(url):
         return False
 
 
-def candidates(html, site, row):
+def larger_declared_raster(url, srcset):
+    """Select a better declared width of the exact same raster, review only.
+
+    Never synthesize a CDN request, switch host/path, change crop, enable new upscaling, or trust
+    descriptors without matching typed query parameters. The existing byte,
+    pixel and network limits still apply to the single selected raster.
+    """
+    if not raster_url(url) or not isinstance(srcset, str) or not 0 < len(srcset) <= 12000:
+        return url
+    base = urlsplit(url)
+    original = dict(parse_qsl(base.query))
+    if "width" not in original:
+        return url
+    width = int(original.pop("width"))
+    best = url
+    entries = srcset.split(",")
+    if len(entries) > 20:
+        return url
+    for entry in entries:
+        match = re.fullmatch(r"\s*(\S+)\s+([0-9]{2,4})w\s*", entry)
+        if not match:
+            continue
+        variant, descriptor = match.groups()
+        if not raster_url(variant):
+            continue
+        parsed = urlsplit(variant)
+        if (parsed.scheme, parsed.netloc, parsed.path) != (base.scheme, base.netloc, base.path):
+            continue
+        params = dict(parse_qsl(parsed.query))
+        declared = params.pop("width", None)
+        # A declared srcset may omit the source fallback's upscale flag.
+        # Never add upscaling or accept a different crop/transformation.
+        compatible = (params == original or
+                      (original.get("enable") == "upscale" and
+                       params == {k: v for k, v in original.items() if k != "enable"}))
+        if declared != descriptor or not compatible:
+            continue
+        # Bound the research to the existing supported width range.
+        if width < int(declared) <= 1920:
+            best, width = variant, int(declared)
+    return best
+
+
+def candidates(html, site, row, *, prefer_large=False):
     if not isinstance(html, str) or len(html) > 650_000 or safe_public_url(site) != site:
         return []
     year = date.fromisoformat(row["startDate"]).year
@@ -102,7 +145,8 @@ def candidates(html, site, row):
                     years = set(re.findall(r"\b20[2-4]\d\b", filename + " " + label))
                     if (years == {str(year)} and all(x in filename.split() for x in brand)
                             and not re.search(r"\b(?:logo|sponsor|partenaire|favicon|icon|thumbnail|thumb)\b", filename + " " + label)):
-                        self.urls.add(url)
+                        self.urls.add(larger_declared_raster(url, a.get("srcset"))
+                                      if prefer_large else url)
             super().handle_starttag(tag, attrs)
 
     parser = Images()
@@ -435,7 +479,13 @@ def scan(catalogue, today, tick=0, slug=None, *, fetch=fetch_public_html,
             continue
         surfaces = [html]
         limited = False
-        for link in linked_pages(site, parsed, prefer_programme=True)[:2]:
+        # Alternate one existing two-link budget between programme and access
+        # for signed dated editions without a marker. No extra network requests.
+        access_priority = (type(tick) is int and tick % 2 == 0 and any(
+            row.get("lat") is None and row.get("lon") is None
+            and row.get("showOnMap") is not True for row in eligible))
+        for link in linked_pages(site, parsed, prefer_programme=not access_priority,
+                                 prefer_access=access_priority)[:2]:
             if monotonic() >= deadline:
                 break
             try:
@@ -451,7 +501,7 @@ def scan(catalogue, today, tick=0, slug=None, *, fetch=fetch_public_html,
                                    "outcome": "LINK_RATE_LIMITED"} for r in eligible)
             continue
         for row in eligible:
-            origins = {u: {"ROOT_EXACT_DATES"} for u in candidates(html, site, row)}
+            origins = {u: {"ROOT_EXACT_DATES"} for u in candidates(html, site, row, prefer_large=True)}
             rejected_links = 0
             for surface in surfaces[1:]:
                 try:
@@ -462,7 +512,7 @@ def scan(catalogue, today, tick=0, slug=None, *, fetch=fetch_public_html,
                 if status == "LINK_EDITION_CONFLICT":
                     rejected_links += 1
                     continue
-                for u in candidates(surface, site, row):
+                for u in candidates(surface, site, row, prefer_large=True):
                     origins.setdefault(u, set()).add(status)
             urls = sorted(origins)
             report["external_candidates"] += len(urls)
@@ -486,11 +536,28 @@ def scan(catalogue, today, tick=0, slug=None, *, fetch=fetch_public_html,
                 result = poster_review_claims(row, {"status": "review_only",
                     "review_only": True, "words": words})
                 contextual_only = origins[url] == {"LINK_CONTEXT_ONLY"}
+                identity = unordered_identity_flags(row, words)
+                numeric = numeric_date_diagnostic(row, words)
+                postal_hint = len(postal_location_hints(words)) == 1
                 diagnostic.update(outcome=result["status"], qualification=result["diagnostics"],
                                   claim_types=[] if contextual_only else sorted(result["claims"]),
-                                  unordered_identity=unordered_identity_flags(row, words))
+                                  unordered_identity=identity,
+                                  numeric_calendar=numeric,
+                                  unique_postal_location_hint=postal_hint,
+                                  publication_authorized=False)
+                # The primary pass is also useful for geography research.
+                # If it recognizes the year but cannot isolate a postal line,
+                # allow the existing single independent layout pass. Never
+                # combine words or let an OCR hint authorize a city or GPS.
+                missing_geo_hint = (row.get("lat") is None and row.get("lon") is None
+                    and row.get("showOnMap") is not True and not postal_hint
+                    and identity.get("strong_expected_year_token_present") is True
+                    and not identity.get("other_year_token_present")
+                    and not identity.get("cancellation_token_present")
+                    and not numeric["numeric_date_conflict"])
                 if (not alternate_used and monotonic() + 15 < deadline
-                        and result["diagnostics"].get("ambiguous_line_geometry") is True):
+                        and (result["diagnostics"].get("ambiguous_line_geometry") is True
+                             or missing_geo_hint)):
                     alternate_used = True
                     diagnostic["alternate_layout"] = alternate_layout_diagnostic(
                         row, words, mime, body, alternate)
