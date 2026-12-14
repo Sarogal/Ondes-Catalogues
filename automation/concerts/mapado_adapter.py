@@ -23,7 +23,7 @@ DAYS_EN = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "
 NONCONCERT = re.compile(r"\b(?:festival|fest|atelier|masterclass|conference|formation|reunion|gouter concert|carte d adhesion)\b")
 CANCEL = re.compile(r"\b(?:annule|annulee|reporte|reportee|cancelled|canceled|postponed)\b")
 GENRE = re.compile(r"\b(?:rock|metal|punk|stoner|grindcore|deathcore|metalcore)\b")
-START = re.compile(r"\bdebut du concert a (\d{1,2}) h(?: (\d{2}))?\b")
+START = re.compile(r"\bdebut du concert a (\d{1,2})\s*h(?:\s*(\d{2})(?!\d))?\b")
 
 
 class Page(VisibleBlocks):
@@ -162,7 +162,7 @@ def candidate(html, url, source, today):
     if not genres:
         return None
     starts = set()
-    for hit in START.finditer(content):
+    for hit in (m for block in detail for m in START.finditer(words(block))):
         h,m = int(hit[1]),int(hit[2] or 0)
         if 0<=h<24 and 0<=m<60:
             starts.add(f"{h:02d}:{m:02d}")
