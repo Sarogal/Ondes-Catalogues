@@ -20,7 +20,7 @@ from national_structured_clues import detail_event_clues, valid_clues
 from official_watch import get_page, permitted_url
 from regional_agenda_pagination import canonical_page_url
 from regional_festival_discovery import (
-    APPROVED, RegionalEventAnchors, municipal_event_title,
+    APPROVED, RegionalEventAnchors, municipal_event_title, fetch_for_index,
 )
 from source_qualification import normalized
 
@@ -290,13 +290,14 @@ def scan(state, queue, today, fetch=get_page, limit=MAX_CHECKS):
         status = "INDEX_UNAVAILABLE"
         observations.pop(url, None)  # Failed rechecks cannot preserve positives.
         try:
-            html = fetch(source["index_page"])
+            reader = fetch_for_index(source["index_url"], fetch)
+            html = reader(source["index_page"])
             if not _seen_again(html, source):
                 status = "INDEX_LINK_NOT_FOUND"
             else:
                 status = "DETAIL_UNAVAILABLE"
                 try:
-                    details = fetch(url)
+                    details = reader(url)
                     observation = _inspect_detail(details, source, today)
                     observations[url] = observation
                     status = observation["status"]

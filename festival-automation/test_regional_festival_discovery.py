@@ -922,6 +922,72 @@ class RegionalTests(unittest.TestCase):
                 load_indexes({"schema":SCHEMA,"indexes":[bad]})
         with self.assertRaises(ValueError):
             load_indexes({"schema":SCHEMA,"indexes":[A,A]})
+    def test_shared_venue_registry_does_not_invent_or_accept_unreviewed_urls(self):
+        from shared_concert_venue_indexes import derive_venue_indexes
+        base = {"id": "venue-test", "kind": "official_venue_agenda_candidate",
+                "status": "official_calendar_discovery_review_only",
+                "priority": "P1", "department": "35", "publish_automatically": False,
+                "url": "https://venue.fr/agenda/"}
+        rows = [base, dict(base, id="duplicate"),
+                dict(base, id="event-page", url="https://venue.fr/agenda/one-band"),
+                dict(base, id="query", url="https://venue.fr/agenda/?page=1"),
+                dict(base, id="pending", url="https://pending.fr/agenda/", status="source_to_probe"),
+                dict(base, id="competitor", url="https://www.sueurdemetal.com/agenda/"),
+                dict(base, id="ticket", url="https://www.billetweb.fr/agenda/"),
+                dict(base, id="invalid", url="https://127.0.0.1/agenda/"),
+                dict(base, id="unknown-dept", url="https://other.fr/agenda/", department="99"),
+                dict(base, id="bad-status", status=[]),
+                dict(base, id="verified-root", status="official_spip_read_only",
+                     url="https://root.fr/"),
+                dict(base, id="unverified-root", url="https://notroot.fr/")]
+        expected = [
+            {"id": "shared-venue-test", "region": "Bretagne", "url": base["url"]},
+            {"id": "shared-verified-root", "region": "Bretagne", "url": "https://root.fr/"}]
+        self.assertEqual(derive_venue_indexes({"venues": rows}), expected)
+        self.assertEqual(derive_venue_indexes({"venues": rows}, {base["url"]}), expected[1:])
+
+    def test_shared_index_uses_pinned_transport_for_default_reader(self):
+        from regional_festival_discovery import fetch_for_index, SHARED_INDEXES, get_page
+        from dns_pinned_https import fetch_public_html
+        origin = SHARED_INDEXES[0]["url"]
+        self.assertIs(fetch_for_index(origin, get_page), fetch_public_html)
+        self.assertIs(fetch_for_index(ANGERS, get_page), get_page)
+        injected = lambda url: "<main>fixture</main>"
+        self.assertIs(fetch_for_index(origin, injected), injected)
+
+    def test_real_shared_registry_integrates_existing_private_queue(self):
+        import json
+        from regional_festival_discovery import SHARED_INDEXES, STATIC_APPROVED
+        from national_discovery_queue import build_queue
+        from national_detail_qualification import _eligible_sources, _seen_again
+        cfg = json.loads(Path(__file__).with_name("regional_festival_indexes.json").read_text())
+        indexes = load_indexes(cfg, include_shared=True)
+        self.assertGreater(len(SHARED_INDEXES), 0)
+        self.assertEqual(len(indexes), len(STATIC_APPROVED) + len(SHARED_INDEXES))
+        row = next(item for item in SHARED_INDEXES if item["url"] == "https://hydrophone.fr/")
+        self.assertEqual(APPROVED[row["url"]], "Bretagne")
+        self.assertFalse(any("howlin-jaws" in item["url"] for item in SHARED_INDEXES))
+        self.assertEqual(len(select_indexes(indexes, {}, DAY, limit=8)), 8)
+        url = row["url"] + "metal-fest-2027"
+        html = page("Metal Fest 2027", url)
+        state = {"schema": "grossesondes.source-watch.v1"}
+        r = report()
+        observed = scan_regional_indexes(r, state, [row], DAY, fetch=lambda _: html, limit=1)
+        self.assertEqual(len(observed), 1)
+        self.assertFalse(observed[0]["publication_authorized"])
+        self.assertEqual(r["regional_festival_shared_venue_indexes_review_only"], 1)
+        queue = build_queue(state, r, [], DAY)
+        self.assertEqual(queue["publications"], 0)
+        # The existing national detail lane rechecks a previous day's lead.
+        # due_only=False bypasses retry timing, not the first-day guard.
+        self.assertEqual(_eligible_sources(state, queue, DAY, due_only=False), [])
+        next_day = "2026-11-06"
+        queue = build_queue(state, report(next_day), [], next_day)
+        candidates = _eligible_sources(state, queue, next_day, due_only=False)
+        self.assertEqual(len(candidates), 1)
+        self.assertTrue(_seen_again(html, candidates[0]))
+        self.assertFalse(_seen_again(page("Autre festival 2027", url), candidates[0]))
+
     def test_national_config_covers_overseas_and_only_curated_https(self):
         import json
         file = Path(__file__).with_name("regional_festival_indexes.json")
@@ -934,7 +1000,8 @@ class RegionalTests(unittest.TestCase):
             "La Réunion", "Martinique", "Guadeloupe", "Nouvelle-Calédonie",
             "Guyane", "Mayotte", "Polynésie française"
         } - {s["region"] for s in seeds}, set())
-        self.assertEqual(set(APPROVED), {s["url"] for s in seeds})
+        from regional_festival_discovery import STATIC_APPROVED
+        self.assertEqual(set(STATIC_APPROVED), {s["url"] for s in seeds})
         for seed in seeds:
             self.assertTrue(seed["url"].startswith("https://"))
             if "?" in seed["url"]:
