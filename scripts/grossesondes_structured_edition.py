@@ -26,6 +26,45 @@ SLUG = re.compile(r"^(.+)-(20[2-4][0-9])$")
 EMBEDDED_YEAR = re.compile(r"(?<![0-9])20[2-4][0-9](?![0-9])")
 
 
+# Reviewed first-party edition routes, separate from the historical archive.
+# Extend this registry without rewriting past editions. The archive identity,
+# original URL, current title and exact new page are reviewed together.
+# These entries nominate a source, never dates, artists, location or approval.
+ARCHIVED_ALTERNATE_SOURCES = {
+    ("superbowl-of-hardcore", 2027): {
+        "archiveName": "Superbowl of Hardcore Festival",
+        "archiveSite": "https://www.facetofaceconcert.com/",
+        "title": "Superbowl of Hardcore",
+        "url": "https://www.jardinmoderne.org/agenda/superbowl-of-hardcore-2027/",
+        "role": "official_venue",
+    },
+    ("we-metal-fest", 2027): {
+        "archiveName": "We Metal Fest",
+        "archiveSite": "https://openagenda.com/fr/ile-de-france/events/we-metal-fest-2026",
+        "title": "We Metal Fest",
+        "url": "https://billetterie.leplan.com/en/event/871004-we-metal-fest-2027",
+        "role": "official_venue_box_office",
+    },
+}
+
+
+def alternate_archived_parent(parent, year):
+    """Return a fresh validation view of the signed archive, never mutate it."""
+    if not isinstance(parent, dict) or type(year) is not int:
+        return None
+    slug = parent.get("slug")
+    if not isinstance(slug, str):
+        return None
+    route = ARCHIVED_ALTERNATE_SOURCES.get((slug, year))
+    identity = pinned_parent_identity(parent)
+    if (route is None or identity is None or year <= identity[1]
+            or parent.get("lastKnownYear") != identity[1]
+            or parent.get("name") != route["archiveName"]
+            or parent.get("officialSite") != route["archiveSite"]):
+        return None
+    return dict(parent, name=route["title"], officialSite=route["url"])
+
+
 def pinned_parent_identity(parent):
     """Derive a parent edition year without trusting the private proposal.
 
@@ -249,6 +288,17 @@ def validate_archived_structured_edition(proposal, archived, html, today,
             or archived.get("officialSite") is None
             or not isinstance(archived.get("officialSite"), str)):
         return None
+    # An alternate route is available only through the reviewed registry and
+    # the original immutable archive. Never use a private URL to select a host.
+    alternate = None
+    if proof_mode == ARCHIVED_HTML_PROOF_MODE:
+        begin = iso_day(proposal.get("startDate"))
+        if begin:
+            alternate = alternate_archived_parent(archived, begin.year)
+    use_alternate = (alternate is not None
+                     and proposal.get("officialSite") == alternate["officialSite"])
+    if use_alternate:
+        archived = alternate
     # Reuse the stricter published-parent validator unchanged, with an
     # internal proof-mode adapter. A forged field or extra key still fails.
     internal_mode = (HTML_PROOF_MODE if proof_mode in (
@@ -259,8 +309,11 @@ def validate_archived_structured_edition(proposal, archived, html, today,
         allow_skipped_archive_years=True)
     if result is not None:
         result["verificationStatus"] = (
-            "Édition vérifiée sur le site officiel de l'archive ; "
-            "lieu et coordonnées 2027 non confirmés"
+            ("Édition vérifiée sur une annonce officielle de la salle ; "
+             "lieu et coordonnées de la nouvelle édition à confirmer")
+            if use_alternate else
+            ("Édition vérifiée sur le site officiel de l'archive ; "
+             "lieu et coordonnées 2027 non confirmés")
         )
     return result
 

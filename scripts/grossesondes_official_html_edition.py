@@ -24,6 +24,15 @@ DATE_EXPRESSION = re.compile(
     r"\s*(?:[|,–—-]\s*)?(?P<year>20[2-4]\d)(?!\d)",
     re.IGNORECASE,
 )
+# A repeated month and optional weekday can delimit one continuous edition.
+# Consume the whole expression before the compact parser sees its last day.
+WEEKDAY = r"(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)"
+FULL_RANGE = re.compile(
+    r"(?<![0-9])du\s+(?:" + WEEKDAY + r"\s+)?"
+    r"(?P<first>[0-3]?\d)\s+(?P<first_month>" + MONTH_WORD + r")"
+    r"(?:\s+(?P<first_year>20[2-4]\d))?\s+au\s+(?:" + WEEKDAY + r"\s+)?"
+    r"(?P<last>[0-3]?\d)\s+(?P<last_month>" + MONTH_WORD + r")"
+    r"\s+(?P<year>20[2-4]\d)(?!\d)", re.IGNORECASE)
 DAY = re.compile(r"\d{1,2}")
 CANCEL = re.compile(
     r"\b(?:annul(?:e|ee|ees|es|ation)|cancel(?:led|ed|lation)?|"
@@ -176,7 +185,25 @@ def festival_visible_content(html):
 
 def explicit_ranges(text, year):
     """Only printed calendar dates with an explicit month and edition year."""
+    full = list(FULL_RANGE.finditer(text))
+    results = []
+    for match in full:
+        if (int(match.group("year")) != year
+                or (match.group("first_year") and int(match.group("first_year")) != year)):
+            continue
+        try:
+            first = date(year, MONTHS[fold(match.group("first_month"))], int(match.group("first")))
+            last = date(year, MONTHS[fold(match.group("last_month"))], int(match.group("last")))
+        except ValueError:
+            continue
+        if first <= last and (last - first).days <= 7:
+            results.append((match.start(), match.end(), first, last))
+    full_index = 0
     for match in DATE_EXPRESSION.finditer(text):
+        while full_index < len(full) and full[full_index].end() <= match.start():
+            full_index += 1
+        if full_index < len(full) and full[full_index].start() < match.end():
+            continue
         if int(match.group("year")) != year:
             continue
         days = [int(x) for x in DAY.findall(match.group("days"))]
@@ -196,7 +223,8 @@ def explicit_ranges(text, year):
         except ValueError:
             continue
         if first <= last and (last - first).days <= 7:
-            yield match.start(), match.end(), first, last
+            results.append((match.start(), match.end(), first, last))
+    yield from sorted(results)
 
 
 def dominant_visible_range(ranges):

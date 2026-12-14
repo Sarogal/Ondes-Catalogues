@@ -53,7 +53,7 @@ from grossesondes_existing_official_updates import (
 from grossesondes_structured_edition import (
     PROOF_MODE as EDITION_PROOF_MODE, ARCHIVED_PROOF_MODE,
     HTML_PROOF_MODE, ARCHIVED_HTML_PROOF_MODE,
-    ARCHIVED_BROWSER_PROOF_MODE,
+    ARCHIVED_BROWSER_PROOF_MODE, alternate_archived_parent,
 )
 from grossesondes_archived_html_intake import (
     PINNED_ARCHIVED_HTML_SOURCES, pinned_first_party, organizer_homepage,
@@ -847,7 +847,8 @@ def collect_registered_update_sources(patch, original, fetcher=official_text):
 
 def collect_registered_edition_sources(patch, original, fetcher=official_text,
                                        archived=None, published_slugs=None,
-                                       browser_fetcher=None):
+                                       browser_fetcher=None,
+                                       alternate_fetcher=fetch_public_html):
     """Fetch only registered first-party parents (published or archived).
 
     Both parent registries come from the immutable Infomaniak snapshots;
@@ -897,7 +898,20 @@ def collect_registered_edition_sources(patch, original, fetcher=official_text,
         if not isinstance(url,str):
             continue
         proof_url=url
+        alternate = None
         if mode == ARCHIVED_HTML_PROOF_MODE:
+            try:
+                year = date.fromisoformat(proposed.get("startDate")).year
+                alternate = alternate_archived_parent(parent, year)
+            except (TypeError, ValueError):
+                alternate = None
+            if (alternate is not None
+                    and proposed.get("officialSite") == alternate["officialSite"]
+                    and proposed.get("source") == alternate["officialSite"]
+                    and proposed.get("evidence") == [alternate["officialSite"]]):
+                proof_url = alternate["officialSite"]
+            else:
+                alternate = None
             pinned = PINNED_ARCHIVED_HTML_SOURCES.get(proposed.get("originSlug"))
             if (isinstance(pinned,dict)
                     and pinned["officialSite"] == url
@@ -913,7 +927,8 @@ def collect_registered_edition_sources(patch, original, fetcher=official_text,
             if browser_checks >= 2 or not organizer_homepage(url):
                 continue
             browser_checks += 1
-        cache_key = (proof_url, "rendered" if browser_mode else "raw")
+        cache_key = (proof_url, "rendered" if browser_mode else
+                     "alternate" if alternate is not None else "raw")
         if cache_key not in cached:
             if browser_mode:
                 try:
@@ -951,8 +966,9 @@ def collect_registered_edition_sources(patch, original, fetcher=official_text,
                     print("Contre-preuve navigateur indisponible pour "+str(slug))
             else:
                 try:
-                    cached[cache_key] = fetcher(
-                        proof_url, registered=True, raw=True)
+                    cached[cache_key] = (alternate_fetcher(proof_url)
+                                         if alternate is not None else fetcher(
+                                             proof_url, registered=True, raw=True))
                 except Exception:
                     cached[cache_key] = ""
                     print("Preuve officielle de nouvelle édition indisponible pour "+str(slug))
