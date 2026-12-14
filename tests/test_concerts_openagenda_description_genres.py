@@ -194,6 +194,36 @@ class OpenAgendaDescriptionGenreTests(unittest.TestCase):
                     oa._bill({"@type": "MusicEvent", "name": title,
                               "performer": performers})
 
+    def test_named_biography_styles_without_generic_rock_relaxation(self):
+        for bio,expected in (
+            ("<p>Example Band — garage rock</p>","garage rock"),
+            ("<p>Example Band : punk rock et noise rock</p>","punk rock"),
+            ("<p>Example Band est un groupe jouant du post punk.</p>","post punk"),
+            ("<p>Example Band is a band playing garage rock.</p>","garage rock"),
+            ("<p>Example Band est un groupe de metal originaire de Lille.</p>","metal"),
+        ):
+            with self.subTest(bio=bio):
+                names,genres = check(official_record(description="Concert.",
+                    keywords={},title={"fr":"Example Band + Other Band"},
+                    longDescription={"fr":bio}))
+                self.assertEqual(names,["Example Band","Other Band"])
+                self.assertIn(expected,genres)
+
+        for bio in (
+            "<p>Other Artist — garage rock</p>",
+            "<p>Example Band — rock</p>",
+            "<p>Example Band — influences garage rock</p>",
+            "<p>Example Band — hardcore techno</p>",
+            "<p>Example Band ne joue pas de metal.</p>",
+            "<p>Example Band — garage rock et techno</p>",
+            "<p hidden>Example Band — garage rock</p>",
+            "<script>Example Band — garage rock</script>",
+            "\x60\x60\x60\nExample Band — garage rock\n\x60\x60\x60",
+        ):
+            with self.subTest(bio=bio), self.assertRaisesRegex(ValueError,"genre evidence missing"):
+                check(official_record(description="Concert.",keywords={},
+                    title={"fr":"Example Band + Other Band"},longDescription={"fr":bio}))
+
     def test_keyword_genre_still_takes_precedence_over_description(self):
         _, genres = check(official_record(
             description="<p>Simple rencontre publique.</p>",
