@@ -4057,7 +4057,9 @@ def apply_independently_verified_updates(
                                         if c.get("reviewed_department")}
                 if len(reviewed_departments) > 1 or (
                         reviewed_departments and old.get("department")
-                        and old["department"] not in reviewed_departments):
+                        and old["department"] not in reviewed_departments) or (
+                        reviewed_departments and any(
+                            postal[:2] not in reviewed_departments for postal in postal_claims)):
                     claim = None
                     commune_diagnostic = "conflicting_current_departments"
                 if len(postal_claims) > 1:
@@ -4072,7 +4074,7 @@ def apply_independently_verified_updates(
                         else:
                             commune = commune_resolver(
                                 claim["city"], claim.get("ticket_department") or
-                                claim.get("reviewed_department") or old.get("department") or
+                                next(iter(reviewed_departments), None) or old.get("department") or
                                 (claim.get("access_postcode") or "")[:2] or None)
                     except (OSError, TimeoutError, ValueError, UnicodeError):
                         commune = None
