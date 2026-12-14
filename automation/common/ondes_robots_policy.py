@@ -8,11 +8,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import re
+import math
+from time import monotonic, sleep
 from urllib.parse import urlsplit
 
 MAX_BYTES = 512_000
 MAX_RECORDS = 8192
 MAX_RULE = 2048
+MAX_INTERVAL_SECONDS = 86_400
+MAX_INLINE_WAIT_SECONDS = 10
 EXCLUDED_DOMAINS = frozenset({"sueurdemetal.com"})
 UNRESERVED = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
 TOKEN = re.compile(r"[A-Za-z0-9_-]{1,128}")
@@ -108,7 +112,7 @@ class Policy:
     groups: tuple = ()
     http_status: int | None = None
 
-    def verdict(self, agent, url):
+    def verdict(self, agent, url, *, pacing=False):
         out = {"outcome": self.outcome, "allowed": False}
         if self.http_status is not None:
             out["http_status"] = self.http_status
@@ -144,16 +148,81 @@ class Policy:
                 allowed = True
             if not allowed:
                 return {"outcome": "ROBOTS_DISALLOWED", "allowed": False}
-            # Existing collectors do not yet implement per-agent pacing for
-            # this extension; do not silently ignore applicable delays.
-            if any(delay for _, _, delay in selected):
+            intervals = [interval for _, _, interval in selected]
+            if any(interval is None for interval in intervals):
                 return {"outcome": "ROBOTS_CRAWL_DELAY_HELD", "allowed": False}
+            interval = max(intervals, default=0)
+            if interval:
+                if not pacing:
+                    return {"outcome": "ROBOTS_CRAWL_DELAY_HELD", "allowed": False}
+                return {"outcome": "ROBOTS_ALLOWED_WITH_DELAY", "allowed": True,
+                        "minimum_interval_seconds": interval}
             return {"outcome": "ROBOTS_ALLOWED", "allowed": True}
         except (ValueError, TypeError, IndexError, AttributeError, UnicodeError):
             return {"outcome": "ROBOTS_INVALID", "allowed": False}
 
     def can_fetch(self, agent, url):
         return self.verdict(agent, url)["allowed"]
+
+
+
+def interval_seconds(field, value):
+    """Conservative spacing for an applicable nonstandard cadence directive.
+
+    For request-rate N/S use at least ceil(S/N) seconds between requests.
+    Invalid/unsupported intervals stay held; do not ignore the directive.
+    """
+    if field == "crawl-delay" and re.fullmatch(r"\d{1,5}(?:\.\d{1,3})?", value):
+        seconds = math.ceil(float(value))
+    elif field == "request-rate" and re.fullmatch(r"[1-9]\d{0,5}/[1-9]\d{0,5}", value):
+        count, period = map(int, value.split("/"))
+        seconds = (period + count - 1) // count
+    else:
+        return None
+    return seconds if 0 <= seconds <= MAX_INTERVAL_SECONDS else None
+
+
+class PacedPolicy:
+    """Per-origin, serial, in-process cadence; never shares DNS or authority.
+
+    Construct after the robots response completes. Call before every HTML
+    request and completed() in a finally block after each attempted request.
+    A long delay is a temporary hold, not an instruction to retry immediately.
+    No cross-process or cross-workflow coordination is implied.
+    """
+
+    def __init__(self, policy, *, clock=monotonic, sleeper=sleep):
+        self.policy = policy
+        self.clock = clock
+        self.sleeper = sleeper
+        self.last_completed = clock()
+        self.waited_seconds = 0.0
+
+    def before_fetch(self, agent, url):
+        decision = self.policy.verdict(agent, url, pacing=True)
+        if not decision["allowed"]:
+            return decision
+        interval = decision.get("minimum_interval_seconds", 0)
+        if not interval:
+            return decision
+        remaining = max(0.0, self.last_completed + interval - self.clock())
+        if remaining > MAX_INLINE_WAIT_SECONDS - self.waited_seconds:
+            return {"outcome": "ROBOTS_DELAY_DEFERRED", "allowed": False,
+                    "retry_after_seconds": math.ceil(remaining)}
+        if remaining:
+            started = self.clock()
+            self.sleeper(remaining)
+            elapsed = max(0.0, self.clock() - started)
+            self.waited_seconds += max(remaining, elapsed)
+            remaining = max(0.0, self.last_completed + interval - self.clock())
+            if remaining > 0:
+                return {"outcome": "ROBOTS_DELAY_DEFERRED", "allowed": False,
+                        "retry_after_seconds": math.ceil(remaining)}
+        return decision
+
+    def completed(self):
+        self.last_completed = self.clock()
+
 
 
 def parse_policy(url, status, body):
@@ -190,7 +259,8 @@ def parse_policy(url, status, body):
         lines = text.splitlines()
         if len(lines) > MAX_RECORDS:
             return policy("ROBOTS_SIZE_REJECTED")
-        groups, names, rules, delay = [], [], [], False
+        groups, names, rules, delay = [], [], [], 0
+        seen_rule = False
         sitemap = False
         def flush():
             if names:
@@ -206,11 +276,13 @@ def parse_policy(url, status, body):
             if field == "user-agent":
                 if value != "*" and not TOKEN.fullmatch(value):
                     return policy("ROBOTS_INVALID")
-                if rules or delay:
+                if seen_rule:
                     flush()
-                    names, rules, delay = [], [], False
+                    names, rules, delay = [], [], 0
+                    seen_rule = False
                 names.append(value.casefold())
             elif field in ("allow", "disallow"):
+                seen_rule = True
                 if not names:
                     return policy("ROBOTS_INVALID")
                 if value:
@@ -235,8 +307,12 @@ def parse_policy(url, status, body):
             elif field in ("crawl-delay", "request-rate"):
                 if not names or not value:
                     return policy("ROBOTS_INVALID")
-                # Do not interpret invalid numeric values as permission.
-                delay = True
+                seen_rule = True
+                interval = interval_seconds(field, value)
+                if interval is None or delay is None:
+                    delay = None
+                else:
+                    delay = max(delay, interval)
             elif not names:
                 return policy("ROBOTS_INVALID")
             # Other well-formed extension records do not terminate a group.

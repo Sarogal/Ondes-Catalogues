@@ -431,6 +431,29 @@ class SourceProbeTests(unittest.TestCase):
             dns.assert_not_called()
             request.assert_not_called()
 
+    def test_paced_fetch_reuses_policy_without_extra_network_reads(self):
+        from ondes_robots_policy import PacedPolicy
+        now = [0.0]
+        calls = []
+        def request(url, host, ip, cap=probe.MAX_BYTES):
+            calls.append((url, now[0]))
+            return (200, "User-agent: *\nCrawl-delay: 5") if url.endswith("/robots.txt") else (200, "official HTML")
+        class FakePaced(PacedPolicy):
+            def __init__(self, policy):
+                super().__init__(policy, clock=lambda: now[0],
+                                 sleeper=lambda seconds: now.__setitem__(0, now[0] + seconds))
+        with patch.object(probe, "public_ip_addresses", return_value=["8.8.8.8"]), \
+             patch.object(probe, "request_pinned", side_effect=request), \
+             patch.object(probe, "PacedPolicy", FakePaced):
+            cache = {}
+            self.assertEqual(probe.safe_fetch(LISTING, cache), "official HTML")
+            self.assertEqual(probe.safe_fetch(DETAIL, cache), "official HTML")
+            with self.assertRaises(probe.FetchHeld) as caught:
+                probe.safe_fetch(DETAIL, cache)
+            self.assertEqual(caught.exception.code, "robots_delay_deferred")
+        self.assertEqual(calls, [("https://unknown-venue.fr/robots.txt", 0.0),
+                                 (LISTING, 5.0), (DETAIL, 10.0)])
+
     def test_registered_html_cap_keeps_default_robots_and_pinned_limits(self):
         calls = []
         def request(url, host, ip, cap=probe.MAX_BYTES):

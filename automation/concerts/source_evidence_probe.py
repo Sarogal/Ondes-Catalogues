@@ -26,7 +26,7 @@ from urllib.parse import urlsplit
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
-from ondes_robots_policy import parse_policy, excluded_source
+from ondes_robots_policy import parse_policy, excluded_source, PacedPolicy
 from zoneinfo import ZoneInfo
 
 import discover
@@ -45,7 +45,7 @@ EMBEDDED_IPV4_NETWORKS = tuple(ipaddress.ip_network(prefix) for prefix in (
 
 
 FETCH_HOLD_CODES = frozenset({
-    "unsafe_origin", "unsafe_dns", "transport_unavailable", "robots_denied",
+    "unsafe_origin", "unsafe_dns", "transport_unavailable", "robots_denied", "robots_delay_deferred",
     "http_redirect", "http_rate_limit", "http_access_denied", "http_other_status",
     "response_over_cap", "page_missing", "network_error", "unclassified_fetch_hold",
 })
@@ -166,8 +166,8 @@ def safe_fetch(url, cache, *, page_cap=MAX_BYTES):
                     continue
                 # A cached decision is scoped to the exact origin; each
                 # candidate path still receives its own rule evaluation.
-                robots = parse_policy("https://" + host + "/robots.txt",
-                                      status, content)
+                robots = PacedPolicy(parse_policy("https://" + host + "/robots.txt",
+                                                  status, content))
                 cache[host] = (ip, robots)
                 break
             if host in cache:
@@ -175,10 +175,18 @@ def safe_fetch(url, cache, *, page_cap=MAX_BYTES):
         else:
             raise FetchHeld("transport_unavailable", "All independently verified public IP transports unavailable")
     ip, robots = cache[host]
-    if robots is None or not robots.can_fetch(AGENT, url):
+    if not isinstance(robots, PacedPolicy):
+        raise FetchHeld("robots_denied", "robots.txt policy unavailable")
+    decision = robots.before_fetch(AGENT, url)
+    if not decision["allowed"]:
+        if decision["outcome"] == "ROBOTS_DELAY_DEFERRED":
+            raise FetchHeld("robots_delay_deferred", "robots.txt cadence exceeds remaining cycle wait budget")
         raise FetchHeld("robots_denied", "robots.txt holds the candidate page")
-    status, content = (request_pinned(url, host, ip) if page_cap == MAX_BYTES
-                       else request_pinned(url, host, ip, cap=page_cap))
+    try:
+        status, content = (request_pinned(url, host, ip) if page_cap == MAX_BYTES
+                           else request_pinned(url, host, ip, cap=page_cap))
+    finally:
+        robots.completed()
     if status != 200:
         raise FetchHeld("page_missing", "First-party page missing")
     return content
