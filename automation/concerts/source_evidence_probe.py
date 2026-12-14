@@ -23,7 +23,10 @@ from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
-from urllib.robotparser import RobotFileParser
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
+from ondes_robots_policy import parse_policy, excluded_source
 from zoneinfo import ZoneInfo
 
 import discover
@@ -142,6 +145,8 @@ def safe_fetch(url, cache, *, page_cap=MAX_BYTES):
     host = intake.valid_https(url)
     if host is None:
         raise FetchHeld("unsafe_origin", "Untrusted HTTPS origin")
+    if excluded_source(url):
+        raise FetchHeld("robots_denied", "Source excluded by Ondes editorial collection policy")
     if host not in cache:
         # A DNS answer may have an unreachable transport on the public
         # GitHub runner. Fail closed unless ONE already-audited public IP
@@ -159,12 +164,10 @@ def safe_fetch(url, cache, *, page_cap=MAX_BYTES):
                         cap=120_000)
                 except (OSError, TimeoutError, ssl.SSLError):
                     continue
-                if status == 404:
-                    robots = None  # Absent robots.txt, not network failure.
-                else:
-                    robots = RobotFileParser()
-                    robots.set_url("https://" + host + "/robots.txt")
-                    robots.parse(content.splitlines())
+                # A cached decision is scoped to the exact origin; each
+                # candidate path still receives its own rule evaluation.
+                robots = parse_policy("https://" + host + "/robots.txt",
+                                      status, content)
                 cache[host] = (ip, robots)
                 break
             if host in cache:
@@ -172,8 +175,8 @@ def safe_fetch(url, cache, *, page_cap=MAX_BYTES):
         else:
             raise FetchHeld("transport_unavailable", "All independently verified public IP transports unavailable")
     ip, robots = cache[host]
-    if robots is not None and not robots.can_fetch(AGENT, url):
-        raise FetchHeld("robots_denied", "robots.txt forbids the candidate page")
+    if robots is None or not robots.can_fetch(AGENT, url):
+        raise FetchHeld("robots_denied", "robots.txt holds the candidate page")
     status, content = (request_pinned(url, host, ip) if page_cap == MAX_BYTES
                        else request_pinned(url, host, ip, cap=page_cap))
     if status != 200:
