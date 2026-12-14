@@ -978,7 +978,12 @@ class RegionalTests(unittest.TestCase):
         self.assertEqual(r["regional_festival_shared_venue_indexes_review_only"], 1)
         queue = build_queue(state, r, [], DAY)
         self.assertEqual(queue["publications"], 0)
-        candidates = _eligible_sources(state, queue, DAY, due_only=False)
+        # The existing national detail lane rechecks a previous day's lead.
+        # due_only=False bypasses retry timing, not the first-day guard.
+        self.assertEqual(_eligible_sources(state, queue, DAY, due_only=False), [])
+        next_day = "2026-11-06"
+        queue = build_queue(state, report(next_day), [], next_day)
+        candidates = _eligible_sources(state, queue, next_day, due_only=False)
         self.assertEqual(len(candidates), 1)
         self.assertTrue(_seen_again(html, candidates[0]))
         self.assertFalse(_seen_again(page("Autre festival 2027", url), candidates[0]))
