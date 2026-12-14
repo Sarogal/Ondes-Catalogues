@@ -67,16 +67,16 @@ class FunnelTests(unittest.TestCase):
 
     def test_openagenda_new_site_uses_real_offline_admission_selector(self):
         url = "https://openagenda.com/fr/agenda/events/12345678_example"
-        def oa(key, bucket, **kwargs):
+        def oa(key, bucket, event_uid="12345678", **kwargs):
             return row(key, source="agenda_officiel_openagenda",
                        sourceUrl=url + "-" + key,
                        sourcePage=url + "-" + key,
                        eventDetailUrl=url + "-" + key,
-                       openAgendaUid="9969608", openAgendaEventUid="12345678",
+                       openAgendaUid="9969608", openAgendaEventUid=event_uid,
                        leadArtist="A", reviewBucket=bucket,
                        _record={"stableObservations": 1}, **kwargs)
         r, a, c = fixtures(oa("tagged", "genre_tag_review"),
-                           oa("unknown", "genre_unknown"),
+                           oa("unknown", "genre_unknown", event_uid="12345679"),
                            oa("duplicate", "genre_tag_review", possibleExistingConcert=True))
         c.update(venues=[], artists=[])
         saved = copy.deepcopy((r, a, c))
@@ -93,6 +93,27 @@ class FunnelTests(unittest.TestCase):
         self.assertFalse(route["publicationAllowed"])
         self.assertEqual((r, a, c), saved)
         self.assertNotIn(url, str(route))
+
+    def test_openagenda_funnel_counts_exact_alias_once_in_actual_review_queue(self):
+        def oa(key, bucket):
+            url = "https://openagenda.com/" + key + "/events/example"
+            return row(key, source="agenda_officiel_openagenda",
+                       sourceUrl=url, sourcePage=url, eventDetailUrl=url,
+                       openAgendaUid="9969608", openAgendaEventUid="12345678",
+                       leadArtist="A", reviewBucket=bucket,
+                       _record={"stableObservations": 1})
+        r, a, c = fixtures(oa("original", "genre_tag_review"),
+                           oa("syndicated", "genre_unknown"))
+        c.update(venues=[], artists=[])
+        saved = copy.deepcopy((r, a, c))
+        out = f.build(r, a, c, dt.date(2026, 11, 9))
+        route = out["dynamicIndependentRecheck"]
+        self.assertEqual(route["eligibleByRoute"], {"openAgendaNewSite": 1})
+        self.assertEqual(route["eligibleDistinctCandidateRows"], 1)
+        self.assertEqual(route["genreUnknownEligibleRows"], 0)
+        self.assertEqual(out["privateApprovedEventsTotal"], 0)
+        self.assertEqual(out["publicEventsTotal"], 0)
+        self.assertEqual((r, a, c), saved)
 
     def test_unlisted_outdoor_places_are_reported_without_granting_trust(self):
         r, a, c = fixtures(
