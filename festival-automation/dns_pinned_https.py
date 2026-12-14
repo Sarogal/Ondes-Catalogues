@@ -13,7 +13,12 @@ import ipaddress
 import re
 import socket
 import ssl
+import sys
+from pathlib import Path
 from urllib.parse import urljoin, urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "automation" / "common"))
+from ondes_robots_policy import excluded_source
 
 MAX_HTML = 650_000
 MAX_URL = 1500
@@ -73,6 +78,8 @@ def resolve_global_ips(host, *, resolver=None):
     if (not isinstance(host, str)
             or safe_public_url("https://" + host + "/") is None):
         raise ValueError("Unsafe host")
+    if excluded_source("https://" + host + "/"):
+        raise ValueError("Source excluded by Ondes editorial collection policy")
     resolve = resolver if resolver is not None else socket.getaddrinfo
     answers = resolve(host, 443, type=socket.SOCK_STREAM)
     if not answers or len(answers) > 32:
@@ -153,6 +160,8 @@ def fetch_public_html(url, *, opener=None, max_redirects=2):
     origin = safe_public_url(url)
     if origin is None or type(max_redirects) is not int or not 0 <= max_redirects <= 2:
         raise ValueError("Untrusted candidate URL")
+    if excluded_source(origin):
+        raise ValueError("Source excluded by Ondes editorial collection policy")
     base_host = urlsplit(origin).hostname
     read = _one_request if opener is None else opener
     current = origin
