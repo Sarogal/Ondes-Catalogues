@@ -48,7 +48,7 @@ from grossesondes_existing_official_updates import (
     expected_ticket_notes_after_official_sale,
     parsed_seasonal_ticket_summary, valid_municipal_venue_label, municipal_venue_note,
     municipal_lineup_note, reconciled_split_edition_notes,
-    reconciled_archive_commune_metadata,
+    reconciled_archive_commune_metadata, reconciled_reviewed_venue_metadata,
 )
 from grossesondes_structured_edition import (
     PROOF_MODE as EDITION_PROOF_MODE, ARCHIVED_PROOF_MODE,
@@ -364,7 +364,8 @@ def _verified_official_update_delta(old, new):
     # Exact editorial normalization of an already signed certified marker.
     # No unrelated field, verification timestamp or source change is allowed.
     if changed == {"notes", "verificationStatus"}:
-        expected = reconciled_archive_commune_metadata(old)
+        expected = (reconciled_reviewed_venue_metadata(old)
+                    or reconciled_archive_commune_metadata(old))
         if expected and all(new.get(k) == v for k, v in expected.items()):
             return True
     newly_dated = {"startDate", "endDate"} <= changed

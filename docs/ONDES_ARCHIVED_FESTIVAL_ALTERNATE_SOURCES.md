@@ -66,3 +66,8 @@ Après la publication du centre communal, le Publisher peut relire l'adresse com
 ## Huitième raccordement : retour d'une source Festivals vers Concerts
 
 L'agenda de billetterie du Plan est également une source officielle de concerts individuels. Il rejoint le registre Concerts avec la rotation P2 et le lecteur générique existant (budget de trois fiches, aucune extension de cadence). Il ne donne aucun droit de publication. Les pages de concerts doivent toujours être reconnues par le collecteur puis indépendamment requalifiées ; une découverte de festival ne devient pas un concert individuel. L'adresse municipale est 1 avenue Louis-Aragon ; Acceslibre indique rue Louis Aragon. Le contrôle BAN/OSM devra lever cette divergence. Aucun point ou événement n'est ajouté au catalogue. Le statut de collecte effective reste à mesurer après CI et cycle réel.
+
+
+## Neuvième raccordement : cohérence éditoriale après enrichissement
+
+Contrôle de production du 14/12 : les deux éditions sont géolocalisées dans le catalogue et We Metal Fest porte 22 noms et six prix, mais le texte d'admission initial de la salle signale encore des coordonnées et tarifs à confirmer. Le Publisher peut désormais remplacer exactement ce couple de textes obsolètes, à partir de la preuve géographique déjà signée et vérifiable. Les tarifs et la programmation restent décrits dans leurs champs dédiés ; le centre indicatif de commune ou de bâtiment est explicitement distingué. Aucun GPS, date, prix, nom, source ou lastVerified n'est modifié par cette normalisation. Les notes éditoriales personnalisées restent intactes. Deux tests de régression couvrent les deux profils, l'idempotence et les preuves invalides.
