@@ -13,6 +13,9 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zoneinfo import ZoneInfo
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "automation" / "common"))
+from ondes_robots_policy import excluded_source
+
 from structured_evidence import inspect_official_html
 from roster_candidates import roster_proposal, merge_proposals
 from ticket_status_watch import inspect_ticket_status, stable_ticket_status_observation
@@ -32,7 +35,7 @@ MAX_JSON = 2_000_000
 
 
 def permitted_url(url):
-    if not isinstance(url, str):
+    if not isinstance(url, str) or excluded_source(url):
         return False
     try:
         parsed = urlsplit(url)
