@@ -29,6 +29,37 @@ class ExternalRasterTests(unittest.TestCase):
                     URL.replace("public/", "public/../"), URL.replace(".png", ".svg"), URL + "#x"):
             self.assertFalse(raster_url(bad), bad)
 
+    def test_larger_declared_raster_is_same_image_and_review_only(self):
+        from grossesondes_external_poster_review import larger_declared_raster
+        medium = URL.replace("width=800", "width=1252")
+        large = URL.replace("width=800", "width=1920")
+        srcset = medium + " 1252w, " + large + " 1920w"
+        self.assertEqual(larger_declared_raster(URL, srcset), large)
+        for wrong in (
+                large.replace("cdn.public.fr", "other.fr") + " 1920w",
+                large.replace("exemple-2027-infos.png", "another.png") + " 1920w",
+                large.replace("crop=0.75", "crop=0.85") + " 1920w",
+                large.replace("enable=upscale&", "") + " 1920w",
+                large + " 1252w", large + " 2x",
+                large.replace("width=1920", "width=8000") + " 8000w",
+                large + "&width=1920 1920w", large + "#x 1920w",
+                large + " 1920w," + ("x," * 20)):
+            self.assertEqual(larger_declared_raster(URL, wrong), URL)
+        html = ('<main><h1>Festival Exemple 2027</h1>'
+                '<p>Festival Exemple du 13 au 15 août 2027</p><img src="' +
+                URL.replace("&", "&amp;") + '" srcset="' +
+                srcset.replace("&", "&amp;") + '"></main>')
+        # Publisher's original image selection is explicitly unchanged.
+        self.assertEqual(candidates(html, SITE, ROW), [URL])
+        self.assertEqual(candidates(html, SITE, ROW, prefer_large=True), [large])
+        read = Mock(return_value=("image/png", b"fake"))
+        report = scan(CAT, "2026-11-28", fetch=lambda _: html, read=read,
+                      recognize=Mock(return_value=[]))
+        read.assert_called_once_with(large)
+        self.assertEqual(report["images_read"], 1)
+        self.assertFalse(report["publication_authorized"])
+        self.assertNotIn(large, str(report))
+
     def test_fresh_signed_root_and_no_publication(self):
         html = ('<main><h1>Festival Exemple 2027</h1><p>Festival Exemple du 13 au 15 août 2027</p>'
                 '<img src="' + URL.replace("&", "&amp;") + '"></main>')
