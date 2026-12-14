@@ -46,6 +46,118 @@ SIX = historic("festival-666", "Festival 666",
               "https://www.festival666.com/", "2026-08-07", "2026-08-09")
 
 
+SUPERBOWL = historic("superbowl-of-hardcore", "Superbowl of Hardcore Festival",
+                     "https://www.facetofaceconcert.com/", "2026-06-26", "2026-06-27")
+WE_METAL = historic("we-metal-fest", "We Metal Fest",
+                    "https://openagenda.com/fr/ile-de-france/events/we-metal-fest-2026",
+                    "2026-04-04", "2026-04-05")
+SUPERBOWL_URL = "https://www.jardinmoderne.org/agenda/superbowl-of-hardcore-2027/"
+WE_METAL_URL = "https://billetterie.leplan.com/en/event/871004-we-metal-fest-2027"
+# Reduced synthetic fixtures based on the visible date formats, not live proof.
+SUPERBOWL_HTML = ("<main><h1>Superbowl of Hardcore 2027</h1>"
+                  "<p>Du vendredi 25 au 26 juin 2027</p>"
+                  "<p>Programmation et billetterie à venir.</p></main>")
+WE_METAL_HTML = ("<main><h1>WE METAL FEST 2027</h1>"
+                 "<p>Festival metal du vendredi 02 avril au dimanche 04 avril 2027.</p>"
+                 "<p>Vendredi 2 avril 2027 : groupe A</p>"
+                 "<p>Samedi 3 avril 2027 : groupe B</p>"
+                 "<p>Dimanche 4 avril 2027 : groupe C</p></main>")
+
+
+class AlternateArchiveRouteTests(unittest.TestCase):
+    def setUp(self):
+        self.today = date(2026, 12, 14)
+        self.archive = {r["slug"]: copy.deepcopy(r) for r in (SUPERBOWL, WE_METAL)}
+
+    def sources(self, state=None):
+        return engine.generic_rotating_sources(
+            self.archive, set(), set(), state if state is not None else {},
+            self.today)
+
+    def test_registered_venue_and_box_office_dates_without_archive_mutation(self):
+        original = copy.deepcopy(self.archive)
+        sources = self.sources()
+        for parent, url, html, dates in (
+                (SUPERBOWL, SUPERBOWL_URL, SUPERBOWL_HTML, ("2027-06-25", "2027-06-26")),
+                (WE_METAL, WE_METAL_URL, WE_METAL_HTML, ("2027-04-02", "2027-04-04"))):
+            route = sources[parent["slug"]]
+            self.assertEqual(route["proofUrl"], url)
+            self.assertTrue(route["alternateOfficialRoute"])
+            result = engine.candidate(parent, route, html, self.today)
+            self.assertIsNotNone(result)
+            self.assertEqual((result["startDate"], result["endDate"]), dates)
+            self.assertEqual(result["originSlug"], parent["slug"])
+            self.assertEqual(result["officialSite"], url)
+            self.assertEqual(result["lineup"], [])
+            self.assertFalse(result["showOnMap"])
+            self.assertIsNone(result["venue"])
+            self.assertIsNotNone(validate_archived_structured_edition(
+                result, parent, html, self.today.isoformat(),
+                proof_mode=ARCHIVED_HTML_PROOF_MODE))
+        self.assertEqual(self.archive, original)
+
+    def test_unregistered_parent_or_wrong_url_never_becomes_alternate_proof(self):
+        spec = self.sources()[SUPERBOWL["slug"]]
+        self.assertIsNone(engine.candidate(
+            SUPERBOWL, dict(spec, proofUrl="https://evil.example/"), SUPERBOWL_HTML, self.today))
+        self.assertIsNone(engine.candidate(
+            dict(SUPERBOWL, officialSite="https://evil.example/"), spec, SUPERBOWL_HTML, self.today))
+        result = engine.candidate(SUPERBOWL, spec, SUPERBOWL_HTML, self.today)
+        result["officialSite"] = result["source"] = "https://evil.example/"
+        result["evidence"] = [result["source"]]
+        self.assertIsNone(validate_archived_structured_edition(
+            result, SUPERBOWL, SUPERBOWL_HTML, self.today.isoformat(),
+            proof_mode=ARCHIVED_HTML_PROOF_MODE))
+
+    def test_conflicting_ranges_and_invented_span_are_rejected(self):
+        spec = self.sources()[WE_METAL["slug"]]
+        for html in (
+                WE_METAL_HTML.replace("</main>", "<p>Du 8 au 9 avril 2027</p></main>"),
+                WE_METAL_HTML.replace("du vendredi 02 avril au dimanche 04 avril 2027", "édition 2027"),
+                WE_METAL_HTML.replace("Festival metal", "Festival annulé")):
+            self.assertIsNone(engine.candidate(WE_METAL, spec, html, self.today))
+
+    def test_independent_publisher_uses_exact_reviewed_route(self):
+        result = engine.candidate(SUPERBOWL, self.sources()[SUPERBOWL["slug"]],
+                                  SUPERBOWL_HTML, self.today)
+        reads = []
+        def alternate_fetch(url):
+            reads.append(url)
+            return SUPERBOWL_HTML
+        def regular_fetch(url, **kwargs):
+            self.fail("Unexpected ordinary fetch")
+        sources = collect_registered_edition_sources(
+            {"additions": [result]}, {}, regular_fetch, archived=self.archive,
+            alternate_fetcher=alternate_fetch)
+        self.assertEqual(reads, [SUPERBOWL_URL])
+        self.assertEqual(sources["registered-edition:" + result["slug"]], SUPERBOWL_HTML)
+        self.assertEqual(sources["registered-edition-proof-url:" + result["slug"]], SUPERBOWL_URL)
+
+    def test_alternate_route_is_private_candidate_on_first_day(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "source-watch-state.json").write_text(json.dumps({
+                "schema": "grossesondes.source-watch.v1"}), encoding="utf-8")
+            patch = {"schema": "grossesondes.patch.v1", "generated_at": self.today.isoformat(),
+                     "safe_to_publish": False, "source": {"festivals": {
+                         "url": "https://grosses-ondes.fr/data/festivals.json",
+                         "generatedAt": "2026-12-13", "count": 0}},
+                     "additions": [], "updates": [], "history_additions": [],
+                     "history_updates": [], "deferred": []}
+            path = folder / ("patch-" + self.today.isoformat() + ".json")
+            path.write_text(json.dumps(patch), encoding="utf-8")
+            report = engine.run(folder, {"schema": 1, "festivals": []},
+                                {"schema": 2, "knownFestivals": list(self.archive.values())},
+                                self.today,
+                                alternate_fetcher=lambda url: {
+                                    SUPERBOWL_URL: SUPERBOWL_HTML, WE_METAL_URL: WE_METAL_HTML}[url])
+            self.assertEqual(report["privateCandidatesAdded"], 2)
+            self.assertEqual(report["publicWrites"], 0)
+            rows = json.loads(path.read_text(encoding="utf-8"))["additions"]
+            self.assertEqual({row["slug"] for row in rows},
+                             {"superbowl-of-hardcore-2027", "we-metal-fest-2027"})
+
+
 class ArchivedHtmlIntakeTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
