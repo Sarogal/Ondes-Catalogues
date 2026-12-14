@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import copy
 import datetime as dt
+import hashlib
 import json
 import math
 import re
@@ -296,6 +297,102 @@ def _prioritize_previous_pair(chosen, eligible_rows, prior, signed_ids, limit):
         preserve_genre_cohort=True)
 
 
+
+# Revisit ONLY failures whose corresponding verifier has changed. This is
+# scheduling memory, not evidence, and never modifies a review decision.
+REVISION_FILES = {
+    "genre": ("automation/concerts/openagenda_official_concert.py",
+              "automation/concerts/artist_official_bio.py",
+              "scripts/concert_event_site_contract.py"),
+    "street": ("automation/concerts/independent_named_site_geo.py",
+               "automation/concerts/openagenda_new_site_proposals.py",
+               "scripts/concert_dynamic_new_site_source.py"),
+}
+
+
+def _proof_revisions():
+    revisions = {}
+    for kind, paths in REVISION_FILES.items():
+        digest = hashlib.sha256()
+        try:
+            for path in paths:
+                digest.update(path.encode("utf-8") + b"\0")
+                digest.update(hashlib.sha256((ROOT / path).read_bytes()).digest())
+        except OSError:
+            continue
+        revisions[kind] = digest.hexdigest()
+    return revisions
+
+
+def _revision_valid(value):
+    return isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}",value) is not None
+
+
+def _failure_kind(check):
+    if (not isinstance(check,dict)
+            or check.get("state")!="held_original_or_named_site_unverified"):
+        return None
+    if check.get("reason")=="OpenAgenda: original metal/punk genre evidence missing":
+        return "genre"
+    if (check.get("geoDiagnostic")=="ban_street_name_mismatch"
+            and check.get("reason")=="Independent BAN/OSM site: one exact government street address required"):
+        return "street"
+    return None
+
+
+def _proof_retry_memory(prior, selected):
+    if (not isinstance(prior,dict) or prior.get("schema")!=SCHEMA
+            or prior.get("publicationAllowed") is not False
+            or prior.get("privateApprovalApplied") is not False):
+        return {}
+    active = {geography.site_review_key(row):row for row in selected}
+    memory = prior.get("proofRetryMemory")
+    if isinstance(memory,dict):
+        return {k:v for k,v in list(memory.items())[-geography.MAX_SITE_REVIEW_MEMORY:]
+                if k in active and isinstance(v,dict)
+                and v.get("kind") in REVISION_FILES
+                and (v.get("revision")=="legacy" or _revision_valid(v.get("revision")))}
+    # One-time migration of the last report, never a guess about older holds.
+    if "proofRetryMemory" in prior:
+        return {}
+    result = {}
+    checks = prior.get("candidateChecks",[])
+    if not isinstance(checks,list):
+        return {}
+    for check in checks[:6]:
+        kind = _failure_kind(check)
+        if not kind:
+            continue
+        key = check.get("reviewKey")
+        row = active.get(key) if isinstance(key,str) else None
+        if row is not None and row[0]==check.get("date") and row[2].get("candidateId")==check.get("candidateId"):
+            result[key] = {"kind":kind,"revision":"legacy"}
+    return result
+
+
+def _prioritize_changed_proof(chosen, selected, memory, revisions, pair_retried, limit):
+    """At most one retry, same cohort, no extra checks or pair displacement."""
+    chosen = list(chosen)
+    if limit<2 or pair_retried:
+        return chosen,set()
+    by_key = {geography.site_review_key(row):row for row in selected}
+    for key, hold in memory.items():
+        revision = revisions.get(hold["kind"])
+        if not _revision_valid(revision) or revision==hold["revision"] or key not in by_key:
+            continue
+        row = by_key[key]
+        if row in chosen:
+            return chosen,{key}
+        positions = [i for i, current in enumerate(chosen)
+                     if current[2]["reviewBucket"]==row[2]["reviewBucket"]]
+        # Preserve a normal check in this cohort; otherwise use ordinary
+        # rotation instead of starving a one-check unknown cohort.
+        if len(positions)>=2:
+            chosen[positions[-1]] = row
+            return chosen,{key}
+    return chosen,set()
+
+
 def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
           fetch=probe.safe_fetch, prior=None):
     require(isinstance(before, dict) and
@@ -307,6 +404,8 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
             "private approval ledger or bounded scan invalid")
     selected = eligible(registry, catalogue, today)
     memory = geography.site_review_memory(prior, SCHEMA, selected)
+    proof_revisions = _proof_revisions()
+    proof_memory = _proof_retry_memory(prior, selected)
     # Prefer leads already carrying an event-scoped metal/punk hint: the
     # broad OpenAgenda index also contains many nonmusic "metal" matches.
     # At the normal four-check budget use 3 priority + 1 unknown. The
@@ -341,6 +440,8 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
                     if isinstance(a, dict)}
     chosen, retried = _prioritize_previous_pair(
         chosen, selected, prior, signed_ids, limit)
+    chosen, proof_retried = _prioritize_changed_proof(
+        chosen, selected, proof_memory, proof_revisions, retried, limit)
     states, reasons, checks = Counter(), Counter(), []
     geo_diagnostics = Counter()
     for row in chosen:
@@ -349,6 +450,8 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
                  "date": row[0], "reviewKey": key}
         if key in retried:
             check["immediatePairRetry"] = True
+        if key in proof_retried:
+            check["changedProofRetry"] = True
         try:
             event, site = propose(row, current, today, fetch=fetch)
             eid, vid = event["event"]["id"], site["venue"]["id"]
@@ -385,12 +488,19 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
                 cause = getattr(cause, "__cause__", None)
                 if cause is None:
                     break
+        proof_memory.pop(key,None)
+        kind = _failure_kind(check)
+        if kind and _revision_valid(proof_revisions.get(kind)):
+            proof_memory[key] = {"kind":kind,"revision":proof_revisions[kind]}
         states[check["state"]] += 1
         checks.append(check)
     return output, {
         "schema": SCHEMA, "asOf": today.isoformat(), "scanSlot": slot,
         "eligibleUnknownSites": len(selected), "examined": len(chosen),
         "immediatePairRetries": len(retried),
+        "changedProofRetries": len(proof_retried),
+        "proofRevisions": proof_revisions,
+        "proofRetryMemory": dict(list(proof_memory.items())[-geography.MAX_SITE_REVIEW_MEMORY:]),
         "stateCounts": dict(states), "rejectionReasons": dict(reasons),
         "candidateChecks": checks,
         "reviewMemory": geography.remember_site_reviews(memory, chosen),
