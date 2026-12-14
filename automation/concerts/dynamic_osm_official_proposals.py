@@ -944,6 +944,7 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
     counts = Counter()
     reason_counts = Counter()
     address_replay_diagnostics = Counter()
+    structured_event_diagnostics = Counter()
     checks = []
     started = time.monotonic()
     examined = []
@@ -991,6 +992,13 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
             # URLs, untrusted exception attributes or new approval authority.
             cause = exc
             for _ in range(4):
+                if isinstance(cause, official.StructuredEventHeld):
+                    codes = sorted(set(cause.structured_diagnostics) &
+                                   official.StructuredEventHeld.CODES)
+                    if codes:
+                        check["structuredEventDiagnostics"] = codes
+                        structured_event_diagnostics.update(codes)
+                    break
                 if isinstance(cause, verified.AddressReplayHeld):
                     codes = sorted(set(cause.address_replay_diagnostics) &
                                    verified.AddressReplayHeld.CODES)
@@ -1068,6 +1076,7 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
         "candidateChecks": checks,
         "rejectionReasons": dict(sorted(reason_counts.items())),
         "addressReplayDiagnostics": dict(sorted(address_replay_diagnostics.items())),
+        "structuredEventDiagnostics": dict(sorted(structured_event_diagnostics.items())),
         "privateApprovalApplied": False,
         "publicationAllowed": False,
     }

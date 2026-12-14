@@ -74,6 +74,35 @@ class SingleOSMOfficialPublisherTests(unittest.TestCase):
         self.addCleanup(lambda: publisher.NEW_REFERENCE_GEO_SOURCES.__setitem__(
             fixture.VENUE_ID, old))
 
+    def test_structured_rejection_diagnostics_are_bounded_and_do_not_approve(self):
+        from automation.concerts import dynamic_first_party_venue_proposals as official
+        venue = next(v for v in BASE["venues"] if v["id"] == fixture.VENUE_ID)
+        before = {"schema": publisher.SCHEMA, "approvals": []}
+        node = identity.individual_event_nodes(fixture.page(URL), accept_generic=True)[0]
+        cases = (
+            ({"location": None}, "location_missing"),
+            ({"location": "PRIVATE UNTRUSTED PLACE"}, "location_text"),
+            ({"location": [{"name": venue["name"]}]}, "location_multiple_or_list"),
+            ({"location": {"@type": "Place"}}, "location_name_missing"),
+            ({"location": {"@type": "Place", "name": "PRIVATE UNTRUSTED PLACE"}},
+             "location_name_conflict"),
+            ({"performer": None}, "bill_absent"),
+            ({"performer": []}, "bill_empty"),
+        )
+        for changes, code in cases:
+            with self.subTest(code=code):
+                altered = dict(node, **changes)
+                with mock.patch.object(identity,"individual_event_nodes",return_value=[altered]), \
+                     mock.patch.object(identity,"sparse_visible_event_detail",return_value=None), \
+                     mock.patch.object(official.pairs,"_visible_artist_genres_from_this_event",return_value=None), \
+                     mock.patch.object(identity,"visible_named_bill",return_value=None):
+                    result, report = pipeline.build(
+                        registry(), BASE, before, TODAY, limit=1, fetch=fixture.fake_fetch())
+                self.assertEqual(result,before)
+                self.assertEqual(report["structuredEventDiagnostics"],{code:1},report)
+                self.assertEqual(report["candidateChecks"][0]["structuredEventDiagnostics"],[code])
+                self.assertNotIn("PRIVATE UNTRUSTED PLACE",str(report))
+
     def test_one_first_party_venue_site_alone_publishes_eight_unknown_artists(self):
         # One officially identified room programme is sufficient: no OSM
         # website recheck, no second show page, no artist/domain allowlist.
