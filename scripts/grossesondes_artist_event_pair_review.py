@@ -7,7 +7,11 @@ from datetime import date
 import re
 import ssl
 from urllib.parse import urljoin, urlsplit
-from urllib.robotparser import RobotFileParser
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "automation" / "common"))
+from ondes_robots_policy import parse_policy, excluded_source
 
 from dns_pinned_https import fetch_public_html, OfficialHTTPStatusError, DNSPinnedHTTPSConnection
 from official_programme_sitemap import MAX_ROBOTS
@@ -45,11 +49,13 @@ def read_robots_status(url):
 
 
 def robots_verdict(url, reader):
-    """Explain a hold without relaxing the existing access policy."""
+    """Retain the pinned transport and use the shared origin-bound policy."""
     result = {"outcome": "ROBOTS_UNAVAILABLE", "allowed": False}
     try:
         if not _safe(url):
             return result
+        if excluded_source(url):
+            return {"outcome": "SOURCE_EDITORIALLY_EXCLUDED", "allowed": False}
         root = "https://" + urlsplit(url).hostname + "/robots.txt"
         body = reader(root)
         if isinstance(body, tuple) and len(body) == 2:
@@ -59,39 +65,15 @@ def robots_verdict(url, reader):
                               "ROBOTS_SIZE_REJECTED"):
                     result["outcome"] = status
                 return result
-        if not isinstance(body, bytes) or not 0 < len(body) <= MAX_ROBOTS:
+        if not isinstance(body, bytes):
             return result
-        content = body.decode("utf-8", errors="strict")
-        if "\x00" in content or any(ord(c) < 32 and c not in "\t\r\n" for c in content):
-            result["outcome"] = "ROBOTS_INVALID"
-            return result
-        if not re.search(r"(?im)^\s*user-agent\s*:\s*\S+", content):
-            # RFC 9309 permits zero groups. For this research lane accept
-            # ONLY an explicit, same-origin sitemap-only policy (plus
-            # comments), not arbitrary text, an empty body or orphan rules.
-            from official_programme_sitemap import valid_xml_url
-            records = [line.split("#", 1)[0].strip() for line in content.splitlines()]
-            records = [line for line in records if line]
-            matches = [re.fullmatch(r"Sitemap\s*:\s*(\S+)", line, re.I)
-                       for line in records]
-            if (records and all(m is not None and valid_xml_url(m[1])
-                                and urlsplit(m[1]).hostname == urlsplit(url).hostname
-                                for m in matches)):
-                result.update(outcome="ROBOTS_SITEMAP_ONLY_ALLOWED", allowed=True)
-            else:
-                result["outcome"] = "ROBOTS_INVALID"
-            return result
-        parser = RobotFileParser(root)
-        parser.parse(content.splitlines())
-        allowed = parser.can_fetch(AGENT, url)
-        result.update(outcome="ROBOTS_ALLOWED" if allowed else "ROBOTS_DISALLOWED",
-                      allowed=allowed)
-        return result
+        if len(body) > MAX_ROBOTS:
+            return {"outcome": "ROBOTS_SIZE_REJECTED", "allowed": False}
+        return parse_policy(root, 200, body).verdict(AGENT, url)
     except OfficialHTTPStatusError as exc:
-        result.update(outcome="ROBOTS_HTTP_STATUS", http_status=exc.status_code)
+        return parse_policy(url, exc.status_code, None).verdict(AGENT, url)
     except (OSError, ValueError, TypeError, UnicodeError, RecursionError):
-        pass
-    return result
+        return result
 
 
 def explicit_edition_ticket_links(site, parsed, year):
@@ -132,7 +114,7 @@ def review_pair(row, artist_site, event_url, today, *, fetch=fetch_public_html,
         site = row["officialSite"]
         begin = date.fromisoformat(row["startDate"])
         end = date.fromisoformat(row["endDate"])
-        if (not all(_safe(u) for u in (site, artist_site, event_url))
+        if (not all(_safe(u) and not excluded_source(u) for u in (site, artist_site, event_url))
                 or urlsplit(artist_site).hostname != urlsplit(event_url).hostname
                 or urlsplit(site).hostname.removeprefix("www.") ==
                    urlsplit(artist_site).hostname.removeprefix("www.")
