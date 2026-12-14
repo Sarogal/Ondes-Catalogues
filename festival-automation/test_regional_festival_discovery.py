@@ -1304,6 +1304,62 @@ class RegionalTests(unittest.TestCase):
             DAY,lambda url: (_ for _ in ()).throw(OSError("403")))[1],
             "UNAVAILABLE_OR_INVALID")
 
+    def test_archive_aliases_and_venue_indexes_discover_current_editions(self):
+        archive = {"schema": 2, "knownFestivals": [
+            {"slug": "superbowl-of-hardcore", "name": "Superbowl of Hardcore Festival",
+             "aliases": ["Super Bowl of Hardcore"], "startDate": "2026-06-26",
+             "endDate": "2026-06-27", "lastKnownYear": 2026},
+            {"slug": "we-metal-fest", "name": "We Metal Fest", "aliases": [],
+             "startDate": "2026-04-04", "endDate": "2026-04-05", "lastKnownYear": 2026},
+        ]}
+        hints = archive_hints(archive, DAY)
+        self.assertEqual(hints["super bowl of hardcore"]["slug"], "superbowl-of-hardcore")
+        for root, region, title, detail, slug in (
+                ("https://www.jardinmoderne.org/agenda/", "Bretagne",
+                 "Superbowl of Hardcore 2027", "/agenda/superbowl-of-hardcore-2027/",
+                 "superbowl-of-hardcore"),
+                ("https://billetterie.leplan.com/en", "Île-de-France",
+                 "WE METAL FEST 2027", "/en/event/871004-we-metal-fest-2027",
+                 "we-metal-fest")):
+            config = {"schema": SCHEMA, "indexes": [
+                {"id": "venue-test", "region": region, "url": root}]}
+            indexes = load_indexes(config)
+            state, r = {}, report()
+            rows = scan_regional_indexes(r, state, indexes, DAY,
+                lambda _: page(title, detail), limit=1, historical_hints=hints)
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["historical_name_slug"], slug)
+            self.assertFalse(rows[0]["publication_authorized"])
+            self.assertFalse(rows[0]["date_verified"])
+            self.assertEqual(r["regional_festival_archive_hints_count_review_only"], 2)
+            self.assertEqual(r["regional_festival_archive_name_variants_count_review_only"], 4)
+
+    def test_alias_collision_never_assigns_wrong_archive_identity(self):
+        common = {"startDate": "2026-06-01", "endDate": "2026-06-02",
+                  "lastKnownYear": 2026, "aliases": ["Shared Festival", "Old Name 2026"]}
+        rows = [dict(common, slug="first-fest", name="First Festival"),
+                dict(common, slug="second-fest", name="Second Festival")]
+        for ordered in (rows, list(reversed(rows))):
+            hints = archive_hints({"schema": 2, "knownFestivals": ordered}, DAY)
+            self.assertNotIn("shared festival", hints)
+            self.assertNotIn("old name 2026", hints)
+            self.assertEqual(hints["first festival"]["slug"], "first-fest")
+            self.assertEqual(hints["second festival"]["slug"], "second-fest")
+
+    def test_short_archive_title_requires_explicit_future_year_and_exact_name(self):
+        archive = {"schema": 2, "knownFestivals": [
+            {"slug": "superbowl", "name": "Superbowl of Hardcore Festival",
+             "startDate": "2026-06-26", "endDate": "2026-06-27", "lastKnownYear": 2026}]}
+        hints = archive_hints(archive, DAY)
+        root = "https://www.jardinmoderne.org/agenda/"
+        for title in ("Superbowl of Hardcore", "Superbowl of Hardcore 2026",
+                      "Superbowl of Hardcore Junior 2027"):
+            self.assertEqual(candidate_links(page(title, "/agenda/test-2027"),
+                                             root, DAY, hints), [])
+        self.assertEqual(candidate_links(page("Superbowl of Hardcore 2027",
+                                             "https://evil.example/agenda/test-2027"),
+                                         root, DAY, hints), [])
+
     def test_archived_identity_future_year_is_private_hint_not_confirmed(self):
         hints={"motocultor festival":{"slug":"motocultor-festival",
                                       "last_known_year":2026}}
