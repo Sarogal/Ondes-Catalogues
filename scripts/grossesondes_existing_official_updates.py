@@ -18,6 +18,7 @@ from urllib.parse import urljoin, urlsplit
 from dns_pinned_https import (fetch_public_html, safe_public_url, OfficialHTTPStatusError,
                              OfficialHTMLSizeError)
 from source_qualification import classify
+from grossesondes_reviewed_venue_city import reviewed_box_office, reviewed_current_city, reviewed_venue_route
 from future_city_preflight import (
     exact_edition_city, _normal as normal_city, _EditionTitle,
     current_edition_description, _city_from_multivenue_edition,
@@ -2564,7 +2565,8 @@ def signed_rotation(published, today, limit=MAX_HOSTS, tick=None,
     for row in published["festivals"]:
         url = row.get("officialSite")
         if (not isinstance(url, str) or safe_public_url(url) != url or
-                classify(url) in ("TICKETING", "SOCIAL", "MEDIA", "THIRD_PARTY")):
+                (classify(url) in ("TICKETING", "SOCIAL", "MEDIA", "THIRD_PARTY")
+                 and not reviewed_box_office(row))):
             continue
         try:
             start = row.get("startDate")
@@ -3892,6 +3894,20 @@ def apply_independently_verified_updates(
                 # disagreement between independently parsed current-year
                 # claims; do not borrow last year's venue or winter dates.
                 claims_city = []
+                # A reviewed current-edition announcement is an eligible
+                # first-party route even when hosted by its own box office.
+                # A supplementary event address page is fixed by the reviewed
+                # registry, not selected from private state or arbitrary links.
+                if raw_root_available and reviewed_venue_route(old):
+                    def read_reviewed_location(url):
+                        report["rechecked_pages"] += 1
+                        return fetch(url)
+                    try:
+                        reviewed_claim = reviewed_current_city(old, root_html, read_reviewed_location)
+                    except (OSError, TimeoutError, ValueError, UnicodeError, TypeError):
+                        reviewed_claim = None
+                    if reviewed_claim:
+                        claims_city.append(reviewed_claim)
                 for linked_url, html in html_pages:
                     claim = exact_edition_city(html, old)
                     if claim is None and linked_url == site:
@@ -4037,6 +4053,13 @@ def apply_independently_verified_updates(
                               claims_city[0])
                          if len(distinct_cities) == 1 and len(postal_claims) <= 1
                          else None)
+                reviewed_departments = {c["reviewed_department"] for c in claims_city
+                                        if c.get("reviewed_department")}
+                if len(reviewed_departments) > 1 or (
+                        reviewed_departments and old.get("department")
+                        and old["department"] not in reviewed_departments):
+                    claim = None
+                    commune_diagnostic = "conflicting_current_departments"
                 if len(postal_claims) > 1:
                     commune_diagnostic = "conflicting_current_postcodes"
                 if (claim and claim.get("source") == site
@@ -4049,7 +4072,7 @@ def apply_independently_verified_updates(
                         else:
                             commune = commune_resolver(
                                 claim["city"], claim.get("ticket_department") or
-                                old.get("department") or
+                                claim.get("reviewed_department") or old.get("department") or
                                 (claim.get("access_postcode") or "")[:2] or None)
                     except (OSError, TimeoutError, ValueError, UnicodeError):
                         commune = None
@@ -4093,6 +4116,11 @@ def apply_independently_verified_updates(
                             and not str(commune.get("codeInsee", "")).startswith(access_postcode[:2])):
                         commune = None
                         commune_diagnostic = "access_postcode_conflict"
+                    if (commune and reviewed_departments
+                            and not any(str(commune.get("codeInsee", "")).startswith(dep)
+                                        for dep in reviewed_departments)):
+                        commune = None
+                        commune_diagnostic = "reviewed_department_conflict"
                     if (commune and claim.get("ticket_source")
                             and (historical_proof(commune)
                                  or not str(commune.get("codeInsee", "")).startswith(
