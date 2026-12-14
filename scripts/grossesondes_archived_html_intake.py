@@ -21,7 +21,7 @@ from zoneinfo import ZoneInfo
 
 from grossesondes_official_html_edition import (
     VisibleText, CANCEL, fold, explicit_ranges, visible_official_edition,
-    festival_visible_content,
+    festival_visible_content, dominant_visible_range,
 )
 from grossesondes_stage import official_text
 from grossesondes_structured_roster import (
@@ -33,7 +33,7 @@ from grossesondes_structured_edition import (
     ARCHIVED_BROWSER_PROOF_MODE,
     PRIVATE_CONFIDENCE, PRIVATE_NOTES, PRIVATE_STATUS,
     pinned_parent_identity, validate_archived_structured_edition,
-    conflicts_with_existing,
+    conflicts_with_existing, alternate_archived_parent,
 )
 from grossesondes_undated_edition import (
     PROOF_MODE as ARCHIVED_UNDATED_PROOF_MODE,
@@ -236,12 +236,15 @@ def generic_rotating_sources(archive, published, occupied, state, today,
             continue
         if already_published_next_edition(parent, year, published_rows):
             continue
-        site = parent.get("officialSite")
+        alternate = alternate_archived_parent(parent, year)
+        site = alternate["officialSite"] if alternate is not None else parent.get("officialSite")
         if not organizer_homepage(site):
             continue
         candidates[slug] = {
             "officialSite": site, "proofUrl": site, "year": year,
         }
+        if alternate is not None:
+            candidates[slug]["alternateOfficialRoute"] = True
     yesterday = today - timedelta(days=1)
     carry = []
     fresh = []
@@ -262,8 +265,12 @@ def generic_rotating_sources(archive, published, occupied, state, today,
     # At most three verified-archive identity matches may influence order.
     # They do NOT extend the ten-source budget or certify dates.
     priority = set(priority_slugs)
-    prioritized = [pair for pair in fresh if pair[0] in priority][
-        :min(available, GENERIC_NATIONAL_PRIORITY_MAX_PER_RUN)]
+    # A reviewed current-edition alternate page gets one of the existing
+    # priority slots; it does not add a source or starve ordinary rotation.
+    priority_candidates = [pair for pair in fresh if pair[1].get("alternateOfficialRoute")]
+    priority_candidates.extend(pair for pair in fresh if pair[0] in priority
+                               and not pair[1].get("alternateOfficialRoute"))
+    prioritized = priority_candidates[:min(available, GENERIC_NATIONAL_PRIORITY_MAX_PER_RUN)]
     selected.extend(prioritized)
     if prioritized:
         selected_slugs = {slug for slug, _ in prioritized}
@@ -313,11 +320,13 @@ def official_date(html, parent, year):
     title = str(parent.get("name") or "").strip() + " " + str(year)
     unique = {(first, last) for _a, _b, first, last
               in explicit_ranges(content, year)}
-    # Do not guess between conflicting date ranges or choose a single day
-    # from ambiguous text. The full visible-edition gate must also pass.
-    if len(unique) != 1:
+    # A complete announced range may coexist with its individual days.
+    # Do not guess between conflicting ranges or combine isolated dates.
+    dates = dominant_visible_range(unique) if parent.get("_alternateOfficialRoute") else (
+        next(iter(unique)) if len(unique) == 1 else None)
+    if dates is None:
         return None
-    first, last = next(iter(unique))
+    first, last = dates
     if not visible_official_edition(html, title, first, last):
         return None
     return first, last
@@ -406,6 +415,14 @@ def official_structured_date(html, parent, year):
 
 
 def candidate(parent, source, html, today):
+    original_parent = parent
+    alternate = source.get("alternateOfficialRoute") is True
+    if alternate:
+        parent = alternate_archived_parent(original_parent, source.get("year"))
+        if (parent is None or source.get("officialSite") != parent["officialSite"]
+                or source.get("proofUrl") != parent["officialSite"]):
+            return None
+        parent = dict(parent, _alternateOfficialRoute=True)
     ident = pinned_parent_identity(parent)
     if (ident is None or parent.get("officialSite") != source["officialSite"]
             or parent.get("lastKnownYear") != ident[1]
@@ -425,6 +442,8 @@ def candidate(parent, source, html, today):
     observed = visible_observed if visible_observed is not None else structured_observed
     mode = (ARCHIVED_HTML_PROOF_MODE
             if visible_observed is not None else ARCHIVED_PROOF_MODE)
+    if alternate and (visible_observed is None or mode != ARCHIVED_HTML_PROOF_MODE):
+        return None
     if observed is None:
         # Dates unknown is NOT an absent festival: accept only an explicitly
         # announced next edition on the independently signed organizer origin.
@@ -462,7 +481,7 @@ def candidate(parent, source, html, today):
     # Reuse the EXACT publisher validator in the intake. This is still not an
     # approval, as the publisher independently re-downloads on another run.
     if validate_archived_structured_edition(
-            proposal, parent, html, today.isoformat(),
+            proposal, original_parent, html, today.isoformat(),
             proof_mode=mode) is None:
         return None
     return proposal
@@ -544,7 +563,10 @@ def atomic_json(path, value):
 
 
 def run(folder, calendar, history, today, fetcher=official_text,
-        browser_fetcher=None):
+        browser_fetcher=None, alternate_fetcher=None):
+    if alternate_fetcher is None:
+        from dns_pinned_https import fetch_public_html
+        alternate_fetcher = fetch_public_html
     if not isinstance(today, date):
         raise TypeError("today must be a date")
     statefile = folder / "source-watch-state.json"
@@ -598,8 +620,11 @@ def run(folder, calendar, history, today, fetcher=official_text,
         priority_slugs=national_archived_priority(folder, archive, today)))
     for slug, source in watched.items():
         parent = archive.get(slug)
-        if (not isinstance(parent, dict)
-                or parent.get("officialSite") != source["officialSite"]
+        alternate = source.get("alternateOfficialRoute") is True
+        validation_parent = (alternate_archived_parent(parent, source["year"])
+                             if alternate else parent)
+        if (not isinstance(validation_parent, dict)
+                or validation_parent.get("officialSite") != source["officialSite"]
                 or not pinned_first_party(source["officialSite"],
                                           source["proofUrl"])):
             record(slug, "registered_origin_or_path_mismatch")
@@ -625,7 +650,8 @@ def run(folder, calendar, history, today, fetcher=official_text,
         # The raw URL, response, exception and HTML are NEVER persisted here.
         checked_sources[slug] = today.isoformat()
         try:
-            html = fetcher(source["proofUrl"], registered=True, raw=True)
+            html = (alternate_fetcher(source["proofUrl"]) if alternate
+                    else fetcher(source["proofUrl"], registered=True, raw=True))
         except (OSError, ValueError, TypeError, UnicodeError):
             record(slug, "official_page_fetch_failed")
             continue
@@ -633,15 +659,15 @@ def run(folder, calendar, history, today, fetcher=official_text,
             proposed = candidate(parent, source, html, today)
             if proposed is None:
                 reason = (private_date_rejection_reason(
-                    html, parent, source["year"])
-                    if official_date(html, parent, source["year"]) is None
+                    html, validation_parent, source["year"])
+                    if official_date(html, validation_parent, source["year"]) is None
                     else "exact_edition_or_publisher_proof_rejected")
                 # A code-reviewed ARCHIVED organizer can show its date only
                 # after JavaScript runs. Browser output is not proof by itself:
                 # the exact publisher validator is applied to the rendered
                 # DOM here, again on the next calendar day, AND on an
                 # independent browser fetch by the public publisher.
-                if (browser_fetcher is not None and browser_attempts < 2
+                if (not alternate and browser_fetcher is not None and browser_attempts < 2
                         and reason in (
                             "official_markup_year_without_visible_year",
                             "official_visible_year_without_parseable_range")
@@ -673,7 +699,10 @@ def run(folder, calendar, history, today, fetcher=official_text,
             record(slug, "official_page_unparseable")
             continue
         candidates += 1
-        if not stability(state, proposed, source["proofUrl"], today):
+        # An explicitly reviewed venue/box-office page can enter the private
+        # patch immediately; its actual dates are still independently fetched
+        # and validated by the Publisher. No extra calendar-day gate.
+        if not alternate and not stability(state, proposed, source["proofUrl"], today):
             record(slug, "second_independent_day_pending")
             continue
         if len(patch["additions"]) >= 100:
