@@ -86,3 +86,8 @@ Les fiches publiques du Plan figurent dans son propre OpenAgenda (`le-plan-91`),
 ## Douzième raccordement : mesure complète de la collecte Concerts
 
 Le premier cycle Mapado a effectivement extrait trois annonces en trois lectures au Plan (contre zéro auparavant). Le nouveau canal OpenAgenda direct doit être distingué du miroir ODS : les compteurs privés séparent le rendement ODS, le nombre de candidats directs et le gain incrémental sans doublons d'identifiant. Le bilan agrège également les quatre archives jusque-là omises du compteur global (OpenAgenda, transmissions Festivals, municipales et festivals publiés). Un état de couverture signale les rapports manquants ; aucun secret, URL d'événement ni nom d'artiste n'est copié dans ces nouveaux compteurs. Les redécouvertes sont des observations archivées, pas des événements distincts. Aucune modification du Publisher, du budget ou de la cadence.
+
+
+## Treizième raccordement : variante de type de voie OpenAgenda
+
+Le Plan : CHEST est tenu pour `ban_street_name_mismatch`. BAN donne 1 Rue Louis Aragon à 0,8046 en requête exacte contre 0,6853 pour une requête avenue. Recours limité aux événements OpenAgenda authentifiés, aux adresses numérotées et au seul type de voie : même nom, numéro, code postal, commune. Point source explicite proche, unique proposition BAN, seconde requête exacte au seuil inchangé, lieu OSM nominatif indépendant. Le Publisher recalcule depuis l'export original ; ni point BAN ni point source ne sont publiés comme coordonnées du lieu. Adresse canonique si toute la chaîne passe. Aucun lieu ajouté en dur ; le Plan reste à vérifier en production. Les annonces suivantes sur une salle déjà publiée restent à traiter si nécessaire.

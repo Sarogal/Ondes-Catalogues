@@ -139,6 +139,39 @@ def _unpublished_location(record):
     }
 
 
+def verified_openagenda_geography(place, official, fetch, cache):
+    """Replay the same fresh geography in producer and Publisher."""
+    from automation.concerts import independent_named_site_geo as named_geo
+    lat, lon = official.get("latitude"), official.get("longitude")
+    valid_point = (type(lat) in (float,int) and type(lon) in (float,int)
+                   and all(math.isfinite(x) for x in (lat,lon))
+                   and -56<=lat<=52 and -180<=lon<=180)
+    mapped = dict(place)
+    try:
+        geography._independent_geo(mapped,fetch,cache)
+    except named_geo.GovernmentAddressHeld as exc:
+        if exc.code!="ban_street_name_mismatch" or not valid_point:
+            raise
+
+        def get(url, cap):
+            body = fetch(url,cache)
+            require(type(cap) is int and 0<cap<=650_000
+                    and isinstance(body,str) and 0<len(body)<=min(cap,probe.MAX_BYTES),
+                    "independent canonical street evidence unavailable")
+            return body,url
+
+        corrected = named_geo.numbered_street_variant(place,get,lat,lon)
+        if corrected is None:
+            raise
+        geography._independent_geo(corrected,fetch,cache)
+        mapped = corrected
+    if lat is not None or lon is not None:
+        require(valid_point and _distance_meters(lat,lon,mapped["latitude"],
+                                                  mapped["longitude"])<=125,
+                "OA GPS differs from independently named OSM feature")
+    return mapped
+
+
 def propose(row, catalogue, today, *, fetch=probe.safe_fetch):
     date, url, candidate = row
     require(oa.is_openagenda_event_url(url)
@@ -176,15 +209,8 @@ def propose(row, catalogue, today, *, fetch=probe.safe_fetch):
             "venue already published, use existing-site recheck")
     # BAN address score and unique OSM named site are independent of OA.
     # Missing OA GPS does not matter, but a contradictory one must fail.
-    geography._independent_geo(place, fetch, cache)
-    official = records[0]["location"]
-    lat, lon = official.get("latitude"), official.get("longitude")
-    if lat is not None or lon is not None:
-        require(type(lat) in (float, int) and type(lon) in (float, int)
-                and all(math.isfinite(x) for x in (lat, lon))
-                and _distance_meters(lat, lon, place["latitude"],
-                                     place["longitude"]) <= 125,
-                "OA GPS differs from independently named OSM feature")
+    place = verified_openagenda_geography(
+        place, records[0]["location"], fetch, cache)
     ids, fresh = pairs._artists(names, catalogue)
     lead_slug = intake.normalized(names[0]).replace(" ", "-")[:68]
     city_slug = intake.normalized(place["city"]).replace(" ", "-")[:70]
