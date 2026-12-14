@@ -88,6 +88,7 @@ def derive_venue_indexes(document, existing=()):
         if (not isinstance(row, dict)
                 or row.get("kind") != "official_venue_agenda_candidate"
                 or row.get("publish_automatically") is not False
+                or not isinstance(row.get("status"), str)
                 or row.get("status") not in VERIFIED
                 or row.get("priority") not in ("P1", "P2")):
             continue
