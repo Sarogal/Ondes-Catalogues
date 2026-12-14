@@ -608,14 +608,14 @@ class SourceProbeTests(unittest.TestCase):
         def request(url, host, ip, cap=probe.MAX_BYTES):
             calls.append((url, now[0], ip))
             if url.endswith("/robots.txt"):
-                return 200, "User-agent: *\\nCrawl-delay: 30"
+                return 200, "User-agent: *\nCrawl-delay: 30"
             return 200, html_event() if url == DETAIL else "<html>Listing</html>"
         class FakePaced(PacedPolicy):
             def __init__(self, policy):
                 super().__init__(policy, clock=lambda: now[0],
                                  sleeper=lambda seconds: now.__setitem__(0, now[0] + seconds))
-        with patch.object(probe, "public_ip_addresses", return_value=["8.8.8.8"]) as dns, \\
-             patch.object(probe, "request_pinned", side_effect=request), \\
+        with patch.object(probe, "public_ip_addresses", return_value=["8.8.8.8"]) as dns, \
+             patch.object(probe, "request_pinned", side_effect=request), \
              patch.object(probe, "PacedPolicy", FakePaced):
             first = probe.build(report([queue()]), TODAY, slot=2,
                                 clock=lambda: now[0])
@@ -641,16 +641,16 @@ class SourceProbeTests(unittest.TestCase):
 
     def test_persistent_robots_cache_requires_fresh_dns_and_unexpired_policy(self):
         record = {"host": "unknown-venue.fr", "ip": "8.8.8.8", "agent": probe.AGENT,
-                  "body": "User-agent: *\\nCrawl-delay: 30",
+                  "body": "User-agent: *\nCrawl-delay: 30",
                   "fetchedEpoch": 1000, "lastCompletedEpoch": 1000}
         previous = {"schema": probe.SCHEMA, "automaticTrustGranted": False,
                     "publicationAllowed": False, "robotsCadenceCache": [record]}
         for now, ips in ((1030, ["1.1.1.1"]),
                          (1000 + probe.ROBOTS_CACHE_TTL_SECONDS, ["8.8.8.8"])):
             cache = probe.CadenceCache(previous, clock=lambda: now)
-            with patch.object(probe, "public_ip_addresses", return_value=ips), \\
+            with patch.object(probe, "public_ip_addresses", return_value=ips), \
                  patch.object(probe, "request_pinned",
-                              return_value=(200, "User-agent: *\\nDisallow: /")) as request:
+                              return_value=(200, "User-agent: *\nDisallow: /")) as request:
                 with self.assertRaises(probe.FetchHeld) as caught:
                     probe.safe_fetch(DETAIL, cache)
                 self.assertEqual(caught.exception.code, "robots_denied")
@@ -660,7 +660,7 @@ class SourceProbeTests(unittest.TestCase):
             self.assertEqual(cache.export(), [])
         cache = probe.CadenceCache(previous, clock=lambda: 1030)
         with patch.object(probe, "public_ip_addresses",
-                          side_effect=probe.FetchHeld("unsafe_dns", "blocked")), \\
+                          side_effect=probe.FetchHeld("unsafe_dns", "blocked")), \
              patch.object(probe, "request_pinned") as request:
             with self.assertRaises(probe.FetchHeld):
                 probe.safe_fetch(DETAIL, cache)
@@ -668,12 +668,12 @@ class SourceProbeTests(unittest.TestCase):
 
     def test_persistent_robots_cache_reparses_path_and_rejects_bad_records(self):
         record = {"host": "unknown-venue.fr", "ip": "8.8.8.8", "agent": probe.AGENT,
-                  "body": "User-agent: *\\nCrawl-delay: 30\\nDisallow: /agenda/",
+                  "body": "User-agent: *\nCrawl-delay: 30\nDisallow: /agenda/",
                   "fetchedEpoch": 1000, "lastCompletedEpoch": 1000}
         previous = {"schema": probe.SCHEMA, "automaticTrustGranted": False,
                     "publicationAllowed": False, "robotsCadenceCache": [record]}
         cache = probe.CadenceCache(previous, clock=lambda: 1030)
-        with patch.object(probe, "public_ip_addresses", return_value=["8.8.8.8"]), \\
+        with patch.object(probe, "public_ip_addresses", return_value=["8.8.8.8"]), \
              patch.object(probe, "request_pinned") as request:
             with self.assertRaises(probe.FetchHeld) as caught:
                 probe.safe_fetch(DETAIL, cache)
