@@ -91,6 +91,26 @@ class ArtistEventPairReviewTests(unittest.TestCase):
         self.assertEqual(robots_verdict(SITE, Mock(return_value=("ROBOTS_READ", ALLOW))),
                          {"outcome": "ROBOTS_ALLOWED", "allowed": True})
 
+    def test_sitemap_only_policy_is_valid_without_ignoring_exclusions(self):
+        from grossesondes_artist_event_pair_review import robots_verdict
+        valid = b"# Site map\nSitemap: https://festival-exemple.fr/sitemap.xml\n"
+        self.assertEqual(robots_verdict(SITE, Mock(return_value=valid)),
+                         {"outcome": "ROBOTS_SITEMAP_ONLY_ALLOWED", "allowed": True})
+        result, fetch, reader = self.run_pair()
+        self.assertEqual(result["outcome"], "ARTIST_LOCATION_BACKLINK_REVIEW_ONLY")
+        fetch.reset_mock()
+        result = review_pair(ROW, ARTIST, EVENT, "2026-12-14",
+                             fetch=fetch, robots_reader=Mock(side_effect=[valid, ALLOW]))
+        self.assertEqual(result["outcome"], "ARTIST_LOCATION_BACKLINK_REVIEW_ONLY")
+        self.assertEqual(fetch.call_count, 2)
+        for body in (b"# comment only", b"Disallow: /", valid + b"Disallow: /\n",
+                     valid + b"unknown line\n", valid + b"User-agent: *\nDisallow: /\n",
+                     valid.replace(b"festival-exemple.fr", b"other.fr"),
+                     valid.replace(b"sitemap.xml", b"sitemap.xml?x=1"),
+                     valid + b"\x00", b" "):
+            verdict = robots_verdict(SITE, Mock(return_value=body))
+            self.assertFalse(verdict["allowed"], body)
+
     def test_mismatch_and_cancelled_row(self):
         result, fetch, _ = self.run_pair(detail=ARTIST_HTML.replace("11 sept.", "12 sept."))
         self.assertEqual(result["outcome"], "ARTIST_DETAIL_UNPROVEN")
