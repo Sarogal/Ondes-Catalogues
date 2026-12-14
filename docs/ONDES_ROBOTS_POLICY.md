@@ -111,3 +111,12 @@ Le module `declared_sitemap_retry_queue.py` prépare une rotation bornée de deu
 Le registre sérialisable privé est borné à 64 origines. Les enregistrements invalides, expirés, retirés du registre signé ou dupliqués sont écartés. Un intervalle égal à la durée maximale de fraîcheur n'offre aucune fenêtre de reprise valide : il n'entre pas dans cette file et l'origine reste dans la rotation ordinaire. Le compteur de dépassement de capacité est explicite. Le résumé ne contient que des compteurs ; le corps robots reste exclusivement dans l'export privé.
 
 Le Publisher cloud actuel ne dispose que d'un accès de lecture à l'intake privé. Ce lot n'ajoute pas de secret ni de permission d'écriture. La file n'est pas encore connectée au workflow : il faut une voie privée d'écriture et un ordonnancement commun avec les lectures HTML, navigateur et sitemaps racine pour ne pas contredire le délai. Un appelant ne doit pas interpréter la sélection comme une autorisation de collecte, ni utiliser la rotation ordinaire pour contourner une cadence. Les reprises ne sont pas un mécanisme de publication et le mode de production reste inchangé.
+
+
+## Lots 9a et 10a — exclusion commune des sources web P'tites Ondes
+
+Les liens issus des pages municipales passent par `ptitesondes_dynamic_municipal_source_links._safe_url`. L'exclusion commune est appliquée après résolution des liens relatifs, avant nomination d'une URL. Le transport des sources inconnues `ptitesondes_unlisted_source_safe_recheck` réutilise cette garde avant DNS et avant chaque lecture de redirection autorisée. Le lecteur municipal applique également cette exclusion avant son lecteur injectable et la consultation du cache. Le préflight des lieux permanents l'applique via `safe_host`, avant requête HTML ou autre preuve issue d'une URL.
+
+Les domaines ordinaires, leurs liens relatifs et leurs paramètres déjà admis conservent leurs règles. Les APIs OpenAgenda, DILA, Opendatasoft, IGN et les exports autorisés ne reçoivent pas de nouvelle requête robots.txt. Les vérifications d'identité, de coordonnées, de sources et les critères de publication restent inchangés.
+
+Ce premier raccordement porte sur l'exclusion éditoriale ; les cadences robots.txt et les autres transports des deux moteurs restent à examiner. Aucun workflow, secret, accès externe ou changement de catalogue public n'est ajouté.

@@ -7,9 +7,14 @@ website corroborated independently with DILA. No publisher, no Git writes.
 """
 import json
 import re
+import sys
+from pathlib import Path
 from collections import defaultdict
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.parse import urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "automation" / "common"))
+from ondes_robots_policy import excluded_source
 
 from proof import norm
 from ptitesondes_dila_municipal_domains import (
@@ -40,7 +45,7 @@ class NoRedirect(HTTPRedirectHandler):
 def read_official_html(url, opener=None):
     """Bounded HTML read. Caller MUST DILA-confirm URL before invoking."""
     if (not isinstance(url, str) or not 1 <= len(url) <= MAX_HTML_URL
-            or not url.startswith("https://")):
+            or not url.startswith("https://") or excluded_source(url)):
         raise ValueError("invalid_official_page_url")
     get = opener or build_opener(NoRedirect()).open
     with get(Request(url, headers={
@@ -341,6 +346,8 @@ class MunicipalOfficialPageReader:
             if len(homes) != 1:
                 return None, None
             url = "https://" + next(iter(homes)) + "/"
+        if excluded_source(url):
+            return None, None
         if url not in self.page_cache:
             try:
                 self.page_cache[url] = self.html_reader(url)
@@ -357,7 +364,7 @@ class MunicipalOfficialPageReader:
             )
             target = exact_named_venue_page(
                 group["venue"], url, html, group["city"], directory)
-            if target is not None:
+            if target is not None and not excluded_source(target):
                 if target not in self.page_cache:
                     try:
                         self.page_cache[target] = self.html_reader(target)
