@@ -5,11 +5,12 @@ publication authority. Artist candidate provenance is a separate concern.
 """
 from datetime import date
 import re
+import ssl
 from urllib.parse import urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
 
-from dns_pinned_https import fetch_public_html, OfficialHTTPStatusError
-from official_programme_sitemap import read_sitemap
+from dns_pinned_https import fetch_public_html, OfficialHTTPStatusError, DNSPinnedHTTPSConnection
+from official_programme_sitemap import MAX_ROBOTS
 from grossesondes_existing_official_updates import page, home_matches_edition, fold
 from grossesondes_external_poster_review import exact_root_dates, titled_future_announcement
 from grossesondes_artist_event_location_review import _safe, artist_event_location_review
@@ -18,23 +19,63 @@ from grossesondes_official_html_edition import CANCEL, fold as calendar_fold
 AGENT = "GrossesOndesOrganizerDomainResearch"
 
 
-def allowed_by_robots(url, reader):
-    """Fail closed on unavailable, malformed or disallowing robots files."""
+def read_robots_status(url):
+    """Fixed HTTPS robots endpoint; status-only diagnostic on failure."""
+    if not _safe(url) or urlsplit(url).path != "/robots.txt":
+        raise ValueError("Invalid robots endpoint")
+    conn = DNSPinnedHTTPSConnection(urlsplit(url).hostname, port=443,
+                                    timeout=8, context=ssl.create_default_context())
+    try:
+        conn.request("GET", "/robots.txt", headers={
+            "User-Agent": AGENT + "/1.0", "Accept": "text/plain",
+            "Accept-Encoding": "identity"})
+        response = conn.getresponse()
+        if response.status != 200:
+            raise OfficialHTTPStatusError(response.status)
+        if response.getheader("Content-Encoding", "identity").lower() != "identity":
+            return "ROBOTS_ENCODING_REJECTED", None
+        if response.getheader("Content-Type", "").split(";", 1)[0].strip().lower() != "text/plain":
+            return "ROBOTS_MIME_REJECTED", None
+        data = response.read(MAX_ROBOTS + 1)
+        if len(data) > MAX_ROBOTS:
+            return "ROBOTS_SIZE_REJECTED", None
+        return "ROBOTS_READ", data
+    finally:
+        conn.close()
+
+
+def robots_verdict(url, reader):
+    """Explain a hold without relaxing the existing access policy."""
+    result = {"outcome": "ROBOTS_UNAVAILABLE", "allowed": False}
     try:
         if not _safe(url):
-            return False
+            return result
         root = "https://" + urlsplit(url).hostname + "/robots.txt"
         body = reader(root)
-        if not isinstance(body, bytes) or not 0 < len(body) <= 128_000:
-            return False
+        if isinstance(body, tuple) and len(body) == 2:
+            status, body = body
+            if status != "ROBOTS_READ":
+                if status in ("ROBOTS_ENCODING_REJECTED", "ROBOTS_MIME_REJECTED",
+                              "ROBOTS_SIZE_REJECTED"):
+                    result["outcome"] = status
+                return result
+        if not isinstance(body, bytes) or not 0 < len(body) <= MAX_ROBOTS:
+            return result
         content = body.decode("utf-8", errors="strict")
         if "\x00" in content or not re.search(r"(?im)^\s*user-agent\s*:\s*\S+", content):
-            return False
+            result["outcome"] = "ROBOTS_INVALID"
+            return result
         parser = RobotFileParser(root)
         parser.parse(content.splitlines())
-        return parser.can_fetch(AGENT, url)
+        allowed = parser.can_fetch(AGENT, url)
+        result.update(outcome="ROBOTS_ALLOWED" if allowed else "ROBOTS_DISALLOWED",
+                      allowed=allowed)
+        return result
+    except OfficialHTTPStatusError as exc:
+        result.update(outcome="ROBOTS_HTTP_STATUS", http_status=exc.status_code)
     except (OSError, ValueError, TypeError, UnicodeError, RecursionError):
-        return False
+        pass
+    return result
 
 
 def explicit_edition_ticket_links(site, parsed, year):
@@ -61,7 +102,7 @@ def explicit_edition_ticket_links(site, parsed, year):
 
 
 def review_pair(row, artist_site, event_url, today, *, fetch=fetch_public_html,
-                robots_reader=read_sitemap):
+                robots_reader=read_robots_status):
     """A two-page research check on one explicitly nominated candidate.
 
     No claim that artist_site is official. A positive result is only evidence
@@ -85,7 +126,9 @@ def review_pair(row, artist_site, event_url, today, *, fetch=fetch_public_html,
             return report
         def read(url, label):
             report["robots_checks"] += 1
-            if not allowed_by_robots(url, robots_reader):
+            verdict = robots_verdict(url, robots_reader)
+            report[label.lower() + "_robots"] = verdict
+            if not verdict["allowed"]:
                 report["outcome"] = label + "_ROBOTS_HELD"
                 return None
             report["html_reads"] += 1
