@@ -85,8 +85,10 @@ def propose_reservation(state, *, key, now, token, interval_ms, lease_ms):
         if state["token"] is not None:
             if now < state["deadline_ms"]:
                 return None, Decision("origin_busy", state["deadline_ms"])
-            # Only safe when every active transport obeys a hard stop.
-            completed = state["deadline_ms"]
+            # Expiration alone proves neither process death nor socket closure.
+            # A confirmed completion (or future authenticated recovery) is
+            # required before another worker can acquire this origin.
+            return None, Decision("expired_stop_unconfirmed")
         else:
             completed = state["at_ms"]
         due = completed + max(interval_ms, state["interval_ms"])
