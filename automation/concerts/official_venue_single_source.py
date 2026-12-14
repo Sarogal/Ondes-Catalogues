@@ -19,7 +19,7 @@ import source_admission_intake as intake
 SOURCES = Path(__file__).with_name("sources.json")
 
 
-def official_origin(venue, event_url, sources_path=None):
+def official_origin(venue, event_url, sources_path=None, *, exclusive=False):
     """Return exact registered official venue agenda URL, or None.
 
     Matching is identity-based rather than an allowlist of artists/events:
@@ -61,4 +61,18 @@ def official_origin(venue, event_url, sources_path=None):
                 other_host.removeprefix("www.")):
             candidates.append(trusted)
     # Two competing venue-source records mean not enough provenance to choose.
-    return candidates[0] if len(candidates) == 1 else None
+    if len(candidates) != 1:
+        return None
+    if exclusive:
+        # When a page omits its room name, a shared venue website cannot
+        # identify a room by its hostname alone.
+        same_host = [
+            row for row in sources["venues"]
+            if isinstance(row, dict)
+            and row.get("kind") == "official_venue_agenda_candidate"
+            and (intake.valid_https(row.get("url")) or "").removeprefix("www.")
+                == host.removeprefix("www.")
+        ]
+        if len(same_host) != 1:
+            return None
+    return candidates[0]
