@@ -594,6 +594,8 @@ class RobotsObservationCache(dict):
             "legacyHeldCommonDeferred": 0, "observationErrors": 0,
         }
         self.outcomes = {}
+        self.differences = {}
+        self.dropped_differences = 0
 
     def record(self, root, status, body, final):
         try:
@@ -627,12 +629,25 @@ class RobotsObservationCache(dict):
             self.outcomes[outcome] = self.outcomes.get(outcome, 0) + 1
             if bucket:
                 self.counts[bucket] += 1
+            if bucket != "sameDecision":
+                # A bounded origin digest can be matched against the private
+                # source registry. It is not anonymization or a candidate URL.
+                digest = hashlib.sha256(root.encode("utf-8")).hexdigest()
+                if digest in self.differences or len(self.differences) < 128:
+                    row = self.differences.setdefault(digest, {})
+                    label = bucket or "observationErrors"
+                    row[label] = row.get(label, 0) + 1
+                else:
+                    self.dropped_differences += 1
         except Exception:
             self.counts["observationErrors"] += 1
 
     def summary(self):
         return {"mode": "shadow_only", "additionalNetworkRequests": 0,
-                **self.counts, "commonOutcomes": dict(sorted(self.outcomes.items()))}
+                **self.counts, "commonOutcomes": dict(sorted(self.outcomes.items())),
+                "differencesByOriginDigest": {key: dict(value) for key, value in
+                                              sorted(self.differences.items())},
+                "differenceChecksBeyondCap": self.dropped_differences}
 
 
 def robots_allow(url, cache):
