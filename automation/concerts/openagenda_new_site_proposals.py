@@ -27,6 +27,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from automation.concerts import openagenda_official_concert as oa
+from automation.concerts import openagenda_discovery_identity as aliases
 from automation.concerts import dynamic_new_site_approval_proposals as geography
 from automation.concerts import event_site_pair_recheck as pairs
 from automation.concerts import source_admission_intake as intake
@@ -103,7 +104,7 @@ def eligible(registry, catalogue, today):
     # Genuine genre signals precede unclassified source hints, both rotate.
     result.sort(key=lambda x: (
         x[2]["reviewBucket"] != "genre_tag_review", x[0], x[1]))
-    return result
+    return aliases.unique_review_rows(result, 2)
 
 
 def _unpublished_location(record):

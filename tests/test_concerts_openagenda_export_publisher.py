@@ -72,6 +72,24 @@ class OpenAgendaFirstPartyExportContract(unittest.TestCase):
             self.addCleanup(lambda: publisher.NEW_REFERENCE_GEO_SOURCES.__setitem__(
                 fixture.VENUE_ID, old))
 
+    def test_exact_openagenda_aliases_share_existing_venue_review(self):
+        from collections import Counter
+        reg=registry()
+        first=reg["items"]["from-openagenda"]
+        alias=copy.deepcopy(first)
+        url="https://openagenda.com/municipality/events/eight-unknown-metal-bands"
+        alias["candidate"].update(candidateId="another-alias",sourceUrl=url,
+                                  sourcePage=url,eventDetailUrl=url)
+        reg["items"]["alias"]=alias
+        pristine=copy.deepcopy(reg)
+        diagnostics=Counter()
+        rows=producer.eligible(reg,self.catalogue,TODAY,diagnostics=diagnostics)
+        self.assertEqual(len(rows),1)
+        self.assertEqual(diagnostics["exact_openagenda_alias"],1)
+        self.assertEqual(reg,pristine)
+        alias["candidate"]["openAgendaEventUid"]="87654322"
+        self.assertEqual(len(producer.eligible(reg,self.catalogue,TODAY)),2)
+
     def test_promotional_titles_do_not_create_false_artist_identities(self):
         venue = next(v for v in self.catalogue["venues"] if v["id"] == fixture.VENUE_ID)
         cases = (

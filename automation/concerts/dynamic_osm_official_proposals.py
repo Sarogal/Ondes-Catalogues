@@ -41,6 +41,7 @@ from automation.concerts import dynamic_first_party_venue_proposals as official
 from automation.concerts import venue_address_osm_source as address_osm
 from automation.concerts import official_venue_single_source as official_source
 from automation.concerts import openagenda_official_concert as openagenda
+from automation.concerts import openagenda_discovery_identity as oa_aliases
 from scripts import concert_dynamic_existing_venue as verified
 
 SCHEMA = "grossesondes.concert.single-official-osm-proposals.v1"
@@ -186,6 +187,10 @@ def eligible(registry, catalogue, today, *, diagnostics=None):
     leads.sort(key=lambda row: (
         row[3].get("reviewBucket") != "genre_tag_review",
         row[0], row[1], row[2]))
+    distinct = oa_aliases.unique_review_rows(leads, 3)
+    if diagnostics is not None and len(distinct) < len(leads):
+        diagnostics["exact_openagenda_alias"] += len(leads)-len(distinct)
+    leads = distinct
     queues = defaultdict(deque)
     for item in leads:
         queues[item[2]].append(item)
