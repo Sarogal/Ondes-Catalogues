@@ -42,5 +42,77 @@ class LegacyEditorialTransportTests(unittest.TestCase):
                                           timeout=7, cap=150_000)
 
 
+class LegacyRobotsObservationTests(unittest.TestCase):
+    def test_comparison_reuses_one_fetch_and_keeps_legacy_decisions(self):
+        cache = discover.RobotsObservationCache()
+        root = "https://rockfest.fr"
+        body = "User-agent: *\nDisallow: /private\nAllow: /private/public\n"
+        with patch.object(discover, "download", return_value=(body, root + "/robots.txt")) as fetch:
+            self.assertTrue(discover.robots_allow(root + "/agenda", cache))
+            self.assertFalse(discover.robots_allow(root + "/private", cache))
+            # Legacy first-match denies this; common longest-match allows it.
+            self.assertFalse(discover.robots_allow(root + "/private/public", cache))
+            fetch.assert_called_once()
+        stats = cache.summary()
+        self.assertEqual(stats["checks"], 3)
+        self.assertEqual(stats["sameDecision"], 2)
+        self.assertEqual(stats["legacyHeldCommonAllowed"], 1)
+        self.assertEqual(stats["additionalNetworkRequests"], 0)
+        import hashlib
+        digest = hashlib.sha256(root.encode("utf-8")).hexdigest()
+        self.assertEqual(stats["differencesByOriginDigest"],
+                         {digest: {"legacyHeldCommonAllowed": 1}})
+        self.assertEqual(stats["differenceChecksBeyondCap"], 0)
+
+    def test_cadence_is_observed_not_enforced(self):
+        cache = discover.RobotsObservationCache()
+        root = "https://rockfest.fr"
+        with patch.object(discover, "download", return_value=(
+                "User-agent: *\nCrawl-delay: 30\n", root + "/robots.txt")) as fetch:
+            self.assertTrue(discover.robots_allow(root + "/agenda", cache))
+            self.assertTrue(discover.robots_allow(root + "/concert", cache))
+            fetch.assert_called_once()
+        self.assertEqual(cache.summary()["legacyAllowedCommonDeferred"], 2)
+
+    def test_invalid_document_and_redirect_are_different_diagnostics(self):
+        root = "https://rockfest.fr"
+        cache = discover.RobotsObservationCache()
+        with patch.object(discover, "download", return_value=(
+                "<html>not robots</html>", root + "/robots.txt")):
+            self.assertTrue(discover.robots_allow(root + "/agenda", cache))
+        self.assertEqual(cache.summary()["legacyAllowedCommonHeld"], 1)
+        cache = discover.RobotsObservationCache()
+        with patch.object(discover, "download", return_value=(
+                "User-agent: *\nDisallow: /private", root + "/other.txt")):
+            self.assertTrue(discover.robots_allow(root + "/agenda", cache))
+        self.assertEqual(cache.summary()["observationErrors"], 1)
+        self.assertEqual(cache.summary()["legacyAllowedCommonHeld"], 0)
+
+    def test_http_status_and_unavailable_remain_legacy_compatible(self):
+        from urllib.error import HTTPError
+        root = "https://rockfest.fr"
+        for code, allowed in ((404, True), (403, False), (429, False), (503, False)):
+            with self.subTest(code=code):
+                cache = discover.RobotsObservationCache()
+                error = HTTPError(root + "/robots.txt", code, "test", {}, None)
+                with patch.object(discover, "download", side_effect=error):
+                    self.assertEqual(discover.robots_allow(root + "/agenda", cache), allowed)
+                self.assertEqual(cache.summary()["sameDecision"], 1)
+        cache = discover.RobotsObservationCache()
+        with patch.object(discover, "download", side_effect=OSError("test")):
+            self.assertFalse(discover.robots_allow(root + "/agenda", cache))
+        self.assertEqual(cache.summary()["sameDecision"], 1)
+
+    def test_observation_failure_cannot_change_legacy_result(self):
+        root = "https://rockfest.fr"
+        cache = discover.RobotsObservationCache()
+        with patch.object(discover, "download", return_value=(
+                "User-agent: *\nAllow: /", root + "/robots.txt")), \
+             patch.object(discover, "parse_policy", side_effect=ValueError("test")):
+            self.assertTrue(discover.robots_allow(root + "/agenda", cache))
+        self.assertEqual(cache.summary()["observationErrors"], 1)
+        self.assertNotIn(root, str(cache.summary()))
+
+
 if __name__ == "__main__":
     unittest.main()

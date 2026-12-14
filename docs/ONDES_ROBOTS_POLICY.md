@@ -38,3 +38,22 @@ Le transport historique `discover.download` et le transport générique `dns_pin
 - Mesurer les reports, les reprises réussies, les pertes de couverture et le débit, sans modifier les contrats de publication. Les lectures avec intervalle proche de la durée du cache nécessitent encore un traitement explicite.
 
 Les autres accès directs (dont les API et les adaptateurs spécialisés) doivent être inventoriés avant d'annoncer une couverture complète. Ce document est un contrat de conception, pas une preuve de coordination distribuée opérationnelle.
+
+
+## Lot 6a — Concerts historique : comparaison en observation
+
+Le cycle principal de `discover.py` conserve le verdict de `urllib.robotparser` et compare, sur le même document déjà lu et sur chaque chemin consulté, le verdict du lecteur commun. Le cache d'observation est propre au cycle de salles ; pas de deuxième téléchargement, ni d'attente, ni d'écriture dans le registre du coordinateur Git. Les autres appelants de `robots_allow` conservent leur cache habituel.
+
+Le rapport privé de découverte inclut `robotsPolicyObservation` :
+- `sameDecision` : accord sur une permission ou retenue sans cadence positive.
+- `legacyHeldCommonAllowed` : accès supplémentaire potentiel, non activé.
+- `legacyAllowedCommonHeld` : restriction potentielle à examiner avant bascule.
+- `legacyAllowedCommonDeferred` / `legacyHeldCommonDeferred` : cadence positive applicable selon le lecteur commun. Il s'agit d'une exigence de cadence, pas d'un report effectivement subi.
+- `observationErrors` : comparaison non concluante (notamment URL finale différente ou échec du comparateur).
+- `commonOutcomes` : distribution des diagnostics, sans URL, corps robots ou identifiant de candidat.
+
+Ces compteurs portent sur les vérifications de chemins, non sur des domaines uniques ni des concerts gagnés/perdus. Le transport historique peut suivre des redirections : une URL finale différente est classée non comparable ; une URL finale identique ne garantit pas l'absence de redirection intermédiaire. Les réponses 404/403/429/5xx et erreurs réseau conservent leurs décisions historiques. Les exclusions éditoriales préexistantes sont toujours appliquées avant le réseau.
+
+Avant la bascule, analyser les écarts et les sources touchées, préserver les autorisations ordinaires et mettre en place une reprise réelle pour les cadences positives. Aucun changement de qualification, de publication, de budget de lecture ou de fréquence de collecte dans ce lot.
+
+Les différences sont également regroupées par empreinte SHA-256 de la racine historique (128 origines maximum ; compteur de vérifications au-delà du plafond). Cette empreinte permet le rapprochement avec le registre privé, sans recopier les URL. Ce n'est pas une anonymisation.

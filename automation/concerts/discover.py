@@ -61,7 +61,7 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent / "common"))
-from ondes_robots_policy import excluded_source
+from ondes_robots_policy import excluded_source, parse_policy
 
 CATALOG = "https://sarogal.github.io/Ondes-Catalogues/grossesondes/concerts.json"
 FESTIVALS = "https://sarogal.github.io/Ondes-Catalogues/grossesondes/festivals.json"
@@ -583,6 +583,73 @@ def venue_candidate(raw, source, page_url, known, day):
     return mark_match(record, known)
 
 
+class RobotsObservationCache(dict):
+    """Reuse legacy reads to compare policies; never influence collection."""
+    def __init__(self):
+        super().__init__()
+        self.policies = {}
+        self.counts = {
+            "checks": 0, "sameDecision": 0, "legacyAllowedCommonHeld": 0,
+            "legacyHeldCommonAllowed": 0, "legacyAllowedCommonDeferred": 0,
+            "legacyHeldCommonDeferred": 0, "observationErrors": 0,
+        }
+        self.outcomes = {}
+        self.differences = {}
+        self.dropped_differences = 0
+
+    def record(self, root, status, body, final):
+        try:
+            # A different final URL is not the original robots response.
+            # Do not infer the redirect chain from its final URL.
+            self.policies[root] = (parse_policy(root + "/robots.txt", status, body)
+                                   if final == root + "/robots.txt" else None)
+        except Exception:
+            self.policies[root] = None
+
+    def observe(self, root, url, legacy):
+        self.counts["checks"] += 1
+        try:
+            policy = self.policies.get(root)
+            if policy is None:
+                outcome = "ROBOTS_OBSERVATION_UNAVAILABLE"
+                decision = {"allowed": False}
+                self.counts["observationErrors"] += 1
+                bucket = None
+            else:
+                decision = policy.verdict(AGENT, url, pacing=True)
+                outcome = decision["outcome"]
+                if decision.get("minimum_interval_seconds", 0):
+                    bucket = ("legacyAllowedCommonDeferred" if legacy
+                              else "legacyHeldCommonDeferred")
+                elif bool(decision["allowed"]) == legacy:
+                    bucket = "sameDecision"
+                else:
+                    bucket = ("legacyAllowedCommonHeld" if legacy
+                              else "legacyHeldCommonAllowed")
+            self.outcomes[outcome] = self.outcomes.get(outcome, 0) + 1
+            if bucket:
+                self.counts[bucket] += 1
+            if bucket != "sameDecision":
+                # A bounded origin digest can be matched against the private
+                # source registry. It is not anonymization or a candidate URL.
+                digest = hashlib.sha256(root.encode("utf-8")).hexdigest()
+                if digest in self.differences or len(self.differences) < 128:
+                    row = self.differences.setdefault(digest, {})
+                    label = bucket or "observationErrors"
+                    row[label] = row.get(label, 0) + 1
+                else:
+                    self.dropped_differences += 1
+        except Exception:
+            self.counts["observationErrors"] += 1
+
+    def summary(self):
+        return {"mode": "shadow_only", "additionalNetworkRequests": 0,
+                **self.counts, "commonOutcomes": dict(sorted(self.outcomes.items())),
+                "differencesByOriginDigest": {key: dict(value) for key, value in
+                                              sorted(self.differences.items())},
+                "differenceChecksBeyondCap": self.dropped_differences}
+
+
 def robots_allow(url, cache):
     if excluded_source(url):
         return False
@@ -591,20 +658,29 @@ def robots_allow(url, cache):
     if root not in cache:
         robot_url = root + "/robots.txt"
         try:
-            text, _ = download(robot_url, timeout=7, cap=150_000)
+            text, final = download(robot_url, timeout=7, cap=150_000)
         except urllib.error.HTTPError as error:
+            if isinstance(cache, RobotsObservationCache):
+                cache.record(root, error.code, None, error.geturl())
             if error.code != 404:
                 cache[root] = None
             else:
                 cache[root] = True
         except Exception:
             cache[root] = None
+            if isinstance(cache, RobotsObservationCache):
+                cache.record(root, None, None, robot_url)
         else:
+            if isinstance(cache, RobotsObservationCache):
+                cache.record(root, 200, text, final)
             parser = urllib.robotparser.RobotFileParser()
             parser.parse(text.splitlines())
             cache[root] = parser
     policy = cache[root]
-    return policy is True or (policy is not None and policy.can_fetch(AGENT, url))
+    allowed = policy is True or (policy is not None and policy.can_fetch(AGENT, url))
+    if isinstance(cache, RobotsObservationCache):
+        cache.observe(root, url, bool(allowed))
+    return allowed
 
 
 def same_host(link, root):
@@ -909,7 +985,7 @@ def select_generic_official_detail_links(links, day, scan_slot, limit=3,
 
 def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 artist_names=(), published_artists_by_venue=None,
-                detail_history=None):
+                detail_history=None, robots_observation=None):
     if scan_slot not in (0, 1, 2):
         raise ValueError("Only the three bounded local scan windows are allowed")
     sites = sources.get("venues") or []
@@ -920,7 +996,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
     start = ((day.toordinal() + scan_slot) * max_p2) % len(p2) if p2 else 0
     chosen = p1 + [p2[(start + i) % len(p2)] for i in range(min(max_p2, len(p2)))]
     collected = {}
-    robot_cache = {}
+    robot_cache = robots_observation if robots_observation is not None else {}
     # Defer RSS detail reads until all official feeds have been inspected.
     # This keeps the 12-page request budget while preventing early P1 venues
     # from consuming all requests before later venues get a chance.
@@ -2897,12 +2973,13 @@ def main():
     scan_slot = scan_slot_for_hour(
         dt.datetime.now(ZoneInfo("Europe/Paris")).hour)
     detail_history = load_detail_history(args.detail_history)
+    robots_observation = RobotsObservationCache()
     venue_candidates = scan_venues(
         source_file, known, day, venues_checks, scan_slot=scan_slot,
         artist_names=[a.get("name") for a in catalog.get("artists", [])
                       if isinstance(a, dict)],
         published_artists_by_venue=published_venue_artist_hints(catalog, day),
-        detail_history=detail_history)
+        detail_history=detail_history, robots_observation=robots_observation)
     partner_checks = []
     partner_candidates = scan_partner_ics(partner_sources, known, day, partner_checks)
     api_candidates = scan_ticketmaster(os.environ.get("TICKETMASTER_API_KEY", "").strip(), known, day, ticket_checks)
@@ -2936,6 +3013,7 @@ def main():
         "publicationAllowed": False, "automaticPublication": False,
         "scanSlot": scan_slot,
         "venueChecks": venues_checks, "partnerChecks": partner_checks, "ticketmasterChecks": ticket_checks,
+        "robotsPolicyObservation": robots_observation.summary(),
         "ticketmasterVenueProbes": scoped_checks,
         "counts": {"venueCandidates": len(venue_candidates), "partnerCalendarLeads": len(partner_candidates), "ticketmasterCandidates": len(api_candidates),
                    "datedIcsEntriesUnverified": sum(x.get("source") == "agenda_ics" for x in candidates),
