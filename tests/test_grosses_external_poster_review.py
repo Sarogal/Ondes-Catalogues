@@ -204,6 +204,57 @@ class ExternalRasterTests(unittest.TestCase):
             self.assertEqual(report["rows"][0]["linked_surfaces_rejected"], 1)
             self.assertFalse(report["publication_authorized"])
 
+    def test_unlocated_access_priority_preserves_budget_and_never_grants_geo(self):
+        row = dict(ROW, lat=None, lon=None, showOnMap=False,
+                   startDate="2027-09-11", endDate="2027-09-11")
+        cat = {"schema": 1, "festivals": [row]}
+        root = ('<main><h1>Festival Exemple 2027</h1>'
+                '<p>Festival Exemple le 11 septembre 2027</p>'
+                '<a href="/programme/">Programme</a><a href="/lineup/">Lineup</a>'
+                '<a href="/venir-au-festival/">Venir au festival</a></main>')
+        access = ('<main><h1>Informations pratiques</h1><img src="' +
+                  URL.replace("&", "&amp;") + '"></main>')
+        def line(value, y=0):
+            words, x = [], 0
+            for token in value.split():
+                width = len(token) * 9
+                words.append({"text": token, "box": [x, y, width, 18],
+                              "confidence": 99, "review_only": True})
+                x += width + 6
+            return words
+        fetch = Mock(side_effect=lambda url: root if url == SITE else
+                     access if url.endswith("/venir-au-festival/") else
+                     "<main><h1>Programme</h1></main>")
+        primary = line("SAMEDI 11 . 09 . 2027")
+        alternate = Mock(return_value=line("34000 Montpellier", 50))
+        from unittest.mock import patch
+        with patch("grossesondes_external_poster_review.poster_review_claims",
+                   return_value={"status": "review_only", "diagnostics": {}, "claims": {}}):
+            report = scan(cat, "2026-11-28", tick=0, fetch=fetch,
+                          read=Mock(return_value=("image/png", b"fake")),
+                          recognize=Mock(return_value=primary), alternate=alternate)
+        self.assertEqual(fetch.call_count, 3)
+        self.assertIn(SITE + "venir-au-festival/", [c.args[0] for c in fetch.call_args_list])
+        self.assertEqual(report["images_read"], 1)
+        item = report["rows"][0]
+        self.assertEqual(item["candidate_origins"], ["LINK_CONTEXT_ONLY"])
+        self.assertTrue(item["numeric_calendar"]["numeric_exact_date"])
+        self.assertFalse(item["unique_postal_location_hint"])
+        self.assertTrue(item["alternate_layout"]["unique_postal_location_hint"])
+        self.assertFalse(item["publication_authorized"])
+        self.assertFalse(report["publication_authorized"])
+        self.assertNotIn("Montpellier", str(report))
+        self.assertNotIn("34000", str(report))
+        self.assertEqual(item["claim_types"], [])
+        alternate.assert_called_once_with("image/png", b"fake")
+        fetch.reset_mock()
+        report = scan(cat, "2026-11-28", tick=1, fetch=fetch,
+                      read=Mock(return_value=("image/png", b"fake")),
+                      recognize=Mock(return_value=[]))
+        self.assertEqual(fetch.call_count, 3)
+        self.assertNotIn(SITE + "venir-au-festival/", [c.args[0] for c in fetch.call_args_list])
+        self.assertEqual(report["images_read"], 0)
+
     def test_neutral_link_is_research_only_even_when_ocr_returns_claims(self):
         from unittest.mock import patch
         root = ("<main><h1>Festival Exemple 2027</h1>"
