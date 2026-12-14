@@ -198,6 +198,12 @@ def download(url, timeout=12, cap=3_000_000, *, cadence=None):
             if len(body) > cap:
                 raise ValueError("Document trop volumineux")
             return body.decode(response.headers.get_content_charset() or "utf-8", errors="replace"), response.geturl()
+    except urllib.error.HTTPError as error:
+        # The pilot uses response completion, including non-200 responses.
+        # This reader's consumers need only HTTPError metadata.
+        if pacing is not None:
+            error.close()
+        raise
     finally:
         if pacing is not None:
             pacing.finish()
