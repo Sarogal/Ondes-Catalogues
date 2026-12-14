@@ -1,9 +1,10 @@
 """Bounded first-party archived-edition proposals, strictly PRIVATE only.
 
-Two frozen organizer sites are inspected on the existing PUBLIC festival runner.
-A proposal requires the same visible first-party identity/date on two consecutive
-local calendar days. It is re-proved by the real cloud publisher before publication.
-No archival GPS, city, venue, tickets, artist or lineup are inherited.
+Frozen organizer sites and reviewed alternate venue announcement routes are
+inspected on the existing PUBLIC festival runner. Ordinary organizer observations
+require two consecutive days; reviewed alternate routes can enter the private
+patch on the first observation. All proposals are independently re-proved by
+the cloud publisher. No archival GPS, city, venue, tickets or lineup are inherited.
 """
 from __future__ import annotations
 
