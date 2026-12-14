@@ -240,8 +240,8 @@ class DeclaredSitemapRetry:
                 or not isinstance(record["selectedDigest"], str)
                 or type(record["fetchedEpoch"]) not in (int, float)
                 or type(now) not in (int, float)
+                or not 0 < record["fetchedEpoch"] <= now <= 253402300799
                 or not math.isfinite(now) or not math.isfinite(record["fetchedEpoch"])
-                or not 0 < record["fetchedEpoch"] <= now
                 or now - record["fetchedEpoch"] >= RETRY_TTL_SECONDS):
             return None
         try:
