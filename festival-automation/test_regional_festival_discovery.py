@@ -929,7 +929,7 @@ class RegionalTests(unittest.TestCase):
         seeds = load_indexes(source)
         self.assertEqual(len(seeds), 30)
         self.assertEqual(len({s["region"] for s in seeds}), 20)
-        self.assertEqual(len({s["url"] for s in seeds}), 28)
+        self.assertEqual(len({s["url"] for s in seeds}), 30)
         self.assertEqual({
             "La Réunion", "Martinique", "Guadeloupe", "Nouvelle-Calédonie",
             "Guyane", "Mayotte", "Polynésie française"
