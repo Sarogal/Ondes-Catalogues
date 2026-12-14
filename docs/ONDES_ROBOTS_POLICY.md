@@ -84,3 +84,12 @@ Le transport `official_watch.py` utilise désormais l'exclusion éditoriale comm
 Le workflow privé Festivals récupère le dépôt public complet dans `application/` : le module commun se trouve donc à côté de `festival-automation/`, sans nouvelle configuration ni secret. Les rapports de synchronisation Festivals contenant les diagnostics du lot 7a sont déjà archivés dans l'artefact `grossesondes-synchronisation-candidat` pendant 14 jours ; il ne s'agit pas d'un registre durable privé. Aucun diagnostic nouveau n'y contient de corps robots ou de jeton. L'observation effective des cycles récents reste à vérifier.
 
 Ce lot ne remplace pas encore le lecteur historique par une session de cadence et ne prétend pas couvrir tous les transports ou le navigateur. Les règles d'autorisation de publication ne changent pas.
+
+
+## Lot 7c — préparation de la cadence des sitemaps déclarés
+
+Le paramètre explicite `enforce_declared_policy=True` permet d'évaluer puis d'appliquer la politique du document robots déjà lu dans la voie `robots_first`. Par défaut il est désactivé ; aucun appelant de production n'est modifié. La rotation des sitemaps déclarés est conservée parmi les chemins autorisés, en privilégiant le délai applicable le plus court. Un chemin alternatif doit être explicitement déclaré sur la même origine ; aucune URL n'est inventée et aucun téléchargement de plus n'est réalisé.
+
+Le budget de cette voie reste deux lectures maximum. Une cadence courte utilise `PacedPolicy`, avec son budget total d'attente de 10 secondes. Le compteur commence après le retour de la lecture de robots.txt. Si l'attente dépasse le budget, le rapport expose `DECLARED_SITEMAP_CADENCE_DEFERRED` et un `retryAfterSeconds` numérique, sans lancer la lecture XML. Un refus de politique utilise un code distinct `DECLARED_SITEMAP_POLICY_HELD`, sans fausse échéance de reprise. Les diagnostics ne contiennent pas le corps robots ou les URL des sitemaps.
+
+Limites : le délai de reprise est un diagnostic, pas encore une réservation persistante ; il serait insuffisant de relire robots.txt à chaque cycle pour les intervalles supérieurs à 10 secondes. Avant activation, il faut conserver une reprise bornée, rattacher l'identité de la source à la rotation existante, revalider la politique et éviter de contourner un report par une autre voie de collecte. Les pages HTML ultérieures, le navigateur, les sitemaps racine et les autres transports ne sont pas couverts par ce paramètre. Aucune règle d'admission ou de publication n'est modifiée.

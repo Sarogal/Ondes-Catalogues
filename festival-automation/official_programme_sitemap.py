@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
 from dns_pinned_https import DNSPinnedHTTPSConnection, safe_public_url
-from ondes_robots_policy import excluded_source, parse_policy
+from ondes_robots_policy import excluded_source, parse_policy, PacedPolicy
 
 MAX_XML = 350_000
 MAX_ROBOTS = 32_768
@@ -195,25 +195,37 @@ def observe_robots(site, robots, selected=None, routes=()):
 
 
 def discover_programme_urls(site, *, fetch=read_sitemap, tick=0, diagnostic=None,
-                            robots_first=False):
+                            robots_first=False, enforce_declared_policy=False,
+                            pacing_factory=PacedPolicy):
     """At most two XML reads: one fixed root, one rotating indexed child.
 
     Alternate mode: one fixed robots.txt read and one declared same-host
     XML read, also capped at two requests. An index in this mode is held
     rather than following a third URL. No guessed routes or redirects.
     Diagnostics expose only fixed outcomes and counts, never remote content.
+
+    The opt-in declared-sitemap policy is for offline validation until a
+    durable retry mechanism is connected. It does not cover subsequent HTML
+    or browser reads, or the root-sitemap lane. No production caller opts in.
     """
     if diagnostic is None:
         diagnostic = {}
     diagnostic.update(outcome="INELIGIBLE", index_children=0, xml_reads=0)
     url = sitemap_url(site)
-    if url is None or type(tick) is not int or tick < 0:
+    if (url is None or type(tick) is not int or tick < 0
+            or type(enforce_declared_policy) is not bool
+            or (enforce_declared_policy and not robots_first)):
         return []
     try:
         if robots_first:
             diagnostic.update(outcome="ROBOTS_UNAVAILABLE", robots_reads=1,
                               declared_sitemaps=0)
             robots = fetch("https://" + urlsplit(site).hostname + "/robots.txt")
+            pacer = None
+            if enforce_declared_policy:
+                robot_url = "https://" + urlsplit(site).hostname + "/robots.txt"
+                # Start the monotonic interval immediately after the response.
+                pacer = pacing_factory(parse_policy(robot_url, 200, robots))
             diagnostic["robotsPolicyObservation"] = observe_robots(site, robots)
             if robots is None:
                 return []
@@ -222,10 +234,39 @@ def discover_programme_urls(site, *, fetch=read_sitemap, tick=0, diagnostic=None
                               declared_sitemaps=len(declared))
             if not declared:
                 return []
-            diagnostic.update(outcome="DECLARED_SITEMAP_UNAVAILABLE", xml_reads=1)
             selected = declared[tick % len(declared)]
+            if pacer is not None:
+                # Keep the existing rotation, preferring permitted alternatives
+                # within the explicitly declared list rather than losing a site
+                # because one sitemap is disallowed. No additional HTTP reads.
+                start = tick % len(declared)
+                ordered = declared[start:] + declared[:start]
+                eligible = []
+                for item in ordered:
+                    verdict = pacer.policy.verdict(SITEMAP_AGENT, item, pacing=True)
+                    if verdict["allowed"]:
+                        eligible.append((verdict.get("minimum_interval_seconds", 0), item))
+                if eligible:
+                    selected = min(eligible, key=lambda item: item[0])[1]
+                decision = pacer.before_fetch(SITEMAP_AGENT, selected)
+                diagnostic["declaredPolicyDecision"] = {
+                    "outcome": decision["outcome"], "allowed": decision["allowed"]}
+                if not decision["allowed"]:
+                    if decision["outcome"] == "ROBOTS_DELAY_DEFERRED":
+                        diagnostic["outcome"] = "DECLARED_SITEMAP_CADENCE_DEFERRED"
+                        diagnostic["declaredPolicyDecision"]["retryAfterSeconds"] = decision[
+                            "retry_after_seconds"]
+                    else:
+                        diagnostic["outcome"] = "DECLARED_SITEMAP_POLICY_HELD"
+                    diagnostic["robotsPolicyObservation"] = observe_robots(site, robots, selected)
+                    return []
+            diagnostic.update(outcome="DECLARED_SITEMAP_UNAVAILABLE", xml_reads=1)
             diagnostic["robotsPolicyObservation"] = observe_robots(site, robots, selected)
-            raw = fetch(selected)
+            try:
+                raw = fetch(selected)
+            finally:
+                if pacer is not None:
+                    pacer.completed()
             if raw is None:
                 return []
             root = xml_root(raw)
