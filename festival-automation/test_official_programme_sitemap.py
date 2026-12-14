@@ -310,3 +310,105 @@ class ProgrammeSitemapTests(unittest.TestCase):
         self.assertEqual(discover_programme_urls(
             SITE, fetch=fetch, enforce_declared_policy=True), [])
         fetch.assert_not_called()
+
+
+    def test_long_delay_resumes_exact_sitemap_across_serialized_cycles(self):
+        import json
+        from official_programme_sitemap import DeclaredSitemapRetry
+        from ondes_robots_policy import PacedPolicy
+        first, second = SITE + "pages.xml", SITE + "programme.xml"
+        robots = ("User-agent: *\nCrawl-delay: 30\nSitemap: " + first
+                  + "\nSitemap: " + second).encode()
+        wall, mono = [1000.0], [100.0]
+        calls = []
+        def fetch(url):
+            calls.append(url)
+            return robots if url.endswith("/robots.txt") else sitemap(SITE + "lineup")
+        def factory(policy):
+            return PacedPolicy(policy, clock=lambda: mono[0],
+                               sleeper=lambda seconds: self.fail("unexpected sleep"))
+        retry = DeclaredSitemapRetry(wall_clock=lambda: wall[0])
+        diagnostic = {}
+        self.assertEqual(discover_programme_urls(
+            SITE, fetch=fetch, diagnostic=diagnostic, robots_first=True,
+            enforce_declared_policy=True, pacing_factory=factory, retry=retry), [])
+        self.assertEqual(calls, [SITE + "robots.txt"])
+        self.assertEqual(diagnostic["declaredPolicyDecision"]["retryAfterSeconds"], 30)
+        saved = json.loads(json.dumps(retry.export(SITE)))
+        self.assertNotIn("body", diagnostic)
+        self.assertNotIn(first, str(diagnostic))
+        wall[0], mono[0] = 1005.0, 20.0
+        retry = DeclaredSitemapRetry(saved, wall_clock=lambda: wall[0])
+        diagnostic = {}
+        self.assertEqual(discover_programme_urls(
+            SITE, fetch=fetch, tick=1, diagnostic=diagnostic, robots_first=True,
+            enforce_declared_policy=True, pacing_factory=factory, retry=retry), [])
+        self.assertEqual(calls, [SITE + "robots.txt"])
+        self.assertEqual(diagnostic["declaredPolicyDecision"]["retryAfterSeconds"], 25)
+        self.assertEqual(retry.export(SITE), saved)
+        wall[0], mono[0] = 1031.0, 8.0
+        retry = DeclaredSitemapRetry(saved, wall_clock=lambda: wall[0])
+        diagnostic = {}
+        self.assertEqual(discover_programme_urls(
+            SITE, fetch=fetch, tick=1, diagnostic=diagnostic, robots_first=True,
+            enforce_declared_policy=True, pacing_factory=factory, retry=retry),
+            [SITE + "lineup"])
+        self.assertEqual(calls, [SITE + "robots.txt", first])
+        self.assertTrue(diagnostic["declaredRetryRestored"])
+        self.assertEqual(diagnostic["robots_reads"], 0)
+        self.assertEqual(diagnostic["xml_reads"], 1)
+        self.assertIsNone(retry.export(SITE))
+
+    def test_retry_rejects_mismatched_stale_or_invalid_checkpoint(self):
+        from official_programme_sitemap import DeclaredSitemapRetry, RETRY_TTL_SECONDS
+        declared = SITE + "programme.xml"
+        robots = ("User-agent: *\nCrawl-delay: 30\nSitemap: " + declared).encode()
+        retry = DeclaredSitemapRetry(wall_clock=lambda: 1000)
+        retry.remember(SITE, robots, declared, 1000)
+        valid = retry.export(SITE)
+        self.assertIsNotNone(valid)
+        cases = [
+            (dict(valid, origin="https://other.fr/sitemap.xml"), 1031),
+            (dict(valid, selectedDigest="0" * 64), 1031),
+            (dict(valid, body="User-agent: *\nDisallow: /"), 1031),
+            (dict(valid, fetchedEpoch=True), 1031),
+            (dict(valid, fetchedEpoch=10**1000), 1031),
+            (valid, 999),
+            (valid, 1000 + RETRY_TTL_SECONDS),
+        ]
+        for record, now in cases:
+            with self.subTest(now=now):
+                retry = DeclaredSitemapRetry(record, wall_clock=lambda: now)
+                self.assertIsNone(retry.export(SITE))
+                calls = []
+                def fetch(url):
+                    calls.append(url)
+                    return None
+                self.assertEqual(discover_programme_urls(
+                    SITE, fetch=fetch, robots_first=True, enforce_declared_policy=True,
+                    retry=retry), [])
+                self.assertEqual(calls, [SITE + "robots.txt"])
+
+    def test_retry_consumed_even_when_xml_fetch_fails(self):
+        from official_programme_sitemap import DeclaredSitemapRetry
+        declared = SITE + "programme.xml"
+        robots = ("User-agent: *\nCrawl-delay: 30\nSitemap: " + declared).encode()
+        retry = DeclaredSitemapRetry(wall_clock=lambda: 1031)
+        retry.remember(SITE, robots, declared, 1000)
+        calls = []
+        def fetch(url):
+            calls.append(url)
+            raise OSError("test")
+        self.assertEqual(discover_programme_urls(
+            SITE, fetch=fetch, robots_first=True, enforce_declared_policy=True,
+            retry=retry), [])
+        self.assertEqual(calls, [declared])
+        self.assertIsNone(retry.export(SITE))
+
+    def test_retry_cannot_be_used_in_shadow_mode(self):
+        from official_programme_sitemap import DeclaredSitemapRetry
+        from unittest.mock import Mock
+        fetch = Mock()
+        self.assertEqual(discover_programme_urls(
+            SITE, fetch=fetch, robots_first=True, retry=DeclaredSitemapRetry()), [])
+        fetch.assert_not_called()
