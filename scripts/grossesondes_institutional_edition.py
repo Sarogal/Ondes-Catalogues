@@ -297,6 +297,7 @@ def independently_fetch(proposal, today, fetch=get_page):
     if spec is None:
         return None
     try:
+        fetch = fetch_for_index(spec["index_url"], fetch)
         index_html = live_index_for_exact_link(spec, fetch)
         if index_html is None:
             return None
