@@ -60,6 +60,9 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT.parent / "common"))
+from ondes_robots_policy import excluded_source
+
 CATALOG = "https://sarogal.github.io/Ondes-Catalogues/grossesondes/concerts.json"
 FESTIVALS = "https://sarogal.github.io/Ondes-Catalogues/grossesondes/festivals.json"
 # GitHub raw is the authoritative repository copy when Pages is temporarily unavailable.
@@ -85,9 +88,20 @@ def today_fr():
     return dt.datetime.now(ZoneInfo("Europe/Paris")).date()
 
 
+class EditorialRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Preserve urllib redirects except to the explicitly excluded source."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if excluded_source(newurl):
+            raise ValueError("Source excluded by Ondes editorial collection policy")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def download(url, timeout=12, cap=3_000_000):
+    if excluded_source(url):
+        raise ValueError("Source excluded by Ondes editorial collection policy")
     req = urllib.request.Request(url, headers={"User-Agent": AGENT, "Accept": "application/json,text/html,application/ld+json,*/*"})
-    with urllib.request.urlopen(req, timeout=timeout) as response:
+    opener = urllib.request.build_opener(EditorialRedirectHandler())
+    with opener.open(req, timeout=timeout) as response:
         body = response.read(cap + 1)
         if len(body) > cap:
             raise ValueError("Document trop volumineux")
@@ -570,6 +584,8 @@ def venue_candidate(raw, source, page_url, known, day):
 
 
 def robots_allow(url, cache):
+    if excluded_source(url):
+        return False
     p = urllib.parse.urlsplit(url)
     root = p.scheme + "://" + p.netloc
     if root not in cache:
