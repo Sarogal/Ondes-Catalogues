@@ -44,6 +44,30 @@ class DirectVenueOpenAgendaTests(unittest.TestCase):
         self.assertEqual(report["directOpenAgenda"]["candidateCount"],1)
         self.assertEqual(report["directOpenAgenda"]["additionalCandidates"],1)
 
+    def test_direct_and_index_alias_share_one_observation_without_rekeying(self):
+        import json
+        projected=d.index_row(event(),UID,SLUG,TODAY)
+        indexed=dict(projected,canonicalurl="https://openagenda.com/fr/other-agenda/events/groupe-test")
+        old=n.candidate(indexed,TODAY,set())
+        report=n.build({"events":[]},TODAY,fetch=lambda *_:json.dumps({"results":[indexed]}),
+                       public_read_key=KEY,direct_reader=lambda *_:{"status":"read","rows":[projected]})
+        self.assertEqual(len(report["candidates"]),1)
+        self.assertEqual(report["candidates"][0]["candidateId"],old["candidateId"])
+        self.assertEqual(report["odsCandidateCount"],1)
+        self.assertEqual(report["directOpenAgenda"]["candidateCount"],1)
+        self.assertEqual(report["directOpenAgenda"]["additionalCandidates"],0)
+        for changes in ({"uid":8675310},{"originagenda_uid":UID+1},
+                        {"title_fr":"Different Band"},{"location_city":"Lille"},
+                        {"location_name":"Other Room"},
+                        {"firstdate_begin":"2027-02-05","lastdate_begin":"2027-02-05"}):
+            with self.subTest(changes=changes):
+                different=dict(projected,**changes)
+                report=n.build({"events":[]},TODAY,
+                    fetch=lambda *_:json.dumps({"results":[indexed]}),
+                    public_read_key=KEY,direct_reader=lambda *_:{"status":"read","rows":[different]})
+                self.assertEqual(len(report["candidates"]),2)
+                self.assertEqual(report["directOpenAgenda"]["additionalCandidates"],1)
+
     def test_two_pages_and_no_secret_in_report(self):
         seen=[]
         def lookup(slug,key):

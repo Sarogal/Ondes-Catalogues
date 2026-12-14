@@ -128,6 +128,22 @@ class OpenAgendaNewNamedSitePublisherTests(unittest.TestCase):
         self.assertEqual(published["events"][-1]["venueId"],
                          published["venues"][-1]["id"])
 
+    def test_exact_openagenda_aliases_share_new_site_review_without_mutating_registry(self):
+        registry=observation()
+        first=registry["items"]["new"]
+        url="https://openagenda.com/municipality/events/eight-unknown-metal-bands"
+        alias=copy.deepcopy(first)
+        alias["candidate"].update(candidateId="other-alias",sourceUrl=url,
+                                  sourcePage=url,eventDetailUrl=url)
+        registry["items"]["alias"]=alias
+        pristine=copy.deepcopy(registry)
+        rows=producer.eligible(registry,geo_fixture.test_catalogue(),TODAY)
+        self.assertEqual(len(rows),1)
+        self.assertEqual(registry,pristine)
+        # A conflicting bill remains independently reviewable.
+        alias["candidate"]["name"]="Different band"
+        self.assertEqual(len(producer.eligible(registry,geo_fixture.test_catalogue(),TODAY)),2)
+
     def test_numbered_street_type_recovery_replays_at_publisher(self):
         from urllib.parse import parse_qs, urlsplit
         base = geo_fixture.test_catalogue()

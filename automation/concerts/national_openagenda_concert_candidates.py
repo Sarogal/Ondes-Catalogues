@@ -23,6 +23,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from automation.concerts import openagenda_official_concert as oa
 from automation.concerts import source_evidence_probe as probe
+from automation.concerts import openagenda_discovery_identity as aliases
 
 SCHEMA = "grossesondes.concert.discovery.v1"
 SOURCE = ("https://public.opendatasoft.com/api/explore/v2.1/catalog/"
@@ -190,6 +191,14 @@ def build(catalogue, today, *, slot=0, fetch=None, public_read_key=None,
     published = {(e.get("officialUrl"), e.get("date"))
                  for e in catalogue["events"] if isinstance(e, dict)}
     found, failures = {}, 0
+    known_aliases = {}
+    def retain(item):
+        key = aliases.alias_key(item)
+        cid = known_aliases.get(key, item['candidateId']) if key is not None else item['candidateId']
+        found.setdefault(cid, item)
+        if key is not None:
+            known_aliases.setdefault(key, cid)
+        return cid
     cache = {}
     for url in urls(today, slot):
         try:
@@ -203,7 +212,7 @@ def build(catalogue, today, *, slot=0, fetch=None, public_read_key=None,
             for row in rows:
                 item = candidate(row, today, published)
                 if item is not None:
-                    found.setdefault(item["candidateId"], item)
+                    retain(item)
         except (ValueError, OSError, TimeoutError, TypeError):
             failures += 1
             continue
@@ -222,8 +231,7 @@ def build(catalogue, today, *, slot=0, fetch=None, public_read_key=None,
                 # a genre attestation. The original exporter still verifies.
                 if re.search(r"\brock\b",str(row.get("description_fr","")),re.I):
                     item["reviewBucket"]="genre_tag_review"
-                direct_ids.add(item["candidateId"])
-                found.setdefault(item["candidateId"],item)
+                direct_ids.add(retain(item))
         direct_report = dict(direct_report, candidateCount=len(direct_ids),
                              additionalCandidates=len(found)-ods_count)
     except (ValueError,OSError,TimeoutError,TypeError,KeyError,AttributeError):
