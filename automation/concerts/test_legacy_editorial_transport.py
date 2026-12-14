@@ -102,6 +102,53 @@ class ShortCadencePilotTests(unittest.TestCase):
         self.assertIsNone(handler.previous_url)
 
 
+class ShortCadenceSelectionTests(unittest.TestCase):
+    def setUp(self):
+        import datetime as dt
+        import hashlib
+        self.now = dt.datetime(2026, 12, 14, 12, tzinfo=dt.timezone.utc)
+        self.roots = ["https://one.fr", "https://two.fr", "https://three.fr"]
+        self.digests = [hashlib.sha256(root.encode()).hexdigest() for root in self.roots]
+        self.sources = {"venues": [
+            {"url": root + "/agenda", "priority": priority}
+            for root, priority in zip(self.roots, ("P1", "P1", "P2"))]}
+        self.metrics = {
+            "schema": "grossesondes.concert.intake.metrics.v1",
+            "generatedAt": self.now.isoformat(),
+            "robotsPolicyObservation": {
+                "status": "observed", "cadenceDurationStatus": "observed",
+                "cadenceSecondsByOriginDigest": dict(zip(self.digests, (3, 2, 1))),
+                "differencesByOriginDigest": {
+                    key: {"legacyAllowedCommonDeferred": checks}
+                    for key, checks in zip(self.digests, (5, 6, 1))}}}
+
+    def test_select_lowest_estimated_wait_among_measured_priority_origins(self):
+        self.assertEqual(discover.select_short_cadence_origin(
+            self.metrics, self.sources, self.now), self.roots[1])
+
+    def test_stale_unmeasured_or_mixed_diagnostics_do_not_activate(self):
+        import datetime as dt
+        self.assertIsNone(discover.select_short_cadence_origin(
+            self.metrics, self.sources, self.now + dt.timedelta(days=2)))
+        self.assertIsNone(discover.select_short_cadence_origin(
+            self.metrics, self.sources, self.now - dt.timedelta(seconds=1)))
+        obs = self.metrics["robotsPolicyObservation"]
+        obs["cadenceSecondsByOriginDigest"][self.digests[0]] = 4
+        obs["differencesByOriginDigest"][self.digests[1]]["observationErrors"] = 1
+        self.assertIsNone(discover.select_short_cadence_origin(
+            self.metrics, self.sources, self.now))
+        obs.pop("cadenceDurationStatus")
+        self.assertIsNone(discover.select_short_cadence_origin(
+            self.metrics, self.sources, self.now))
+
+    def test_no_arbitrary_origin_from_private_metrics(self):
+        self.assertIsNone(discover.select_short_cadence_origin(
+            self.metrics, {"venues": [{"priority": "P1", "url": "https://unknown.fr/"}]},
+            self.now))
+        self.assertIsNone(discover.select_short_cadence_origin(
+            {"robotsPolicyObservation": {}}, self.sources, self.now))
+
+
 class LegacyRobotsObservationTests(unittest.TestCase):
     def test_comparison_reuses_one_fetch_and_keeps_legacy_decisions(self):
         cache = discover.RobotsObservationCache()
