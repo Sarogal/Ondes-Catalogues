@@ -14,7 +14,12 @@ from hashlib import sha256
 from html.parser import HTMLParser
 import ipaddress
 import re
+import sys
+from pathlib import Path
 from urllib.parse import urljoin, urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "automation" / "common"))
+from ondes_robots_policy import excluded_source
 
 from ptitesondes_dila_municipal_domains import approved_municipal_page_host
 from ptitesondes_municipal_official_page_reader import MunicipalOfficialPageReader
@@ -97,7 +102,7 @@ def _safe_url(raw, *, base=None):
             raw = urljoin(base, raw)
         u = urlsplit(raw)
         host = u.hostname
-        if (u.scheme != "https" or host is None or u.username
+        if (excluded_source(raw) or u.scheme != "https" or host is None or u.username
                 or u.password or u.port not in (None, 443)
                 or not DNS_LABELS.fullmatch(host)
                 or host.endswith(NONPUBLIC_SUFFIXES)
