@@ -36,6 +36,18 @@ class PinnedOrganizerHTTPSTests(TestCase):
             with self.subTest(bad=bad):
                 self.assertIsNone(safe_public_url(bad))
 
+    def test_editorial_exclusion_precedes_dns_and_html_fetch(self):
+        for host in ("sueurdemetal.com", "www.sueurdemetal.com",
+                     "agenda.sueurdemetal.com"):
+            resolver = mock.Mock()
+            opener = mock.Mock()
+            with self.assertRaisesRegex(ValueError, "editorial collection"):
+                resolve_global_ips(host, resolver=resolver)
+            with self.assertRaisesRegex(ValueError, "editorial collection"):
+                fetch_public_html("https://" + host + "/agenda/", opener=opener)
+            resolver.assert_not_called()
+            opener.assert_not_called()
+
     def test_dns_rejects_any_private_or_non_global_answer(self):
         for addr in (
             "127.0.0.1", "10.0.0.5", "172.16.0.3", "192.168.1.1",
