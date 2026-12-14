@@ -1,0 +1,26 @@
+name: Grosses Ondes — rapprochement artiste festival, lecture seule
+on:
+  pull_request:
+    paths:
+      - scripts/grossesondes_artist_event_pair_review.py
+      - scripts/grossesondes_artist_event_location_review.py
+      - tests/test_grosses_artist_event_pair_review.py
+      - .github/workflows/grossesondes-festival-artist-review-preview.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Tests offline
+        run: python -m unittest discover -s tests -p test_grosses_artist_event_pair_review.py -v
+      - name: Fixed public research regression (no publication)
+        run: python tests/test_grosses_artist_event_pair_review.py --live
