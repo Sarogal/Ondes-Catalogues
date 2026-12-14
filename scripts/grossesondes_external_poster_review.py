@@ -409,6 +409,72 @@ def postal_location_hints(words):
     return sorted(hints) if len(hints) == 1 else []
 
 
+def postal_hint_venue_role(words):
+    """Review-only semantic and geometric context of one postal hint.
+
+    A nearby venue-type label is not an event address: a poster can include
+    other buildings. An explicit location label is stronger but still not
+    edition-bound evidence. Never serialize the words or address.
+    """
+    out = {"outcome": "NO_UNIQUE_POSTAL_HINT", "event_location_confirmed": False,
+           "publication_authorized": False}
+    hints = postal_location_hints(words)
+    if len(hints) != 1:
+        return out
+    lines = poster_word_lines(words)
+    if lines is None:
+        return out
+    out["outcome"] = "POSTAL_HINT_WITHOUT_VENUE_ROLE"
+    def raw(line):
+        return " ".join(w["text"] for w in line).strip()
+    def bounds(line):
+        return (min(w["box"][0] for w in line),
+                min(w["box"][1] for w in line),
+                max(w["box"][0] + w["box"][2] for w in line),
+                max(w["box"][1] + w["box"][3] for w in line))
+    def strong(line):
+        return all(w["confidence"] >= 90 for w in line)
+    def isolated(index):
+        a = bounds(lines[index])
+        return not any(max(a[1], b[1]) < min(a[3], b[3])
+                       for j, other in enumerate(lines) if j != index
+                       for b in (bounds(other),))
+    def adjacent(first, second):
+        a, b = bounds(first), bounds(second)
+        height = max(a[3]-a[1], b[3]-b[1])
+        overlap = min(a[2], b[2]) - max(a[0], b[0])
+        return (0 <= b[1]-a[3] <= height
+                and overlap >= .8 * min(a[2]-a[0], b[2]-b[0])
+                and (abs(a[0]-b[0]) <= height/2
+                     or abs((a[0]+a[2])-(b[0]+b[2])) <= height))
+    addresses = [i for i, line in enumerate(lines)
+                 if postal_location_hints(line) == hints and strong(line)]
+    if len(addresses) != 1:
+        out["outcome"] = "AMBIGUOUS_POSTAL_CONTEXT"
+        return out
+    index = addresses[0]
+    address = lines[index]
+    if not isolated(index):
+        out["outcome"] = "AMBIGUOUS_POSTAL_CONTEXT"
+        return out
+    if re.match(r"lieu\s*:", raw(address), re.I):
+        out["outcome"] = "EXPLICIT_LOCATION_LABEL_REVIEW_ONLY"
+        return out
+    if index == 0:
+        return out
+    previous = lines[index-1]
+    if not (strong(previous) and isolated(index-1) and adjacent(previous, address)):
+        return out
+    label = fold(raw(previous))
+    if re.fullmatch(r"(?:lieu(?: du festival| de l evenement)?|adresse du festival|venue)\s*", label):
+        out["outcome"] = "EXPLICIT_LOCATION_LABEL_REVIEW_ONLY"
+    elif re.fullmatch(r"(?:salle polyvalente|salle des fetes|salle de concerts?|"
+                      r"centre culturel|espace culturel|theatre municipal|"
+                      r"stade municipal|parc des expositions)", label):
+        out["outcome"] = "ADJACENT_VENUE_TYPE_REVIEW_ONLY"
+    return out
+
+
 def alternate_layout_diagnostic(row, original, mime, body, recognize):
     """Independent review only; never replace a rejected primary reading."""
     flags = unordered_identity_flags(row, original)
@@ -424,6 +490,7 @@ def alternate_layout_diagnostic(row, original, mime, body, recognize):
                 "unordered_identity": unordered_identity_flags(row, words),
                 "numeric_calendar": numeric_date_diagnostic(row, words),
                 "unique_postal_location_hint": len(postal_location_hints(words)) == 1,
+                "postal_venue_role": postal_hint_venue_role(words),
                 "publication_authorized": False}
     except (OSError, ValueError, TypeError, UnicodeError, ImportError,
             subprocess.SubprocessError, Warning):
@@ -593,6 +660,7 @@ def scan(catalogue, today, tick=0, slug=None, *, fetch=fetch_public_html,
                                   unordered_identity=identity,
                                   numeric_calendar=numeric,
                                   unique_postal_location_hint=postal_hint,
+                                  postal_venue_role=postal_hint_venue_role(words),
                                   publication_authorized=False)
                 # At most one ordinary administrative read per scan, only
                 # from a fresh single raster and without other surface conflicts.
