@@ -430,11 +430,60 @@ def alternate_layout_diagnostic(row, original, mime, body, recognize):
         return {"status": "ALTERNATE_UNAVAILABLE"}
 
 
+def postal_hint_admin_review(row, words, resolver):
+    """Check only the administrative existence of one OCR research hint.
+
+    The postal prefix supplies a department consistency check, NOT a full
+    postal-code validation or evidence that the event takes place there.
+    Never serialize the hint, the administrative result, a URL or GPS.
+    """
+    from official_admin_communes import normalize, search_url
+    verdict = {"outcome": "INELIGIBLE", "lookup_attempted": False,
+               "event_location_confirmed": False, "publication_authorized": False}
+    if (row.get("lat") is not None or row.get("lon") is not None
+            or row.get("showOnMap") is True or row.get("cancelled") is True
+            or row.get("status") in ("Annulé", "Reporté")):
+        return verdict
+    hints = postal_location_hints(words)
+    identity = unordered_identity_flags(row, words)
+    calendar = numeric_date_diagnostic(row, words)
+    if (len(hints) != 1 or not identity.get("strong_expected_year_token_present")
+            or identity.get("other_year_token_present")
+            or identity.get("cancellation_token_present")
+            or calendar["numeric_date_conflict"]):
+        return verdict
+    postal, city = hints[0]
+    department = postal[:2]
+    if (not re.fullmatch(r"(?:0[1-9]|[1-8]\d|9[0-5])", department)
+            or department == "20"
+            or row.get("department") not in (None, "", department)
+            or (row.get("city") and normalize(row["city"]) != normalize(city))):
+        verdict["outcome"] = "SIGNED_LOCATION_CONFLICT_OR_UNSUPPORTED"
+        return verdict
+    try:
+        expected = search_url(city)
+        verdict.update(outcome="ADMIN_UNAVAILABLE_OR_AMBIGUOUS", lookup_attempted=True)
+        resolved = resolver(city, department)
+        if (isinstance(resolved, dict)
+                and resolved.get("publication_authorized") is False
+                and normalize(resolved.get("city")) == normalize(city)
+                and resolved.get("geoSource") == expected
+                and isinstance(resolved.get("codeInsee"), str)
+                and re.fullmatch(r"\d{5}", resolved["codeInsee"])
+                and resolved["codeInsee"].startswith(department)
+                and not any(k in resolved for k in ("historicalInsee", "historicalSource", "geoCity"))):
+            verdict["outcome"] = "CURRENT_COMMUNE_DEPARTMENT_MATCH_REVIEW_ONLY"
+    except (OSError, TimeoutError, ValueError, TypeError, KeyError, UnicodeError):
+        verdict["outcome"] = "ADMIN_UNAVAILABLE_OR_AMBIGUOUS"
+    return verdict
+
+
 def scan(catalogue, today, tick=0, slug=None, *, fetch=fetch_public_html,
          read=read_raster, recognize=recognize_poster,
-         alternate=alternate_layout_read):
+         alternate=alternate_layout_read, admin_resolver=None):
     report = {"review_only": True, "publication_authorized": False,
-              "checked_hosts": 0, "external_candidates": 0, "images_read": 0, "rows": []}
+              "checked_hosts": 0, "external_candidates": 0, "images_read": 0,
+              "postal_admin_checks": 0, "rows": []}
     selected = signed_rotation(catalogue, today, MAX_HOSTS, tick, alternate_order=True)
     if slug is not None:
         selected = [(site, [r for r in rows if r.get("slug") == slug])
@@ -545,6 +594,14 @@ def scan(catalogue, today, tick=0, slug=None, *, fetch=fetch_public_html,
                                   numeric_calendar=numeric,
                                   unique_postal_location_hint=postal_hint,
                                   publication_authorized=False)
+                # At most one ordinary administrative read per scan, only
+                # from a fresh single raster and without other surface conflicts.
+                if (admin_resolver is not None and not rejected_links and postal_hint
+                        and report["postal_admin_checks"] == 0
+                        and monotonic() + 15 < deadline):
+                    admin = postal_hint_admin_review(row, words, admin_resolver)
+                    diagnostic["postal_admin_review"] = admin
+                    report["postal_admin_checks"] += int(admin["lookup_attempted"])
                 # The primary pass is also useful for geography research.
                 # If it recognizes the year but cannot isolate a postal line,
                 # allow the existing single independent layout pass. Never
@@ -581,5 +638,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.catalogue.stat().st_size > 10_000_000:
         raise ValueError("Catalogue budget")
+    from official_admin_communes import verified_unique_current_commune
     print(json.dumps(scan(json.loads(args.catalogue.read_text(encoding="utf-8")),
-                          date.today().isoformat(), args.tick, args.slug), indent=2))
+                          date.today().isoformat(), args.tick, args.slug,
+                          admin_resolver=verified_unique_current_commune), indent=2))
