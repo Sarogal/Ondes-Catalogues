@@ -435,7 +435,13 @@ def scan(catalogue, today, tick=0, slug=None, *, fetch=fetch_public_html,
             continue
         surfaces = [html]
         limited = False
-        for link in linked_pages(site, parsed, prefer_programme=True)[:2]:
+        # Alternate one existing two-link budget between programme and access
+        # for signed dated editions without a marker. No extra network requests.
+        access_priority = (type(tick) is int and tick % 2 == 0 and any(
+            row.get("lat") is None and row.get("lon") is None
+            and row.get("showOnMap") is not True for row in eligible))
+        for link in linked_pages(site, parsed, prefer_programme=not access_priority,
+                                 prefer_access=access_priority)[:2]:
             if monotonic() >= deadline:
                 break
             try:
@@ -486,11 +492,28 @@ def scan(catalogue, today, tick=0, slug=None, *, fetch=fetch_public_html,
                 result = poster_review_claims(row, {"status": "review_only",
                     "review_only": True, "words": words})
                 contextual_only = origins[url] == {"LINK_CONTEXT_ONLY"}
+                identity = unordered_identity_flags(row, words)
+                numeric = numeric_date_diagnostic(row, words)
+                postal_hint = len(postal_location_hints(words)) == 1
                 diagnostic.update(outcome=result["status"], qualification=result["diagnostics"],
                                   claim_types=[] if contextual_only else sorted(result["claims"]),
-                                  unordered_identity=unordered_identity_flags(row, words))
+                                  unordered_identity=identity,
+                                  numeric_calendar=numeric,
+                                  unique_postal_location_hint=postal_hint,
+                                  publication_authorized=False)
+                # The primary pass is also useful for geography research.
+                # If it recognizes the year but cannot isolate a postal line,
+                # allow the existing single independent layout pass. Never
+                # combine words or let an OCR hint authorize a city or GPS.
+                missing_geo_hint = (row.get("lat") is None and row.get("lon") is None
+                    and row.get("showOnMap") is not True and not postal_hint
+                    and identity.get("strong_expected_year_token_present") is True
+                    and not identity.get("other_year_token_present")
+                    and not identity.get("cancellation_token_present")
+                    and not numeric["numeric_date_conflict"])
                 if (not alternate_used and monotonic() + 15 < deadline
-                        and result["diagnostics"].get("ambiguous_line_geometry") is True):
+                        and (result["diagnostics"].get("ambiguous_line_geometry") is True
+                             or missing_geo_hint)):
                     alternate_used = True
                     diagnostic["alternate_layout"] = alternate_layout_diagnostic(
                         row, words, mime, body, alternate)
