@@ -102,6 +102,50 @@ class ShortCadencePilotTests(unittest.TestCase):
         self.assertIsNone(handler.previous_url)
 
 
+class ShortCadenceGroupTests(unittest.TestCase):
+    def test_two_origins_have_independent_completion_clocks(self):
+        now = [100.0]
+        waits = []
+        def sleep(seconds):
+            waits.append(seconds)
+            now[0] += seconds
+        first, second = "https://one.fr", "https://two.fr"
+        group = discover.ShortCadenceGroup(
+            [first, second], clock=lambda: now[0], sleeper=sleep)
+        for root, interval in ((first, 1), (second, 3)):
+            group.policy_read(root)
+            group.observe(root + "/agenda", {
+                "allowed": True, "minimum_interval_seconds": interval}, True)
+        group.before(first)
+        group.completed(first)
+        group.before(second)
+        group.completed(second)
+        group.before(first)
+        group.completed(first)
+        group.before("https://other.fr")
+        group.completed("https://other.fr")
+        group.before(second)
+        group.completed(second)
+        self.assertEqual(waits, [1, 2, 3])
+        report = group.summary()
+        self.assertEqual(report["mode"], "short_cadence_group")
+        self.assertEqual([x["intervalSeconds"] for x in report["origins"]], [1, 3])
+        self.assertEqual([x["waitedSeconds"] for x in report["origins"]], [1, 5])
+
+    def test_group_rejects_duplicate_and_excess_origins(self):
+        for roots in ([], ["https://one.fr", "https://one.fr/"],
+                      ["https://one.fr", "https://two.fr", "https://three.fr"]):
+            with self.assertRaises(ValueError):
+                discover.ShortCadenceGroup(roots)
+
+    def test_single_group_keeps_existing_report_schema(self):
+        group = discover.ShortCadenceGroup(["https://one.fr"])
+        row = group.summary()
+        self.assertEqual(row["mode"], "short_cadence_pilot")
+        self.assertEqual(row["intervalSeconds"], 0)
+        self.assertIn("originDigest", row)
+
+
 class ShortCadenceSelectionTests(unittest.TestCase):
     def setUp(self):
         import datetime as dt
@@ -125,6 +169,15 @@ class ShortCadenceSelectionTests(unittest.TestCase):
     def test_select_lowest_estimated_wait_among_measured_priority_origins(self):
         self.assertEqual(discover.select_short_cadence_origin(
             self.metrics, self.sources, self.now), self.roots[1])
+
+    def test_two_measured_origins_preserve_cost_order_and_deduplicate(self):
+        self.sources["venues"].append(dict(self.sources["venues"][1]))
+        self.assertEqual(discover.select_short_cadence_origins(
+            self.metrics, self.sources, self.now, limit=2),
+            [self.roots[1], self.roots[0]])
+        with self.assertRaises(ValueError):
+            discover.select_short_cadence_origins(
+                self.metrics, self.sources, self.now, limit=3)
 
     def test_stale_unmeasured_or_mixed_diagnostics_do_not_activate(self):
         import datetime as dt

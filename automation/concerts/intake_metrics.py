@@ -110,6 +110,20 @@ def describe_robots_observation(discovery):
     }
 
 
+def _short_cadence_origin_metrics(value):
+    if not isinstance(value, dict):
+        return None
+    digest, interval, count, elapsed = (value.get(k) for k in (
+        "originDigest", "intervalSeconds", "waitedRequests", "waitedSeconds"))
+    if (not isinstance(digest, str) or re.fullmatch(r"[a-f0-9]{64}", digest) is None
+            or type(interval) is not int or not 0 <= interval <= 3
+            or type(count) is not int or not 0 <= count <= 100000
+            or type(elapsed) not in (int, float) or not 0 <= elapsed <= 86400):
+        return None
+    return {"originDigest": digest, "intervalSeconds": interval,
+            "waitedRequests": count, "waitedSeconds": elapsed}
+
+
 def describe_short_cadence_pilot(discovery):
     """Optional numeric telemetry; never an admission or publication input."""
     value = discovery.get("shortCadencePilot")
@@ -121,17 +135,22 @@ def describe_short_cadence_pilot(discovery):
     status = value.get("status")
     if status in ("not_requested", "no_eligible_origin"):
         return {"status": status}
-    if status != "observed" or value.get("mode") != "short_cadence_pilot":
+    if status != "observed":
         return invalid
-    digest, interval, count, elapsed = (value.get(k) for k in (
-        "originDigest", "intervalSeconds", "waitedRequests", "waitedSeconds"))
-    if (not isinstance(digest, str) or re.fullmatch(r"[a-f0-9]{64}", digest) is None
-            or type(interval) is not int or not 0 <= interval <= 3
-            or type(count) is not int or not 0 <= count <= 100000
-            or type(elapsed) not in (int, float) or not 0 <= elapsed <= 86400):
+    if value.get("mode") == "short_cadence_pilot":
+        row = _short_cadence_origin_metrics(value)
+        return {"status": status, **row} if row is not None else invalid
+    if value.get("mode") != "short_cadence_group":
         return invalid
-    return {"status": status, "originDigest": digest, "intervalSeconds": interval,
-            "waitedRequests": count, "waitedSeconds": elapsed}
+    raw = value.get("origins")
+    if not isinstance(raw, list) or len(raw) != 2:
+        return invalid
+    rows = [_short_cadence_origin_metrics(item) for item in raw]
+    if any(row is None for row in rows) or rows[0]["originDigest"] == rows[1]["originDigest"]:
+        return invalid
+    return {"status": status, "origins": rows,
+            "waitedRequests": sum(row["waitedRequests"] for row in rows),
+            "waitedSeconds": round(sum(row["waitedSeconds"] for row in rows), 3)}
 
 
 def describe_venue(item):

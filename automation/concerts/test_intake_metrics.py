@@ -331,6 +331,27 @@ class ShortCadencePrivateMetricsTests(unittest.TestCase):
                 "shortCadencePilot": dict(value, **{key: bad})}),
                 {"status": "invalid_observation"})
 
+    def test_two_origin_report_totals_and_validation(self):
+        rows = [
+            {"originDigest": "a" * 64, "intervalSeconds": 1,
+             "waitedRequests": 5, "waitedSeconds": 4.914},
+            {"originDigest": "b" * 64, "intervalSeconds": 3,
+             "waitedRequests": 10, "waitedSeconds": 29.5, "url": "https://private.fr/"},
+        ]
+        value = {"status": "observed", "mode": "short_cadence_group", "origins": rows,
+                 "waitedSeconds": 999}
+        report = m.describe_short_cadence_pilot({"shortCadencePilot": value})
+        self.assertEqual(report["status"], "observed")
+        self.assertEqual(report["waitedRequests"], 15)
+        self.assertEqual(report["waitedSeconds"], 34.414)
+        self.assertEqual(len(report["origins"]), 2)
+        self.assertNotIn("url", report["origins"][1])
+        for bad in ([rows[0], rows[0]], rows[:1], rows + rows,
+                    [rows[0], dict(rows[1], intervalSeconds=10)]):
+            self.assertEqual(m.describe_short_cadence_pilot({
+                "shortCadencePilot": dict(value, origins=bad)}),
+                {"status": "invalid_observation"})
+
     def test_disabled_missing_and_no_eligible_origin(self):
         self.assertEqual(m.describe_short_cadence_pilot({}),
                          {"status": "not_observed"})

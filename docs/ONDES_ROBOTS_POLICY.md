@@ -149,3 +149,12 @@ La sélection utilise le bilan privé du dernier cycle (maximum 24 h, 4 Mo), les
 Le bilan quotidien conserve la durée mesurée de scan_venues, l'empreinte de l'origine sélectionnée, l'intervalle effectivement activé (0 si non activé), le nombre d'attentes et leur durée cumulée, avec des états explicites pour absence de sélection ou de demande. Ces informations ne participent pas aux décisions de publication. Les logs publics ne reçoivent ni corps robots ni URL.
 
 Le budget global du workflow est de 45 minutes. La marge réelle n'est pas encore confirmée ; il faut vérifier un cycle terminé et les mesures de durée avant de déclencher le premier pilote. La coordination avec les autres transports et processus reste à faire. Le changement de workflow ne lance pas en lui-même un pilote et ne modifie aucun catalogue.
+
+
+## Lot 6f — deuxième origine du pilote Concerts
+
+Premier essai réel du 14/12/2026, run 49297138929 : Hydrophone, intervalle 1 s, cinq attentes, 4,914 s cumulées ; 59 salles lues et 398 pistes contre 59 et 400 au dernier cycle ordinaire. Aucune erreur de salle ou retenue robots dans ces deux rapports. Le scan pilote a duré 695,181 s ; le workflow complet environ 21 min 40 s pour un plafond de 45 min. Une comparaison de deux cycles ne démontre pas à elle seule une absence de régression.
+
+Le paramètre manuel `short_cadence_max_origins` accepte 1 (défaut conservé) ou 2, uniquement avec `short_cadence_pilot=true`. La sélection réutilise le classement de charge et le registre P1 ; déduplique les origines canoniques et retient jusqu'à deux origines mesurées à 1–3 s. Selon le dernier rapport il s'agit d'Hydrophone et de L'Astrolabe. L'intervalle est confirmé pendant la lecture réelle. Si une seule origine est éligible, le comportement et le format du bilan restent identiques. Aucune modification du budget de pages ni des règles éditoriales.
+
+Chaque origine dispose de son horloge de fin de lecture et de ses compteurs indépendants : la lecture d'une autre origine peut contribuer naturellement au temps écoulé, sans imposer une attente globale. Le bilan privé à deux origines expose une liste bornée de deux empreintes et leurs mesures, plus les totaux calculés à partir de ces mesures validées. Les rapports historiques restent lisibles. Les cycles programmés et post-fusion gardent le pilote désactivé ; les délais de 10 s et la coordination inter-processus restent hors périmètre.
