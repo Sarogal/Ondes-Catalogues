@@ -1724,7 +1724,8 @@ def validate(approval, venues, artists, today, *, fetch=None, music_snapshot=Non
         names, genres = openagenda.verified_export(
             body, event["officialUrl"], event["date"], venue,
             agenda_uid=proof["officialOpenAgendaUid"],
-            event_uid=proof["officialOpenAgendaEventUid"])
+            event_uid=proof["officialOpenAgendaEventUid"],
+            address_fetch=lambda u: fetch(u,cache))
     else:
         html = fetch(event["officialUrl"], cache)
         require(isinstance(html, str) and

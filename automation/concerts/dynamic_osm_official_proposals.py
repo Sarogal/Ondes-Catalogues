@@ -259,7 +259,7 @@ def propose(row, catalogue, today, *, fetch=verified.safe_fetch, music_snapshot=
                 event_uid=export_ids[1])
             names, genres = openagenda.verified_export(
                 body, url, date, venue, agenda_uid=export_ids[0],
-                event_uid=export_ids[1])
+                event_uid=export_ids[1], address_fetch=lambda u: fetch(u,cache))
         elif openagenda_page:
             names, genres = openagenda.verified_bill(
                 body, url, date, venue)

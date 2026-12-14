@@ -710,7 +710,52 @@ def _verified_street(street, venue, place):
     return 2 * radius * math.asin(min(1, math.sqrt(arc))) <= 125
 
 
-def _verified_export_identity(raw_json, url, when, venue, *, agenda_uid, event_uid):
+def _verified_published_street_variant(street, venue, place, fetch):
+    """Reuse a named, independently published venue without changing its GPS.
+
+    Only the same narrow numbered-street recovery as new-site admission
+    is eligible. A fresh exact BAN query must resolve to the already
+    published address, and both source and BAN points must be near that
+    named site. No global aliases, no new geography authority.
+    """
+    if (fetch is None or venue.get("geoPrecision") not in
+            {"named-site-point", "named-site-area"}
+            or not contract.geo_url(venue.get("geoSource"))
+            or not _known_catalogue_postcode(venue)
+            or place.get("postalCode") != venue.get("postalCode")
+            or str(place.get("countryCode") or "").lower() != "fr"):
+        return False
+    from automation.concerts import independent_named_site_geo as geo
+    lat, lon = place.get("latitude"), place.get("longitude")
+    vlat, vlon = venue.get("latitude"), venue.get("longitude")
+    if (not geo._geo((lon,lat)) or not geo._geo((vlon,vlat))
+            or geo._distance_meters(lat,lon,vlat,vlon)>125):
+        return False
+    source = dict(venue,address=street.split(",",1)[0].strip())
+    try:
+        # This reader accepts only locally assembled government BAN URLs.
+        def get(url,cap):
+            if (not url.startswith(geo.BAN+"?") or type(cap) is not int
+                    or not 0<cap<=130_000):
+                raise ValueError("invalid bounded address lookup")
+            body=fetch(url)
+            if not isinstance(body,str) or not 0<len(body)<=cap:
+                raise ValueError("independent address evidence unavailable")
+            return body,url
+
+        corrected=geo.numbered_street_variant(source,get,lat,lon)
+        if (corrected is None
+                or normalized(corrected["address"])!=normalized(venue["address"])
+                or normalized(corrected["region"])!=normalized(venue.get("region"))):
+            return False
+        center=geo._ban_result(corrected,get)
+        return geo._distance_meters(*center,vlat,vlon)<=geo.MAX_DISTANCE_METERS
+    except (ValueError,TypeError,KeyError,OSError,TimeoutError,AttributeError):
+        return False
+
+
+def _verified_export_identity(raw_json, url, when, venue, *, agenda_uid, event_uid,
+                              address_fetch=None):
     """Authenticate original UID, slug, scheduled date, physical site and title.
 
     Identity alone never establishes editorial eligibility or admission.
@@ -778,7 +823,8 @@ def _verified_export_identity(raw_json, url, when, venue, *, agenda_uid, event_u
         raise ValueError("OpenAgenda: postal code mismatch")
     street = place.get("address")
     if (street and _known_catalogue_address(venue)
-            and not _verified_street(street, venue, place)):
+            and not _verified_street(street, venue, place)
+            and not _verified_published_street_variant(street, venue, place, address_fetch)):
         raise ValueError("OpenAgenda: official street location mismatch")
     if str(place.get("countryCode") or "").lower() not in ("fr", "gp",
             "mq", "gf", "re", "yt", "nc", "pf", "wf", "pm", "bl", "mf"):
@@ -814,10 +860,12 @@ class MissingGenreEvidence(ValueError):
     """An authenticated scheduled source lacks a supported musical genre."""
 
 
-def verified_export(raw_json, url, when, venue, *, agenda_uid, event_uid):
+def verified_export(raw_json, url, when, venue, *, agenda_uid, event_uid,
+                    address_fetch=None):
     """Authenticate and qualify one fresh first-party OpenAgenda export."""
     record, title = _verified_export_identity(
-        raw_json, url, when, venue, agenda_uid=agenda_uid, event_uid=event_uid)
+        raw_json, url, when, venue, agenda_uid=agenda_uid, event_uid=event_uid,
+        address_fetch=address_fetch)
     keys = record.get("keywords")
     raw_genres = ((keys.get("fr") or keys.get("en"))
                   if isinstance(keys, dict) else None)
