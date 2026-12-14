@@ -9,9 +9,12 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
 from dns_pinned_https import DNSPinnedHTTPSConnection, safe_public_url
+from ondes_robots_policy import parse_policy
 
 MAX_XML = 350_000
 MAX_ROBOTS = 32_768
+SITEMAP_AGENT = "GrossesOndesSitemapResearch/1.0"
+HTML_AGENT = "GrossesOndesOrganizerDomainResearch/1.0"
 MAX_LOCS = 1000
 NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
 PROGRAMME = re.compile(
@@ -69,7 +72,7 @@ def read_sitemap(url):
                                     context=ssl.create_default_context())
     try:
         conn.request("GET", urlsplit(url).path,
-                     headers={"User-Agent": "GrossesOndesSitemapResearch/1.0",
+                     headers={"User-Agent": SITEMAP_AGENT,
                               "Accept": "text/plain" if robots else "application/xml,text/xml",
                               "Accept-Encoding": "identity"})
         response = conn.getresponse()
@@ -151,6 +154,46 @@ def index_children(site, data):
     return sorted(selected)
 
 
+def observe_robots(site, robots, selected=None, routes=()):
+    """Observe the already-read policy; never add a fetch or alter discovery.
+
+    Sitemap and raw HTML use distinct agents. Programme route verdicts are
+    prospective for the raw HTML transport, not evidence of browser access.
+    """
+    report = {"mode": "shadow_only", "additionalNetworkRequests": 0,
+              "policyOutcome": "ROBOTS_UNAVAILABLE",
+              "selectedSitemapOutcome": None, "selectedSitemapIntervalSeconds": None,
+              "rawProgrammeChecks": 0, "rawProgrammeOutcomes": {},
+              "rawProgrammeMaxIntervalSeconds": 0}
+    if robots is None:
+        return report
+    try:
+        robot_url = "https://" + urlsplit(site).hostname + "/robots.txt"
+        policy = parse_policy(robot_url, 200, robots)
+        report["policyOutcome"] = policy.outcome
+        if selected is not None:
+            decision = policy.verdict(SITEMAP_AGENT, selected, pacing=True)
+            report["selectedSitemapOutcome"] = decision["outcome"]
+            report["selectedSitemapIntervalSeconds"] = decision.get(
+                "minimum_interval_seconds", 0) if decision["allowed"] else None
+        for route in routes:
+            decision = policy.verdict(HTML_AGENT, route, pacing=True)
+            outcome = decision["outcome"]
+            counts = report["rawProgrammeOutcomes"]
+            counts[outcome] = counts.get(outcome, 0) + 1
+            report["rawProgrammeChecks"] += 1
+            report["rawProgrammeMaxIntervalSeconds"] = max(
+                report["rawProgrammeMaxIntervalSeconds"],
+                decision.get("minimum_interval_seconds", 0))
+        return report
+    except Exception:
+        return {"mode": "shadow_only", "additionalNetworkRequests": 0,
+                "policyOutcome": "ROBOTS_OBSERVATION_UNAVAILABLE",
+                "selectedSitemapOutcome": None, "selectedSitemapIntervalSeconds": None,
+                "rawProgrammeChecks": 0, "rawProgrammeOutcomes": {},
+                "rawProgrammeMaxIntervalSeconds": 0}
+
+
 def discover_programme_urls(site, *, fetch=read_sitemap, tick=0, diagnostic=None,
                             robots_first=False):
     """At most two XML reads: one fixed root, one rotating indexed child.
@@ -171,6 +214,7 @@ def discover_programme_urls(site, *, fetch=read_sitemap, tick=0, diagnostic=None
             diagnostic.update(outcome="ROBOTS_UNAVAILABLE", robots_reads=1,
                               declared_sitemaps=0)
             robots = fetch("https://" + urlsplit(site).hostname + "/robots.txt")
+            diagnostic["robotsPolicyObservation"] = observe_robots(site, robots)
             if robots is None:
                 return []
             declared = robots_sitemap_urls(site, robots)
@@ -179,7 +223,9 @@ def discover_programme_urls(site, *, fetch=read_sitemap, tick=0, diagnostic=None
             if not declared:
                 return []
             diagnostic.update(outcome="DECLARED_SITEMAP_UNAVAILABLE", xml_reads=1)
-            raw = fetch(declared[tick % len(declared)])
+            selected = declared[tick % len(declared)]
+            diagnostic["robotsPolicyObservation"] = observe_robots(site, robots, selected)
+            raw = fetch(selected)
             if raw is None:
                 return []
             root = xml_root(raw)
@@ -190,6 +236,7 @@ def discover_programme_urls(site, *, fetch=read_sitemap, tick=0, diagnostic=None
                 diagnostic["outcome"] = "DECLARED_SITEMAP_NOT_DIRECT"
                 return []
             routes = programme_urls(site, raw)
+            diagnostic["robotsPolicyObservation"] = observe_robots(site, robots, selected, routes)
             diagnostic["outcome"] = "DECLARED_ROUTES_FOUND" if routes else "DECLARED_NO_ROUTES"
             return routes
         diagnostic.update(outcome="ROOT_UNAVAILABLE", xml_reads=1)

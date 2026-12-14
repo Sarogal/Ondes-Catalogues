@@ -142,3 +142,71 @@ class ProgrammeSitemapTests(unittest.TestCase):
                     "index_children": children, "xml_reads": reads})
                 self.assertEqual(len(calls), reads)
                 self.assertNotIn(child, str(diagnostic))
+
+
+    def test_shadow_policy_distinguishes_sitemap_and_html_agents(self):
+        declared = SITE + "programme.xml"
+        robots = ("User-agent: GrossesOndesSitemapResearch\n"
+                  "Disallow: /programme.xml\n"
+                  "User-agent: GrossesOndesOrganizerDomainResearch\n"
+                  "Disallow: /fr/programmation\n"
+                  "Crawl-delay: 15\n"
+                  "Sitemap: " + declared + "\n").encode()
+        pages = {SITE + "robots.txt": robots,
+                 declared: sitemap(SITE + "en/lineup", SITE + "fr/programmation")}
+        calls, diagnostic = [], {}
+        def fetch(url):
+            calls.append(url)
+            return pages[url]
+        self.assertEqual(discover_programme_urls(
+            SITE, fetch=fetch, diagnostic=diagnostic, robots_first=True),
+            [SITE + "en/lineup", SITE + "fr/programmation"])
+        self.assertEqual(calls, [SITE + "robots.txt", declared])
+        observed = diagnostic["robotsPolicyObservation"]
+        self.assertEqual(observed["selectedSitemapOutcome"], "ROBOTS_DISALLOWED")
+        self.assertIsNone(observed["selectedSitemapIntervalSeconds"])
+        self.assertEqual(observed["rawProgrammeChecks"], 2)
+        self.assertEqual(observed["rawProgrammeOutcomes"],
+                         {"ROBOTS_ALLOWED_WITH_DELAY": 1, "ROBOTS_DISALLOWED": 1})
+        self.assertEqual(observed["rawProgrammeMaxIntervalSeconds"], 15)
+        self.assertEqual(observed["additionalNetworkRequests"], 0)
+        self.assertNotIn(SITE, str(observed))
+
+    def test_shadow_reports_unavailable_without_guessing_http_status(self):
+        diagnostic = {}
+        self.assertEqual(discover_programme_urls(
+            SITE, fetch=lambda url: None, diagnostic=diagnostic,
+            robots_first=True), [])
+        observed = diagnostic["robotsPolicyObservation"]
+        self.assertEqual(observed["policyOutcome"], "ROBOTS_UNAVAILABLE")
+        self.assertIsNone(observed["selectedSitemapOutcome"])
+        self.assertEqual(observed["rawProgrammeChecks"], 0)
+
+    def test_invalid_common_policy_does_not_change_legacy_discovery(self):
+        declared = SITE + "programme.xml"
+        robots = ("<html>invalid policy</html>\nSitemap: " + declared).encode()
+        diagnostic = {}
+        pages = {SITE + "robots.txt": robots, declared: sitemap(SITE + "lineup")}
+        self.assertEqual(discover_programme_urls(
+            SITE, fetch=pages.__getitem__, diagnostic=diagnostic, robots_first=True),
+            [SITE + "lineup"])
+        observed = diagnostic["robotsPolicyObservation"]
+        self.assertEqual(observed["policyOutcome"], "ROBOTS_INVALID")
+        self.assertEqual(observed["rawProgrammeOutcomes"], {"ROBOTS_INVALID": 1})
+
+    def test_observer_failure_keeps_sitemap_budget_and_result(self):
+        from unittest.mock import patch
+        declared = SITE + "programme.xml"
+        pages = {SITE + "robots.txt": ("Sitemap: " + declared).encode(),
+                 declared: sitemap(SITE + "lineup")}
+        diagnostic, calls = {}, []
+        def fetch(url):
+            calls.append(url)
+            return pages[url]
+        with patch("official_programme_sitemap.parse_policy", side_effect=ValueError("test")):
+            self.assertEqual(discover_programme_urls(
+                SITE, fetch=fetch, diagnostic=diagnostic, robots_first=True),
+                [SITE + "lineup"])
+        self.assertEqual(calls, [SITE + "robots.txt", declared])
+        self.assertEqual(diagnostic["robotsPolicyObservation"]["policyOutcome"],
+                         "ROBOTS_OBSERVATION_UNAVAILABLE")
