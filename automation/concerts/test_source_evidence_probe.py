@@ -601,6 +601,91 @@ class SourceProbeTests(unittest.TestCase):
         self.assertEqual(calls, [("https://unknown-venue.fr/robots.txt", 0.0),
                                  (LISTING, 5.0), (DETAIL, 10.0)])
 
+    def test_persistent_robots_cache_completes_long_delay_across_three_cycles(self):
+        from ondes_robots_policy import PacedPolicy
+        now = [1000.0]
+        calls = []
+        def request(url, host, ip, cap=probe.MAX_BYTES):
+            calls.append((url, now[0], ip))
+            if url.endswith("/robots.txt"):
+                return 200, "User-agent: *\nCrawl-delay: 30"
+            return 200, html_event() if url == DETAIL else "<html>Listing</html>"
+        class FakePaced(PacedPolicy):
+            def __init__(self, policy):
+                super().__init__(policy, clock=lambda: now[0],
+                                 sleeper=lambda seconds: now.__setitem__(0, now[0] + seconds))
+        with patch.object(probe, "public_ip_addresses", return_value=["8.8.8.8"]) as dns, \
+             patch.object(probe, "request_pinned", side_effect=request), \
+             patch.object(probe, "PacedPolicy", FakePaced):
+            first = probe.build(report([queue()]), TODAY, slot=2,
+                                clock=lambda: now[0])
+            self.assertEqual(first["cadenceQueue"][0]["stage"], "source_page")
+            self.assertEqual(first["robotsCadenceCache"][0]["fetchedEpoch"], 1000)
+            now[0] = 1030
+            second = probe.build(report([queue()]), TODAY, slot=2,
+                                 previous_report=first, clock=lambda: now[0])
+            self.assertEqual(second["cadenceQueue"][0]["stage"], "event_detail")
+            self.assertEqual(second["robotsCadenceCacheRestored"], 1)
+            self.assertEqual(second["robotsCadenceCache"][0]["lastCompletedEpoch"], 1030)
+            now[0] = 1060
+            third = probe.build(report([queue()]), TODAY, slot=2,
+                                previous_report=second, clock=lambda: now[0])
+            self.assertEqual(third["cadenceQueue"], [])
+            self.assertEqual(third["robotsCadenceCacheRestored"], 1)
+            self.assertTrue(third["sourceChecks"][0]["matchingStructuredDate"])
+            self.assertFalse(third["sourceChecks"][0]["publicationAllowed"])
+            self.assertEqual(dns.call_count, 3)
+        self.assertEqual(calls, [
+            ("https://unknown-venue.fr/robots.txt", 1000.0, "8.8.8.8"),
+            (LISTING, 1030.0, "8.8.8.8"), (DETAIL, 1060.0, "8.8.8.8")])
+
+    def test_persistent_robots_cache_requires_fresh_dns_and_unexpired_policy(self):
+        record = {"host": "unknown-venue.fr", "ip": "8.8.8.8", "agent": probe.AGENT,
+                  "body": "User-agent: *\nCrawl-delay: 30",
+                  "fetchedEpoch": 1000, "lastCompletedEpoch": 1000}
+        previous = {"schema": probe.SCHEMA, "automaticTrustGranted": False,
+                    "publicationAllowed": False, "robotsCadenceCache": [record]}
+        for now, ips in ((1030, ["1.1.1.1"]),
+                         (1000 + probe.ROBOTS_CACHE_TTL_SECONDS, ["8.8.8.8"])):
+            cache = probe.CadenceCache(previous, clock=lambda: now)
+            with patch.object(probe, "public_ip_addresses", return_value=ips), \
+                 patch.object(probe, "request_pinned",
+                              return_value=(200, "User-agent: *\nDisallow: /")) as request:
+                with self.assertRaises(probe.FetchHeld) as caught:
+                    probe.safe_fetch(DETAIL, cache)
+                self.assertEqual(caught.exception.code, "robots_denied")
+                request.assert_called_once_with("https://unknown-venue.fr/robots.txt",
+                                                "unknown-venue.fr", ips[0], cap=120_000)
+            self.assertEqual(cache.restored, 0)
+            self.assertEqual(cache.export(), [])
+        cache = probe.CadenceCache(previous, clock=lambda: 1030)
+        with patch.object(probe, "public_ip_addresses",
+                          side_effect=probe.FetchHeld("unsafe_dns", "blocked")), \
+             patch.object(probe, "request_pinned") as request:
+            with self.assertRaises(probe.FetchHeld):
+                probe.safe_fetch(DETAIL, cache)
+            request.assert_not_called()
+
+    def test_persistent_robots_cache_reparses_path_and_rejects_bad_records(self):
+        record = {"host": "unknown-venue.fr", "ip": "8.8.8.8", "agent": probe.AGENT,
+                  "body": "User-agent: *\nCrawl-delay: 30\nDisallow: /agenda/",
+                  "fetchedEpoch": 1000, "lastCompletedEpoch": 1000}
+        previous = {"schema": probe.SCHEMA, "automaticTrustGranted": False,
+                    "publicationAllowed": False, "robotsCadenceCache": [record]}
+        cache = probe.CadenceCache(previous, clock=lambda: 1030)
+        with patch.object(probe, "public_ip_addresses", return_value=["8.8.8.8"]), \
+             patch.object(probe, "request_pinned") as request:
+            with self.assertRaises(probe.FetchHeld) as caught:
+                probe.safe_fetch(DETAIL, cache)
+            self.assertEqual(caught.exception.code, "robots_denied")
+            request.assert_not_called()
+        for change in ({"agent": "other-bot"}, {"fetchedEpoch": 1031},
+                       {"lastCompletedEpoch": 1031}, {"lastCompletedEpoch": True},
+                       {"body": "x" * (probe.ROBOTS_RESPONSE_CAP + 1)},
+                       {"host": "sueurdemetal.com"}, {"ip": "invalid"}):
+            malformed = dict(previous, robotsCadenceCache=[dict(record, **change)])
+            self.assertEqual(probe.CadenceCache(malformed, clock=lambda: 1030).export(), [])
+
     def test_registered_html_cap_keeps_default_robots_and_pinned_limits(self):
         calls = []
         def request(url, host, ip, cap=probe.MAX_BYTES):

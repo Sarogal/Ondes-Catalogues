@@ -30,7 +30,10 @@ from urllib.parse import urlsplit
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
-from ondes_robots_policy import parse_policy, excluded_source, PacedPolicy, MAX_INTERVAL_SECONDS
+from ondes_robots_policy import (
+    parse_policy, excluded_source, PacedPolicy, MAX_INTERVAL_SECONDS,
+    MAX_INLINE_WAIT_SECONDS,
+)
 from zoneinfo import ZoneInfo
 
 import discover
@@ -143,6 +146,112 @@ def request_pinned(url, host, ip, cap=MAX_BYTES):
         connection.close()
 
 
+ROBOTS_CACHE_TTL_SECONDS = 24 * 60 * 60
+ROBOTS_CACHE_MAX_ORIGINS = 64
+ROBOTS_RESPONSE_CAP = 120_000
+
+
+class CadenceCache(dict):
+    """Private, opt-in cache for the serialized unknown-source probe only.
+
+    Persist robots text, not a grant or DNS result. Reparse on restoration,
+    resolve every current DNS answer and require the original pinned IP to
+    remain present. No other workflow is coordinated by this cache.
+    """
+    def __init__(self, previous=None, *, clock=time):
+        super().__init__()
+        self.clock = clock
+        self.snapshots = {}
+        self.restored = 0
+        self.restored_hosts = set()
+        if (isinstance(previous, dict) and previous.get("schema") == SCHEMA
+                and previous.get("automaticTrustGranted") is False
+                and previous.get("publicationAllowed") is False):
+            records = previous.get("robotsCadenceCache", [])
+            if isinstance(records, list) and len(records) <= ROBOTS_CACHE_MAX_ORIGINS:
+                for record in records:
+                    if self.valid_record(record):
+                        self.snapshots[record["host"]] = {k: record[k] for k in (
+                            "host", "ip", "agent", "body", "fetchedEpoch",
+                            "lastCompletedEpoch")}
+
+    def valid_record(self, record):
+        if not isinstance(record, dict):
+            return False
+        host, ip, body, fetched, completed = (
+            record.get(k) for k in (
+                "host", "ip", "body", "fetchedEpoch", "lastCompletedEpoch"))
+        now = self.clock()
+        if (not isinstance(host, str)
+                or intake.valid_https("https://" + host + "/") != host
+                or excluded_source("https://" + host + "/")
+                or record.get("agent") != AGENT
+                or not isinstance(ip, str) or len(ip) > 45
+                or not isinstance(body, str) or len(body) > ROBOTS_RESPONSE_CAP
+                or type(fetched) not in (int, float)
+                or type(completed) not in (int, float)
+                or not 0 < fetched <= completed <= now
+                or now - fetched >= ROBOTS_CACHE_TTL_SECONDS):
+            return False
+        try:
+            if len(body.encode("utf-8")) > ROBOTS_RESPONSE_CAP:
+                return False
+            if str(ipaddress.ip_address(ip)) != ip:
+                return False
+        except (ValueError, UnicodeError):
+            return False
+        return True
+
+    def restore(self, host, ips):
+        record = self.snapshots.get(host)
+        if (not self.valid_record(record) or record["ip"] not in ips
+                or self.clock() - record["fetchedEpoch"] >=
+                    ROBOTS_CACHE_TTL_SECONDS - MAX_INLINE_WAIT_SECONDS):
+            self.snapshots.pop(host, None)
+            return
+        policy = parse_policy("https://" + host + "/robots.txt", 200, record["body"])
+        if policy.outcome != "ROBOTS_PARSED":
+            self.snapshots.pop(host, None)
+            return
+        paced = PacedPolicy(policy)
+        elapsed = max(0.0, self.clock() - record["lastCompletedEpoch"])
+        paced.last_completed = paced.clock() - elapsed
+        self[host] = (record["ip"], paced)
+        self.restored += 1
+        self.restored_hosts.add(host)
+
+    def remember(self, host, ip, status, content, policy, url):
+        self.restored_hosts.discard(host)
+        self.snapshots.pop(host, None)
+        decision = policy.verdict(AGENT, url, pacing=True)
+        if (status != 200 or not decision.get("minimum_interval_seconds")):
+            return
+        now = self.clock()
+        record = {"host": host, "ip": ip, "agent": AGENT, "body": content,
+                  "fetchedEpoch": now, "lastCompletedEpoch": now}
+        if self.valid_record(record):
+            self.snapshots[host] = record
+
+    def expired_restored(self, host):
+        return host in self.restored_hosts and not self.valid_record(
+            self.snapshots.get(host))
+
+    def forget(self, host):
+        self.pop(host, None)
+        self.snapshots.pop(host, None)
+        self.restored_hosts.discard(host)
+
+    def completed(self, host):
+        if host in self.snapshots:
+            self.snapshots[host]["lastCompletedEpoch"] = self.clock()
+
+    def export(self):
+        records = [record for record in self.snapshots.values()
+                   if self.valid_record(record)]
+        return sorted(records, key=lambda r: (-r["lastCompletedEpoch"], r["host"]))[
+            :ROBOTS_CACHE_MAX_ORIGINS]
+
+
 def safe_fetch(url, cache, *, page_cap=MAX_BYTES):
     """For each host, pin a verified IP and obey robots on that very IP.
 
@@ -157,6 +266,10 @@ def safe_fetch(url, cache, *, page_cap=MAX_BYTES):
     if excluded_source(url):
         raise FetchHeld("robots_denied", "Source excluded by Ondes editorial collection policy")
     if host not in cache:
+        ips = public_ip_addresses(host)
+        if isinstance(cache, CadenceCache):
+            cache.restore(host, ips)
+    if host not in cache:
         # A DNS answer may have an unreachable transport on the public
         # GitHub runner. Fail closed unless ONE already-audited public IP
         # passes TLS/SNI and the same pinned-origin robots policy.
@@ -165,19 +278,21 @@ def safe_fetch(url, cache, *, page_cap=MAX_BYTES):
         # One extra attempt is allowed ONLY on the same DNS-audited IP.
         # All other hosts retain their original single-try budget.
         attempts = 2 if host == "openagenda.com" else 1
-        for ip in public_ip_addresses(host):
+        for ip in ips:
             for _ in range(attempts):
                 try:
                     status, content = request_pinned(
                         "https://" + host + "/robots.txt", host, ip,
-                        cap=120_000)
+                        cap=ROBOTS_RESPONSE_CAP)
                 except (OSError, TimeoutError, ssl.SSLError):
                     continue
                 # A cached decision is scoped to the exact origin; each
                 # candidate path still receives its own rule evaluation.
-                robots = PacedPolicy(parse_policy("https://" + host + "/robots.txt",
-                                                  status, content))
+                policy = parse_policy("https://" + host + "/robots.txt", status, content)
+                robots = PacedPolicy(policy)
                 cache[host] = (ip, robots)
+                if isinstance(cache, CadenceCache):
+                    cache.remember(host, ip, status, content, policy, url)
                 break
             if host in cache:
                 break
@@ -193,11 +308,17 @@ def safe_fetch(url, cache, *, page_cap=MAX_BYTES):
                             "robots.txt cadence exceeds remaining cycle wait budget",
                             retry_after_seconds=decision["retry_after_seconds"])
         raise FetchHeld("robots_denied", "robots.txt holds the candidate page")
+    if isinstance(cache, CadenceCache) and cache.expired_restored(host):
+        # Never begin an HTML request using an expired restored policy.
+        cache.forget(host)
+        return safe_fetch(url, cache, page_cap=page_cap)
     try:
         status, content = (request_pinned(url, host, ip) if page_cap == MAX_BYTES
                            else request_pinned(url, host, ip, cap=page_cap))
     finally:
         robots.completed()
+        if isinstance(cache, CadenceCache):
+            cache.completed(host)
     if status != 200:
         raise FetchHeld("page_missing", "First-party page missing")
     return content
@@ -386,7 +507,7 @@ def build(intake_report, today, *, slot=0, limit=3, fetch=safe_fetch,
     resumes = due[:limit - reserve]
     selected = [by_host[item["host"]] for item in resumes]
     selected.extend(normal[:limit - len(selected)])
-    counts, rows, cache = Counter(), [], {}
+    counts, rows, cache = Counter(), [], CadenceCache(previous_report, clock=clock)
     resumed_count = 0
     for entry in selected:
         resumed = pending.pop(entry["host"], None)
@@ -460,6 +581,8 @@ def build(intake_report, today, *, slot=0, limit=3, fetch=safe_fetch,
             "eligibleUnknownHosts": len(eligible), "checkedHosts": len(rows),
             "scanSlot": slot, "statusCounts": dict(sorted(counts.items())),
             "cadenceResumedCount": resumed_count,
+            "robotsCadenceCacheRestored": cache.restored,
+            "robotsCadenceCache": cache.export(),
             "cadenceQueueInvalidated": invalidated,
             "cadenceQueue": sorted(pending.values(),
                                    key=lambda item: (item["notBeforeEpoch"], item["host"])),
