@@ -35,11 +35,15 @@ class ExternalRasterTests(unittest.TestCase):
         large = URL.replace("width=800", "width=1920")
         srcset = medium + " 1252w, " + large + " 1920w"
         self.assertEqual(larger_declared_raster(URL, srcset), large)
+        declared = large.replace("enable=upscale&", "")
+        self.assertEqual(larger_declared_raster(URL, declared + " 1920w"), declared)
+        self.assertEqual(larger_declared_raster(URL.replace("enable=upscale&", ""),
+                                                large + " 1920w"),
+                         URL.replace("enable=upscale&", ""))
         for wrong in (
                 large.replace("cdn.public.fr", "other.fr") + " 1920w",
                 large.replace("exemple-2027-infos.png", "another.png") + " 1920w",
                 large.replace("crop=0.75", "crop=0.85") + " 1920w",
-                large.replace("enable=upscale&", "") + " 1920w",
                 large + " 1252w", large + " 2x",
                 large.replace("width=1920", "width=8000") + " 8000w",
                 large + "&width=1920 1920w", large + "#x 1920w",
