@@ -75,6 +75,42 @@ class GitCadenceTests(unittest.TestCase):
         self.assertEqual(two.reserve(A, interval_seconds=0, lease_ms=10000).reason,
                          "reserved")
 
+    def test_command_cost_and_read_only_orphan_diagnostic(self):
+        store = self.store(self.one_repo)
+        coordinator = Coordinator(store)
+        previous = store.metrics()
+
+        def measured(name, action, expected):
+            nonlocal previous
+            result = action()
+            current = store.metrics()
+            delta = {k: current[k] - previous[k] for k in current}
+            previous = current
+            self.assertEqual(delta["remoteCommands"], expected)
+            self.assertEqual(delta["failedCommands"], 0)
+            self.assertGreater(delta["remoteElapsedNs"], 0)
+            print("CADENCE_COST", name, delta, flush=True)
+            return result
+
+        first = measured("reserve", lambda: coordinator.reserve(
+            A, interval_seconds=3, lease_ms=1000), 5)
+        self.assertIsNotNone(first.reservation)
+        measured("busy", lambda: coordinator.reserve(
+            A, interval_seconds=0, lease_ms=1000), 2)
+        self.now += 1000
+        observed = measured("expired_observation", lambda: coordinator.observe(A), 2)
+        self.assertEqual(observed, {"status": "expired_stop_unconfirmed",
+                                    "remainingMs": None})
+        self.assertTrue(measured("complete", lambda: coordinator.complete(
+            first.reservation), 5))
+        self.assertEqual(measured("cooldown_observation", lambda: coordinator.observe(A), 2),
+                         {"status": "cadence_deferred", "remainingMs": 3000})
+        self.now += 3000
+        self.assertEqual(measured("idle_observation", lambda: coordinator.observe(A), 2),
+                         {"status": "idle", "remainingMs": 0})
+        self.assertEqual(set(store.metrics()), {"localCommands", "remoteCommands",
+                         "failedCommands", "remoteElapsedNs", "localElapsedNs"})
+
     def test_real_competing_pushes_only_one_grant(self):
         barrier = threading.Barrier(2)
         class RacingStore(GitOriginStore):
