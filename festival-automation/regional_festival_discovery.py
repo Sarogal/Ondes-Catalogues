@@ -19,6 +19,7 @@ from regional_visible_article_clues import (
 from official_watch import get_page, permitted_url
 from source_qualification import Anchors, VisibleContent, clean_url, normalized
 from regional_source_diagnostics import record_regional_diagnostics
+from shared_concert_venue_indexes import shared_venue_indexes
 from regional_agenda_pagination import (
     canonical_page_url, discover_pagination, eligible_page_checks,
     prune_page_queue, remember_page_links, MAX_PAGES_DISCOVERED_PER_SCAN, MAX_PAGE)
@@ -63,6 +64,9 @@ APPROVED = {
     "https://www.jardinmoderne.org/agenda/": "Bretagne",
     "https://billetterie.leplan.com/en": "Île-de-France",
 }
+STATIC_APPROVED = dict(APPROVED)
+SHARED_INDEXES = shared_venue_indexes(STATIC_APPROVED)
+APPROVED.update({row["url"]: row["region"] for row in SHARED_INDEXES})
 # Only these already reviewed, public first-party search URLs are allowed.
 # Queries from discovered HTML are NEVER added as new seeds.
 CURATED_QUERY_VIEWS = frozenset((
@@ -200,7 +204,7 @@ def load_verified_archive_hints(today, fetch_json):
 
 
 
-def load_indexes(config):
+def load_indexes(config, *, include_shared=False):
     if (not isinstance(config, dict) or config.get("schema") != SCHEMA
             or not isinstance(config.get("indexes"), list)
             or not 1 <= len(config["indexes"]) <= len(APPROVED)):
@@ -212,7 +216,7 @@ def load_indexes(config):
         key, region, url = row["id"], row["region"], row["url"]
         if (not isinstance(key, str) or not re.fullmatch(r"[a-z0-9-]{5,60}", key)
                 or key in seen or not isinstance(url, str)
-                or APPROVED.get(url) != region or not permitted_url(url)
+                or STATIC_APPROVED.get(url) != region or not permitted_url(url)
                 or urlsplit(url).fragment
                 or (bool(urlsplit(url).query) and url not in CURATED_QUERY_VIEWS)
                 or (not urlsplit(url).query and clean_url(url) != url)):
@@ -221,6 +225,10 @@ def load_indexes(config):
         output.append(row)
     if len({row["url"] for row in output}) != len(output):
         raise ValueError("URL source régionale dupliquée")
+    if include_shared:
+        urls = {row["url"] for row in output}
+        output.extend(dict(row) for row in SHARED_INDEXES
+                      if row["url"] not in urls and row["id"] not in seen)
     return output
 
 
@@ -899,6 +907,8 @@ def scan_regional_indexes(report, state, indexes, today, fetch=get_page,
         outcomes.append(outcome)
     # Configuration is not proof of successful network coverage.
     report["regional_festival_configured_sources_review_only"] = len(indexes)
+    report["regional_festival_shared_venue_indexes_review_only"] = sum(
+        row["id"].startswith("shared-") for row in indexes)
     report["regional_festival_curated_search_views_review_only"] = sum(
         bool(urlsplit(seed["url"]).query) for seed in indexes)
     report["regional_festival_configured_regions_review_only"] = len(
@@ -967,7 +977,7 @@ def main():
     today = datetime.now(ZoneInfo("Europe/Paris")).date().isoformat()
     config = json.loads(Path(__file__).with_name("regional_festival_indexes.json")
                         .read_text(encoding="utf-8"))
-    seeds = load_indexes(config)
+    seeds = load_indexes(config, include_shared=True)
     state_path = args.intake / "source-watch-state.json"
     state = json.loads(state_path.read_text(encoding="utf-8"))
     if state.get("schema") != "grossesondes.source-watch.v1":
