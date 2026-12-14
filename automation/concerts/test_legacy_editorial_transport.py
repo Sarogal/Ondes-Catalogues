@@ -42,6 +42,66 @@ class LegacyEditorialTransportTests(unittest.TestCase):
                                           timeout=7, cap=150_000)
 
 
+class ShortCadencePilotTests(unittest.TestCase):
+    def setUp(self):
+        self.now = 100.0
+        self.waits = []
+        self.root = "https://rockfest.fr"
+        def sleep(seconds):
+            self.waits.append(seconds)
+            self.now += seconds
+        self.pilot = discover.ShortCadencePilot(
+            self.root, clock=lambda: self.now, sleeper=sleep)
+
+    def test_short_policy_preserves_all_reads_beyond_ten_seconds(self):
+        cache = discover.RobotsObservationCache(cadence=self.pilot)
+        with patch.object(discover, "download", return_value=(
+                "User-agent: *\nCrawl-delay: 3\n", self.root + "/robots.txt")) as fetch:
+            self.assertTrue(discover.robots_allow(self.root + "/agenda", cache))
+            self.assertTrue(discover.robots_allow(self.root + "/concert", cache))
+            fetch.assert_called_once()
+        for index in range(6):
+            handler = discover._CadenceRequestHandler(self.pilot)
+            handler.https_request(Request(self.root + "/event/" + str(index)))
+            handler.finish()
+        self.assertEqual(self.waits, [3] * 6)
+        self.assertEqual(self.pilot.summary()["waitedSeconds"], 18)
+        self.assertEqual(self.pilot.summary()["waitedRequests"], 6)
+
+    def test_redirect_hop_and_other_origins(self):
+        self.pilot.policy_read(self.root)
+        self.pilot.observe(self.root + "/agenda",
+                           {"allowed": True, "minimum_interval_seconds": 2}, True)
+        handler = discover._CadenceRequestHandler(self.pilot)
+        handler.https_request(Request(self.root + "/agenda"))
+        self.now += 1
+        handler.https_request(Request(self.root + "/programme"))
+        handler.https_request(Request("https://other.fr/agenda"))
+        handler.finish()
+        self.assertEqual(self.waits, [2, 2])
+
+    def test_long_delay_remains_unactivated_and_permission_is_unchanged(self):
+        cache = discover.RobotsObservationCache(cadence=self.pilot)
+        with patch.object(discover, "download", return_value=(
+                "User-agent: *\nCrawl-delay: 30\nDisallow: /private\n",
+                self.root + "/robots.txt")):
+            self.assertTrue(discover.robots_allow(self.root + "/agenda", cache))
+            self.assertFalse(discover.robots_allow(self.root + "/private", cache))
+        self.pilot.before(self.root + "/agenda")
+        self.assertEqual(self.waits, [])
+        self.assertEqual(self.pilot.summary()["intervalSeconds"], 0)
+
+    def test_incomplete_wait_stops_before_transport(self):
+        pilot = discover.ShortCadencePilot(
+            self.root, clock=lambda: 100, sleeper=lambda seconds: None)
+        pilot.policy_read(self.root)
+        pilot.observe(self.root, {"allowed": True, "minimum_interval_seconds": 3}, True)
+        handler = discover._CadenceRequestHandler(pilot)
+        with self.assertRaises(discover.CadenceWaitIncomplete):
+            handler.https_request(Request(self.root + "/agenda"))
+        self.assertIsNone(handler.previous_url)
+
+
 class LegacyRobotsObservationTests(unittest.TestCase):
     def test_comparison_reuses_one_fetch_and_keeps_legacy_decisions(self):
         cache = discover.RobotsObservationCache()
