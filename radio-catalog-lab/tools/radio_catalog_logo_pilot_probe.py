@@ -16,10 +16,14 @@ import json
 import re
 import socket
 import ssl
+import sys
 import warnings
 from io import BytesIO
 from pathlib import Path
 from urllib.parse import urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "automation" / "common"))
+from ondes_robots_policy import excluded_source
 
 MAX_LOGO_BYTES = 2 * 1024 * 1024
 MAX_PILOT_OBJECTS = 8
@@ -31,6 +35,8 @@ MIME_TYPES = {"PNG": "image/png", "JPEG": "image/jpeg", "WEBP": "image/webp"}
 def checked_https_url(url: str, expected_host: str) -> tuple[str, str]:
     if not isinstance(url, str) or any(ord(char) < 33 for char in url):
         raise ValueError("Untrusted image URL")
+    if excluded_source(url):
+        raise ValueError("Source excluded by Ondes editorial collection policy")
     try:
         parts = urlsplit(url)
         host = (parts.hostname or "").lower()
