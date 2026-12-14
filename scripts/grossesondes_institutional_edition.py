@@ -30,7 +30,7 @@ from national_discovery_queue import _safe_origin_link
 from official_watch import get_page, permitted_url
 from regional_agenda_pagination import canonical_page_url
 from regional_festival_discovery import (
-    APPROVED, candidate_links, INDEX_MUSIC_PROOF_SIGNALS,
+    APPROVED, candidate_links, INDEX_MUSIC_PROOF_SIGNALS, fetch_for_index,
 )
 from source_qualification import normalized
 
@@ -297,6 +297,7 @@ def independently_fetch(proposal, today, fetch=get_page):
     if spec is None:
         return None
     try:
+        fetch = fetch_for_index(spec["index_url"], fetch)
         index_html = live_index_for_exact_link(spec, fetch)
         if index_html is None:
             return None
