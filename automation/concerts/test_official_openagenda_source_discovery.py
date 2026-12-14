@@ -40,6 +40,9 @@ class DirectVenueOpenAgendaTests(unittest.TestCase):
         self.assertFalse(c["publicationAllowed"])
         self.assertEqual(c["classification"],[])
         self.assertNotIn("officialEvidence",c)
+        self.assertEqual(report["odsCandidateCount"],0)
+        self.assertEqual(report["directOpenAgenda"]["candidateCount"],1)
+        self.assertEqual(report["directOpenAgenda"]["additionalCandidates"],1)
 
     def test_two_pages_and_no_secret_in_report(self):
         seen=[]
