@@ -7,6 +7,9 @@ on:
     paths:
       - 'scripts/grossesondes_cloud_sync.py'
       - 'scripts/grossesondes_existing_official_updates.py'
+      - 'scripts/grossesondes_shared_concert_venue_geo.py'
+      - 'scripts/grossesondes_reviewed_venue_city.py'
+      - 'tests/test_grosses_shared_concert_venue_geo.py'
       - 'scripts/grossesondes_future_geo_publisher.py'
       - 'scripts/grossesondes_future_city_publisher.py'
       - 'festival-automation/future_city_preflight.py'

@@ -404,7 +404,11 @@ def _verified_official_update_delta(old, new):
             return False
     elif changed & date_fields:
         return False
-    if "venue" in changed:
+    from grossesondes_shared_concert_venue_geo import valid_shared_venue_delta
+    shared_geo = valid_shared_venue_delta(old, new)
+    if "futureVenueConfirmed" in changed and not shared_geo:
+        return False
+    if "venue" in changed and not shared_geo:
         from grossesondes_openagenda_linked_edition import MUNICIPAL_PUBLIC_CONFIDENCE
         geo = old.get("geoVerification")
         site = old.get("officialSite")
@@ -450,7 +454,7 @@ def _verified_official_update_delta(old, new):
                 and not ("lineup" in changed and new["notes"] == municipal_lineup_note(
                     dict(new, notes=old["notes"])))):
             return False
-    if COMMUNE_UPDATE_FIELDS & changed:
+    if COMMUNE_UPDATE_FIELDS & changed and not shared_geo:
         # Verify the certified marker IN ISOLATION so a price/roster update
         # cannot mask an unproved venue, arbitrary coordinate or fake source.
         commune_only = dict(old)
