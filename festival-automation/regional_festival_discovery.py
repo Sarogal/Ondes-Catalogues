@@ -217,7 +217,7 @@ def load_verified_archive_hints(today, fetch_json):
 def load_indexes(config, *, include_shared=False):
     if (not isinstance(config, dict) or config.get("schema") != SCHEMA
             or not isinstance(config.get("indexes"), list)
-            or not 1 <= len(config["indexes"]) <= len(APPROVED)):
+            or not 1 <= len(config["indexes"]) <= len(STATIC_APPROVED)):
         raise ValueError("index régionaux invalides")
     output, seen = [], set()
     for row in config["indexes"]:
