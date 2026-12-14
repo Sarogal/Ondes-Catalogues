@@ -251,6 +251,32 @@ class RobotsObservationMetricsTests(unittest.TestCase):
         self.assertEqual(result["sameDecision"], 1)
         self.assertNotIn(root, str(result))
 
+    def test_cadence_duration_telemetry_survives_private_metrics(self):
+        raw = self.observation()
+        raw["cadenceChecksByIntervalBand"] = {
+            "1-3": 0, "4-10": 0, "11-60": 1, "61-86400": 0}
+        raw["cadenceSecondsByOriginDigest"] = {"b" * 64: 30}
+        report = m.describe_robots_observation({"robotsPolicyObservation": raw})
+        self.assertEqual(report["status"], "observed")
+        self.assertEqual(report["cadenceDurationStatus"], "observed")
+        self.assertEqual(report["cadenceSecondsByOriginDigest"], {"b" * 64: 30})
+        self.assertEqual(report["cadenceChecksByIntervalBand"], raw["cadenceChecksByIntervalBand"])
+
+    def test_invalid_duration_does_not_discard_base_observation(self):
+        for durations in ({"b" * 64: True}, {"b" * 64: 86401},
+                          {"https://private.fr": 30}, {}):
+            raw = self.observation()
+            raw["cadenceChecksByIntervalBand"] = {
+                "1-3": 0, "4-10": 0, "11-60": 1, "61-86400": 0}
+            raw["cadenceSecondsByOriginDigest"] = durations
+            observed = m.describe_robots_observation({"robotsPolicyObservation": raw})
+            self.assertEqual(observed["status"], "observed")
+            self.assertEqual(observed["cadenceDurationStatus"], "invalid_observation")
+            self.assertNotIn("cadenceSecondsByOriginDigest", observed)
+        self.assertEqual(m.describe_robots_observation(
+            {"robotsPolicyObservation": self.observation()})["cadenceDurationStatus"],
+            "not_observed")
+
     def test_missing_and_measured_zero_are_distinct(self):
         self.assertEqual(m.describe_robots_observation({}), {"status": "not_observed"})
         raw = self.observation()
