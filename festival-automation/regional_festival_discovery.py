@@ -68,6 +68,15 @@ APPROVED = {
 STATIC_APPROVED = dict(APPROVED)
 SHARED_INDEXES = shared_venue_indexes(STATIC_APPROVED)
 APPROVED.update({row["url"]: row["region"] for row in SHARED_INDEXES})
+SHARED_INDEX_URLS = frozenset(row["url"] for row in SHARED_INDEXES)
+
+
+def fetch_for_index(origin, fetch):
+    """Use pinned HTTPS for the new shared lane; preserve injected test readers."""
+    if origin in SHARED_INDEX_URLS and fetch is get_page:
+        return fetch_public_html
+    return fetch
+
 # Only these already reviewed, public first-party search URLs are allowed.
 # Queries from discovered HTML are NEVER added as new seeds.
 CURATED_QUERY_VIEWS = frozenset((
