@@ -135,17 +135,18 @@ def reviewed_current_city(row, primary_html, fetch):
         address = " ".join(excerpt[3:]).split("Contacter", 1)[0].strip()
         address_pattern = re.compile(
             r"^" + re.escape(route["venueLabel"])
-            + r"\s+\d{1,4}\s+[^\d]{3,110}?\s+(\d{5})\s+("
+            + r"\s+(\d{1,4}\s+[^\d]{3,110}?)\s+(\d{5})\s+("
             + CITY + r")(?=\s*$|\s*(?:\x1f|Contacter|Accès))", re.I)
         # Address is normally printed as a single field, sometimes as
         # successive paragraphs. Stop at the first contact/access field.
         address = re.split(r"\s+(?:Contacter|Accès|Acces)\b", address, maxsplit=1, flags=re.I)[0].strip()
         hit = address_pattern.fullmatch(address)
         if hit and not CANCEL.search(fold(" ".join(excerpt[:4]))):
-            postal, city = hit.groups()
-            claims[(fold(city), postal)] = city
+            street, postal, city = hit.groups()
+            claims[(fold(city), postal, fold(street))] = (city, street)
     if len(claims) != 1:
         return None
-    (_, postal), city = next(iter(claims.items()))
+    (_, postal, _), (city, street) = next(iter(claims.items()))
     return {"slug": row["slug"], "city": city, "source": route["url"],
-            "venue_source": location_url, "access_postcode": postal}
+            "venue_source": location_url, "access_postcode": postal,
+            "venue_name": route["venueLabel"], "street_address": street}

@@ -56,3 +56,8 @@ Le format observé sur la billetterie du Plan utilise un total annoncé, un titr
 ## Sixième raccordement : tarifs par catégorie de public
 
 Le lecteur de billetterie officielle revue accepte des prix explicitement associés à une durée et à un libellé de public (plein, réduit, adhérent avec son nom). Les six prix du format observé peuvent être encodés dans le champ price existant sous forme de tarifs annoncés, sans assimiler le tarif adhérent à un plein tarif ni affirmer une disponibilité. Le garde Publisher relit le format canonique et le rattachement de la source ; une catégorie absente n'est pas inventée. Trois tests synthétiques, aucune nouvelle requête ni écriture de catalogue. La lecture réelle reste à vérifier.
+
+
+## Septième raccordement : point de salle partagé avec Concerts
+
+Après la publication du centre communal, le Publisher peut relire l'adresse complète de l'édition courante sur la route officielle revue et comparer exactement salle, rue numérotée, code postal et commune au catalogue Concerts versionné. Seul un point de lieu nommé ou un centre indicatif de bâtiment documenté par un objet OSM est accepté ; le garde rejoue le plan géographique et conserve l'adresse administrative. Aucun GPS ajouté en dur. Le Jardin Moderne existe déjà dans le catalogue Concerts ; Le Plan n'y est pas encore référencé avec coordonnées. En cas d'absence, contradiction ou ambiguïté, le marqueur communal reste inchangé. Trois tests hors réseau. La carte ne doit pas assimiler ce point à l'entrée exacte du festival. La publication réelle reste à vérifier après CI.

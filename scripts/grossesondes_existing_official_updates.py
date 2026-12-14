@@ -56,7 +56,7 @@ DATE_FIELDS = frozenset((
     "status", "verificationStatus",
 ))
 CHANGEABLE = (frozenset(("lineup", "bands", "price", "notes", "lastVerified", "auditSources", "venue"))
-              | COMMUNE_FIELDS | DATE_FIELDS)
+              | COMMUNE_FIELDS | DATE_FIELDS | {"futureVenueConfirmed"})
 ROLE = re.compile(r"\b(?:programme|programmation|line up|lineup|groupes?|noms|artistes?|"
                   r"annonce|affiche|actualites?|news|billetterie|tarifs?|pass|"
                   r"annulation|annule|report|reporte|cancelled|postponed|202[7-9])\b")
@@ -4550,6 +4550,27 @@ def apply_independently_verified_updates(
                         new["notes"] = fresh_notes
                         fields.append("notes")
                         sources.extend(official_date_urls)
+            # The current edition must prove the full named address before
+            # reusing a checked-in Concerts point. A failed match preserves
+            # the already published commune pin and unrelated enrichments.
+            from grossesondes_shared_concert_venue_geo import shared_venue_fields
+            route = reviewed_venue_route(old)
+            if (raw_root_available and route and route.get("locationUrl")
+                    and old.get("geoPrecision") == "commune"
+                    and old.get("venue") is None):
+                def shared_location_read(url):
+                    report["rechecked_pages"] += 1
+                    return fetch(url)
+                try:
+                    claim = reviewed_current_city(old, root_html, shared_location_read)
+                    shared = shared_venue_fields(old, claim, today)
+                except (OSError, TimeoutError, ValueError, UnicodeError, TypeError):
+                    shared = None
+                if shared and len(set(old.get("auditSources") or []) | set(sources)
+                                  | {site, route["locationUrl"]}) <= 20:
+                    new.update(shared)
+                    fields.extend(k for k in shared if k not in fields)
+                    sources.extend((site, route["locationUrl"]))
             # Already-published indicative commune markers may gain a venue
             # heading after fresh independent municipal origin/edition checks.
             from grossesondes_openagenda_linked_edition import MUNICIPAL_PUBLIC_CONFIDENCE
