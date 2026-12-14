@@ -946,6 +946,15 @@ class RegionalTests(unittest.TestCase):
         self.assertEqual(derive_venue_indexes({"venues": rows}), expected)
         self.assertEqual(derive_venue_indexes({"venues": rows}, {base["url"]}), expected[1:])
 
+    def test_shared_index_uses_pinned_transport_for_default_reader(self):
+        from regional_festival_discovery import fetch_for_index, SHARED_INDEXES, get_page
+        from dns_pinned_https import fetch_public_html
+        origin = SHARED_INDEXES[0]["url"]
+        self.assertIs(fetch_for_index(origin, get_page), fetch_public_html)
+        self.assertIs(fetch_for_index(ANGERS, get_page), get_page)
+        injected = lambda url: "<main>fixture</main>"
+        self.assertIs(fetch_for_index(origin, injected), injected)
+
     def test_real_shared_registry_integrates_existing_private_queue(self):
         import json
         from regional_festival_discovery import SHARED_INDEXES, STATIC_APPROVED
