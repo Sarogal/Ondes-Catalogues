@@ -231,3 +231,82 @@ class ProgrammeSitemapTests(unittest.TestCase):
                         read_sitemap(site + path)
                 conn.assert_not_called()
         self.assertEqual(sitemap_url(SITE), SITE + "sitemap.xml")
+
+
+    def test_opt_in_pacing_waits_short_delay_and_keeps_two_reads(self):
+        from ondes_robots_policy import PacedPolicy
+        declared = SITE + "programme.xml"
+        robots = ("User-agent: *\nCrawl-delay: 3\nSitemap: " + declared).encode()
+        now = [100.0]
+        waits, calls, diagnostic = [], [], {}
+        def sleep(seconds):
+            waits.append(seconds)
+            now[0] += seconds
+        def fetch(url):
+            calls.append((url, now[0]))
+            return robots if url.endswith("/robots.txt") else sitemap(SITE + "lineup")
+        self.assertEqual(discover_programme_urls(
+            SITE, fetch=fetch, diagnostic=diagnostic, robots_first=True,
+            enforce_declared_policy=True,
+            pacing_factory=lambda policy: PacedPolicy(policy, clock=lambda: now[0],
+                                                       sleeper=sleep)), [SITE + "lineup"])
+        self.assertEqual(waits, [3])
+        self.assertEqual(calls, [(SITE + "robots.txt", 100), (declared, 103)])
+        self.assertEqual(diagnostic["declaredPolicyDecision"],
+                         {"outcome": "ROBOTS_ALLOWED_WITH_DELAY", "allowed": True})
+
+    def test_opt_in_long_delay_reports_temporary_retry_without_xml_read(self):
+        from ondes_robots_policy import PacedPolicy
+        declared = SITE + "programme.xml"
+        robots = ("User-agent: *\nCrawl-delay: 30\nSitemap: " + declared).encode()
+        calls, diagnostic = [], {}
+        def fetch(url):
+            calls.append(url)
+            return robots
+        def unexpected_sleep(seconds):
+            self.fail("long delay must not sleep")
+        self.assertEqual(discover_programme_urls(
+            SITE, fetch=fetch, diagnostic=diagnostic, robots_first=True,
+            enforce_declared_policy=True,
+            pacing_factory=lambda policy: PacedPolicy(policy, clock=lambda: 100,
+                                                       sleeper=unexpected_sleep)), [])
+        self.assertEqual(calls, [SITE + "robots.txt"])
+        self.assertEqual(diagnostic["xml_reads"], 0)
+        self.assertEqual(diagnostic["outcome"], "DECLARED_SITEMAP_CADENCE_DEFERRED")
+        self.assertEqual(diagnostic["declaredPolicyDecision"]["retryAfterSeconds"], 30)
+
+    def test_opt_in_selects_permitted_declared_alternative_without_extra_read(self):
+        first, second = SITE + "blocked.xml", SITE + "programme.xml"
+        robots = ("User-agent: *\nDisallow: /blocked.xml\nSitemap: " + first
+                  + "\nSitemap: " + second).encode()
+        calls, diagnostic = [], {}
+        def fetch(url):
+            calls.append(url)
+            return robots if url.endswith("/robots.txt") else sitemap(SITE + "lineup")
+        self.assertEqual(discover_programme_urls(
+            SITE, fetch=fetch, diagnostic=diagnostic, robots_first=True,
+            enforce_declared_policy=True), [SITE + "lineup"])
+        self.assertEqual(calls, [SITE + "robots.txt", second])
+        self.assertEqual(diagnostic["declaredPolicyDecision"]["outcome"], "ROBOTS_ALLOWED")
+
+    def test_opt_in_all_disallowed_has_no_retry_or_xml_request(self):
+        declared = SITE + "programme.xml"
+        robots = ("User-agent: *\nDisallow: /programme.xml\nSitemap: " + declared).encode()
+        calls, diagnostic = [], {}
+        def fetch(url):
+            calls.append(url)
+            return robots
+        self.assertEqual(discover_programme_urls(
+            SITE, fetch=fetch, diagnostic=diagnostic, robots_first=True,
+            enforce_declared_policy=True), [])
+        self.assertEqual(calls, [SITE + "robots.txt"])
+        self.assertEqual(diagnostic["xml_reads"], 0)
+        self.assertEqual(diagnostic["outcome"], "DECLARED_SITEMAP_POLICY_HELD")
+        self.assertNotIn("retryAfterSeconds", diagnostic["declaredPolicyDecision"])
+
+    def test_opt_in_not_available_for_unobserved_root_lane(self):
+        from unittest.mock import Mock
+        fetch = Mock()
+        self.assertEqual(discover_programme_urls(
+            SITE, fetch=fetch, enforce_declared_policy=True), [])
+        fetch.assert_not_called()
