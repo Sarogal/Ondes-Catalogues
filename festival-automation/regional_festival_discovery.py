@@ -820,7 +820,7 @@ def scan_regional_indexes(report, state, indexes, today, fetch=get_page,
         if source_url != origin:
             page_attempted += 1
         try:
-            html = fetch(source_url)
+            html = fetch_for_index(origin, fetch)(source_url)
             html_received = True
             page_diagnostics = {}
             links = candidate_links(
