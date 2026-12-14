@@ -120,3 +120,12 @@ Les liens issus des pages municipales passent par `ptitesondes_dynamic_municipal
 Les domaines ordinaires, leurs liens relatifs et leurs paramètres déjà admis conservent leurs règles. Les APIs OpenAgenda, DILA, Opendatasoft, IGN et les exports autorisés ne reçoivent pas de nouvelle requête robots.txt. Les vérifications d'identité, de coordonnées, de sources et les critères de publication restent inchangés.
 
 Ce premier raccordement porte sur l'exclusion éditoriale ; les cadences robots.txt et les autres transports des deux moteurs restent à examiner. Aucun workflow, secret, accès externe ou changement de catalogue public n'est ajouté.
+
+
+## Lot 6c — durée des cadences observées en production Concerts
+
+Premier bilan privé réellement observé le 14/12/2026 à 10:30 UTC : 460 vérifications, 357 accords, 98 vérifications avec cadence positive sur 10 origines, 4 nouvelles retenues potentielles (`ROBOTS_INVALID`, une origine), 1 observation indisponible. Ce sont des vérifications de chemins, pas des téléchargements ou des concerts perdus.
+
+Le diagnostic supplémentaire conserve le nombre de vérifications avec cadence par tranche de secondes (1–3, 4–10, 11–60, 61–86400), ainsi que le maximum observé pour chaque empreinte d'origine déjà retenue par le diagnostic borné. Aucun corps robots, URL ou appel réseau supplémentaire. Les compteurs par tranche incluent les vérifications au-delà du plafond de regroupement par origine. Le bilan privé vérifie les bornes, la couverture des empreintes et le total des tranches. Une observation ancienne ou invalide sur ce champ facultatif n'invalide pas le reste du bilan.
+
+Ces mesures serviront à sélectionner les origines éligibles à une gestion locale des délais courts et à dimensionner les reprises longues ; elles ne mesurent pas la durée réelle du cycle et n'activent pas une cadence. Les refus potentiels pour documents invalides doivent être diagnostiqués séparément. Aucun changement de collecte ou de publication.
