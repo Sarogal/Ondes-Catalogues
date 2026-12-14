@@ -596,6 +596,8 @@ class RobotsObservationCache(dict):
         self.outcomes = {}
         self.differences = {}
         self.dropped_differences = 0
+        self.cadence_bands = {"1-3": 0, "4-10": 0, "11-60": 0, "61-86400": 0}
+        self.cadence_seconds = {}
 
     def record(self, root, status, body, final):
         try:
@@ -629,6 +631,11 @@ class RobotsObservationCache(dict):
             self.outcomes[outcome] = self.outcomes.get(outcome, 0) + 1
             if bucket:
                 self.counts[bucket] += 1
+            interval = decision.get("minimum_interval_seconds", 0)
+            if bucket in ("legacyAllowedCommonDeferred", "legacyHeldCommonDeferred"):
+                band = ("1-3" if interval <= 3 else "4-10" if interval <= 10
+                        else "11-60" if interval <= 60 else "61-86400")
+                self.cadence_bands[band] += 1
             if bucket != "sameDecision":
                 # A bounded origin digest can be matched against the private
                 # source registry. It is not anonymization or a candidate URL.
@@ -637,6 +644,9 @@ class RobotsObservationCache(dict):
                     row = self.differences.setdefault(digest, {})
                     label = bucket or "observationErrors"
                     row[label] = row.get(label, 0) + 1
+                    if interval:
+                        self.cadence_seconds[digest] = max(
+                            interval, self.cadence_seconds.get(digest, 0))
                 else:
                     self.dropped_differences += 1
         except Exception:
@@ -647,7 +657,9 @@ class RobotsObservationCache(dict):
                 **self.counts, "commonOutcomes": dict(sorted(self.outcomes.items())),
                 "differencesByOriginDigest": {key: dict(value) for key, value in
                                               sorted(self.differences.items())},
-                "differenceChecksBeyondCap": self.dropped_differences}
+                "differenceChecksBeyondCap": self.dropped_differences,
+                "cadenceChecksByIntervalBand": dict(self.cadence_bands),
+                "cadenceSecondsByOriginDigest": dict(sorted(self.cadence_seconds.items()))}
 
 
 def robots_allow(url, cache):
