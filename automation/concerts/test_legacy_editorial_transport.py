@@ -58,6 +58,11 @@ class LegacyRobotsObservationTests(unittest.TestCase):
         self.assertEqual(stats["sameDecision"], 2)
         self.assertEqual(stats["legacyHeldCommonAllowed"], 1)
         self.assertEqual(stats["additionalNetworkRequests"], 0)
+        import hashlib
+        digest = hashlib.sha256(root.encode("utf-8")).hexdigest()
+        self.assertEqual(stats["differencesByOriginDigest"],
+                         {digest: {"legacyHeldCommonAllowed": 1}})
+        self.assertEqual(stats["differenceChecksBeyondCap"], 0)
 
     def test_cadence_is_observed_not_enforced(self):
         cache = discover.RobotsObservationCache()
