@@ -5,11 +5,10 @@ event dates. Both the current announcement and the location statement are
 read afresh by the Publisher. Never infer a venue from the website owner,
 the historical archive, a map link or a contact footer.
 """
-from urllib.parse import urlsplit
 import re
 
 from grossesondes_structured_edition import (
-    ARCHIVED_ALTERNATE_SOURCES, SLUG, iso_day, edition_name,
+    ARCHIVED_ALTERNATE_SOURCES, SLUG, iso_day,
     no_same_edition_jsonld_contradiction,
 )
 from grossesondes_official_html_edition import (
@@ -123,6 +122,7 @@ def reviewed_current_city(row, primary_html, fetch):
     # Do not use any address in generic page footers or other event cards.
     title = fold(route["title"])
     names = {title, title + " " + str(start.year)}
+    claims = {}
     for index, block in enumerate(other[:30]):
         if fold(block) not in names:
             continue
@@ -143,6 +143,9 @@ def reviewed_current_city(row, primary_html, fetch):
         hit = address_pattern.fullmatch(address)
         if hit and not CANCEL.search(fold(" ".join(excerpt[:4]))):
             postal, city = hit.groups()
-            return {"slug": row["slug"], "city": city, "source": route["url"],
-                    "venue_source": location_url, "access_postcode": postal}
-    return None
+            claims[(fold(city), postal)] = city
+    if len(claims) != 1:
+        return None
+    (_, postal), city = next(iter(claims.items()))
+    return {"slug": row["slug"], "city": city, "source": route["url"],
+            "venue_source": location_url, "access_postcode": postal}
