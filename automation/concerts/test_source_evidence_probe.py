@@ -205,6 +205,41 @@ class SourceProbeTests(unittest.TestCase):
             self.assertFalse(result["sourceChecks"][0]["firstPartyPageFetched"])
             self.assertFalse(result["automaticTrustGranted"])
 
+    def test_cadence_report_distinguishes_deferred_stages_without_approving(self):
+        for stage in ("source_page", "event_detail"):
+            def fetch(url, cache):
+                if stage == "event_detail" and url == LISTING:
+                    return "<html>Listing</html>"
+                raise probe.FetchHeld("robots_delay_deferred", "private URL",
+                                      retry_after_seconds=30)
+            result = probe.build(report([queue()]), TODAY, slot=2, fetch=fetch)
+            row = result["sourceChecks"][0]
+            self.assertEqual(row["status"], "deferred_source_cadence")
+            self.assertEqual(row["fetchHoldCode"], "robots_delay_deferred")
+            self.assertEqual(row["retryAfterSeconds"], 30)
+            self.assertEqual(row["deferredFetchStage"], stage)
+            self.assertEqual(result["statusCounts"], {"deferred_source_cadence": 1})
+            self.assertFalse(row["publicationAllowed"])
+            self.assertFalse(row["automaticTrustGranted"])
+            self.assertNotIn("private URL", json.dumps(result))
+            self.assertNotIn(DETAIL, json.dumps(result))
+
+    def test_invalid_or_unrelated_retry_hints_never_schedule(self):
+        for code, hint in (
+            ("robots_denied", 30), ("http_rate_limit", 30),
+            ("robots_delay_deferred", None), ("robots_delay_deferred", True),
+            ("robots_delay_deferred", 0), ("robots_delay_deferred", 86401),
+            ("robots_delay_deferred", "30"), ("robots_delay_deferred", 1.5),
+        ):
+            def fetch(url, cache):
+                raise probe.FetchHeld(code, "private URL", retry_after_seconds=hint)
+            row = probe.build(report([queue()]), TODAY, slot=2,
+                              fetch=fetch)["sourceChecks"][0]
+            self.assertEqual(row["status"], "held_unverifiable_source")
+            self.assertEqual(row["fetchHoldCode"], code)
+            self.assertNotIn("retryAfterSeconds", row)
+            self.assertNotIn("deferredFetchStage", row)
+
     def test_reviewed_hosts_and_offsite_only_sources_cannot_be_scanned(self):
         trusted = queue("slhproductions.fr")
         trusted["alreadyReviewedAuthority"] = True
@@ -451,6 +486,7 @@ class SourceProbeTests(unittest.TestCase):
             with self.assertRaises(probe.FetchHeld) as caught:
                 probe.safe_fetch(DETAIL, cache)
             self.assertEqual(caught.exception.code, "robots_delay_deferred")
+            self.assertEqual(caught.exception.retry_after_seconds, 5)
         self.assertEqual(calls, [("https://unknown-venue.fr/robots.txt", 0.0),
                                  (LISTING, 5.0), (DETAIL, 10.0)])
 

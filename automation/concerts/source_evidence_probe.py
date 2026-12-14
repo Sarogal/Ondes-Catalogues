@@ -26,7 +26,7 @@ from urllib.parse import urlsplit
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
-from ondes_robots_policy import parse_policy, excluded_source, PacedPolicy
+from ondes_robots_policy import parse_policy, excluded_source, PacedPolicy, MAX_INTERVAL_SECONDS
 from zoneinfo import ZoneInfo
 
 import discover
@@ -52,10 +52,15 @@ FETCH_HOLD_CODES = frozenset({
 
 
 class FetchHeld(ValueError):
-    """Fixed diagnostic code only; still a fail-closed ValueError."""
-    def __init__(self, code, message):
+    """Fixed diagnostic code and bounded cadence hint; still fail-closed."""
+    def __init__(self, code, message, *, retry_after_seconds=None):
         super().__init__(message)
         self.code = code if code in FETCH_HOLD_CODES else "unclassified_fetch_hold"
+        self.retry_after_seconds = (
+            retry_after_seconds if self.code == "robots_delay_deferred"
+            and type(retry_after_seconds) is int
+            and 1 <= retry_after_seconds <= MAX_INTERVAL_SECONDS else None
+        )
 
 
 def public_ip_addresses(host):
@@ -180,7 +185,9 @@ def safe_fetch(url, cache, *, page_cap=MAX_BYTES):
     decision = robots.before_fetch(AGENT, url)
     if not decision["allowed"]:
         if decision["outcome"] == "ROBOTS_DELAY_DEFERRED":
-            raise FetchHeld("robots_delay_deferred", "robots.txt cadence exceeds remaining cycle wait budget")
+            raise FetchHeld("robots_delay_deferred",
+                            "robots.txt cadence exceeds remaining cycle wait budget",
+                            retry_after_seconds=decision["retry_after_seconds"])
         raise FetchHeld("robots_denied", "robots.txt holds the candidate page")
     try:
         status, content = (request_pinned(url, host, ip) if page_cap == MAX_BYTES
@@ -362,6 +369,13 @@ def build(intake_report, today, *, slot=0, limit=3, fetch=safe_fetch):
             # denials or pages with ambiguous / non-structured event content.
             result["status"] = "held_unverifiable_source"
             result["failureClass"] = type(exc).__name__
+            if isinstance(exc, FetchHeld):
+                result["fetchHoldCode"] = exc.code
+                if exc.code == "robots_delay_deferred" and exc.retry_after_seconds is not None:
+                    result["status"] = "deferred_source_cadence"
+                    result["retryAfterSeconds"] = exc.retry_after_seconds
+                    result["deferredFetchStage"] = (
+                        "event_detail" if result["firstPartyPageFetched"] else "source_page")
         counts[result["status"]] += 1
         rows.append(result)
     return {"schema": SCHEMA, "asOf": today.isoformat(),
