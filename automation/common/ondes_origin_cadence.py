@@ -133,6 +133,33 @@ class Coordinator:
             state, key=key, now=now, token=token,
             interval_ms=interval_ms, lease_ms=lease_ms))
 
+    def observe(self, url):
+        """Read-only diagnostic; never exposes a token or grants a request.
+
+        An expired reservation needs authenticated stop evidence. This view
+        is a snapshot, not a basis for a subsequent unreserved download.
+        """
+        key = origin_key(url)
+
+        def inspect(state, now):
+            validate(state)
+            integer(now, 1, MAX_TIME_MS)
+            if state is None:
+                return None, {"status": "empty", "remainingMs": 0}
+            if now < state["at_ms"]:
+                return None, {"status": "clock_skew", "remainingMs": None}
+            if state["token"] is not None:
+                remaining = state["deadline_ms"] - now
+                if remaining > 0:
+                    return None, {"status": "origin_busy", "remainingMs": remaining}
+                return None, {"status": "expired_stop_unconfirmed",
+                              "remainingMs": None}
+            remaining = max(0, state["at_ms"] + state["interval_ms"] - now)
+            return None, {"status": "cadence_deferred" if remaining else "idle",
+                          "remainingMs": remaining}
+
+        return self.store.transact(key, inspect)
+
     def complete(self, lease, *, observed_interval_seconds=0):
         if not isinstance(lease, Reservation):
             raise ValueError("Missing reservation")
