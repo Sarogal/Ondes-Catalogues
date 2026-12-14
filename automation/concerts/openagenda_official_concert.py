@@ -186,7 +186,32 @@ def _long_description_genres(record, names):
                     key=lambda label: (-len(label), label))
     identities = {normalized(name) for name in names if normalized(name)}
     genres = []
-    for part in re.split(r"[\n.!?;]+", "".join(reader.parts)):
+    # Exact visible artist/style credits are frequent in event programmes.
+    # An entire line must be the name of a verified performer and nothing
+    # but supported genre labels. Do not interpret descriptive prose, links,
+    # code blocks, recommendations or an unlabelled nearby keyword.
+    visible = "".join(reader.parts)
+    fenced = False
+    lines = []
+    for line in visible.splitlines():
+        if re.match(r"^\s*(?:\x60{3,}|~{3,})",line):
+            fenced = not fenced
+            continue
+        if not fenced:
+            lines.append(line)
+    supported = {normalized(g):g for g in labels if contract.relevant_genres([g])}
+    for line in lines:
+        match = re.fullmatch(r"\s*(?:#{1,6}\s+)?(.{2,120}?)\s*(?:\s+[-–—]\s+|:\s+)(.{2,100})\s*",line)
+        if not match or normalized(match[1]) not in identities:
+            continue
+        style = normalized(match[2])
+        parts = re.split(r"\s+(?:and|et)\s+",style)
+        # Match a whole genre before splitting compound labels.
+        if style in supported:
+            parts = [style]
+        if all(p in supported for p in parts):
+            genres.extend(supported[p] for p in parts if supported[p] not in genres)
+    for part in re.split(r"[\n.!?;]+", "\n".join(lines)):
         sentence = normalized(part)
         if not sentence or len(sentence) > 350:
             continue
@@ -203,6 +228,15 @@ def _long_description_genres(record, names):
                     subject + r" (?:joue|jouent|pratique|pratiquent) (?:du |de la |de l )?" + label,
                     subject + r" (?:is|are) (?:an? )?" + label + r" (?:band|group|duo|trio|artist)",
                     subject + r" (?:plays|play) " + label,
+                    subject + r" (?:est|sont) (?:un|une) (?:groupe|duo|trio|formation|artiste) "
+                              r"(?:qui (?:joue|jouent|pratique|pratiquent)|jouant|pratiquant) "
+                              r"(?:du |de la |de l |de )?" + label,
+                    subject + r" (?:is|are) (?:an? )?(?:band|group|duo|trio|artist) "
+                              r"(?:playing|performing|that (?:plays|play|performs|perform)) " + label,
+                    subject + r" (?:est|sont) (?:un|une) (?:groupe|duo|trio|formation) "
+                              r"(?:de|du|d) " + label + r" (?:originaire de|forme en|base a|basee a) [a-z0-9 ]{1,100}",
+                    subject + r" (?:is|are) (?:an? )?" + label +
+                              r" (?:band|group|duo|trio) (?:from|based in|formed in) [a-z0-9 ]{1,100}",
                 )
                 if any(re.fullmatch(pattern, sentence) for pattern in patterns):
                     if genre not in genres and contract.relevant_genres([genre]):
