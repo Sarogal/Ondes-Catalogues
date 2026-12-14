@@ -3080,11 +3080,57 @@ def candidate_sort_key(candidate):
             candidate.get("city") or "", candidate.get("name") or "")
 
 
+def select_short_cadence_origin(metrics, source_file, now):
+    """Select one previously measured P1 origin, never an arbitrary URL."""
+    try:
+        if metrics.get("schema") != "grossesondes.concert.intake.metrics.v1":
+            return None
+        generated = dt.datetime.fromisoformat(metrics["generatedAt"])
+        age = (now - generated).total_seconds()
+        if not 0 <= age <= 86400:
+            return None
+        observation = metrics["robotsPolicyObservation"]
+        if (observation.get("status") != "observed"
+                or observation.get("cadenceDurationStatus") != "observed"):
+            return None
+        durations = observation["cadenceSecondsByOriginDigest"]
+        differences = observation["differencesByOriginDigest"]
+        if (not isinstance(durations, dict) or not isinstance(differences, dict)
+                or len(durations) > 128 or len(differences) > 128):
+            return None
+        candidates = []
+        for source in source_file["venues"]:
+            if source.get("priority") != "P1":
+                continue
+            url = urllib.parse.urlsplit(source["url"])
+            root = url.scheme + "://" + url.netloc
+            if (url.scheme != "https" or not url.hostname or url.username
+                    or url.password or url.port not in (None, 443)
+                    or excluded_source(root)):
+                continue
+            digest = hashlib.sha256(root.encode("utf-8")).hexdigest()
+            interval = durations.get(digest)
+            row = differences.get(digest, {})
+            if type(interval) is not int or not 1 <= interval <= 3 or not isinstance(row, dict):
+                continue
+            checks = row.get("legacyAllowedCommonDeferred")
+            if (type(checks) is not int or not 1 <= checks <= 100000
+                    or set(row) != {"legacyAllowedCommonDeferred"}):
+                continue
+            candidates.append((checks * interval, interval, digest, root))
+        return min(candidates)[3] if candidates else None
+    except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
+        return None
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", required=True)
     parser.add_argument("--detail-history", type=Path)
-    parser.add_argument("--short-cadence-origin", help="Opt-in single HTTPS origin, spacing 1..3 seconds only")
+    pilot_args = parser.add_mutually_exclusive_group()
+    pilot_args.add_argument("--short-cadence-origin", help="Opt-in single HTTPS origin, spacing 1..3 seconds only")
+    pilot_args.add_argument("--short-cadence-from-metrics", type=Path,
+                            help="Opt-in selection from recent private duration metrics")
     args = parser.parse_args()
     dest = Path(args.output)
     dest.mkdir(parents=True, exist_ok=True)
@@ -3106,14 +3152,34 @@ def main():
     scan_slot = scan_slot_for_hour(
         dt.datetime.now(ZoneInfo("Europe/Paris")).hour)
     detail_history = load_detail_history(args.detail_history)
-    cadence = ShortCadencePilot(args.short_cadence_origin) if args.short_cadence_origin else None
+    pilot_origin = args.short_cadence_origin
+    pilot_requested = bool(pilot_origin or args.short_cadence_from_metrics is not None)
+    if args.short_cadence_from_metrics is not None:
+        try:
+            with args.short_cadence_from_metrics.open("rb") as stream:
+                raw_metrics = stream.read(4_000_001)
+            if len(raw_metrics) <= 4_000_000:
+                pilot_origin = select_short_cadence_origin(
+                    json.loads(raw_metrics), source_file, dt.datetime.now(dt.timezone.utc))
+        except (OSError, ValueError, UnicodeError):
+            pilot_origin = None
+    cadence = ShortCadencePilot(pilot_origin) if pilot_origin else None
     robots_observation = RobotsObservationCache(cadence=cadence)
+    venue_started = time.monotonic()
     venue_candidates = scan_venues(
         source_file, known, day, venues_checks, scan_slot=scan_slot,
         artist_names=[a.get("name") for a in catalog.get("artists", [])
                       if isinstance(a, dict)],
         published_artists_by_venue=published_venue_artist_hints(catalog, day),
         detail_history=detail_history, robots_observation=robots_observation)
+    venue_elapsed = round(time.monotonic() - venue_started, 3)
+    pilot_report = {"status": "not_requested"}
+    if pilot_requested:
+        pilot_report = {"status": "no_eligible_origin"}
+    if cadence is not None:
+        pilot_report = {"status": "observed", **cadence.summary(),
+                        "originDigest": hashlib.sha256(
+                            pilot_origin.encode("utf-8")).hexdigest()}
     partner_checks = []
     partner_candidates = scan_partner_ics(partner_sources, known, day, partner_checks)
     api_candidates = scan_ticketmaster(os.environ.get("TICKETMASTER_API_KEY", "").strip(), known, day, ticket_checks)
@@ -3148,7 +3214,8 @@ def main():
         "scanSlot": scan_slot,
         "venueChecks": venues_checks, "partnerChecks": partner_checks, "ticketmasterChecks": ticket_checks,
         "robotsPolicyObservation": robots_observation.summary(),
-        **({"shortCadencePilot": cadence.summary()} if cadence is not None else {}),
+        "shortCadencePilot": pilot_report,
+        "venueScanElapsedSeconds": venue_elapsed,
         "ticketmasterVenueProbes": scoped_checks,
         "counts": {"venueCandidates": len(venue_candidates), "partnerCalendarLeads": len(partner_candidates), "ticketmasterCandidates": len(api_candidates),
                    "datedIcsEntriesUnverified": sum(x.get("source") == "agenda_ics" for x in candidates),

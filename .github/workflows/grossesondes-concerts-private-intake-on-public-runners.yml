@@ -100,6 +100,10 @@ on:
         options: [normal, catchup]
         default: normal
         required: true
+      short_cadence_pilot:
+        description: "Tester une seule origine mesurée (1 à 3 secondes)"
+        type: boolean
+        default: false
   schedule:
     - cron: '18 7 * * *'
     - cron: '11 13,20 * * *'
@@ -219,11 +223,17 @@ jobs:
         shell: bash
         env:
           TICKETMASTER_API_KEY: ${{ secrets.TICKETMASTER_API_KEY }}
+          SHORT_CADENCE_PILOT: ${{ github.event_name == 'workflow_dispatch' && inputs.short_cadence_pilot }}
         run: |
           set -euo pipefail
+          OPTIONS=()
+          if [[ "$SHORT_CADENCE_PILOT" == 'true' ]]; then
+            OPTIONS+=(--short-cadence-from-metrics confidential/automation/concerts/intake/daily-metrics.json)
+          fi
           if ! python public/automation/concerts/discover.py \
              --output "$RUNNER_TEMP/concerts-discovery" \
              --detail-history confidential/automation/concerts/intake/generic-detail-history.json \
+             "${OPTIONS[@]}" \
              > "$RUNNER_TEMP/concerts-private-logs/discovery.log" 2>&1; then
             echo "::error::La collecte Concerts a échoué ; les sorties restent confidentielles"
             exit 1
