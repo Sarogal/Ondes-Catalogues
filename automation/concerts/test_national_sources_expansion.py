@@ -69,6 +69,22 @@ class NationalSourceExpansionTests(unittest.TestCase):
                 "grillen_official_detail_review",
                 "limoges_municipal_card_detail_review"))
 
+    def test_le_plan_official_box_office_uses_existing_bounded_rotation(self):
+        rows = [r for r in self.data["venues"]
+                if r["name"] == "Le Plan" and r["city"] == "Ris-Orangis"]
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual(row["department"], "91")
+        self.assertEqual(row["url"], "https://billetterie.leplan.com/")
+        self.assertEqual(row["officialAgendaUrl"], row["url"])
+        self.assertEqual(row["priority"], "P2")
+        self.assertEqual(row["status"], "official_calendar_discovery_review_only")
+        self.assertFalse(row["publish_automatically"])
+        self.assertEqual(row["maxDetailPagesPerRun"], 3)
+        self.assertNotIn("adapter", row)
+        self.assertNotIn("latitude", row)
+        self.assertNotIn("longitude", row)
+
     def test_all_sources_remain_discovery_only(self):
         self.assertTrue(all(x["publish_automatically"] is False for x in self.data["venues"]))
         self.assertEqual(self.data["schema"], "grossesondes.concert.sourcelist.v1")

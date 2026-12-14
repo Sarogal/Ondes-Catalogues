@@ -1,6 +1,6 @@
 {
   "schema": "grossesondes.concert.sourcelist.v1",
-  "updated_at": "2026-11-05",
+  "updated_at": "2026-12-14",
   "use": "Découverte uniquement. Toute publication exige une confirmation indépendante.",
   "venues": [
     {
@@ -1128,6 +1128,23 @@
       "maxDetailPagesPerRun": 6,
       "adapterStatus": "Site officiel : 02/04/2027, Club Indé Howlin' Jaws + Gloria, horaire événement 20h30. Collecteur non activé.",
       "note": "160 rue Pascal Duverger 13090 Aix-en-Provence — https://www.6mic-aix.fr/contact/ ; heure musicale et GPS indépendant à confirmer, publication interdite."
+    },
+    {
+      "id": "official-20261214-le-plan-ris-orangis",
+      "name": "Le Plan",
+      "city": "Ris-Orangis",
+      "department": "91",
+      "priority": "P2",
+      "url": "https://billetterie.leplan.com/",
+      "officialAgendaUrl": "https://billetterie.leplan.com/",
+      "kind": "official_venue_agenda_candidate",
+      "status": "official_calendar_discovery_review_only",
+      "publish_automatically": false,
+      "verifiedOn": "2026-12-14",
+      "maxAgendaPagesPerRun": 1,
+      "maxDetailPagesPerRun": 3,
+      "adapterStatus": "Agenda officiel de billetterie du lieu, collecte générique bornée ; aucune autorité de publication.",
+      "note": "Ville : https://www.mairie-ris-orangis.fr/au_quotidien/culture/le-plan/ ; adresse municipale 1 avenue Louis-Aragon, divergence rue/avenue dans Acceslibre. Géocodage BAN/OSM indépendant requis avant tout nouveau point ; pas de coordonnées ni de concert ajouté ici."
     }
   ]
 }

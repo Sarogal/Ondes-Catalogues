@@ -61,3 +61,8 @@ Le lecteur de billetterie officielle revue accepte des prix explicitement associ
 ## Septième raccordement : point de salle partagé avec Concerts
 
 Après la publication du centre communal, le Publisher peut relire l'adresse complète de l'édition courante sur la route officielle revue et comparer exactement salle, rue numérotée, code postal et commune au catalogue Concerts versionné. Seul un point de lieu nommé ou un centre indicatif de bâtiment documenté par un objet OSM est accepté ; le garde rejoue le plan géographique et conserve l'adresse administrative. Aucun GPS ajouté en dur. Le Jardin Moderne existe déjà dans le catalogue Concerts ; Le Plan n'y est pas encore référencé avec coordonnées. En cas d'absence, contradiction ou ambiguïté, le marqueur communal reste inchangé. Trois tests hors réseau. La carte ne doit pas assimiler ce point à l'entrée exacte du festival. La publication réelle reste à vérifier après CI.
+
+
+## Huitième raccordement : retour d'une source Festivals vers Concerts
+
+L'agenda de billetterie du Plan est également une source officielle de concerts individuels. Il rejoint le registre Concerts avec la rotation P2 et le lecteur générique existant (budget de trois fiches, aucune extension de cadence). Il ne donne aucun droit de publication. Les pages de concerts doivent toujours être reconnues par le collecteur puis indépendamment requalifiées ; une découverte de festival ne devient pas un concert individuel. L'adresse municipale est 1 avenue Louis-Aragon ; Acceslibre indique rue Louis Aragon. Le contrôle BAN/OSM devra lever cette divergence. Aucun point ou événement n'est ajouté au catalogue. Le statut de collecte effective reste à mesurer après CI et cycle réel.
