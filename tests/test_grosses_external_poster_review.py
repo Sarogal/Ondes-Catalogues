@@ -239,6 +239,68 @@ class ExternalRasterTests(unittest.TestCase):
             self.assertEqual(report["rows"][0]["linked_surfaces_rejected"], 1)
             self.assertFalse(report["publication_authorized"])
 
+    def test_postal_admin_review_confirms_only_current_commune_department(self):
+        from grossesondes_external_poster_review import postal_hint_admin_review
+        from official_admin_communes import search_url
+        row = dict(ROW, startDate="2027-09-11", endDate="2027-09-11",
+                   lat=None, lon=None, showOnMap=False)
+        def line(value, y=0, confidence=99):
+            words, x = [], 0
+            for token in value.split():
+                width = len(token) * 9
+                words.append({"text": token, "box": [x, y, width, 18],
+                              "confidence": confidence, "review_only": True})
+                x += width + 6
+            return words
+        words = line("2027") + line("34000 Montpellier", 50)
+        proof = {"city": "Montpellier", "codeInsee": "34172",
+                 "geoSource": search_url("montpellier"), "lat": 43.6, "lon": 3.9,
+                 "publication_authorized": False}
+        resolver = Mock(return_value=proof)
+        result = postal_hint_admin_review(row, words, resolver)
+        resolver.assert_called_once_with("montpellier", "34")
+        self.assertEqual(result["outcome"], "CURRENT_COMMUNE_DEPARTMENT_MATCH_REVIEW_ONLY")
+        self.assertFalse(result["event_location_confirmed"])
+        self.assertFalse(result["publication_authorized"])
+        self.assertNotIn("montpellier", str(result).lower())
+        self.assertNotIn("34000", str(result))
+        self.assertNotIn("34172", str(result))
+        for bad_words in (line("34000 Montpellier"), words + line("2026", 100),
+                          words + line("30000 Nîmes", 100),
+                          words + line("Festival annulé", 100),
+                          words + line("DIMANCHE 12 . 09 . 2027", 100)):
+            resolver.reset_mock()
+            self.assertFalse(postal_hint_admin_review(row, bad_words, resolver)["lookup_attempted"])
+            resolver.assert_not_called()
+        for bad_row in (dict(row, department="75"), dict(row, city="Nîmes"),
+                        dict(row, showOnMap=True), dict(row, cancelled=True)):
+            resolver.reset_mock()
+            self.assertFalse(postal_hint_admin_review(bad_row, words, resolver)["lookup_attempted"])
+            resolver.assert_not_called()
+        for bad in (None, dict(proof, publication_authorized=True),
+                    dict(proof, codeInsee="75056"), dict(proof, city="Paris"),
+                    dict(proof, historicalInsee="34172"),
+                    dict(proof, geoSource=search_url("Paris"))):
+            result = postal_hint_admin_review(row, words, Mock(return_value=bad))
+            self.assertEqual(result["outcome"], "ADMIN_UNAVAILABLE_OR_AMBIGUOUS")
+        root = ('<main><h1>Festival Exemple 2027</h1>'
+                '<p>Festival Exemple le 11 septembre 2027</p><img src="' +
+                URL.replace("&", "&amp;") + '"></main>')
+        from unittest.mock import patch
+        resolver.reset_mock()
+        with patch("grossesondes_external_poster_review.poster_review_claims",
+                   return_value={"status": "edition_unproven", "diagnostics": {}, "claims": {}}):
+            report = scan({"schema": 1, "festivals": [row]}, "2026-11-28",
+                          fetch=lambda _: root, read=Mock(return_value=("image/png", b"fake")),
+                          recognize=Mock(return_value=words), admin_resolver=resolver)
+        self.assertEqual(report["postal_admin_checks"], 1)
+        self.assertEqual(report["rows"][0]["postal_admin_review"]["outcome"],
+                         "CURRENT_COMMUNE_DEPARTMENT_MATCH_REVIEW_ONLY")
+        self.assertFalse(report["publication_authorized"])
+        resolver.assert_called_once_with("montpellier", "34")
+        self.assertNotIn("Montpellier", str(report))
+        self.assertNotIn("34000", str(report))
+
     def test_unlocated_access_priority_preserves_budget_and_never_grants_geo(self):
         row = dict(ROW, lat=None, lon=None, showOnMap=False,
                    startDate="2027-09-11", endDate="2027-09-11")
