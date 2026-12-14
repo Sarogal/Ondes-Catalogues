@@ -91,9 +91,12 @@ class SitemapRetryQueue:
             raise ValueError("Invalid sitemap selection budget")
         self.prune()
         now = self.clock()
-        due = sorted((self.timing(key, retry)[0], key)
-                     for key, retry in self.pending.items()
-                     if self.timing(key, retry)[0] <= now)
+        due = []
+        for key, retry in self.pending.items():
+            timing = self.timing(key, retry)
+            if timing is not None and timing[0] <= now:
+                due.append((timing[0], key))
+        due.sort()
         ordinary = []
         seen = set()
         for site in ordinary_sites:
@@ -133,15 +136,19 @@ class SitemapRetryQueue:
 
     def export_private(self):
         self.prune()
-        return {"schema": SCHEMA, "publicationAllowed": False,
-                "records": [self.pending[key].export(self.sites[key])
-                            for key in sorted(self.pending)]}
+        records = []
+        for key in sorted(self.pending):
+            record = self.pending[key].export(self.sites[key])
+            if record is not None:
+                records.append(record)
+        return {"schema": SCHEMA, "publicationAllowed": False, "records": records}
 
     def summary(self):
         self.prune()
         now = self.clock()
-        due = sum(self.timing(key, retry)[0] <= now
-                  for key, retry in self.pending.items())
+        due = sum(timing is not None and timing[0] <= now
+                  for timing in (self.timing(key, retry)
+                                 for key, retry in self.pending.items()))
         return {"pending": len(self.pending), "due": due,
                 "waiting": len(self.pending) - due,
                 "invalidated": self.invalidated, "overflow": self.overflow}
