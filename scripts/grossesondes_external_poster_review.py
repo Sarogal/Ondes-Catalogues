@@ -597,6 +597,8 @@ def scan(catalogue, today, tick=0, slug=None, *, fetch=fetch_public_html,
                 # At most one ordinary administrative read per scan, only
                 # from a fresh single raster and without other surface conflicts.
                 if (admin_resolver is not None and not rejected_links and postal_hint
+                        and not result["diagnostics"].get("contradictory_dates")
+                        and not result["diagnostics"].get("cancellation_detected")
                         and report["postal_admin_checks"] == 0
                         and monotonic() + 15 < deadline):
                     admin = postal_hint_admin_review(row, words, admin_resolver)
