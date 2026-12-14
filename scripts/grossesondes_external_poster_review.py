@@ -75,7 +75,7 @@ def raster_url(url):
 def larger_declared_raster(url, srcset):
     """Select a better declared width of the exact same raster, review only.
 
-    Never synthesize a CDN request, switch host/path, change crop, or trust
+    Never synthesize a CDN request, switch host/path, change crop, enable new upscaling, or trust
     descriptors without matching typed query parameters. The existing byte,
     pixel and network limits still apply to the single selected raster.
     """
@@ -102,7 +102,12 @@ def larger_declared_raster(url, srcset):
             continue
         params = dict(parse_qsl(parsed.query))
         declared = params.pop("width", None)
-        if declared != descriptor or params != original:
+        # A declared srcset may omit the source fallback's upscale flag.
+        # Never add upscaling or accept a different crop/transformation.
+        compatible = (params == original or
+                      (original.get("enable") == "upscale" and
+                       params == {k: v for k, v in original.items() if k != "enable"}))
+        if declared != descriptor or not compatible:
             continue
         # Bound the research to the existing supported width range.
         if width < int(declared) <= 1920:
