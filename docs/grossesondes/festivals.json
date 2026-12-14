@@ -6881,6 +6881,54 @@
       "auditSources": [
         "https://dellfest.fr/"
       ]
+    },
+    {
+      "officialSite": "https://www.jardinmoderne.org/agenda/superbowl-of-hardcore-2027/",
+      "endDate": "2027-06-26",
+      "department": null,
+      "startDate": "2027-06-25",
+      "price": null,
+      "sourceConfidence": "Site officiel (HTML visible vérifié indépendamment)",
+      "source": "https://www.jardinmoderne.org/agenda/superbowl-of-hardcore-2027/",
+      "lon": null,
+      "lastVerified": "2026-12-14",
+      "region": null,
+      "bands": 0,
+      "lat": null,
+      "lineup": [],
+      "notes": "Édition annoncée sur une page du site officiel ; dates visibles revérifiées. Lieu, séances, tarifs et coordonnées à confirmer.",
+      "name": "Superbowl of Hardcore 2027",
+      "venue": null,
+      "verificationStatus": "Édition vérifiée sur une annonce officielle de la salle ; lieu et coordonnées de la nouvelle édition à confirmer",
+      "slug": "superbowl-of-hardcore-2027",
+      "dateRangeIsContinuous": false,
+      "showOnMap": false,
+      "city": null,
+      "status": "Annoncé"
+    },
+    {
+      "officialSite": "https://billetterie.leplan.com/en/event/871004-we-metal-fest-2027",
+      "endDate": "2027-04-04",
+      "department": null,
+      "startDate": "2027-04-02",
+      "price": null,
+      "sourceConfidence": "Site officiel (HTML visible vérifié indépendamment)",
+      "source": "https://billetterie.leplan.com/en/event/871004-we-metal-fest-2027",
+      "lon": null,
+      "lastVerified": "2026-12-14",
+      "region": null,
+      "bands": 0,
+      "lat": null,
+      "lineup": [],
+      "notes": "Édition annoncée sur une page du site officiel ; dates visibles revérifiées. Lieu, séances, tarifs et coordonnées à confirmer.",
+      "name": "We Metal Fest 2027",
+      "venue": null,
+      "verificationStatus": "Édition vérifiée sur une annonce officielle de la salle ; lieu et coordonnées de la nouvelle édition à confirmer",
+      "slug": "we-metal-fest-2027",
+      "dateRangeIsContinuous": false,
+      "showOnMap": false,
+      "city": null,
+      "status": "Annoncé"
     }
   ]
 }
