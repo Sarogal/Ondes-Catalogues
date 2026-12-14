@@ -20,3 +20,21 @@ Ce chantier doit augmenter la couverture, pas ajouter une étape de validation. 
 5. Mesurer les refus, absences, sources accessibles, délais et gains de couverture. Prévoir un cache borné par origine et date d'expiration. Respecter les délais de collecte sans perdre les candidats ; prévoir une reprise planifiée.
 
 Ce premier lot n'installe pas encore de cache réseau partagé ni de filtre global à tous les transports. Aucun changement de catalogue ni du Publisher.
+
+
+## Coordination des transports (état après lots 4a–4c et préparation lot 5)
+
+Le sondage privé Concerts dispose d'une file de reprise par candidat et d'un cache de robots à cadence positive (24 h maximum). Son workflow est sérialisé par le groupe `grossesondes-concerts-public-private-intake`. Cela ne couvre ni les autres processus du même cycle ni les runners indépendants. Les cache GitHub Actions et les artefacts ne constituent pas un verrou distribué.
+
+Le transport historique `discover.download` et le transport générique `dns_pinned_https` rejoignent l'exclusion éditoriale commune avant le réseau (y compris les redirections du premier). Aucun changement des verdicts robots historiques hors domaine exclu ; aucune politique de cadence nouvelle n'est activée par ce lot.
+
+### Contrat de coordination à implémenter
+
+- Unité de coordination : origine exacte (schéma, hostname, port effectif), non URL, candidat, application ou workflow. L'identité de l'agent reste nécessaire pour interpréter les règles ; un état de cadence commun ne vaut jamais permission de chemin.
+- Réservation atomique avant toute requête coordonnée, libération après la fin réelle ; échéance calculée à partir du maximum des contraintes applicables et des demandes en cours. Un conflit entraîne un report temporaire, non un refus éditorial. Ne pas dormir en tenant un verrou commun.
+- Conserver les protections propres à chaque transport : DNS frais, TLS/SNI, redirections, plafonds, authentification des exports et des API. Toute redirection vers une nouvelle origine doit être contrôlée séparément.
+- Ne pas utiliser un groupe de concurrence GitHub unique pour tous les moteurs : cela sérialiserait des domaines sans rapport. Ne pas partager les files éditoriales, HTML d'événements ni secrets entre applications.
+- Avant déploiement, vérifier qu'un stockage partagé permet une réservation conditionnelle réellement atomique entre runners, expiration/récupération et tests de concurrence. Aucune nouvelle infrastructure ni permission n'est activée ici.
+- Mesurer les reports, les reprises réussies, les pertes de couverture et le débit, sans modifier les contrats de publication. Les lectures avec intervalle proche de la durée du cache nécessitent encore un traitement explicite.
+
+Les autres accès directs (dont les API et les adaptateurs spécialisés) doivent être inventoriés avant d'annoncer une couverture complète. Ce document est un contrat de conception, pas une preuve de coordination distribuée opérationnelle.
