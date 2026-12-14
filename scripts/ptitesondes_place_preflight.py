@@ -14,10 +14,14 @@ import math
 import os
 from pathlib import Path
 import re
+import sys
 import xml.etree.ElementTree as ET
 from urllib.parse import quote, urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from zoneinfo import ZoneInfo
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "automation" / "common"))
+from ondes_robots_policy import excluded_source
+
 from ptitesondes_places import REQUIRED, validate, assert_append_only, norm
 from private_intake import github, BRANCH, PATH
 
@@ -57,7 +61,7 @@ def safe_host(url):
     try:
         p = urlsplit(url)
         host = p.hostname
-        if (p.scheme != "https" or not host or p.port not in (None, 443)
+        if (excluded_source(url) or p.scheme != "https" or not host or p.port not in (None, 443)
                 or p.username or p.password or p.query or p.fragment
                 or p.path in ("", "/") or host == "localhost"
                 or host.endswith(".localhost") or host.endswith(".local")):
