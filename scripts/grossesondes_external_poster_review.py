@@ -72,7 +72,45 @@ def raster_url(url):
         return False
 
 
-def candidates(html, site, row):
+def larger_declared_raster(url, srcset):
+    """Select a better declared width of the exact same raster, review only.
+
+    Never synthesize a CDN request, switch host/path, change crop, or trust
+    descriptors without matching typed query parameters. The existing byte,
+    pixel and network limits still apply to the single selected raster.
+    """
+    if not raster_url(url) or not isinstance(srcset, str) or not 0 < len(srcset) <= 12000:
+        return url
+    base = urlsplit(url)
+    original = dict(parse_qsl(base.query))
+    if "width" not in original:
+        return url
+    width = int(original.pop("width"))
+    best = url
+    entries = srcset.split(",")
+    if len(entries) > 20:
+        return url
+    for entry in entries:
+        match = re.fullmatch(r"\s*(\S+)\s+([0-9]{2,4})w\s*", entry)
+        if not match:
+            continue
+        variant, descriptor = match.groups()
+        if not raster_url(variant):
+            continue
+        parsed = urlsplit(variant)
+        if (parsed.scheme, parsed.netloc, parsed.path) != (base.scheme, base.netloc, base.path):
+            continue
+        params = dict(parse_qsl(parsed.query))
+        declared = params.pop("width", None)
+        if declared != descriptor or params != original:
+            continue
+        # Bound the research to the existing supported width range.
+        if width < int(declared) <= 1920:
+            best, width = variant, int(declared)
+    return best
+
+
+def candidates(html, site, row, *, prefer_large=False):
     if not isinstance(html, str) or len(html) > 650_000 or safe_public_url(site) != site:
         return []
     year = date.fromisoformat(row["startDate"]).year
@@ -102,7 +140,8 @@ def candidates(html, site, row):
                     years = set(re.findall(r"\b20[2-4]\d\b", filename + " " + label))
                     if (years == {str(year)} and all(x in filename.split() for x in brand)
                             and not re.search(r"\b(?:logo|sponsor|partenaire|favicon|icon|thumbnail|thumb)\b", filename + " " + label)):
-                        self.urls.add(url)
+                        self.urls.add(larger_declared_raster(url, a.get("srcset"))
+                                      if prefer_large else url)
             super().handle_starttag(tag, attrs)
 
     parser = Images()
@@ -457,7 +496,7 @@ def scan(catalogue, today, tick=0, slug=None, *, fetch=fetch_public_html,
                                    "outcome": "LINK_RATE_LIMITED"} for r in eligible)
             continue
         for row in eligible:
-            origins = {u: {"ROOT_EXACT_DATES"} for u in candidates(html, site, row)}
+            origins = {u: {"ROOT_EXACT_DATES"} for u in candidates(html, site, row, prefer_large=True)}
             rejected_links = 0
             for surface in surfaces[1:]:
                 try:
@@ -468,7 +507,7 @@ def scan(catalogue, today, tick=0, slug=None, *, fetch=fetch_public_html,
                 if status == "LINK_EDITION_CONFLICT":
                     rejected_links += 1
                     continue
-                for u in candidates(surface, site, row):
+                for u in candidates(surface, site, row, prefer_large=True):
                     origins.setdefault(u, set()).add(status)
             urls = sorted(origins)
             report["external_candidates"] += len(urls)
