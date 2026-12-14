@@ -56,9 +56,20 @@ class OriginCadenceTests(unittest.TestCase):
         self.assertEqual(reopened.reserve(A, interval_seconds=0, lease_ms=10000).reason,
                          "reserved")
 
-    def test_expired_reservation_observes_cooldown_and_stale_release_is_ignored(self):
+    def test_expired_reservation_requires_confirmed_stop_before_cooldown(self):
         first = self.one.reserve(A, interval_seconds=5, lease_ms=1000).reservation
         self.now += 1000
+        decision = self.two.reserve(A, interval_seconds=10, lease_ms=1000)
+        self.assertEqual(decision.reason, "expired_stop_unconfirmed")
+        self.assertIsNone(decision.reservation)
+        self.now += 10000
+        self.assertEqual(self.two.reserve(A, interval_seconds=10, lease_ms=1000).reason,
+                         "expired_stop_unconfirmed")
+        # Independent origins remain available even if A needs recovery.
+        self.assertEqual(self.two.reserve(B, interval_seconds=0, lease_ms=1000).reason,
+                         "reserved")
+        # Only the previous owner can acknowledge its actual completion.
+        self.assertTrue(self.one.complete(first))
         decision = self.two.reserve(A, interval_seconds=10, lease_ms=1000)
         self.assertEqual(decision.reason, "cadence_deferred")
         self.assertEqual(decision.retry_at_ms, self.now + 10000)
