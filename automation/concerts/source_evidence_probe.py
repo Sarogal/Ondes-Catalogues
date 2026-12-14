@@ -163,6 +163,7 @@ class CadenceCache(dict):
         self.clock = clock
         self.snapshots = {}
         self.restored = 0
+        self.restored_hosts = set()
         if (isinstance(previous, dict) and previous.get("schema") == SCHEMA
                 and previous.get("automaticTrustGranted") is False
                 and previous.get("publicationAllowed") is False):
@@ -170,7 +171,9 @@ class CadenceCache(dict):
             if isinstance(records, list) and len(records) <= ROBOTS_CACHE_MAX_ORIGINS:
                 for record in records:
                     if self.valid_record(record):
-                        self.snapshots[record["host"]] = dict(record)
+                        self.snapshots[record["host"]] = {k: record[k] for k in (
+                            "host", "ip", "agent", "body", "fetchedEpoch",
+                            "lastCompletedEpoch")}
 
     def valid_record(self, record):
         if not isinstance(record, dict):
@@ -215,8 +218,10 @@ class CadenceCache(dict):
         paced.last_completed = paced.clock() - elapsed
         self[host] = (record["ip"], paced)
         self.restored += 1
+        self.restored_hosts.add(host)
 
     def remember(self, host, ip, status, content, policy, url):
+        self.restored_hosts.discard(host)
         self.snapshots.pop(host, None)
         decision = policy.verdict(AGENT, url, pacing=True)
         if (status != 200 or not decision.get("minimum_interval_seconds")):
@@ -226,6 +231,15 @@ class CadenceCache(dict):
                   "fetchedEpoch": now, "lastCompletedEpoch": now}
         if self.valid_record(record):
             self.snapshots[host] = record
+
+    def expired_restored(self, host):
+        return host in self.restored_hosts and not self.valid_record(
+            self.snapshots.get(host))
+
+    def forget(self, host):
+        self.pop(host, None)
+        self.snapshots.pop(host, None)
+        self.restored_hosts.discard(host)
 
     def completed(self, host):
         if host in self.snapshots:
@@ -294,6 +308,10 @@ def safe_fetch(url, cache, *, page_cap=MAX_BYTES):
                             "robots.txt cadence exceeds remaining cycle wait budget",
                             retry_after_seconds=decision["retry_after_seconds"])
         raise FetchHeld("robots_denied", "robots.txt holds the candidate page")
+    if isinstance(cache, CadenceCache) and cache.expired_restored(host):
+        # Never begin an HTML request using an expired restored policy.
+        cache.forget(host)
+        return safe_fetch(url, cache, page_cap=page_cap)
     try:
         status, content = (request_pinned(url, host, ip) if page_cap == MAX_BYTES
                            else request_pinned(url, host, ip, cap=page_cap))
