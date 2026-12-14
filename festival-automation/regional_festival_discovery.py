@@ -20,6 +20,7 @@ from official_watch import get_page, permitted_url
 from source_qualification import Anchors, VisibleContent, clean_url, normalized
 from regional_source_diagnostics import record_regional_diagnostics
 from shared_concert_venue_indexes import shared_venue_indexes
+from dns_pinned_https import fetch_public_html
 from regional_agenda_pagination import (
     canonical_page_url, discover_pagination, eligible_page_checks,
     prune_page_queue, remember_page_links, MAX_PAGES_DISCOVERED_PER_SCAN, MAX_PAGE)
