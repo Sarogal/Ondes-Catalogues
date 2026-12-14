@@ -103,6 +103,65 @@ class SingleOSMOfficialPublisherTests(unittest.TestCase):
                 self.assertEqual(report["candidateChecks"][0]["structuredEventDiagnostics"],[code])
                 self.assertNotIn("PRIVATE UNTRUSTED PLACE",str(report))
 
+    def test_missing_place_name_recovered_only_from_exact_bound_event_address(self):
+        venue = next(v for v in BASE["venues"] if v["id"] == fixture.VENUE_ID)
+        before = {"schema": publisher.SCHEMA, "approvals": []}
+        with tempfile.TemporaryDirectory() as directory:
+            sources = Path(directory) / "sources.json"
+            source = {"kind": "official_venue_agenda_candidate",
+                      "name": venue["name"], "city": venue["city"],
+                      "url": "https://nouveau-domaine-independant.fr/"}
+            def write(rows):
+                sources.write_text(json.dumps({
+                    "schema": "grossesondes.concert.sourcelist.v1",
+                    "venues": rows}), encoding="utf-8")
+            write([source])
+            def only_official(body):
+                def fetch(url, cache):
+                    self.assertEqual(url, URL)
+                    return body
+                return fetch
+            with mock.patch.object(pipeline.official_source, "SOURCES", sources), \
+                 mock.patch.object(identity.official_source, "SOURCES", sources):
+                body = fixture.page(URL, venue_name=None)
+                fetch = only_official(body)
+                proposals, report = pipeline.build(registry(), BASE, before, TODAY,
+                                                   fetch=fetch)
+                self.assertEqual(len(proposals["approvals"]), 1, report)
+                signed = proposals["approvals"][0]
+                self.assertEqual(signed["officialEvidence"][0]["proofType"],
+                                 identity.OFFICIAL_SOURCE_PROFILE)
+                with mock.patch.object(identity, "safe_fetch", side_effect=fetch):
+                    merged, outcome = publisher.merge(BASE, BASE, proposals, TODAY)
+                self.assertEqual(outcome["newEvents"], 1, outcome["held"])
+                self.assertEqual(outcome["newVenues"], 0)
+                self.assertEqual(merged["venues"], BASE["venues"])
+                node = identity.individual_event_nodes(body, accept_generic=True)[0]
+                corrected = identity.complete_missing_official_place_name(
+                    node, [node], URL, venue)
+                self.assertEqual(corrected["location"]["name"], venue["name"])
+                self.assertIsNone(node["location"]["name"])
+                self.assertEqual(corrected["performer"], node["performer"])
+                self.assertEqual(corrected["genre"], node["genre"])
+                for wrong in (
+                    fixture.page(URL, venue_name="Autre salle"),
+                    fixture.page(URL, venue_name=None, postal="75001"),
+                    fixture.page(URL, venue_name=None, country="BE"),
+                    body.replace(json.dumps(venue["address"]), json.dumps("12 rue Fausse")),
+                ):
+                    result, _report = pipeline.build(registry(), BASE, before, TODAY,
+                                                      fetch=only_official(wrong))
+                    self.assertEqual(result, before)
+                    with self.assertRaises(ValueError):
+                        identity.validate(signed, {v["id"]: v for v in BASE["venues"]},
+                                          {a["id"]: a for a in BASE["artists"]},
+                                          TODAY, fetch=only_official(wrong))
+                write([source, dict(source, name="Autre salle")])
+                self.assertIs(identity.complete_missing_official_place_name(
+                    node, [node], URL, venue), node)
+                result, _ = pipeline.build(registry(), BASE, before, TODAY, fetch=fetch)
+                self.assertEqual(result, before)
+
     def test_one_first_party_venue_site_alone_publishes_eight_unknown_artists(self):
         # One officially identified room programme is sufficient: no OSM
         # website recheck, no second show page, no artist/domain allowlist.

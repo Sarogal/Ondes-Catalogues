@@ -162,6 +162,8 @@ def _individual_event(html, url, when, venue, *, accept_generic=False,
         if discover.iso_day(node.get("startDate")) != when:
             rejected["event_date_mismatch"] += 1
             continue
+        if accept_generic:
+            node = dynamic.complete_missing_official_place_name(node, nodes, url, venue)
         place = node.get("location")
         if not isinstance(place, dict) or (
                 intake.normalized(place.get("name")) !=

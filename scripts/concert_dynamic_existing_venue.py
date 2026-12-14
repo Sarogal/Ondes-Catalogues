@@ -1495,6 +1495,68 @@ def _exact_text_postal_address(raw, event, venue, *, diagnostics=None,
     return reject("text_normalized_postal_core_mismatch")
 
 
+def complete_missing_official_place_name(raw, nodes, url, venue):
+    """Complete an omitted Place name from a uniquely bound official venue.
+
+    A populated name, even if wrong, is never replaced. Require the exact
+    current event and its own complete matching street, postcode and city;
+    shared official domains cannot disambiguate a missing room name.
+    Return a new node only; neither catalogue nor source data is mutated.
+    The same reconstruction is repeated by the independent Publisher.
+    """
+    if (not isinstance(raw, dict)
+            or raw.get("url") != url
+            or not _unique_address_event(nodes, url)
+            or not official_source.official_origin(venue, url, exclusive=True)):
+        return raw
+    place = raw.get("location")
+    if (not isinstance(place, dict)
+            or place.get("name") not in (None, "")
+            or not bridge._event_types(place.get("@type")) & {"Place", "MusicVenue"}):
+        return raw
+    from venue_address_osm_source import eligible_address
+    import existing_venue_geo_evidence as geo
+    if not eligible_address(venue) or geo.eligible(venue):
+        return raw
+    # Reject populated parallel fields if they contradict the known site.
+    for field, expected in (("streetAddress", venue["address"]),
+                            ("postalCode", venue["postalCode"]),
+                            ("addressLocality", venue["city"])):
+        if place.get(field) not in (None, "") and normal(place[field]) != normal(expected):
+            return raw
+    for country in (place.get("country"), place.get("addressCountry")):
+        if country in (None, ""):
+            continue
+        if isinstance(country, dict):
+            country = country.get("name") or country.get("@id")
+        if normal(country) not in {"fr", "france", "republique francaise"}:
+            return raw
+    # Do not silently override an explicit description of another location.
+    if place.get("description") not in (None, "") and not _exact_location_description(
+            dict(place, address={}), venue):
+        return raw
+    completed = {**raw, "location": {**place, "name": venue["name"]}}
+    addr = place.get("address")
+    if isinstance(addr, str):
+        if _exact_text_postal_address(completed, {"officialUrl": url}, venue,
+                                      unique_event_on_page=True):
+            return completed
+        return raw
+    if not isinstance(addr, dict):
+        return raw
+    for field, expected in (("streetAddress", venue["address"]),
+                            ("postalCode", venue["postalCode"]),
+                            ("addressLocality", venue["city"])):
+        if not normal(addr.get(field)) or normal(addr[field]) != normal(expected):
+            return raw
+    country = addr.get("addressCountry")
+    if isinstance(country, dict):
+        country = country.get("name") or country.get("@id")
+    if normal(country) not in {"fr", "france", "republique francaise"}:
+        return raw
+    return completed
+
+
 def _event_identity(raw, event, venue, artists, *, accept_generic=False,
                     html=None, allow_visible_address=False,
                     allow_incomplete_official_venue=False,
@@ -1767,6 +1829,7 @@ def validate(approval, venues, artists, today, *, fetch=None, music_snapshot=Non
         import event_site_pair_recheck as paired
         attested = []
         for raw in events:
+            raw = complete_missing_official_place_name(raw, events, event["officialUrl"], venue)
             raw = canonical_dated_artist_badge(raw, events, html, event["officialUrl"], event["date"])
             if raw.get("performer") in (None, "", []):
                 names = paired._visible_artist_genres_from_this_event(
