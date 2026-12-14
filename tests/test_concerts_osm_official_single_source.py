@@ -162,6 +162,51 @@ class SingleOSMOfficialPublisherTests(unittest.TestCase):
                 result, _ = pipeline.build(registry(), BASE, before, TODAY, fetch=fetch)
                 self.assertEqual(result, before)
 
+    def test_missing_single_artist_recovered_from_named_opening_assertion(self):
+        name = fixture.NAMES[0]
+        body = fixture.page(URL, names=[name], genres=False)
+        body = body.replace(json.dumps(
+            [{"@type": "MusicGroup", "name": name}]), "null")
+        introduction = name + " est un groupe français de nu metal formé en 1997"
+        visible = ("<h1>" + name + "</h1><p>" + introduction
+                   + ", connu pour son énergie.</p>"
+                   "<h2>Vous devriez aimer…</h2><p>Autre artiste</p>")
+        body = body.replace("<h1>Nouvel événement</h1>", visible)
+        before = {"schema": publisher.SCHEMA, "approvals": []}
+        fetch = fixture.fake_fetch({"primary": body})
+        proposals, report = pipeline.build(registry(), BASE, before, TODAY,
+                                           limit=1, fetch=fetch)
+        self.assertEqual(len(proposals["approvals"]), 1, report)
+        signed = proposals["approvals"][0]
+        self.assertEqual(signed["officialEvidence"][0]["officialArtistNames"], [name])
+        self.assertEqual(signed["officialEvidence"][0]["officialGenreLabels"], ["Nu Metal"])
+        venues = {v["id"]: v for v in BASE["venues"]}
+        artists = {a["id"]: a for a in BASE["artists"]}
+        self.assertTrue(identity.validate(signed, venues, artists, TODAY, fetch=fetch))
+        with mock.patch.object(identity, "safe_fetch", side_effect=fetch):
+            merged, outcome = publisher.merge(BASE, BASE, proposals, TODAY)
+        self.assertEqual(outcome["newEvents"], 1, outcome["held"])
+        self.assertEqual(merged["events"][-1]["artistIds"], [fixture.IDS[0]])
+        for wrong in (
+                body.replace(introduction, name + " est influencé par le nu metal"),
+                body.replace(introduction, "Autre artiste est un groupe de nu metal"),
+                body.replace(introduction, name + " n'est pas un groupe de nu metal"),
+                body.replace("<p>" + introduction, "<p hidden>" + introduction),
+                body.replace("<h2>Vous devriez aimer", "<h2>Première partie : Autre groupe</h2><h2>Vous devriez aimer"),
+                body.replace("<h1>" + name, "<h1>Autre concert"),
+                body.replace('"performer": null', '"performer": [{"@type": "MusicGroup", "name": "Autre artiste"}]'),
+                body.replace('2027-03-05T20:00', '2027-03-06T20:00'),
+                body.replace('"name": "Le Bikini"', '"name": "Autre salle"'),
+                body.replace('"eventStatus": ""', '"eventStatus": "EventCancelled"'),
+        ):
+            with self.subTest(wrong=wrong[:200]):
+                bad_fetch = fixture.fake_fetch({"primary": wrong})
+                result, _ = pipeline.build(registry(), BASE, before, TODAY,
+                                           limit=1, fetch=bad_fetch)
+                self.assertEqual(result, before)
+                with self.assertRaises(ValueError):
+                    identity.validate(signed, venues, artists, TODAY, fetch=bad_fetch)
+
     def test_one_first_party_venue_site_alone_publishes_eight_unknown_artists(self):
         # One officially identified room programme is sufficient: no OSM
         # website recheck, no second show page, no artist/domain allowlist.

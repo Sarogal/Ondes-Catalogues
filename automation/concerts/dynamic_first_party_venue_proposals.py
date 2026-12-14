@@ -184,6 +184,9 @@ def _individual_event(html, url, when, venue, *, accept_generic=False,
                 html, node.get("name"))
             if recovered is None and accept_generic:
                 recovered = dynamic.visible_named_bill(html, node.get("name"), city=venue.get("city"))
+            if recovered is None and accept_generic:
+                recovered = dynamic.canonical_named_artist_introduction(
+                    node, nodes, html, url, when)
             if recovered is not None:
                 node = {**node, "performer": recovered}
         bill = bridge.official_named_bill(node.get("performer"))

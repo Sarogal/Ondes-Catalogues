@@ -909,6 +909,93 @@ def _visible_official_artist_links(html, title, names, event_url):
     return result
 
 
+def canonical_named_artist_introduction(raw, nodes, html, url, when):
+    """Recover one missing performer from a named opening musical assertion.
+
+    An H1 alone, a concert genre badge, influences or names in a biography
+    never identify a missing bill. This fallback requires the current unique
+    canonical dated Event, the same single H1 and a directly named musical
+    role + specific genre in its own first visible paragraph. The caller
+    independently verifies the source and the actual physical venue.
+    """
+    import official_html_evidence as visible
+    from automation.concerts import artist_official_bio as biographies
+    from automation.concerts.open_world_visible_cards import _PresentedBlocks
+
+    title = raw.get("name")
+    if (len(nodes) != 1 or raw.get("url") != url
+            or discover.iso_day(raw.get("startDate")) != when
+            or raw.get("performer") not in (None, "", [])
+            or not isinstance(title, str) or not 2 <= len(title.strip()) <= 120
+            or not normal(title) or discover.reject_listing(title)
+            or triage.NONCONCERT.search(normal(title))
+            or re.search(r"[+/&,;:()\[\]]|\b(?:feat|featuring|festival|fest|avec)\b",
+                         title, re.I)
+            or bridge.is_unnamed_performer(title)
+            or not isinstance(html, str) or not 0 < len(html) <= probe.MAX_BYTES):
+        return None
+
+    parser = _PresentedBlocks()
+    try:
+        parser.feed(html)
+        parser.close()
+    except (ValueError, TypeError, RecursionError):
+        return None
+    if parser.tainted:
+        return None
+    headings = [(i, t) for i, (k, t) in enumerate(parser.blocks) if k == "h1"]
+    if len(headings) != 1 or normal(headings[0][1]) != normal(title):
+        return None
+    section = []
+    for kind, value in parser.blocks[headings[0][0]+1:]:
+        if normal(value) in visible.END_SECTION | {
+                "vous devriez aimer", "nous vous recommandons egalement",
+                "we also recommend", "a voir aussi", "autres evenements"}:
+            break
+        section.append((kind, value))
+    # A second act, an announced support or competing heading belongs to a
+    # full-roster reader, not this single-artist fallback.
+    if len(section) > 160 or any(
+            k in {"h2", "h3", "h4", "h5"} and normal(v) != normal(title)
+            for k, v in section):
+        return None
+    if any(re.search(
+            r"\b(?:premiere partie|first support|special guests?|"
+            r"support act|en ouverture|annulee?|reportee?|"
+            r"cancelled|postponed|rescheduled)\b", normal(v))
+            for _, v in section):
+        return None
+    dates = {d for _, v in section for d in [visible._date_in(v)] if d}
+    if dates and dates != {when}:
+        return None
+    paragraphs = [v for k, v in section if k == "p" and normal(v) != normal(title)]
+    if not paragraphs or len(paragraphs[0]) > 2000:
+        return None
+    clause = re.split(r"[,;.!?](?:\s|$)", paragraphs[0].strip(), maxsplit=1)[0]
+    text = normal(clause)
+    if re.search(r"\b(?:pas|sans|ne|ni|not|never|tribute|hommage|"
+                 r"influences?|influenced|inspire|reprises?|covers?)\b", text):
+        return None
+    labels = {normal(g): g.title() for g in (*biographies.BIO_GENRES, "nu metal")}
+    genre = "|".join(re.escape(g) for g in sorted(labels, key=len, reverse=True))
+    country = (r"(?:francais|francaise|anglais|anglaise|britannique|"
+               r"americain|americaine|allemand|allemande|belge|"
+               r"canadien|canadienne|suedois|suedoise|norvegien|norvegienne)")
+    # The opening grammatical assertion must identify the exact H1 artist,
+    # its musical role and a full explicit style. A formation year is not
+    # used as the event date.
+    match = re.fullmatch(
+        re.escape(normal(title)) + r" (?:est|sont) (?:un|une) "
+        r"(?:groupe|duo|trio|quatuor|collectif|artiste|musicien|musicienne)"
+        r"(?: " + country + r")? (?:de|du|d) (" + genre + r")"
+        r"(?: (?:forme|formee|fonde|fondee|cree|creee) en (?:19|20)[0-9]{2})?",
+        text)
+    if match is None:
+        return None
+    return [{"@type": "MusicGroup", "name": title.strip(),
+             "genre": labels[match[1]]}]
+
+
 def event_genres(raw, official_url, *, fetch=None, cache=None, html=None,
                  profile_scan_day=None):
     """Replay a venue-attributed performer identity, never a name-only match.
@@ -1836,6 +1923,9 @@ def validate(approval, venues, artists, today, *, fetch=None, music_snapshot=Non
                     html, raw.get("name"))
                 if names is None:
                     names = visible_named_bill(html, raw.get("name"), city=venue.get("city"))
+                if names is None:
+                    names = canonical_named_artist_introduction(
+                        raw, events, html, event["officialUrl"], event["date"])
                 if names is not None:
                     raw = {**raw, "performer": names}
             attested.append(raw)
