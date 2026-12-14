@@ -77,7 +77,29 @@ def describe_robots_observation(discovery):
             or sum(by_bucket.values()) + raw["differenceChecksBeyondCap"]
                > checks - raw["sameDecision"]):
         return invalid
+    # Optional duration telemetry must not invalidate the original observation.
+    bands = raw.get("cadenceChecksByIntervalBand")
+    durations = raw.get("cadenceSecondsByOriginDigest")
+    band_keys = {"1-3", "4-10", "11-60", "61-86400"}
+    cadence_total = raw["legacyAllowedCommonDeferred"] + raw["legacyHeldCommonDeferred"]
+    duration_keys = {digest for digest, row in differences.items()
+                     if row.get("legacyAllowedCommonDeferred", 0)
+                     or row.get("legacyHeldCommonDeferred", 0)}
+    duration_fields = {"cadenceDurationStatus": "not_observed"}
+    if "cadenceChecksByIntervalBand" in raw or "cadenceSecondsByOriginDigest" in raw:
+        duration_fields = {"cadenceDurationStatus": "invalid_observation"}
+        if (counters(bands, band_keys, len(band_keys))
+                and set(bands) == band_keys and sum(bands.values()) == cadence_total
+                and isinstance(durations, dict) and set(durations) == duration_keys
+                and all(type(value) is int and 1 <= value <= 86400
+                        for value in durations.values())):
+            duration_fields = {
+                "cadenceDurationStatus": "observed",
+                "cadenceChecksByIntervalBand": dict(sorted(bands.items())),
+                "cadenceSecondsByOriginDigest": dict(sorted(durations.items())),
+            }
     return {
+        **duration_fields,
         "status": "observed", "mode": "shadow_only",
         "additionalNetworkRequests": 0, "checks": checks,
         **{k: raw[k] for k in ROBOTS_BUCKETS},
