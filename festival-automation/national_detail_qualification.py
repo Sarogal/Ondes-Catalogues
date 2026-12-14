@@ -297,7 +297,7 @@ def scan(state, queue, today, fetch=get_page, limit=MAX_CHECKS):
             else:
                 status = "DETAIL_UNAVAILABLE"
                 try:
-                    details = fetch(url)
+                    details = reader(url)
                     observation = _inspect_detail(details, source, today)
                     observations[url] = observation
                     status = observation["status"]
