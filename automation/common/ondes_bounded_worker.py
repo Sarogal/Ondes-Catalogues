@@ -99,7 +99,10 @@ def run_bounded(argv, *, deadline, max_output_bytes=MAX_RESULT_BYTES):
             raise WorkerFailed("Collection worker failed")
         return bytes(out)
     except BaseException:
-        stop_worker(proc)
+        # Never signal a PID already reaped by wait(); it may be reused.
+        # The trusted worker contract forbids descendant processes.
+        if proc.returncode is None:
+            stop_worker(proc)
         raise
     finally:
         proc.stdout.close()
