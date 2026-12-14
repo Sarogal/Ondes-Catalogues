@@ -232,6 +232,25 @@ class RobotsObservationMetricsTests(unittest.TestCase):
         self.assertNotIn("private.example", str(report))
         self.assertEqual(report["actuallyPublishedByThisIntake"], 0)
 
+    def test_actual_legacy_cache_summary_survives_private_metrics(self):
+        import discover
+        from unittest.mock import patch
+        root = "https://rockfest.fr"
+        cache = discover.RobotsObservationCache()
+        with patch.object(discover, "download", return_value=(
+                "User-agent: *\nDisallow: /private\nAllow: /private/public\n",
+                root + "/robots.txt")) as fetch:
+            self.assertTrue(discover.robots_allow(root + "/agenda", cache))
+            self.assertFalse(discover.robots_allow(root + "/private/public", cache))
+            fetch.assert_called_once()
+        result = m.describe_robots_observation(
+            {"robotsPolicyObservation": cache.summary()})
+        self.assertEqual(result["status"], "observed")
+        self.assertEqual(result["checks"], 2)
+        self.assertEqual(result["legacyHeldCommonAllowed"], 1)
+        self.assertEqual(result["sameDecision"], 1)
+        self.assertNotIn(root, str(result))
+
     def test_missing_and_measured_zero_are_distinct(self):
         self.assertEqual(m.describe_robots_observation({}), {"status": "not_observed"})
         raw = self.observation()
