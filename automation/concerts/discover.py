@@ -55,6 +55,7 @@ import echonova_adapter
 import tetris_adapter
 import cargo_adapter
 import bbc_adapter
+import mapado_adapter
 import urllib.robotparser
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -2905,6 +2906,15 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                     candidate = venue_candidate(event, source, url, known, day.isoformat())
                     if candidate:
                         collected[candidate["candidateId"]] = candidate
+                        count += 1
+                if source.get("detailProfile") == mapado_adapter.PROFILE:
+                    mapado_candidate = mapado_adapter.candidate(body, url, source, day)
+                    if mapado_candidate and not any(
+                            r.get("sourcePage") == url or r.get("sourceUrl") == url
+                            for r in collected.values()):
+                        mark_match(mapado_candidate, known)
+                        collected[mapado_candidate["candidateId"]] = mapado_candidate
+                        html_bill_detected += 1
                         count += 1
                 import generic_visible_bill
                 html_candidate = generic_visible_bill.extract_candidate(

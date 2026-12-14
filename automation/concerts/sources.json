@@ -1131,6 +1131,7 @@
     },
     {
       "id": "official-20261214-le-plan-ris-orangis",
+      "detailProfile": "mapado_visible_ticket_review",
       "name": "Le Plan",
       "city": "Ris-Orangis",
       "department": "91",
