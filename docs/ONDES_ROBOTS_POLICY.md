@@ -75,3 +75,12 @@ Le lecteur `official_programme_sitemap.py` observe la politique commune uniqueme
 Le champ `robotsPolicyObservation` est inclus dans le diagnostic existant de découverte, lui-même conservé dans les `sitemap_checks` du rapport de mise à jour des festivals. Il contient les codes de verdict, les intervalles positifs applicables et le nombre de routes observées, sans copier les corps, URL, jetons ou en-têtes. Une réponse indisponible ne permet pas de déduire un code HTTP (notamment 404). Le lecteur de sitemap actuel garde ses décisions et ses budgets, y compris si le comparateur échoue. La voie sitemap racine sans lecture robots, le navigateur, les appels d'API et les autres transports Festivals ne sont pas encore raccordés.
 
 Aucune modification de la qualification, de la publication ou de la rotation des festivals. Avant une éventuelle bascule, vérifier les écarts réels et traiter les cadences sans perdre la reprise des sources. La persistance effective des diagnostics en production reste à constater.
+
+
+## Lot 7b — exclusion commune du transport Festivals historique
+
+Le transport `official_watch.py` utilise désormais l'exclusion éditoriale commune avant admission dans l'inventaire de sources et avant création de requêtes HTML/JSON. Les redirections conservent leur garde historique de même domaine et la même exclusion. Le lecteur `official_programme_sitemap.py` applique également l'exclusion avant lecture du fichier robots ou du sitemap et avant appel de son lecteur injectable. Les domaines officiels ordinaires, leurs budgets et leurs conditions de publication restent inchangés.
+
+Le workflow privé Festivals récupère le dépôt public complet dans `application/` : le module commun se trouve donc à côté de `festival-automation/`, sans nouvelle configuration ni secret. Les rapports de synchronisation Festivals contenant les diagnostics du lot 7a sont déjà archivés dans l'artefact `grossesondes-synchronisation-candidat` pendant 14 jours ; il ne s'agit pas d'un registre durable privé. Aucun diagnostic nouveau n'y contient de corps robots ou de jeton. L'observation effective des cycles récents reste à vérifier.
+
+Ce lot ne remplace pas encore le lecteur historique par une session de cadence et ne prétend pas couvrir tous les transports ou le navigateur. Les règles d'autorisation de publication ne changent pas.
