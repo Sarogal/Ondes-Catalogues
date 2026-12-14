@@ -3157,9 +3157,10 @@ def main():
     if args.short_cadence_from_metrics is not None:
         try:
             with args.short_cadence_from_metrics.open("rb") as stream:
-                previous = json.loads(stream.read(4_000_001))
-            pilot_origin = select_short_cadence_origin(
-                previous, source_file, dt.datetime.now(dt.timezone.utc))
+                raw_metrics = stream.read(4_000_001)
+            if len(raw_metrics) <= 4_000_000:
+                pilot_origin = select_short_cadence_origin(
+                    json.loads(raw_metrics), source_file, dt.datetime.now(dt.timezone.utc))
         except (OSError, ValueError, UnicodeError):
             pilot_origin = None
     cadence = ShortCadencePilot(pilot_origin) if pilot_origin else None
