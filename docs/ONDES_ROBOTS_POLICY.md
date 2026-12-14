@@ -55,3 +55,5 @@ Le rapport privé de découverte inclut `robotsPolicyObservation` :
 Ces compteurs portent sur les vérifications de chemins, non sur des domaines uniques ni des concerts gagnés/perdus. Le transport historique peut suivre des redirections : une URL finale différente est classée non comparable ; une URL finale identique ne garantit pas l'absence de redirection intermédiaire. Les réponses 404/403/429/5xx et erreurs réseau conservent leurs décisions historiques. Les exclusions éditoriales préexistantes sont toujours appliquées avant le réseau.
 
 Avant la bascule, analyser les écarts et les sources touchées, préserver les autorisations ordinaires et mettre en place une reprise réelle pour les cadences positives. Aucun changement de qualification, de publication, de budget de lecture ou de fréquence de collecte dans ce lot.
+
+Les différences sont également regroupées par empreinte SHA-256 de la racine historique (128 origines maximum ; compteur de vérifications au-delà du plafond). Cette empreinte permet le rapprochement avec le registre privé, sans recopier les URL. Ce n'est pas une anonymisation.
