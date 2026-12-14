@@ -714,6 +714,53 @@ class OpenAgendaFirstPartyExportContract(unittest.TestCase):
                         URL, DAY, v, agenda_uid="9969608",
                         event_uid="87654321")
 
+    def test_existing_named_venue_reuses_independently_recovered_street_type(self):
+        from urllib.parse import parse_qs,urlsplit
+        site=next(v for v in self.catalogue["venues"] if v["id"]==fixture.VENUE_ID)
+        # Synthetic already admitted venue: do not alter any live catalogue.
+        site.update(address="1 Rue des Lilas",geoPrecision="named-site-point")
+        point=[site["longitude"],site["latitude"]]
+        place={"name":site["name"],"city":site["city"],"postalCode":site["postalCode"],
+               "countryCode":"fr","address":"1 avenue des Lilas, "+site["postalCode"]+" "+site["city"],
+               "latitude":site["latitude"],"longitude":site["longitude"]}
+        payload=official_export(location=place)
+        calls=[]
+        def get(url,cache=None):
+            calls.append(url)
+            if url==EXPORT:
+                return payload
+            self.assertTrue(url.startswith("https://data.geopf.fr/geocodage/search/?"))
+            q=parse_qs(urlsplit(url).query)["q"][0].lower()
+            return json.dumps({"features":[{
+                "geometry":{"type":"Point","coordinates":point},
+                "properties":{"type":"housenumber","housenumber":"1",
+                              "street":"Rue des Lilas","city":site["city"],
+                              "postcode":site["postalCode"],
+                              "context":site["department"]+", Haute-Garonne, "+site["region"],
+                              "score":0.68 if "avenue" in q else 0.81}}]})
+        before={"schema":publisher.SCHEMA,"approvals":[]}
+        pristine=copy.deepcopy(site)
+        proposed,report=producer.build(registry(),self.catalogue,before,TODAY,fetch=get)
+        self.assertEqual(report["stateCounts"],{"independently_verified_proposal":1},report)
+        signed=proposed["approvals"][0]
+        self.assertTrue(identity.validate(signed,{v["id"]:v for v in self.catalogue["venues"]},
+                        {a["id"]:a for a in self.catalogue["artists"]},TODAY,fetch=get))
+        self.assertEqual(signed["event"]["venueId"],site["id"])
+        self.assertEqual(site,pristine)
+        self.assertTrue(any("avenue" in u.lower() for u in calls))
+        self.assertTrue(any("rue" in u.lower() for u in calls))
+        for change in ({"latitude":None},{"latitude":site["latitude"]+0.01},
+                       {"address":"2 avenue des Lilas"},{"address":"1 avenue des Roses"},
+                       {"postalCode":"31521"}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                oa.verified_export(official_export(location=dict(place,**change)),
+                    URL,DAY,site,agenda_uid=9969608,event_uid=87654321,address_fetch=get)
+        with self.assertRaises(ValueError):
+            oa.verified_export(payload,URL,DAY,site,agenda_uid=9969608,event_uid=87654321)
+        with self.assertRaises(ValueError):
+            oa.verified_export(payload,URL,DAY,dict(site,geoPrecision="centre de commune"),
+                               agenda_uid=9969608,event_uid=87654321,address_fetch=get)
+
     def test_same_day_venue_headliner_from_another_url_remains_a_duplicate(self):
         cat = copy.deepcopy(self.catalogue)
         venue = next(v for v in cat["venues"] if v["id"] == "le-ferrailleur-nantes")
