@@ -10,11 +10,82 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import re
 from pathlib import Path
 
 
 def read(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+ROBOTS_BUCKETS = (
+    "sameDecision", "legacyAllowedCommonHeld", "legacyHeldCommonAllowed",
+    "legacyAllowedCommonDeferred", "legacyHeldCommonDeferred", "observationErrors",
+)
+ROBOTS_OUTCOMES = frozenset({
+    "ROBOTS_ABSENT_ALLOWED", "ROBOTS_ALLOWED", "ROBOTS_ALLOWED_WITH_DELAY",
+    "ROBOTS_CRAWL_DELAY_HELD", "ROBOTS_DISALLOWED", "ROBOTS_EMPTY_ALLOWED",
+    "ROBOTS_HTTP_STATUS", "ROBOTS_INVALID", "ROBOTS_ORIGIN_MISMATCH",
+    "ROBOTS_PARSED", "ROBOTS_SITEMAP_ONLY_ALLOWED", "ROBOTS_SIZE_REJECTED",
+    "ROBOTS_UNAVAILABLE", "SOURCE_EDITORIALLY_EXCLUDED",
+    "ROBOTS_OBSERVATION_UNAVAILABLE",
+})
+
+
+def describe_robots_observation(discovery):
+    """Persist only bounded, internally consistent shadow diagnostics.
+
+    Missing or malformed optional telemetry is distinct from a measured zero
+    and can never prevent archiving or publishing independently eligible facts.
+    """
+    if "robotsPolicyObservation" not in discovery:
+        return {"status": "not_observed"}
+    raw = discovery["robotsPolicyObservation"]
+    invalid = {"status": "invalid_observation"}
+
+    def bounded(value):
+        return type(value) is int and 0 <= value <= 100_000
+
+    def counters(value, keys, max_entries):
+        return (isinstance(value, dict) and len(value) <= max_entries
+                and all(k in keys and bounded(v) for k, v in value.items()))
+
+    if (not isinstance(raw, dict) or raw.get("mode") != "shadow_only"
+            or type(raw.get("additionalNetworkRequests")) is not int
+            or raw["additionalNetworkRequests"] != 0
+            or not all(bounded(raw.get(k)) for k in
+                       ("checks", "differenceChecksBeyondCap", *ROBOTS_BUCKETS))):
+        return invalid
+    checks = raw["checks"]
+    if sum(raw[k] for k in ROBOTS_BUCKETS) != checks:
+        return invalid
+    outcomes = raw.get("commonOutcomes")
+    differences = raw.get("differencesByOriginDigest")
+    if (not counters(outcomes, ROBOTS_OUTCOMES, len(ROBOTS_OUTCOMES))
+            or not checks - raw["observationErrors"] <= sum(outcomes.values()) <= checks
+            or not isinstance(differences, dict) or len(differences) > 128):
+        return invalid
+    by_bucket = {k: 0 for k in ROBOTS_BUCKETS[1:]}
+    for digest, row in differences.items():
+        if (not isinstance(digest, str) or re.fullmatch(r"[a-f0-9]{64}", digest) is None
+                or not counters(row, by_bucket, len(by_bucket))
+                or not row or not all(row.values())):
+            return invalid
+        for key, value in row.items():
+            by_bucket[key] += value
+    if (any(v > raw[k] for k, v in by_bucket.items())
+            or sum(by_bucket.values()) + raw["differenceChecksBeyondCap"]
+               > checks - raw["sameDecision"]):
+        return invalid
+    return {
+        "status": "observed", "mode": "shadow_only",
+        "additionalNetworkRequests": 0, "checks": checks,
+        **{k: raw[k] for k in ROBOTS_BUCKETS},
+        "commonOutcomes": dict(sorted(outcomes.items())),
+        "differencesByOriginDigest": {k: dict(sorted(v.items())) for k, v in
+                                      sorted(differences.items())},
+        "differenceChecksBeyondCap": raw["differenceChecksBeyondCap"],
+    }
 
 
 def describe_venue(item):
@@ -211,6 +282,7 @@ def build(discovery, tours, registry, official, watch, archive_summaries, when,
         "publicCatalogueEventsObservedAtDiscovery": discovery.get(
             "catalogue", {}).get("events"),
         "venueSources": sources,
+        "robotsPolicyObservation": describe_robots_observation(discovery),
         "venueHtmlVisibleBillLeads": sum(
             x["htmlVisibleBillLeads"] for x in sources),
         "venueEventDetailPagesFetched": sum(
