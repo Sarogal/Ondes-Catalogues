@@ -13,12 +13,16 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import http.client
 import ipaddress
 import json
+import math
 import re
 import socket
 import ssl
+import tempfile
+from time import time
 from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
@@ -274,20 +278,22 @@ def event_indicators(html, url, date):
     return seen
 
 
-def rotating_example(entry, today, slot):
-    """Sample every first-party example over time, not always the first.
-
-    A single malformed first event must not permanently mask the other
-    announced concerts at an unknown source. One event detail per host/run
-    preserves the existing network budget and all publication quarantine.
-    """
-    examples = [
-        example for example in entry.get("examples", [])
+def eligible_examples(entry):
+    examples = entry.get("examples", [])
+    if not isinstance(examples, list):
+        return []
+    return [
+        example for example in examples
         if isinstance(example, dict)
         and intake.valid_https(example.get("sourcePage")) == entry["host"]
         and intake.valid_https(example.get("eventUrl")) == entry["host"]
         and isinstance(example.get("date"), str)
     ]
+
+
+def rotating_example(entry, today, slot):
+    """Sample every first-party example without increasing the host budget."""
+    examples = eligible_examples(entry)
     if not examples:
         raise StopIteration("No same-host dated event example")
     examples.sort(key=lambda x: (
@@ -312,7 +318,45 @@ def choose(rows, today, slot, limit):
     return [rows[(offset + i) % len(rows)] for i in range(begin, end)]
 
 
-def build(intake_report, today, *, slot=0, limit=3, fetch=safe_fetch):
+def example_key(example):
+    """Match only the same current intake example; persist no URL or HTML."""
+    identity = [example.get(k) for k in (
+        "sourcePage", "eventUrl", "date", "city", "venue", "candidateId")]
+    return hashlib.sha256(json.dumps(identity, ensure_ascii=True,
+                                     sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def recover_queue(previous, eligible, now):
+    """Only still-eligible, exact current examples may be resumed."""
+    if (not isinstance(previous, dict) or previous.get("schema") != SCHEMA
+            or previous.get("automaticTrustGranted") is not False
+            or previous.get("publicationAllowed") is not False):
+        return {}, 0
+    queue = previous.get("cadenceQueue", [])
+    if not isinstance(queue, list):
+        return {}, 1
+    by_host = {entry["host"]: entry for entry in eligible}
+    pending, invalidated = {}, 0
+    for item in queue:
+        if not isinstance(item, dict):
+            invalidated += 1
+            continue
+        host, key, stage, due = (item.get(k) for k in (
+            "host", "exampleKey", "stage", "notBeforeEpoch"))
+        if (not isinstance(host, str) or host not in by_host or host in pending
+                or not isinstance(key, str) or not re.fullmatch(r"[a-f0-9]{64}", key)
+                or stage not in ("source_page", "event_detail")
+                or type(due) is not int or not 0 < due <= math.ceil(now) + MAX_INTERVAL_SECONDS
+                or not any(example_key(ex) == key for ex in eligible_examples(by_host[host]))):
+            invalidated += 1
+            continue
+        pending[host] = {"host": host, "exampleKey": key, "stage": stage,
+                         "notBeforeEpoch": due}
+    return pending, invalidated
+
+
+def build(intake_report, today, *, slot=0, limit=3, fetch=safe_fetch,
+          previous_report=None, clock=time):
     if (not isinstance(intake_report, dict)
             or intake_report.get("schema") != intake.SCHEMA
             or not isinstance(intake_report.get("reviewQueue"), list)
@@ -328,9 +372,26 @@ def build(intake_report, today, *, slot=0, limit=3, fetch=safe_fetch):
                 and x["sameHostEventLeads"] > 0
                 and intake.valid_https("https://" + str(x.get("host")) + "/")
                     == x.get("host")]
-    selected = choose(eligible, today, slot, limit)
+    # Validate the ordinary budget even when all selections come from the queue.
+    choose([], today, slot, limit)
+    pending, invalidated = recover_queue(previous_report, eligible, clock())
+    normal = choose([entry for entry in eligible if entry["host"] not in pending],
+                    today, slot, limit)
+    by_host = {entry["host"]: entry for entry in eligible}
+    due = sorted((item for item in pending.values()
+                  if item["notBeforeEpoch"] <= clock()),
+                 key=lambda item: (item["notBeforeEpoch"], item["host"]))
+    # Keep one ordinary rotation slot whenever the normal budget permits it.
+    reserve = 1 if normal and limit > 1 else 0
+    resumes = due[:limit - reserve]
+    selected = [by_host[item["host"]] for item in resumes]
+    selected.extend(normal[:limit - len(selected)])
     counts, rows, cache = Counter(), [], {}
+    resumed_count = 0
     for entry in selected:
+        resumed = pending.pop(entry["host"], None)
+        stage = resumed["stage"] if resumed else "source_page"
+        example = None
         result = {"host": entry["host"], "status": "held",
                   "firstPartyPageFetched": False,
                   "exactEventDetailFetched": False,
@@ -340,11 +401,23 @@ def build(intake_report, today, *, slot=0, limit=3, fetch=safe_fetch):
                   "automaticTrustGranted": False,
                   "publicationAllowed": False}
         try:
-            example = rotating_example(entry, today, slot)
-            listing = fetch(example["sourcePage"], cache)
-            if not isinstance(listing, str) or not listing:
-                raise ValueError("First-party page empty")
-            result["firstPartyPageFetched"] = True
+            if resumed:
+                resumed_count += 1
+                example = next(ex for ex in eligible_examples(entry)
+                               if example_key(ex) == resumed["exampleKey"])
+                result["cadenceResumed"] = True
+            else:
+                example = rotating_example(entry, today, slot)
+            if stage == "source_page":
+                listing = fetch(example["sourcePage"], cache)
+                if not isinstance(listing, str) or not listing:
+                    raise ValueError("First-party page empty")
+                result["firstPartyPageFetched"] = True
+            else:
+                # Earlier listing success is a research hint, not fresh evidence.
+                # The detail request still goes through the full safe transport.
+                result["firstPartyPagePreviouslyFetched"] = True
+            stage = "event_detail"
             detail = fetch(example["eventUrl"], cache)
             result["exactEventDetailFetched"] = True
             result["matchingStructuredDate"] = event_indicators(
@@ -374,13 +447,22 @@ def build(intake_report, today, *, slot=0, limit=3, fetch=safe_fetch):
                 if exc.code == "robots_delay_deferred" and exc.retry_after_seconds is not None:
                     result["status"] = "deferred_source_cadence"
                     result["retryAfterSeconds"] = exc.retry_after_seconds
-                    result["deferredFetchStage"] = (
-                        "event_detail" if result["firstPartyPageFetched"] else "source_page")
+                    result["deferredFetchStage"] = stage
+                    if example is not None:
+                        pending[entry["host"]] = {
+                            "host": entry["host"], "exampleKey": example_key(example),
+                            "stage": stage,
+                            "notBeforeEpoch": math.ceil(clock() + exc.retry_after_seconds),
+                        }
         counts[result["status"]] += 1
         rows.append(result)
     return {"schema": SCHEMA, "asOf": today.isoformat(),
             "eligibleUnknownHosts": len(eligible), "checkedHosts": len(rows),
             "scanSlot": slot, "statusCounts": dict(sorted(counts.items())),
+            "cadenceResumedCount": resumed_count,
+            "cadenceQueueInvalidated": invalidated,
+            "cadenceQueue": sorted(pending.values(),
+                                   key=lambda item: (item["notBeforeEpoch"], item["host"])),
             "independentCorroborationVerified": False,
             "automaticTrustGranted": False, "publicationAllowed": False,
             "sourceChecks": rows}
@@ -392,13 +474,31 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--scan-slot", type=int, choices=(0, 1, 2), default=0)
     parser.add_argument("--max-hosts", type=int, default=3)
+    parser.add_argument("--resume-cadence", action="store_true",
+                        help="Resume cadence queue from previous private output")
     args = parser.parse_args()
+    previous = None
+    if args.resume_cadence and args.output.exists():
+        try:
+            previous = json.loads(args.output.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            print("Previous private cadence state unreadable; restarting rotation.")
     day = dt.datetime.now(ZoneInfo("Europe/Paris")).date()
     result = build(json.loads(args.intake.read_text(encoding="utf-8")),
-                   day, slot=args.scan_slot, limit=args.max_hosts)
+                   day, slot=args.scan_slot, limit=args.max_hosts,
+                   previous_report=previous)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(
-        result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    # Report and queue are one atomic replacement on the private checkout.
+    temp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8",
+                                         dir=args.output.parent, delete=False) as handle:
+            temp_path = Path(handle.name)
+            handle.write(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
+        temp_path.replace(args.output)
+    finally:
+        if temp_path is not None:
+            temp_path.unlink(missing_ok=True)
     print("Private unknown source HTTPS evidence probe completed; "
           "no authority or concert approved.")
 
