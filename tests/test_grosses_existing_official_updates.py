@@ -70,6 +70,101 @@ MOTO_ARTICLE = (
     "</article></main>")
 
 
+class ReviewedVenueCommuneTests(unittest.TestCase):
+    SITE = "https://billetterie.leplan.com/en/event/871004-we-metal-fest-2027"
+    OTHER = "https://www.jardinmoderne.org/agenda/superbowl-of-hardcore-2027/"
+    TOURISM = "https://www.tourisme-rennes.com/sortir/superbowl-of-hardcore/"
+    TICKET = ("<main><h1>WE METAL FEST 2027</h1><p>LE PLAN (RIS-ORANGIS)</p>"
+              "<p>Le Plan présente le WE METAL FEST 2027, festival qui se déroule "
+              "au Plan à Ris-Orangis (91) du vendredi 02 avril au dimanche 04 avril 2027.</p>"
+              "</main>")
+    ANNOUNCEMENT = ("<main><h2>Superbowl of Hardcore 2027</h2>"
+                    "<p>Du vendredi 25 au 26 juin 2027</p></main>")
+    ADDRESS = ("<main><h1>Superbowl of Hardcore</h1><h2>Dates</h2>"
+               "<p>Du 25 juin 2027 au 26 juin 2027</p><h2>Adresse</h2>"
+               "<p>Le Jardin Moderne<br>11 rue du Manoir de Servigné<br>35000 Rennes</p>"
+               "<button>Contacter</button></main>"
+               "<footer>Office de tourisme 75000 Paris</footer>")
+
+    def ticket_row(self):
+        return dict(festival("we-metal-fest-2027", self.SITE,
+                             dates=("2027-04-02", "2027-04-04")),
+                    name="We Metal Fest 2027", source=self.SITE,
+                    city=None, department=None, venue=None, status="Annoncé")
+
+    def superbowl_row(self):
+        return dict(festival("superbowl-of-hardcore-2027", self.OTHER,
+                             dates=("2027-06-25", "2027-06-26")),
+                    name="Superbowl of Hardcore 2027", source=self.OTHER,
+                    city=None, department=None, venue=None, status="Annoncé")
+
+    def test_explicit_venue_ticket_current_city_and_conflicts(self):
+        from grossesondes_reviewed_venue_city import reviewed_current_city
+        row = self.ticket_row()
+        proof = reviewed_current_city(row, self.TICKET, lambda _: self.fail("Extra fetch"))
+        self.assertEqual((proof["city"], proof["reviewed_department"]), ("Ris-Orangis", "91"))
+        for bad in (self.TICKET.replace("dimanche 04", "dimanche 11"),
+                    self.TICKET.replace("LE PLAN (RIS-ORANGIS)", "LE PLAN (PARIS)"),
+                    self.TICKET.replace("au Plan à", "au Caveau à"),
+                    self.TICKET.replace("festival qui", "festival annulé qui"),
+                    self.TICKET.replace("2027", "2026")):
+            self.assertIsNone(reviewed_current_city(row, bad, lambda _: self.fail("Extra fetch")))
+
+    def test_tourism_address_rechecked_for_exact_current_edition(self):
+        from grossesondes_reviewed_venue_city import reviewed_current_city
+        row = self.superbowl_row()
+        calls = []
+        def read(url):
+            calls.append(url)
+            return self.ADDRESS
+        proof = reviewed_current_city(row, self.ANNOUNCEMENT, read)
+        self.assertEqual(calls, [self.TOURISM])
+        self.assertEqual((proof["city"], proof["access_postcode"]), ("Rennes", "35000"))
+        for bad in (self.ADDRESS.replace("26 juin 2027", "27 juin 2027"),
+                    self.ADDRESS.replace("Le Jardin Moderne", "Autre salle"),
+                    self.ADDRESS.replace("<h2>Adresse</h2>", "<h2>Contact</h2>"),
+                    self.ADDRESS.replace("<p>Le Jardin", "<p hidden>Le Jardin")):
+            self.assertIsNone(reviewed_current_city(row, self.ANNOUNCEMENT, lambda _: bad))
+        self.assertIsNone(reviewed_current_city(
+            dict(row, officialSite="https://evil.example/"), self.ANNOUNCEMENT,
+            lambda _: self.fail("Unreviewed source")))
+
+    def test_only_reviewed_box_office_enters_signed_rotation(self):
+        row = self.ticket_row()
+        other = dict(row, slug="unrelated-2027", name="Unrelated 2027",
+                     officialSite="https://www.billetweb.fr/unrelated-2027",
+                     source="https://www.billetweb.fr/unrelated-2027")
+        rotated = signed_rotation(doc(row, other), DAY, limit=8)
+        self.assertEqual([url for url, _ in rotated], [self.SITE])
+
+    def test_publisher_commune_marker_and_exact_external_address_audit(self):
+        from official_admin_communes import search_url
+        for row, city, dept, code, sources in (
+                (self.ticket_row(), "Ris-Orangis", "91", "91521", {self.SITE: self.TICKET}),
+                (self.superbowl_row(), "Rennes", "35", "35238",
+                 {self.OTHER: self.ANNOUNCEMENT, self.TOURISM: self.ADDRESS})):
+            with self.subTest(city=city):
+                def admin(actual, department):
+                    self.assertEqual((actual, department), (city, dept))
+                    return {"city": city, "lat": 48.0, "lon": 2.0,
+                            "codeInsee": code, "geoSource": search_url(city)}
+                before = doc(row)
+                out, report = apply_independently_verified_updates(
+                    before, before, DAY, fetch=sources.__getitem__,
+                    commune_resolver=admin, limit=1, tick=0)
+                updated = out["festivals"][0]
+                self.assertEqual(updated["city"], city)
+                self.assertTrue(updated["showOnMap"])
+                self.assertEqual(updated["geoPrecision"], "commune")
+                self.assertIsNone(updated["venue"])
+                self.assertTrue(_verified_official_update_delta(row, updated))
+                self.assertFalse(_verified_official_update_delta(
+                    row, dict(updated, auditSources=updated["auditSources"] + ["https://evil.example/"])))
+                if city == "Rennes":
+                    self.assertIn(self.TOURISM, updated["auditSources"])
+                self.assertEqual(report["accepted"], [row["slug"]])
+
+
 class CurrentEditionPostalAccessTests(unittest.TestCase):
     SITE = "https://festival-exemple.fr/"
     INFO = SITE + "infos-pratiques/"

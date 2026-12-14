@@ -531,7 +531,15 @@ def _verified_official_update_delta(old, new):
                 or len(after) > 20 or not old.get("officialSite")):
             return False
         site = urlsplit(old["officialSite"]).hostname
-        if any(not isinstance(u, str) or urlsplit(u).hostname != site
+        # The independently re-read address of a reviewed venue edition
+        # can live on its official tourism partner's exact event page.
+        # This is not a general external-audit or private-URL exception.
+        from grossesondes_reviewed_venue_city import reviewed_venue_route
+        route = reviewed_venue_route(old)
+        location_url = (route.get("locationUrl") if route
+                        and COMMUNE_UPDATE_FIELDS & changed else None)
+        if any(not isinstance(u, str) or
+               (urlsplit(u).hostname != site and u != location_url)
                for u in after[len(before):]):
             return False
     return True
