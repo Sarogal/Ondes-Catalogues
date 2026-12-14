@@ -382,6 +382,27 @@ def _registered_address(site, tags, position, fetch, website, min_score):
         return False
 
 
+def _osm_response(body, final, requested):
+    """Authenticate the response envelope before examining any feature.
+
+    HTML error pages can arrive with HTTP 200. A malformed XML document,
+    forbidden declaration, or explicit Overpass runtime remark is not a
+    usable collection and cannot prevent trying a reviewed transport.
+    """
+    require(final==requested and isinstance(body,str) and 0<len(body)<=650_000
+            and "<!DOCTYPE" not in body.upper()
+            and "<!ENTITY" not in body.upper(),
+            "OSM map unavailable or unsafe")
+    try:
+        root=ElementTree.fromstring(body)
+    except ElementTree.ParseError as exc:
+        raise ValueError("Independent BAN/OSM site: OSM map unavailable or unsafe") from exc
+    require(root.tag=="osm" and root.get("version")=="0.6"
+            and root.find("remark") is None,
+            "OSM map unavailable or unsafe")
+    return root
+
+
 def _osm_map(site, center, fetch, *, official_website=None, min_score=0.78,
              street_conflict_observer=None):
     lat, lon = center
@@ -390,34 +411,29 @@ def _osm_map(site, center, fetch, *, official_website=None, min_score=0.78,
     bbox = ",".join(f"{v:.6f}" for v in (
         lon-LON_HALF, lat-LAT_HALF, lon+LON_HALF, lat+LAT_HALF))
     url = OSM_MAP + "?bbox=" + bbox
-    try:
-        body, final = fetch(url, 650_000)
-    except (ValueError, OSError, TimeoutError):
-        # OSM editing API may reject unattended requests. Use only these
-        # reviewed read-only transports with the SAME bounded bbox. Each
-        # fetch independently enforces DNS pinning, TLS, robots and caps.
-        # A successful but contradictory geometry never triggers failover:
-        # only failures of the transport may select another provider.
-        for provider in range(len(readonly.ENDPOINTS)):
-            fallback = readonly.nearby(
-                lat-LAT_HALF, lon-LON_HALF, lat+LAT_HALF, lon+LON_HALF,
-                provider=provider)
-            try:
-                body, final = fetch(fallback, 650_000)
-                url = fallback
-                break
-            except (ValueError, OSError, TimeoutError):
-                continue
-        else:
-            raise ValueError("All reviewed OSM read-only transports unavailable")
-    require(final == url and isinstance(body, str)
-            and len(body) <= 650_000
-            and "<!DOCTYPE" not in body.upper()
-            and "<!ENTITY" not in body.upper(),
-            "OSM map unavailable or unsafe")
-    root = ElementTree.fromstring(body)
-    require(root.tag == "osm" and root.get("version") == "0.6",
-            "OSM feature collection invalid")
+    # Keep the existing maximum of one map request and one request per
+    # reviewed read-only provider. A usable response (even EMPTY or with a
+    # contradictory named feature) is definitive: never shop for evidence.
+    requests=[url]+[
+        readonly.nearby(lat-LAT_HALF,lon-LON_HALF,lat+LAT_HALF,lon+LON_HALF,
+                        provider=provider,named_only=True)
+        for provider in range(len(readonly.ENDPOINTS))]
+    invalid_response=False
+    for request in requests:
+        try:
+            body,final=fetch(request,650_000)
+        except (ValueError,OSError,TimeoutError):
+            continue
+        try:
+            root=_osm_response(body,final,request)
+        except ValueError:
+            invalid_response=True
+            continue
+        break
+    else:
+        if invalid_response:
+            raise ValueError("Independent BAN/OSM site: OSM map unavailable or unsafe")
+        raise ValueError("All reviewed OSM read-only transports unavailable")
     nodes = {}
     for n in root.findall("node"):
         ident = n.get("id")

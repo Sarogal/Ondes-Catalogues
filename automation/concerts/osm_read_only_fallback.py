@@ -44,13 +44,17 @@ def element(kind, identifier, *, fmt="xml", provider=0):
     return _endpoint(provider) + "?" + urlencode({"data": data})
 
 
-def nearby(south, west, north, east, *, provider=0):
+def nearby(south, west, north, east, *, provider=0, named_only=False):
     """Return a tiny readonly bbox query for independently named OSM geometry.
 
     Unlike a name lookup, this also returns ways and their referenced nodes.
     The downstream geography verifier requires EXACT name, city, postcode,
     address, distance, single feature, and first-party source attribution.
     """
+    # A fixed name-tag existence filter reduces dense urban geometry.
+    # No discovered venue name is interpolated into OverpassQL.
+    if type(named_only) is not bool:
+        raise ValueError("Unsafe OSM name filter")
     coords = (south, west, north, east)
     if (any(type(v) not in (int, float) or not math.isfinite(v)
             for v in coords)
@@ -61,6 +65,7 @@ def nearby(south, west, north, east, *, provider=0):
         raise ValueError("Unsafe OSM read-only bbox")
     fmt = lambda v: f"{v:.6f}"
     bbox = ",".join(fmt(v) for v in coords)
+    tag = '["name"]' if named_only else ""
     data = (f"[out:xml][timeout:{MAX_TIMEOUT}];"
-            f"(node({bbox});way({bbox}););(._;>;);out body;")
+            f"(node{tag}({bbox});way{tag}({bbox}););(._;>;);out body;")
     return _endpoint(provider) + "?" + urlencode({"data": data})
