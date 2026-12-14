@@ -275,6 +275,61 @@ class ReviewedVenueCommuneTests(unittest.TestCase):
         self.assertTrue(_verified_official_update_delta(row, updated))
         self.assertIn("price", report["accepted_changes"][0]["fields"])
 
+    def legacy_venue_metadata(self, row):
+        return dict(row, notes="Édition annoncée sur une page du site officiel ; dates visibles revérifiées. Lieu, séances, tarifs et coordonnées à confirmer.",
+                    verificationStatus="Édition vérifiée sur une annonce officielle de la salle ; lieu et coordonnées de la nouvelle édition à confirmer",
+                    sourceConfidence="Site officiel (HTML visible vérifié indépendamment)")
+
+    def reviewed_metadata_fixture(self, precise=False):
+        from official_admin_communes import search_url
+        row = self.legacy_venue_metadata(self.superbowl_row() if precise else self.ticket_row())
+        city, code, sources = (("Rennes","35238",{self.OTHER:self.ANNOUNCEMENT,self.TOURISM:self.ADDRESS})
+                               if precise else ("Ris-Orangis","91521",{self.SITE:self.category_ticket()}))
+        before = doc(row)
+        out,_ = apply_independently_verified_updates(
+            before,before,DAY,fetch=sources.__getitem__,limit=1,tick=0,
+            commune_resolver=lambda *_:{"city":city,"codeInsee":code,
+                                        "lat":48.1,"lon":2.0,"geoSource":search_url(city)})
+        if precise:
+            out,_ = apply_independently_verified_updates(
+                out,out,DAY,fetch=sources.__getitem__,limit=1,tick=0,
+                commune_resolver=lambda *_:None)
+        return out,sources
+
+    def test_reviewed_venue_metadata_publisher_repairs_legacy_note_only(self):
+        for precise in (False,True):
+            with self.subTest(precise=precise):
+                before,sources = self.reviewed_metadata_fixture(precise)
+                old = before["festivals"][0]
+                out,report = apply_independently_verified_updates(
+                    before,before,DAY,fetch=sources.__getitem__,limit=1,tick=0,
+                    commune_resolver=lambda *_:None)
+                new = out["festivals"][0]
+                changed = {k for k in set(old)|set(new) if old.get(k)!=new.get(k)}
+                self.assertEqual(changed,{"notes","verificationStatus"})
+                self.assertNotIn("tarifs et coordonnées à confirmer",new["notes"])
+                self.assertIn("bâtiment" if precise else "commune",new["notes"])
+                self.assertTrue(_verified_official_update_delta(old,new))
+                self.assertFalse(_verified_official_update_delta(old,dict(new,notes="Billetterie ouverte")))
+                self.assertFalse(_verified_official_update_delta(old,dict(new,lastVerified="2026-11-23")))
+                self.assertEqual(report["accepted"],[old["slug"]])
+                again,_ = apply_independently_verified_updates(
+                    out,out,DAY,fetch=sources.__getitem__,limit=1,tick=0,
+                    commune_resolver=lambda *_:None)
+                self.assertEqual(again,out)
+
+    def test_reviewed_venue_metadata_refuses_custom_notes_and_unproven_pins(self):
+        from grossesondes_existing_official_updates import reconciled_reviewed_venue_metadata
+        for precise in (False,True):
+            before,_ = self.reviewed_metadata_fixture(precise)
+            old = before["festivals"][0]
+            self.assertIsNotNone(reconciled_reviewed_venue_metadata(old))
+            for bad in (dict(old, notes="Note personnalisée"),dict(old, status="Annulé"),
+                        dict(old, geoVerification=dict(old["geoVerification"],proofMode="fake")),
+                        dict(old, showOnMap=False),dict(old, auditSources=[])):
+                self.assertIsNone(reconciled_reviewed_venue_metadata(bad))
+
+
 
 class CurrentEditionPostalAccessTests(unittest.TestCase):
     SITE = "https://festival-exemple.fr/"

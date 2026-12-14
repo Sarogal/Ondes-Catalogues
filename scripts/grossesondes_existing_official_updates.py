@@ -1178,6 +1178,102 @@ def reconciled_archive_commune_metadata(row):
     }
 
 
+
+# Exact templates emitted by the archive admission and this reconciler.
+# Keep price and roster assertions in their dedicated fields, so notes never
+# again describe independently collected prices or names as unconfirmed.
+_REVIEWED_VENUE_NOTES = (
+    "Édition annoncée sur une page du site officiel ; dates visibles revérifiées. ")
+_REVIEWED_VENUE_LEGACY = (
+    _REVIEWED_VENUE_NOTES + "Lieu, séances, tarifs et coordonnées à confirmer.",
+    "Édition vérifiée sur une annonce officielle de la salle ; lieu et coordonnées de la nouvelle édition à confirmer",
+)
+_REVIEWED_VENUE_COMMUNE = (
+    _REVIEWED_VENUE_NOTES + "Repère indicatif au centre de la commune ; point précis du lieu à confirmer.",
+    "Édition vérifiée ; commune certifiée, repère indicatif au centre administratif",
+)
+_REVIEWED_VENUE_BUILDING = (
+    _REVIEWED_VENUE_NOTES + "Salle identifiée ; repère indicatif du bâtiment, non assimilé à son entrée.",
+    "Édition vérifiée ; salle confirmée, centre indicatif du bâtiment",
+)
+_REVIEWED_VENUE_POINT = (
+    _REVIEWED_VENUE_NOTES + "Salle identifiée ; point indicatif du lieu, non assimilé à son entrée.",
+    "Édition vérifiée ; salle confirmée, point indicatif du lieu",
+)
+
+
+def reconciled_reviewed_venue_metadata(row):
+    """Describe only already signed, independently checked venue evidence.
+
+    Never assert ticket availability, a complete roster or a precise entrance.
+    Exact old templates only; preserve bespoke editorial notes. Pure text
+    normalization: no new timestamp, geography, source or artist authority.
+    """
+    from math import isfinite
+    from official_admin_communes import search_url
+    from grossesondes_admin_marker import valid_commune_marker_identity
+    from grossesondes_shared_concert_venue_geo import load_venues, resolve_venue, PROOF_MODE
+    if not isinstance(row, dict):
+        return None
+    route = reviewed_venue_route(row)
+    old = row.get("notes"), row.get("verificationStatus")
+    if (not route or old not in (_REVIEWED_VENUE_LEGACY, _REVIEWED_VENUE_COMMUNE)
+            or row.get("sourceConfidence") != "Site officiel (HTML visible vérifié indépendamment)"
+            or row.get("showOnMap") is not True
+            or row.get("cancelled") is True
+            or row.get("status") not in ("Annoncé", "Confirmé")):
+        return None
+    try:
+        proof = row["geoVerification"]
+        observed = date.fromisoformat(proof["verifiedAt"])
+        site, city = row["officialSite"], row["city"]
+        if (proof["firstObserved"] != proof["verifiedAt"]
+                or proof["officialSite"] != site
+                or observed > date.fromisoformat(row["startDate"])
+                or observed > date.fromisoformat(row["lastVerified"])
+                or not isinstance(city, str) or not city.strip()
+                or row.get("geoCity") != city
+                or not re.fullmatch(r"[0-9AB]{5}", row["geoInsee"])
+                or not all(type(row.get(k)) in (int,float) and isfinite(row[k])
+                           for k in ("lat","lon"))
+                or not 41 <= row["lat"] <= 52 or not -6 <= row["lon"] <= 10
+                or not isinstance(row.get("auditSources"),list)
+                or site not in row["auditSources"]):
+            return None
+        if row.get("geoPrecision") == "commune":
+            if (row.get("venue") is not None
+                    or row.get("futureVenueConfirmed") is True
+                    or proof.get("proofMode") != "current-edition-commune-direct-official.v1"
+                    or proof.get("markerMeaning") != "centre_indicatif_de_commune"
+                    or historical_proof(proof)
+                    or row.get("geoSource") != search_url(city)
+                    or not valid_commune_marker_identity(row)):
+                return None
+            expected = _REVIEWED_VENUE_COMMUNE
+        elif row.get("geoPrecision") == "lieu":
+            if (row.get("futureVenueConfirmed") is not True
+                    or proof.get("proofMode") != PROOF_MODE
+                    or row.get("venue") != route["venueLabel"]
+                    or not route.get("locationUrl")
+                    or proof.get("locationSource") != route["locationUrl"]
+                    or route["locationUrl"] not in row["auditSources"]):
+                return None
+            pin = resolve_venue(row["venue"], city, proof.get("streetAddress"),
+                                proof.get("postalCode"), load_venues())
+            if (not pin or not all(row.get(k) == pin[k] for k in (
+                        "venue","lat","lon","geoSource","geoPrecision","futureVenueConfirmed"))
+                    or proof.get("venueId") != pin["venueId"]
+                    or proof.get("markerMeaning") != pin["markerMeaning"]):
+                return None
+            expected = (_REVIEWED_VENUE_BUILDING if pin["markerMeaning"] ==
+                        "centre_indicatif_du_batiment" else _REVIEWED_VENUE_POINT)
+        else:
+            return None
+    except (ValueError, KeyError, TypeError, AttributeError, UnicodeError):
+        return None
+    return dict(zip(("notes","verificationStatus"),expected)) if old != expected else None
+
+
 def reconciled_split_edition_notes(row):
     """Deterministic reconciliation of the exact legacy future-edition note.
 
@@ -4685,7 +4781,8 @@ def apply_independently_verified_updates(
             if not fields:
                 # Metadata-only normalization of already signed evidence.
                 # Preserve lastVerified and auditSources: no fresh GPS claim.
-                metadata = reconciled_archive_commune_metadata(old) if raw_root_available else None
+                metadata = (reconciled_reviewed_venue_metadata(old)
+                            or reconciled_archive_commune_metadata(old)) if raw_root_available else None
                 if metadata and not prior_fields:
                     new.update(metadata)
                     report["accepted"].append(slug)
