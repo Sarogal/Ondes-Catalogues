@@ -240,6 +240,117 @@ class SourceProbeTests(unittest.TestCase):
             self.assertNotIn("retryAfterSeconds", row)
             self.assertNotIn("deferredFetchStage", row)
 
+    def test_durable_cadence_retries_exact_detail_across_days(self):
+        entry = queue()
+        now = [1000.0]
+        calls = []
+        def defer_detail(url, cache):
+            calls.append(url)
+            if url == LISTING:
+                return "<html>Listing</html>"
+            raise probe.FetchHeld("robots_delay_deferred", "private",
+                                  retry_after_seconds=30)
+        first = probe.build(report([entry]), TODAY, slot=2, fetch=defer_detail,
+                            clock=lambda: now[0])
+        self.assertEqual(calls, [LISTING, DETAIL])
+        pending = first["cadenceQueue"]
+        self.assertEqual(len(pending), 1)
+        self.assertEqual(pending[0]["stage"], "event_detail")
+        self.assertEqual(pending[0]["notBeforeEpoch"], 1030)
+        self.assertNotIn(DETAIL, json.dumps(pending))
+        self.assertNotIn(LISTING, json.dumps(pending))
+        now[0] = 1029
+        calls.clear()
+        early = probe.build(report([entry]), TODAY, slot=2, fetch=defer_detail,
+                            previous_report=first, clock=lambda: now[0])
+        self.assertEqual(calls, [])
+        self.assertEqual(early["cadenceQueue"], pending)
+        # Rotation would otherwise pick a different event the following day.
+        entry["examples"].append(dict(entry["examples"][0],
+                                      eventUrl=LISTING + "another-show/"))
+        now[0] = 1030
+        def fetch(url, cache):
+            calls.append(url)
+            return html_event()
+        last = probe.build(report([entry]), TODAY + dt.timedelta(days=1),
+                           slot=0, fetch=fetch, previous_report=early,
+                           clock=lambda: now[0])
+        self.assertEqual(calls, [DETAIL])
+        self.assertEqual(last["cadenceQueue"], [])
+        self.assertEqual(last["cadenceResumedCount"], 1)
+        row = last["sourceChecks"][0]
+        self.assertTrue(row["firstPartyPagePreviouslyFetched"])
+        self.assertFalse(row["firstPartyPageFetched"])
+        self.assertTrue(row["matchingStructuredDate"])
+        self.assertFalse(row["publicationAllowed"])
+
+    def test_durable_cadence_requeues_and_invalidates_changed_example(self):
+        entry = queue()
+        def defer(url, cache):
+            raise probe.FetchHeld("robots_delay_deferred", "private",
+                                  retry_after_seconds=30)
+        first = probe.build(report([entry]), TODAY, slot=2, fetch=defer,
+                            clock=lambda: 1000)
+        second = probe.build(report([entry]), TODAY, slot=2, fetch=defer,
+                             previous_report=first, clock=lambda: 1030)
+        self.assertEqual(second["cadenceResumedCount"], 1)
+        self.assertEqual(second["cadenceQueue"][0]["stage"], "source_page")
+        self.assertEqual(second["cadenceQueue"][0]["notBeforeEpoch"], 1060)
+        changed = copy.deepcopy(entry)
+        changed["examples"][0]["date"] = "2027-03-04"
+        calls = []
+        def fetch(url, cache):
+            calls.append(url)
+            return html_event(date="2027-03-04")
+        last = probe.build(report([changed]), TODAY, slot=2, fetch=fetch,
+                           previous_report=second, clock=lambda: 1031)
+        self.assertEqual(last["cadenceQueueInvalidated"], 1)
+        self.assertEqual(last["cadenceResumedCount"], 0)
+        self.assertEqual(calls, [LISTING, DETAIL])
+        self.assertEqual(last["cadenceQueue"], [])
+
+    def test_durable_cadence_preserves_budget_and_ordinary_rotation(self):
+        entries = [queue(host) for host in ("a.example.com", "b.example.com",
+                                            "c.example.com", "d.example.com")]
+        previous = {"schema": probe.SCHEMA, "automaticTrustGranted": False,
+                    "publicationAllowed": False, "cadenceQueue": [
+                        {"host": entry["host"], "exampleKey": probe.example_key(entry["examples"][0]),
+                         "stage": "event_detail", "notBeforeEpoch": 900 + i}
+                        for i, entry in enumerate(entries[:3])]}
+        calls = []
+        def fetch(url, cache):
+            calls.append(url)
+            return "<html>Listing</html>"
+        result = probe.build(report(entries), TODAY, slot=2, limit=3,
+                             fetch=fetch, previous_report=previous,
+                             clock=lambda: 1000)
+        self.assertEqual(result["checkedHosts"], 3)
+        self.assertEqual(result["cadenceResumedCount"], 2)
+        self.assertEqual([row["host"] for row in result["sourceChecks"]],
+                         ["a.example.com", "b.example.com", "d.example.com"])
+        self.assertEqual([item["host"] for item in result["cadenceQueue"]],
+                         ["c.example.com"])
+        self.assertEqual(len(calls), 4)
+
+    def test_durable_cadence_rejects_stale_or_invalid_pending_entries(self):
+        entry = queue()
+        base = {"host": entry["host"], "exampleKey": probe.example_key(entry["examples"][0]),
+                "stage": "source_page", "notBeforeEpoch": 1030}
+        for change in ({"host": "unlisted.example.com"}, {"exampleKey": "f" * 64},
+                       {"stage": "untrusted_stage"}, {"notBeforeEpoch": True},
+                       {"notBeforeEpoch": 999999999}):
+            previous = {"schema": probe.SCHEMA, "automaticTrustGranted": False,
+                        "publicationAllowed": False,
+                        "cadenceQueue": [dict(base, **change)]}
+            pending, invalidated = probe.recover_queue(previous, [entry], 1000)
+            self.assertEqual(pending, {})
+            self.assertEqual(invalidated, 1)
+        pending, invalidated = probe.recover_queue(
+            {"schema": probe.SCHEMA, "automaticTrustGranted": False,
+             "publicationAllowed": False, "cadenceQueue": [base]}, [], 1000)
+        self.assertEqual(pending, {})
+        self.assertEqual(invalidated, 1)
+
     def test_reviewed_hosts_and_offsite_only_sources_cannot_be_scanned(self):
         trusted = queue("slhproductions.fr")
         trusted["alreadyReviewedAuthority"] = True
