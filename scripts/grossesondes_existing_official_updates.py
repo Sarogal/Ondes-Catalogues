@@ -32,6 +32,7 @@ from grossesondes_admin_marker import historical_proof
 from grossesondes_dated_ticket_tables import dated_ticket_table_summary, parse_dated_ticket_summary
 from grossesondes_announced_tariffs import (
     announced_tariffs, parse_announced_tariffs, linked_split_calendar_tariffs,
+    reviewed_category_tariffs,
 )
 from grossesondes_institutional_edition import VisibleInstitutionHeadings
 from grossesondes_archived_html_intake import (
@@ -3876,7 +3877,8 @@ def apply_independently_verified_updates(
             previous_announced = parse_announced_tariffs(old.get("price"), old)
             announced = {}
             for url, html in html_pages:
-                summary = announced_tariffs(html, old, today, exact_edition_city)
+                summary = (reviewed_category_tariffs(url, html, old, today)
+                           or announced_tariffs(html, old, today, exact_edition_city))
                 if summary:
                     announced[url] = summary
             if (len(set(announced.values())) == 1 and not prices

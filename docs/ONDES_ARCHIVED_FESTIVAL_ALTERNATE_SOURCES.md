@@ -51,3 +51,8 @@ Le marqueur produit reste un centre indicatif de commune selon le contrat exista
 ## Cinquième raccordement : programmation journalière des billetteries officielles
 
 Le format observé sur la billetterie du Plan utilise un total annoncé, un titre LINE UP et des lignes datées avec des artistes séparés par des signes plus. Le lecteur exploite uniquement la page d'édition déjà revue, confirme les dates courantes, les jours de semaine et la cohérence du nombre de noms distincts. Aucune liste de noms, date ou quantité spécifique n'est codée en dur dans le lecteur. Les artistes sont transmis au Publisher additif existant et conservés dans le champ public lineup, sans inventer de concerts individuels ni de répartition de scènes. Les tests emploient 22 noms fictifs ; la vérification des octets réels et de la publication reste à effectuer après CI. Les tarifs et le GPS exact ne sont pas modifiés par cette voie.
+
+
+## Sixième raccordement : tarifs par catégorie de public
+
+Le lecteur de billetterie officielle revue accepte des prix explicitement associés à une durée et à un libellé de public (plein, réduit, adhérent avec son nom). Les six prix du format observé peuvent être encodés dans le champ price existant sous forme de tarifs annoncés, sans assimiler le tarif adhérent à un plein tarif ni affirmer une disponibilité. Le garde Publisher relit le format canonique et le rattachement de la source ; une catégorie absente n'est pas inventée. Trois tests synthétiques, aucune nouvelle requête ni écriture de catalogue. La lecture réelle reste à vérifier.

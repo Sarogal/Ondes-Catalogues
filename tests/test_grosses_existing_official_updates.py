@@ -225,6 +225,57 @@ class ReviewedVenueCommuneTests(unittest.TestCase):
 
 
 
+    def category_ticket(self):
+        html, _ = self.daily_ticket()
+        return html.replace("<p>PASS 3 Jours : 79€</p>",
+            "<p>PASS 3 Jours : Tarif Plein = 79€ / Tarif réduit = 74€ / "
+            "Tarif adhérent Le Plan/L'Empreinte = 69€</p>"
+            "<p>PASS 1 Jour : Tarif Plein = 35€ / Tarif réduit = 32€ / "
+            "Tarif adhérent Le Plan/L'Empreinte = 29€</p>"
+            "<p>Pour les Adhérents, merci de réserver vos pass.</p>")
+
+    def test_reviewed_category_tariffs_exact_labels(self):
+        from grossesondes_announced_tariffs import reviewed_category_tariffs, parse_announced_tariffs
+        row = self.ticket_row()
+        html = self.category_ticket()
+        summary = reviewed_category_tariffs(self.SITE, html, row, DAY)
+        self.assertIsNotNone(summary)
+        parsed, age = parse_announced_tariffs(summary, row)
+        self.assertIsNone(age)
+        self.assertEqual(len(parsed), 6)
+        self.assertEqual(parsed["3 jours (plein)"][1], "79 €")
+        self.assertEqual(parsed["1 jour (adhérent Le Plan/L'Empreinte)"][1], "29 €")
+        self.assertNotIn("ouverte", summary)
+        self.assertIsNone(parse_announced_tariffs(summary, dict(row, source="https://example.fr/")))
+        self.assertEqual(reviewed_category_tariffs(self.SITE, html.replace("</p><p>PASS 1", "<br>PASS 1"), row, DAY), summary)
+
+    def test_reviewed_category_tariffs_conflicts(self):
+        from grossesondes_announced_tariffs import reviewed_category_tariffs
+        row, html = self.ticket_row(), self.category_ticket()
+        for bad in (html.replace("PASS 1 Jour", "PASS 4 Jours"),
+                    html.replace("PASS 1 Jour", "PASS 3 Jours"),
+                    html.replace("Tarif réduit = 32", "Tarif Plein = 32"),
+                    html.replace("Tarif Plein = 35€ / ", ""),
+                    html.replace("29€","0€"),
+                    html.replace("69€", "69€ / inconnu"),
+                    html.replace("2027", "2026")):
+            self.assertIsNone(reviewed_category_tariffs(self.SITE, bad, row, DAY))
+        self.assertIsNone(reviewed_category_tariffs("https://example.fr/", html, row, DAY))
+
+    def test_reviewed_category_tariffs_publisher(self):
+        from grossesondes_announced_tariffs import parse_announced_tariffs
+        row = self.ticket_row()
+        before = doc(row)
+        out, report = apply_independently_verified_updates(
+            before, before, DAY, fetch={self.SITE: self.category_ticket()}.__getitem__,
+            commune_resolver=lambda *_: None, limit=1, tick=0)
+        updated = out["festivals"][0]
+        self.assertEqual(len(parse_announced_tariffs(updated["price"], row)[0]), 6)
+        self.assertEqual(updated["bands"], 22)
+        self.assertTrue(_verified_official_update_delta(row, updated))
+        self.assertIn("price", report["accepted_changes"][0]["fields"])
+
+
 class CurrentEditionPostalAccessTests(unittest.TestCase):
     SITE = "https://festival-exemple.fr/"
     INFO = SITE + "infos-pratiques/"

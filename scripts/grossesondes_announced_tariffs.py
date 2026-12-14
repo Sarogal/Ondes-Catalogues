@@ -6,6 +6,8 @@ from grossesondes_official_html_edition import VisibleParagraphs, fold, explicit
 WEEKDAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 AMOUNT = r"\d{1,4}(?:[,.]\d{2})?"
 LABEL = r"(?:[1-7] jours?|" + "|".join(WEEKDAYS) + r")"
+CATEGORY_LABEL = r"[1-7] jours? \((?:plein|réduit|adhérent [^()\r\n;]{2,90})\)"
+
 PREFIX = "Tarifs annoncés — "
 
 
@@ -20,6 +22,8 @@ def _valid_label(label, start, end):
     duration = (end - start).days + 1
     if not 1 <= duration <= 7:
         return False
+    if re.fullmatch(CATEGORY_LABEL, label):
+        label = label.split(" (", 1)[0]
     if label[0].isdigit():
         n = int(label[0])
         return n <= duration and label == str(n) + (" jour" if n == 1 else " jours")
@@ -50,13 +54,17 @@ def parse_announced_tariffs(value, row):
     try:
         start, end = date.fromisoformat(row["startDate"]), date.fromisoformat(row["endDate"])
         offers, age = {}, None
+        from grossesondes_reviewed_venue_city import reviewed_box_office
+        labels = (r"(?:" + LABEL + "|" + CATEGORY_LABEL + ")" if reviewed_box_office(row) else LABEL)
         for chunk in value[len(PREFIX):].split(" ; "):
-            m = re.fullmatch(r"Pass (" + LABEL + r") : (dès )?(" + AMOUNT +
+            m = re.fullmatch(r"Pass (" + labels + r") : (dès )?(" + AMOUNT +
                              r") €(?:, sur place (" + AMOUNT + r") €)?"
                              r"( \(\+ frais de location\))?", chunk)
             if m:
                 label = m[1]
                 if label in offers or not _valid_label(label, start, end) or (m[2] and m[4]):
+                    return None
+                if re.fullmatch(CATEGORY_LABEL, label) and (m[2] or m[4] or m[5]):
                     return None
                 if m[5] and (m[2] or m[4]):
                     return None
@@ -210,4 +218,85 @@ def linked_split_calendar_tariffs(html, row, today):
             return None
         return _render({"2 jours": (False, full[0], None)}, None)
     except (ValueError, KeyError, TypeError, UnicodeError):
+        return None
+
+
+def reviewed_category_tariffs(url, html, row, today):
+    """Explicit pass durations and labelled audience prices on reviewed box offices.
+
+    Read the current signed edition, not checkout buttons, a member price
+    presented as the full price, or an inferred availability status.
+    """
+    from grossesondes_reviewed_venue_city import reviewed_box_office, blocks
+    from grossesondes_official_html_edition import visible_official_edition
+    from grossesondes_structured_edition import no_same_edition_jsonld_contradiction
+    if not reviewed_box_office(row) or url != row.get("officialSite"):
+        return None
+    try:
+        start, end = date.fromisoformat(row["startDate"]), date.fromisoformat(row["endDate"])
+        if (start < date.fromisoformat(today) or not 1 <= (end-start).days+1 <= 7
+                or not visible_official_edition(html, row["name"], start, end)
+                or not no_same_edition_jsonld_contradiction(html, row["name"], start, end)):
+            return None
+        visible = blocks(html)
+        if CANCEL.search(fold(" ".join(visible))):
+            return None
+        headings = [i for i, block in enumerate(visible)
+                    if re.match(r"^tarifs?\s*:", block, re.I)]
+        if len(headings) != 1:
+            return None
+        i = headings[0]
+        first = re.sub(r"^tarifs?\s*:\s*", "", visible[i], flags=re.I)
+        # A CMS may print the heading and pass rows in one paragraph
+        # separated by line breaks, which the visible reader flattens.
+        section = " ".join(([first] if first else []) + visible[i+1:])
+        pass_pattern = re.compile(r"\bpass\s+([1-7])\s+jours?\s*:\s*", re.I)
+        markers = list(pass_pattern.finditer(section))
+        if not markers or section[:markers[0].start()].strip():
+            return None
+        price_pattern = re.compile(
+            r"tarif\s+(plein|r[ée]duit|adh[ée]rent\s+[^=;]{2,90}?)\s*=\s*(" +
+            AMOUNT + r")\s*€", re.I)
+        offers, seen_durations = {}, set()
+        for j, marker in enumerate(markers):
+            duration = int(marker[1])
+            if duration in seen_durations or duration > (end-start).days+1:
+                return None
+            seen_durations.add(duration)
+            label = str(duration) + (" jour" if duration == 1 else " jours")
+            stop = markers[j+1].start() if j+1 < len(markers) else len(section)
+            raw = section[marker.end():stop].strip()
+            pos, found = 0, {}
+            while (hit := price_pattern.match(raw, pos)):
+                name = hit[1].strip()
+                f = fold(name)
+                category = "plein" if f == "plein" else "réduit" if f == "reduit" else (
+                    "adhérent " + re.sub(r"^adh[ée]rent\s+", "", name, flags=re.I).strip())
+                if (category in found or not re.fullmatch(CATEGORY_LABEL, label + " (" + category + ")")
+                        or float(hit[2].replace(",", ".")) <= 0):
+                    return None
+                found[category] = _money(hit[2])
+                pos = hit.end()
+                separator = re.match(r"\s*/\s*", raw[pos:])
+                if separator:
+                    pos += separator.end()
+                    if not price_pattern.match(raw, pos):
+                        return None
+                else:
+                    break
+            tail = raw[pos:].strip()
+            # Stop at an explicitly separate information sentence, never
+            # consume an ambiguous or partly parsed price as a full grid.
+            if tail and (j+1 < len(markers) or not re.match(
+                    r"(?:pour les adh[ée]rents|plus d['’]infos|infos pratiques)\b", tail, re.I)):
+                return None
+            if "plein" not in found or len(found) < 2:
+                return None
+            if tail and re.search(r"\btarif\s+[^=]{1,90}=", tail, re.I):
+                return None
+            for category, amount in found.items():
+                offers[label + " (" + category + ")"] = (False, amount, None)
+        summary = _render(offers, None)
+        return summary if parse_announced_tariffs(summary, row) else None
+    except (ValueError, KeyError, TypeError, UnicodeError, RecursionError):
         return None
