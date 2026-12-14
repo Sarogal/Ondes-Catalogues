@@ -18,3 +18,10 @@ Résultat constaté le 15/11/2026 : **25 tests unitaires et deux JSON Schema val
 https://github.com/Sarogal/Ondes-Catalogues/actions/runs/43700292564
 
 Le projet et le premier import en staging restent exclusivement dans Sarogal/GrossesOndes, branche design/radio-catalog-central-20261114. Toute publication nécessite une validation ultérieure explicite.
+
+
+## Ondes — lot 8a : transports web radio isolés
+
+La branche de développement `feat/ondes-radio-web-transport-exclusion` part de la révision `e6a2be7412efcf000fb0a2098e551560e17c09dc` du contrôleur radio, sans modifier la révision épinglée d'un scheduler. Elle importe le module commun `automation/common/ondes_robots_policy.py` exactement depuis `main` au commit `ac9cb6b81b8f223950297078329d415fcc155a67` (blob `6060c32324f23d6a87c76e916a8a351e6ca96a73`). La frontière HTTPS des logos, également utilisée par `homepage_url` et les lectures HTML, exclut le domaine concurrent avant DNS. Les validations de port, TLS, taille, redirection et identité existantes ne sont pas relâchées.
+
+La découverte Radio Browser utilise une API et sa propre rotation/reprise. Les flux audio, échantillons de continuité, playlists et HLS conservent leurs contrôles techniques. Ce lot n'ajoute pas de requête robots et n'applique pas encore les délais robots aux lectures web des radios. Il ne couvre pas toutes les autres branches radio ni tous les chemins de récupération des logos. La campagne isolée ne publie rien et ne reçoit aucun secret de publication. Aucun re-pinning, changement de scheduler ou activation automatique.
