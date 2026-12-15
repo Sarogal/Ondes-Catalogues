@@ -182,7 +182,7 @@ class NationalOpenAgendaIndexTests(unittest.TestCase):
         self.assertTrue(result["index_pass_exhausted"])
 
     def test_live_duplicate_uid_and_invalid_cursor_still_fail_closed(self):
-        for payload in (page([11, 11]), page([11], after=[0, 11]),
+        for payload in (page([11, 11]), page([11], after=[-1, 11]),
                         {"agendas": [], "after": [1, 11]}):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
                 read_index_page(KEY, opener=lambda req, timeout: Response(req, payload))
@@ -191,7 +191,10 @@ class NationalOpenAgendaIndexTests(unittest.TestCase):
         for payload, old, reason in (
                 (page([11], [1]), None, "shape"),
                 (page([11], [1, "secret"]), None, "type"),
-                (page([11], [0, 11]), None, "range"),
+                (page([11], [-1, 11]), None, "range"),
+                (page([11], [0, 0]), None, "range"),
+                (page([11], [10**15, 11]), None, "range"),
+                (page([11], [0, 10**15]), None, "range"),
                 (page([11], [1, 11]), [1, 11], "unchanged"),
                 (page([], [1, 11]), None, "empty_page")):
             expected = "invalid_oa_index_cursor_" + reason
@@ -203,6 +206,38 @@ class NationalOpenAgendaIndexTests(unittest.TestCase):
                     read()
                 self.assertEqual(str(err.exception), expected)
         self.assertEqual(_validated_page(page([]), PAGE_SIZE, [1, 11]), ([], None))
+
+    def test_zero_sort_component_resumes_both_index_lanes_without_reset(self):
+        for sort in (None, "recentlyAddedEvents.desc"):
+            urls = []
+            def fetch(request, timeout):
+                urls.append(request.full_url)
+                payload = page([42], [0, 42]) if len(urls) == 1 else page([43])
+                return Response(request, payload)
+            def reader(key, after, **kwargs):
+                return read_index_page(key, after, opener=fetch, **kwargs)
+            with self.subTest(sort=sort), tempfile.TemporaryDirectory() as folder:
+                state = Path(folder) / "cursor.json"
+                first = scan_index_pages([], start_cursor=[1, 41], pages=1,
+                                         reader=reader, sort=sort, public_read_key=KEY)
+                self.assertEqual(first["next_cursor"], [0, 42])
+                self.assertFalse(first["index_pass_exhausted"])
+                self.assertFalse(first["publication_ready"])
+                _write_state_atomic(state, {"schema": STATE_SCHEMA,
+                    "after": first["next_cursor"], "completed_passes": 0})
+                restored = load_state(state)
+                self.assertEqual(restored["after"], [0, 42])
+                second = scan_index_pages([], start_cursor=restored["after"],
+                                          pages=1, reader=reader, sort=sort,
+                                          public_read_key=KEY)
+                self.assertIn("after%5B%5D=0&after%5B%5D=42", urls[1])
+                self.assertEqual([x["agenda_uid"] for x in second["new_agenda_candidates"]], [43])
+                self.assertTrue(second["index_pass_exhausted"])
+                self.assertEqual(second["public_writes"], 0)
+        with self.assertRaisesRegex(ValueError, "invalid_oa_index_cursor_unchanged"):
+            _validated_page(page([42], [0, 42]), PAGE_SIZE, [0, 42])
+        with self.assertRaisesRegex(ValueError, "invalid_oa_index_cursor_empty_page"):
+            _validated_page(page([], [0, 42]), PAGE_SIZE, [1, 41])
 
     def test_invalid_page_and_stale_or_repeat_cursor_fail_closed(self):
         cases = (
