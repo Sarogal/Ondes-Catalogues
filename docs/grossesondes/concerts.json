@@ -2766,11 +2766,6 @@
       "id": "see-you",
       "name": "See You",
       "aliases": []
-    },
-    {
-      "id": "old-mans-child",
-      "name": "OLD MAN’S CHILD",
-      "aliases": []
     }
   ],
   "venues": [
@@ -17284,6 +17279,7 @@
     "guest-brat-cave-lille",
     "guests",
     "guests-nexion",
+    "old-mans-child",
     "the-locos-ex-ska-p-en-concert",
     "ultra-vomit-roubaix"
   ]
