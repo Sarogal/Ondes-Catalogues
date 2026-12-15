@@ -1,0 +1,92 @@
+"""Offline backfill scheduling, source identity and shared client hold tests."""
+import copy
+import datetime as dt
+import unittest
+
+from scripts import music_logo_backfill as backfill
+from scripts import music_wikidata_protected_logo_backfill as adapter
+from scripts import music_international_admission_registry as registry
+from scripts import music_international_admission_client as client
+from scripts.concerts_cloud_sync import generic_publisher_genre_attested as genre
+from test_music_international_admission_contract import WD, MB, Q, M, item, external
+
+DAY = dt.date(2026, 12, 15)
+
+
+def state():
+    return registry.admit(registry.empty(), WD, MB, expected_qid=Q, expected_mbid=M,
+                          today=DAY, genre_attested=genre)
+
+
+def logo(name):
+    return {"rank":"normal","mainsnak":{"property":"P154","snaktype":"value",
+        "datatype":"commonsMedia","datavalue":{"type":"string","value":name}}}
+
+
+class LogoBackfillTests(unittest.TestCase):
+    def test_select_only_admitted_groups_and_skip_known_batch_logo(self):
+        a = state()
+        self.assertEqual(backfill.select({},a,today=DAY),[Q])
+        self.assertEqual(backfill.select({},a,today=DAY,batch={"reports":{"day":{
+            "logoFileHints":[{"wikidataId":Q,"musicbrainzId":M}]}}}),[])
+        a["artists"][Q]["artistType"]="Person"
+        self.assertEqual(backfill.select({},a,today=DAY),[])
+        self.assertEqual(backfill.select({},registry.empty(),today=DAY),[])
+
+    def test_found_logo_keeps_other_memory_and_no_requery(self):
+        a = state()
+        raw = copy.deepcopy(WD)
+        raw["claims"]["P154"] = [logo("Example logo.svg")]
+        memory = {"entries":{"unrelated":{"name":"kept"}}}
+        result = backfill.apply(memory,a,[Q],{Q:raw},today=DAY)
+        self.assertEqual(result["entries"],memory["entries"])
+        self.assertNotIn(backfill.FIELD,memory)
+        self.assertEqual(result[backfill.FIELD]["groups"][Q]["commonsFilenames"],["Example logo.svg"])
+        self.assertEqual(backfill.select(result,a,today=DAY+dt.timedelta(days=100)),[])
+
+    def test_no_logo_and_changed_identity_are_not_promoted(self):
+        a = state()
+        for change,status in (({}, "no_logo"), ({"P434":[]}, "identity_unconfirmed"),
+                              ({"P31":[item("P31","Q5")]}, "identity_unconfirmed")):
+            raw = copy.deepcopy(WD)
+            if change:
+                raw["claims"]["P154"] = [logo("False logo.svg")]
+                raw["claims"].update(change)
+            result=backfill.apply({},a,[Q],{Q:raw},today=DAY)
+            self.assertEqual(result[backfill.FIELD]["groups"][Q]["status"],status)
+            self.assertEqual(backfill.select(result,a,today=DAY+dt.timedelta(days=89)),[])
+            self.assertEqual(backfill.select(result,a,today=DAY+dt.timedelta(days=90)),[Q])
+
+    def test_hold_spends_slot_but_does_not_invent_observation(self):
+        class Held:
+            def fetch_entities(self, ids):
+                self.ids = ids
+                raise client.ServiceHeld("wikidata","http_429",7200)
+        transport=Held()
+        report=adapter.collect([Q],transport=transport)
+        self.assertEqual(transport.ids,[Q])
+        self.assertEqual(report,{"entities":None,"retryAfter":7200})
+        result=backfill.apply({},state(),[Q],None,today=DAY)
+        self.assertEqual(result[backfill.FIELD]["groups"],{})
+        self.assertEqual(backfill.select(result,state(),today=DAY+dt.timedelta(days=1)),[])
+        self.assertEqual(backfill.select(result,state(),today=DAY+dt.timedelta(days=2)),[Q])
+
+    def test_partial_or_unadmitted_response_refused(self):
+        for selected,response in (([Q],{}),(["Q999"],{"Q999":WD})):
+            with self.assertRaises(ValueError):
+                backfill.apply({},state(),selected,response,today=DAY)
+
+    def test_one_transport_call_and_exact_qids(self):
+        class Transport:
+            def __init__(self):
+                self.calls=[]
+            def fetch_entities(self, ids):
+                self.calls.append(ids)
+                return {Q:WD}
+        transport=Transport()
+        self.assertEqual(adapter.collect([Q],transport=transport)["entities"],{Q:WD})
+        self.assertEqual(transport.calls,[[Q]])
+
+
+if __name__ == "__main__":
+    unittest.main()
