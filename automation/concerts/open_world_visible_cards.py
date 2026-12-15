@@ -323,6 +323,109 @@ def _presented_detail(html, room, city, when, address, postal):
     return bill, [label]
 
 
+def _split_dated_room_card(html, room, when, address, postal):
+    """Heading-based event card with split date, explicit room/street and bill.
+
+    Called only after the normal independent venue/source ownership check.
+    The existing exact numbered street and room jointly identify the place;
+    no generic footer, guessed city, venue-wide genre or artist social count.
+    """
+    if (not _numbered_street_key(address)
+            or not isinstance(postal, str) or not re.fullmatch(r"\d{5}", postal)):
+        return None
+    parser = _PresentedBlocks(allow_decorative_svg=True)
+    try:
+        parser.feed(html)
+        parser.close()
+    except (ValueError, TypeError, RecursionError):
+        return None
+    if parser.tainted:
+        return None
+    blocks = parser.blocks
+    # Ignore duplicate inline renderings, never flatten separate headings.
+    headings = [(i, k, v) for i, (k, v) in enumerate(blocks)
+                if k in {"h1", "h2", "h3", "h4", "h5"}]
+    primary = [i for i, (_, k, _) in enumerate(headings) if k == "h1"]
+    if not 1 <= len(primary) <= 2:
+        return None
+    pos = primary[-1]
+    end, _, title = headings[pos]
+    if (len(primary) == 2 and words(headings[primary[0]][2]) != words(title)
+            or re.search(r"\b(?:festival|fest)\b", words(title))):
+        return None
+    names = _artists(title)
+    if not names or _room_key(title) == _room_key(room):
+        return None
+    months = {key: value for key, value in visible.MONTHS.items()}
+    months.update(dict(zip(("jan", "fev", "mar", "avr", "mai", "jun",
+                            "jul", "aou", "sep", "oct", "nov", "dec"),
+                           range(1, 13))))
+    dates = []
+    for i in range(len(headings)-2):
+        (_, a, day), (_, b, month), (_, c, year) = headings[i:i+3]
+        if (a, b, c) != ("h2", "h3", "h3"):
+            continue
+        if not (re.fullmatch(r"\d{1,2}", day) and words(month) in months
+                and re.fullmatch(r"20\d{2}", year)):
+            continue
+        try:
+            dates.append((i, dt.date(int(year), months[words(month)], int(day)).isoformat()))
+        except ValueError:
+            return None
+    if len(dates) != 1 or dates[0][1] != when:
+        return None
+    i = dates[0][0]
+    if i+5 > pos or (len(primary) == 2 and primary[0] >= i):
+        return None
+    (_, k, place), (_, street_kind, street) = headings[i+3:i+5]
+    if (k, street_kind) != ("h4", "h4") or _room_key(place) != _room_key(room):
+        return None
+    if not _same_visible_street(street, address):
+        return None
+    # Only compact time/ticket fields may intervene between address and bill.
+    for _, kind, value in headings[i+5:pos]:
+        if kind != "h4" or not re.fullmatch(
+                r"(?i)(?:[0-2]?\d:[0-5]\d|(?:entrée|entree|prévente|prevente|tarif)\s*:\s*[0-9 ,.–€-]+)", value):
+            return None
+    if pos+1 >= len(headings) or headings[pos+1][1] != "h2":
+        return None
+    genre_at, _, raw_genres = headings[pos+1]
+    labels = [v.strip() for v in raw_genres.split(",")]
+    if (not labels or len(labels) > 8 or any(not 2 <= len(v) <= 48
+            or len(words(v).split()) > 4 for v in labels)):
+        return None
+    genres = list(dict.fromkeys(v for v in labels if visible._explicit_label(v)))
+    if not genres:
+        return None
+    section = []
+    for kind, value in blocks[headings[i][0]:]:
+        if words(value) in visible.END_SECTION | {"a voir aussi",
+                "vous devriez aimer", "recommandations", "related concerts"}:
+            break
+        section.append((kind, value))
+    if (len(section) > 180 or CANCELLED.search(words(" ".join(v for _, v in section)))
+            or re.search(r"\b(?:hors les murs|autre salle|changement de lieu|"
+                         r"changement de salle|offsite|change of venue)\b",
+                         words(" ".join(v for _, v in section)))):
+        return None
+    # An explicit named artist/style/origin credit independently confirms
+    # EACH title member. Reject missing or additional credits; no artist is
+    # created from an event title alone, and no biographies supply genres.
+    credits = []
+    for kind, value in blocks[genre_at+1:]:
+        if words(value) in visible.END_SECTION | {"a voir aussi",
+                "vous devriez aimer", "recommandations", "related concerts"}:
+            break
+        if kind != "strong":
+            continue
+        match = re.fullmatch(r"(.{2,120}?)\s*\[([^\[\]|]{2,100})\|([^\[\]|]{2,100})\]", value)
+        if match:
+            credits.append(words(match[1]))
+    if credits != [words(n) for n in names]:
+        return None
+    return names, genres
+
+
 def verified_detail(html, room, city, when, *, address=None, postal=None,
                     diagnostics=None):
     """Verify a single first-party HTML event after INDEPENDENT source ownership.
@@ -351,6 +454,9 @@ def verified_detail(html, room, city, when, *, address=None, postal=None,
     except (ValueError, TypeError, RecursionError):
         return held("html_parse_error")
     blocks = parsed.blocks
+    split = _split_dated_room_card(html, room, when, address, postal)
+    if split is not None:
+        return split
     # Footer text is intentionally excluded from the musical parser. A
     # matching exact published address + postcode/city can nevertheless
     # corroborate the already independently authenticated physical venue.
