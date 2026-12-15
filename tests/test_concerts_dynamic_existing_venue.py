@@ -1672,6 +1672,51 @@ class UnlistedExistingVenueTests(unittest.TestCase):
                              {a["id"]: a for a in BASE["artists"]}, TODAY,
                              fetch=fake_fetch({"primary": wrong_page}))
 
+    def test_origin_cards_repair_only_exact_mistyped_roster_on_both_paths(self):
+        from automation.concerts import dynamic_first_party_venue_proposals as proposals
+        names = NAMES[:2]
+        title = " + ".join(names)
+        venue = next(v for v in BASE["venues"] if v["id"] == VENUE_ID)
+        visible = ("<h1>" + title + "</h1><h2>" + names[1] + "</h2>"
+                   "<p>Electro punk · Royaume-Uni</p><p>Biography.</p>"
+                   "<h2>" + names[0] + "</h2><p>Electro punk · Espagne</p>"
+                   "<h2>Vous devriez aimer…</h2>")
+        raw = next(dynamic.discover.read_ld(page(EVENT, names=names, music=False,
+                                                 genres=False, event_name=title)))
+        raw["performer"] = [{"@type": "Organization", "name": n} for n in names]
+        signed = signed_approval()
+        signed["event"].update(title=title, artistIds=IDS[:2], genres=["Electro Punk"])
+        signed["newArtists"] = signed["newArtists"][:2]
+        proof = signed["officialEvidence"][0]
+        proof.update(proofType=dynamic.OSM_SINGLE_PROFILE,
+                     officialArtistNames=names, officialGenreLabels=["Electro Punk"])
+        proof.pop("corroboratingEventUrl")
+        def body(node, markup=visible):
+            return markup + "<script type='application/ld+json'>" + json.dumps(node) + "</script>"
+        fetch = fake_fetch({"primary": body(raw)})
+        self.assertEqual(proposals._individual_event(
+            body(raw), EVENT, signed["event"]["date"], venue,
+            accept_generic=True, fetch=fetch, cache={}), (names, ["Electro Punk"]))
+        self.assertTrue(dynamic.validate(signed, {v["id"]: v for v in BASE["venues"]},
+                                         {a["id"]: a for a in BASE["artists"]}, TODAY, fetch=fetch))
+        # Also recognize the complete cards if no schema roster exists.
+        self.assertEqual([x["name"] for x in dynamic.visible_named_bill(
+            visible, title, city=venue["city"])], names)
+        for markup, node in (
+                (visible, dict(raw, performer=[{"@type": "Organization", "name": "Producer"}])),
+                (visible, dict(raw, performer=[{"@type": "Organization", "name": names[0]}])),
+                (visible, dict(raw, performer=[{"@type": "SportsTeam", "name": n} for n in names])),
+                (visible.replace("Electro punk", "Hardcore techno"), raw),
+                (visible.replace("Royaume-Uni", "Unverified origin"), raw),
+                (visible.replace("<p>Electro punk", "<p hidden>Electro punk"), raw),
+                (visible.replace("<h2>Vous devriez aimer…</h2>", "<h2>Extra Artist</h2>"), raw),
+                (visible.replace("<p>Biography.</p>", "<p>Concert annulé</p>"), raw),
+        ):
+            with self.subTest(markup=markup, node=node), self.assertRaises(ValueError):
+                dynamic.validate(signed, {v["id"]: v for v in BASE["venues"]},
+                                 {a["id"]: a for a in BASE["artists"]}, TODAY,
+                                 fetch=fake_fetch({"primary": body(node, markup)}))
+
     def test_visible_prose_trailing_guest_and_individual_punk_credits(self):
         title = "Example A + Example B + Guest"
         prose = ("Une session avec le punk rock féministe très riot grrrls de Example A "
