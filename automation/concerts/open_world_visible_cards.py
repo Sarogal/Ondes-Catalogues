@@ -40,6 +40,31 @@ def _room_key(raw):
     return re.sub(r"^(?:le|la|les|l|the)\s+", "", key)
 
 
+def _numbered_street_key(value):
+    """Expand only a road-type abbreviation in a complete numbered address.
+
+    This is textual equivalence, not geographic proof. Keep the house
+    number, suffix, road type and every street-name token. Never substitute
+    an adjacent building or a different road type.
+    """
+    match = re.fullmatch(
+        r"([0-9]{1,4})(?:\s*(bis|ter|quater))?\s+([a-z]+)\s+(.+)",
+        words(value))
+    if not match:
+        return None
+    kind = {"bd": "boulevard", "bvd": "boulevard", "av": "avenue",
+            "ave": "avenue", "all": "allee", "imp": "impasse",
+            "rte": "route", "ch": "chemin"}.get(match[3], match[3])
+    return match[1], match[2] or "", kind, match[4]
+
+
+def _same_visible_street(left, right):
+    if words(left) == words(right):
+        return bool(words(left))
+    first, second = _numbered_street_key(left), _numbered_street_key(right)
+    return first is not None and second is not None and first == second
+
+
 def _date(text):
     # The standalone em dash joining day and month is decorative; the date
     # still MUST supply an explicit full year and a valid calendar day.
@@ -235,7 +260,7 @@ def _presented_detail(html, room, city, when, address, postal):
         return None
     place = re.fullmatch(r"(.+?),\s*(.+?)\s+[–—-]\s+(.+)", location)
     if (not place or _room_key(place[1]) != _room_key(room)
-            or words(place[2]) != words(address)
+            or not _same_visible_street(place[2], address)
             or words(place[3]) not in {words(city), words(postal + " " + city)}):
         return None
     credit = re.compile(r"^(.{2,100}?)\s+(?:présente(?:nt)?|presente(?:nt)?|presents?)"

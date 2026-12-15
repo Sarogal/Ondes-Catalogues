@@ -202,3 +202,37 @@ class OpenWorldVisibleCardTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VisibleStreetAbbreviationTests(unittest.TestCase):
+    def test_exact_number_suffix_and_street_type_in_presenter_detail(self):
+        page = ("<main><h1>Named Band</h1><p>Thrash Metal</p>"
+                "<p>28/04/2027</p><p>New Room, 92 bis bd de Clichy - Paris</p>"
+                "<p>Billetterie</p>"
+                "<p>Production présente Named Band + Support Band</p></main>")
+        args = dict(address="92 bis boulevard de Clichy", postal="75018")
+        self.assertEqual(cards.verified_detail(
+            page, "New Room", "Paris", "2027-04-28", **args),
+            (["Named Band", "Support Band"], ["Thrash Metal"]))
+        for bad in (
+                page.replace("92 bis", "92"),
+                page.replace("92 bis", "92 ter"),
+                page.replace("92 bis", "192 bis"),
+                page.replace("bd de Clichy", "av de Clichy"),
+                page.replace("bd de Clichy", "bd de Montmartre"),
+                page.replace("New Room,", "Adjacent Pub,"),
+                page.replace(" - Paris", " - Lyon"),
+        ):
+            self.assertIsNone(cards.verified_detail(
+                bad, "New Room", "Paris", "2027-04-28", **args))
+
+    def test_abbreviations_only_in_road_type_position(self):
+        for short, full in (("4 av. des Arts", "4 avenue des Arts"),
+                            ("19 imp. du Port", "19 impasse du Port"),
+                            ("7 rte de Lyon", "7 route de Lyon")):
+            self.assertTrue(cards._same_visible_street(short, full))
+        for left, right in (("bd de Clichy", "boulevard de Clichy"),
+                            ("7 rue du Bd", "7 rue du Boulevard"),
+                            ("4 avenue des Arts", "4 rue des Arts"),
+                            ("92 boulevard de Clichy", "92 bis boulevard de Clichy")):
+            self.assertFalse(cards._same_visible_street(left, right))
