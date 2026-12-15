@@ -299,6 +299,29 @@ class SingleOSMOfficialPublisherTests(unittest.TestCase):
                     merged, outcome = publisher.merge(BASE, BASE, proposals, TODAY)
                 self.assertEqual(outcome["newEvents"], 1, outcome["held"])
                 self.assertEqual(merged["venues"], BASE["venues"])
+                # Ticket and social controls contain SVG icons inside spans.
+                # Their paths and accessible labels are not concert evidence.
+                icon = ('<div><a><span><svg viewBox="0 0 24 24">'
+                        '<title>Ticket</title><g><path d="M0 0"/></g>'
+                        '</svg></span><span>Réserver</span></a></div>')
+                decorated = body.replace("</h1>", "</h1>" + icon, 1)
+                decorated_proposals, decorated_report = pipeline.build(
+                    registry(), BASE, before, TODAY, limit=1,
+                    fetch=only_official(decorated))
+                self.assertEqual(len(decorated_proposals["approvals"]), 1,
+                                 decorated_report)
+                self.assertTrue(identity.validate(
+                    signed, {v["id"]: v for v in BASE["venues"]},
+                    {a["id"]: a for a in BASE["artists"]},
+                    TODAY, fetch=only_official(decorated)))
+                for bad_icon in (icon.replace("<title>Ticket</title>",
+                                             "<text>Autre salle</text>"),
+                                 icon.replace("<title>Ticket</title>",
+                                             "<foreignObject>Autre salle</foreignObject>")):
+                    rejected, _ = pipeline.build(
+                        registry(), BASE, before, TODAY, limit=1,
+                        fetch=only_official(body.replace("</h1>", "</h1>" + bad_icon, 1)))
+                    self.assertEqual(rejected, before)
                 empty = dict(node, location={})
                 self.assertEqual(empty.get("url"), URL)
                 empty_body = page(empty)
@@ -369,7 +392,22 @@ class SingleOSMOfficialPublisherTests(unittest.TestCase):
             merged, outcome = publisher.merge(BASE, BASE, proposals, TODAY)
         self.assertEqual(outcome["newEvents"], 1, outcome["held"])
         self.assertEqual(merged["events"][-1]["artistIds"], fixture.IDS[:2])
+        icon = ('<div><a><span><svg><title>Social</title>'
+                '<path d="M0 0"/></svg></span><span>Instagram</span></a></div>')
+        decorated = body.replace("<section><p>Artiste", icon + "<section><p>Artiste", 1)
+        decorated_fetch = fixture.fake_fetch({"primary": decorated})
+        decorated_proposals, decorated_report = pipeline.build(
+            registry(), BASE, before, TODAY, limit=1, fetch=decorated_fetch)
+        self.assertEqual(len(decorated_proposals["approvals"]), 1, decorated_report)
+        self.assertEqual(decorated_proposals["approvals"][0]["event"]["artistIds"],
+                         fixture.IDS[:2])
+        with mock.patch.object(identity, "safe_fetch", side_effect=decorated_fetch):
+            _, outcome = publisher.merge(BASE, BASE, decorated_proposals, TODAY)
+        self.assertEqual(outcome["newEvents"], 1, outcome["held"])
         for bad in (
+                decorated.replace("<title>Social</title>", "<text>Other Act</text>"),
+                decorated.replace("<p>" + names[1] + "</p>",
+                                  "<p>" + names[1] + "<svg><text>Other Act</text></svg></p>"),
                 body.replace("5 mars 2027", "6 mars 2027"),
                 body.replace("<p>Artiste</p>", "<p>Organisateur</p>"),
                 body.replace("<p>" + names[1] + "</p>", "<p>À confirmer</p>"),
