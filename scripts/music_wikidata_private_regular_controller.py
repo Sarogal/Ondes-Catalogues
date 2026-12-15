@@ -14,6 +14,8 @@ from scripts import music_wikidata_protected_discovery as discovery
 from scripts import music_wikidata_protected_names as names
 from scripts import music_wikidata_protected_targeted as targeted
 from scripts import music_targeted_review_attempts as attempts
+from scripts import music_wikidata_protected_logo_backfill as logos
+from scripts import music_logo_backfill as logo_backfill
 
 LANES = ("discovery", "name_research")
 
@@ -58,7 +60,7 @@ def run(public_repo, public_base, private_repo, private_base, *,
         return dict(result,status="plan_changed")
     action = plan.get("nameAction") if lane == "name_research" else None
     if lane == "name_research":
-        scope.require(action in ("directory", "targeted"))
+        scope.require(action in ("directory", "targeted", "logo_backfill"))
     if mode == "preview":
         heads(private_base)
         return dict(result,status="would_execute",lane=lane)
@@ -83,12 +85,19 @@ def run(public_repo, public_base, private_repo, private_base, *,
         heads(private_base)
         return result
     scope.require(recovery.remote.remote_head(public) == public_base)
-    adapter = discovery if lane == "discovery" else targeted if action == "targeted" else names
+    adapter = (discovery if lane == "discovery" else targeted if action == "targeted"
+               else logos if action == "logo_backfill" else names)
     outcome = adapter.execute(receipt, public, public_base, clock=clock)
     scope.require(outcome["eventPublicationAllowed"] is False)
     if lane == "discovery":
         scope.require(outcome["status"] in discovery.OUTCOMES)
         metrics = {"discoveryOutcome":outcome["status"]}
+    elif action == "logo_backfill":
+        checked, found = outcome["logoBackfillChecked"], outcome["logoBackfillFound"]
+        scope.require(type(checked) is int and type(found) is int
+                      and 0 <= found <= checked <= logo_backfill.LIMIT
+                      and outcome["serviceHeld"] is (checked == 0))
+        metrics = {k: outcome[k] for k in ("logoBackfillChecked", "logoBackfillFound", "serviceHeld")}
     elif action == "targeted":
         status = outcome["targetedOutcome"]
         scope.require(status in attempts.OUTCOMES | {"admission_proposed", "service_held"}
