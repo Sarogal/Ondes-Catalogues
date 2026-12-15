@@ -700,6 +700,7 @@ jobs:
               --unverified confidential/automation/concerts/intake/artist-genre-open-world.json \
               --international public/automation/music/international-admissions.json \
               --visual-batch confidential/automation/concerts/intake/musicbrainz-batch-pilot.json \
+              --visual-names confidential/automation/concerts/intake/wikidata-research.json \
               --out confidential/automation/concerts/intake/artist-encyclopedia.json \
               > "$RUNNER_TEMP/concerts-private-logs/artist-encyclopedia.log" 2>&1; then
             echo "::warning::Encyclopédie musicale indisponible ; collecte poursuivie."
