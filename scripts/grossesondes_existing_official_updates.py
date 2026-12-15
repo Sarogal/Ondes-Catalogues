@@ -2840,8 +2840,33 @@ def home_matches_edition(doc, row, today):
                 matches_edition(main_only, row, today, root_ok=False))
 
 
+def partial_lineup_pending(row):
+    """Scheduling hint only: an explicit incomplete roster in signed metadata.
+
+    Do not equate every small festival with an unfinished programme. A
+    known announced total, once reached, supersedes a stale partial note.
+    Nothing here authorizes a field change.
+    """
+    names, count = row.get("lineup"), row.get("bands")
+    if (not isinstance(names, list) or not names or type(count) is not int
+            or count != len(names)):
+        return False
+    words = fold(" ".join(str(row.get(field) or "") for field in
+                         ("notes", "verificationStatus", "sourceConfidence")))
+    totals = {int(n) for n in re.findall(
+        r"\b(\d{1,3})\s+(?:groupes|artistes)\s+(?:a terme|au total|attendus)\b",
+        words)}
+    if len(totals) == 1:
+        return count < next(iter(totals)) <= 350
+    return bool(re.search(
+        r"\b(?:programmation|affiche)\s+(?:reste\s+)?(?:donc\s+)?"
+        r"(?:partielle|incomplete|a completer)\b|"
+        r"\bpremiers?\s+(?:noms|groupes|artistes)\b", words))
+
+
 def signed_rotation(published, today, limit=MAX_HOSTS, tick=None,
-                    browser_sites=(), *, alternate_order=False, rotate_within_batch=False):
+                    browser_sites=(), *, alternate_order=False,
+                    rotate_within_batch=False, prioritize_partial=False):
     if (not isinstance(published, dict) or published.get("schema") != 1 or
             type(limit) is not int or not 0 <= limit <= 60):
         raise ValueError("Invalid signed source rotation")
@@ -2871,15 +2896,29 @@ def signed_rotation(published, today, limit=MAX_HOSTS, tick=None,
         return []
     # All slots are reached even when total source count is divisible by 8.
     batch = (date.fromisoformat(today).toordinal() * 2 if tick is None else tick)
-    offset = batch % ceil(len(urls) / limit) * limit
-    selected = urls[offset:offset + limit]
-    # Both the regular 24-host budget and the 48-host push catch-up are
-    # full budgets, not just a bound on a partial final slice. Fill unused
-    # slots with the start of the same signed rotation. The original batch
-    # remains the prefix, so every host is still covered within one complete
-    # rotation; overlap between runs is intentional, never within a run.
-    if limit >= 24 and len(urls) > limit and len(selected) < limit:
-        selected += urls[:limit - len(selected)]
+    priority = [u for u in urls if prioritize_partial and any(
+        partial_lineup_pending(row) for row in grouped[u])]
+    ordinary = [u for u in urls if u not in priority]
+    def pick(pool, budget, *, wrap):
+        if not pool or budget <= 0:
+            return []
+        width = min(len(pool), budget)
+        offset = batch % ceil(len(pool) / width) * width
+        chosen = pool[offset:offset + width]
+        if wrap and len(chosen) < width:
+            chosen += pool[:width - len(chosen)]
+        return chosen
+    if priority and limit >= 4:
+        # Keep distinct, exhaustive round-robin pools. No extra HTTP sites;
+        # at most a quarter of the ordinary budget is preferential, with
+        # spare slots lent to the other pool.
+        reserve = min(len(priority), max(1, limit // 4))
+        regular_budget = min(len(ordinary), limit - reserve)
+        priority_budget = min(len(priority), limit - regular_budget)
+        selected = (pick(priority, priority_budget, wrap=True)
+                    + pick(ordinary, regular_budget, wrap=True))
+    else:
+        selected = pick(urls, limit, wrap=limit >= 24)
     # Chromium and HTTPS use different rotations. Process the successfully
     # rendered signed roots in THIS cycle, even when outside the raw batch.
     # The regular raw rotation is untouched; browser-only links and unknown
@@ -3465,7 +3504,8 @@ def apply_independently_verified_updates(
     artist_profile_budget = 4
     rotation = signed_rotation(
         published, today, limit, tick, browser_sites=browser_sites,
-        rotate_within_batch=poster_reader is not None or sitemap_reader is not None)
+        rotate_within_batch=poster_reader is not None or sitemap_reader is not None,
+        prioritize_partial=True)
     # Reserve one of every three ticks for unknown-date editions in the
     # actual selected rotation. Coprime to the legacy even/odd vendor lane.
     # Preserve the total single-vendor budget and other ticks' behaviour.
@@ -3475,9 +3515,33 @@ def apply_independently_verified_updates(
         and not row.get("cancelled")
         for _, rows in rotation for row in rows))
     report["ticket_calendar_reserved_lane"] = calendar_lane
-    # Share the existing one-vendor budget, alternating direct signed event
-    # pages and organizer-linked vendors. No extra network budget.
-    if not calendar_lane and type(tick) is int and tick % 2 == 0:
+    # One of three slots reserves the existing vendor request for an
+    # explicitly incomplete roster with a signed provider source. A bounded
+    # round-robin order prevents a single host from consuming every slot.
+    partial_sites = []
+    from official_ticket_links import provider_for_host
+    for site, rows in rotation:
+        if any(partial_lineup_pending(row)
+               and isinstance(row.get("source"), str)
+               and row["source"] != site
+               and isinstance(row.get("auditSources"), list)
+               and row["source"] in row["auditSources"]
+               and provider_for_host(urlsplit(row["source"]).hostname)
+               for row in rows):
+            partial_sites.append(site)
+    partial_lane = (not calendar_lane and bool(partial_sites)
+                    and type(tick) is int and tick % 3 == 2)
+    report["partial_roster_priority_hosts"] = sum(
+        any(partial_lineup_pending(row) for row in rows) for _, rows in rotation)
+    report["partial_roster_ticket_lane"] = partial_lane
+    if partial_lane:
+        ordered = sorted(partial_sites)
+        shift = (tick // 3) % len(ordered)
+        order = ordered[shift:] + ordered[:shift]
+        ranks = {site: i for i, site in enumerate(order)}
+        rotation.sort(key=lambda pair: ranks.get(pair[0], len(order)))
+    # Share the existing one-vendor budget. No extra network budget.
+    if not calendar_lane and not partial_lane and type(tick) is int and tick % 2 == 0:
         direct = signed_direct_ticket_targets(published, today)
         if direct:
             site, row = direct[(tick // 2) % len(direct)]
@@ -4043,8 +4107,12 @@ def apply_independently_verified_updates(
             # Existing partial lineups deserve the same bounded vendor check
             # as empty lineups. The linked, signed source is independently
             # fetched here; private observations are not publication proof.
+            current_keys = {key(n) for n in (old.get("lineup") or [])
+                            if isinstance(n, str)}
             if (not calendar_lane and ticket_roster_review_budget and raw_root_available
-                    and not claims and site not in poster_rate_limited_hosts):
+                    and not any(key(n) not in current_keys for n in claims)
+                    and site not in poster_rate_limited_hosts
+                    and (not partial_lane or site in partial_sites)):
                 ticket_url = linked_signed_ticket_roster_url(root, old)
                 if ticket_url:
                     ticket_roster_review_budget -= 1
@@ -4055,6 +4123,8 @@ def apply_independently_verified_updates(
                     except (OSError, TimeoutError, ValueError, TypeError,
                             UnicodeError, RecursionError):
                         pass
+                    if names and not {key(n) for n in claims} <= {key(n) for n in names}:
+                        names = []
                     if names:
                         claims.extend(names)
                         sources.extend([site, ticket_url])

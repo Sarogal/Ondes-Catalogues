@@ -3887,3 +3887,52 @@ class CountedLinkedTicketRosterTests(unittest.TestCase):
         self.assertEqual(row["startDate"], self.ROW["startDate"])
         self.assertEqual(row["lat"], self.ROW["lat"])
         self.assertIn(self.ROW["slug"], report["accepted"])
+
+
+class PartialRosterPriorityTests(unittest.TestCase):
+    def test_explicit_partial_metadata_and_completed_count(self):
+        from grossesondes_existing_official_updates import partial_lineup_pending
+        row = dict(festival("partial-fest", "https://partial.example.fr/",
+                            lineup=["First Band", "Second Band"]),
+                   notes="Programmation reste donc PARTIELLE. 4 groupes à terme.")
+        self.assertTrue(partial_lineup_pending(row))
+        self.assertFalse(partial_lineup_pending(dict(
+            row, lineup=["First Band", "Second Band", "Third Band", "Fourth Band"],
+            bands=4)))
+        self.assertFalse(partial_lineup_pending(dict(row, notes="Édition future")))
+        self.assertFalse(partial_lineup_pending(dict(row, bands=7)))
+        self.assertTrue(partial_lineup_pending(dict(row, notes="Premiers noms annoncés.")))
+
+    def test_partial_priority_is_bounded_and_ordinary_pool_remains_exhaustive(self):
+        rows = [festival("ordinary-" + str(i), f"https://ordinary-{i}.example.fr/")
+                for i in range(72)]
+        partials = [dict(festival("partial-" + str(i),
+                                  f"https://partial-{i}.example.fr/", lineup=["First Band"]),
+                         notes="Programmation partielle.") for i in range(12)]
+        signed = doc(*(rows + partials))
+        priority_urls = {r["officialSite"] for r in partials}
+        seen = set()
+        for tick in range(4):
+            urls = [url for url, _ in signed_rotation(
+                signed, DAY, limit=24, tick=tick, prioritize_partial=True)]
+            self.assertEqual(len(urls), 24)
+            self.assertEqual(len(set(urls)), 24)
+            self.assertEqual(len(set(urls) & priority_urls), 6)
+            seen.update(urls)
+        self.assertEqual(seen, {r["officialSite"] for r in rows + partials})
+
+    def test_partial_roster_vendor_lane_reuses_existing_request(self):
+        row = dict(CountedLinkedTicketRosterTests.ROW, notes="Programmation partielle.")
+        signed = doc(row)
+        pages = {CountedLinkedTicketRosterTests.SITE: CountedLinkedTicketRosterTests.HOME,
+                 CountedLinkedTicketRosterTests.TICKET: CountedLinkedTicketRosterTests.HTML}
+        called = []
+        def fetch(url):
+            called.append(url)
+            return pages[url]
+        updated, report = apply_independently_verified_updates(
+            signed, signed, DAY, fetch=fetch, limit=24, tick=2)
+        self.assertTrue(report["partial_roster_ticket_lane"])
+        self.assertEqual(report["partial_roster_priority_hosts"], 1)
+        self.assertEqual(updated["festivals"][0]["bands"], 4)
+        self.assertEqual(called.count(CountedLinkedTicketRosterTests.TICKET), 1)
