@@ -364,6 +364,48 @@ class SingleOSMOfficialPublisherTests(unittest.TestCase):
                         registry(), BASE, before, TODAY, limit=1,
                         fetch=only_official(body.replace("</h1>", "</h1>" + bad_icon, 1)))
                     self.assertEqual(rejected, before)
+                # A linked practical page completes only the postal proof.
+                practical_url = "https://nouveau-domaine-independant.fr/infos-pratiques/"
+                link = '<nav><a href="/infos-pratiques/">Infos pratiques</a></nav>'
+                linked = page(node, footer=False).replace("</body>", link + "</body>")
+                practical = ("<h1>Infos pratiques</h1><h2>" + venue["name"]
+                             + "</h2><p>" + html.escape(venue["address"]) + ", "
+                             + venue["postalCode"] + " " + venue["city"] + "</p>")
+                calls = []
+                def linked_fetch(event_body, practical_body):
+                    def fetch(url, cache):
+                        calls.append(url)
+                        self.assertIn(url, {URL, practical_url})
+                        return event_body if url == URL else practical_body
+                    return fetch
+                proposals, report = pipeline.build(
+                    registry(), BASE, before, TODAY, limit=1,
+                    fetch=linked_fetch(linked, practical))
+                self.assertEqual(len(proposals["approvals"]), 1, report)
+                self.assertIn(practical_url, calls)
+                with mock.patch.object(identity, "safe_fetch",
+                                       side_effect=linked_fetch(linked, practical)):
+                    merged, outcome = publisher.merge(BASE, BASE, proposals, TODAY)
+                self.assertEqual(outcome["newEvents"], 1, outcome["held"])
+                self.assertEqual(merged["venues"], BASE["venues"])
+                for bad_body, bad_page in (
+                        (linked, practical.replace(venue["address"], "12 rue Autre")),
+                        (linked, practical.replace(venue["city"], "Paris")),
+                        (linked, practical.replace(venue["name"], "Autre salle")),
+                        (linked.replace(link, link.replace("/infos-pratiques/",
+                            "https://elsewhere.invalid/infos-pratiques/")), practical),
+                        (linked.replace(link, link + link.replace("/infos-pratiques/",
+                            "/acces/")), practical),
+                        (linked.replace(paragraph, paragraph.replace("5 mars", "6 mars")), practical),
+                        (linked.replace("</body>", "<footer><p>12 rue Autre 75001 Paris</p></footer></body>"), practical)):
+                    result, _ = pipeline.build(
+                        registry(), BASE, before, TODAY, limit=1,
+                        fetch=linked_fetch(bad_body, bad_page))
+                    self.assertEqual(result, before)
+                    with self.assertRaises(ValueError):
+                        identity.validate(signed, {v["id"]: v for v in BASE["venues"]},
+                                          {a["id"]: a for a in BASE["artists"]},
+                                          TODAY, fetch=linked_fetch(bad_body, bad_page))
                 empty = dict(node, location={})
                 self.assertEqual(empty.get("url"), URL)
                 empty_body = page(empty)
