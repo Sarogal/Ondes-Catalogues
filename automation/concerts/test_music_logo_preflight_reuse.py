@@ -7,7 +7,7 @@ import music_logo_preflight_reuse as reuse
 import artist_genre_preflight as preflight
 
 DAY = dt.date(2026, 12, 15)
-URL = "https://band.example/music"
+URL = "https://band.example.org/music"
 SOURCES = {"schema": preflight.SOURCE_SCHEMA, "sources": [
     {"artistId": "band", "sourceRole": "artist_official", "enabled": True, "url": URL}]}
 CATALOGUE = {"schemaVersion": 1, "artists": [
@@ -38,7 +38,7 @@ class LogoPreflightReuseTests(unittest.TestCase):
         self.assertEqual(report["visualReferenceOutcome"], "refreshed")
         rows = report["visualReferences"]["references"]
         self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0]["imageUrl"], "https://band.example/logo.svg")
+        self.assertEqual(rows[0]["imageUrl"], "https://band.example.org/logo.svg")
         self.assertIsNone(rows[0]["sha256"])
         self.assertFalse(report["visualReferences"]["publicationAllowed"])
 
