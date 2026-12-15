@@ -3936,3 +3936,74 @@ class PartialRosterPriorityTests(unittest.TestCase):
         self.assertEqual(report["partial_roster_priority_hosts"], 1)
         self.assertEqual(updated["festivals"][0]["bands"], 4)
         self.assertEqual(called.count(CountedLinkedTicketRosterTests.TICKET), 1)
+
+
+class OversizedRootSignedTicketRosterTests(unittest.TestCase):
+    def test_signed_box_office_completes_roster_without_large_root(self):
+        from dns_pinned_https import OfficialHTMLSizeError
+        from grossesondes_existing_official_updates import existing_signed_partial_ticket_url
+        example = CountedLinkedTicketRosterTests
+        row = dict(example.ROW, notes="Programmation partielle. 4 groupes à terme.")
+        signed = doc(row)
+        self.assertEqual(existing_signed_partial_ticket_url(row), example.TICKET)
+        # Reproduce the real vendor description: a ticket end the following
+        # morning is not the event's separately stated advertised date range.
+        body = example.HTML.replace("<p>Association Exemple</p>",
+            "<p>Du 23 juillet 2027 10:00<br/>Au 26 juillet 2027 02:00</p>"
+            "<p>Association Exemple</p>")
+        for recovered in (False, True):
+            with self.subTest(recovered=recovered):
+                called = []
+                def fetch(url):
+                    called.append(url)
+                    if url == example.SITE:
+                        raise OfficialHTMLSizeError("bounded response")
+                    self.assertEqual(url, example.TICKET)
+                    return body
+                def browser(url):
+                    self.assertEqual(url, example.SITE)
+                    return "<main><h2>Edition 2027</h2></main>"
+                updated, report = apply_independently_verified_updates(
+                    signed, signed, DAY, fetch=fetch, limit=48, tick=0,
+                    browser_fetch=browser if recovered else None,
+                    browser_sites=(example.SITE,) if recovered else ())
+                new = updated["festivals"][0]
+                self.assertEqual(new["bands"], 4, report)
+                self.assertEqual(new["lineup"], ["Old Band", "Second Band", "New Band", "Another Band"])
+                self.assertTrue(_verified_official_update_delta(row, new))
+                self.assertEqual(called.count(example.TICKET), 1)
+                self.assertEqual(new["auditSources"], row["auditSources"])
+                self.assertEqual(new["startDate"], row["startDate"])
+                self.assertEqual(new["lat"], row["lat"])
+
+    def test_fallback_is_not_an_authority_for_unsigned_or_conflicting_sources(self):
+        from dns_pinned_https import OfficialHTMLSizeError
+        from grossesondes_existing_official_updates import existing_signed_partial_ticket_url
+        example = CountedLinkedTicketRosterTests
+        row = dict(example.ROW, notes="Programmation partielle.")
+        for invalid in (
+                dict(row, auditSources=[example.SITE]),
+                dict(row, source=example.TICKET + "-other",
+                     auditSources=[example.SITE, example.TICKET + "-other"]),
+                dict(row, status="Annulé"),
+                dict(row, notes="Édition future")):
+            self.assertIsNone(existing_signed_partial_ticket_url(invalid))
+        for error, body in (
+                (OSError("unavailable"), example.HTML),
+                (OfficialHTMLSizeError("bounded response"),
+                 example.HTML.replace("Old Band /", "Unknown Band /")),
+                (OfficialHTMLSizeError("bounded response"),
+                 example.HTML.replace("Association Exemple", "Autre association"))):
+            called = []
+            def fetch(url):
+                called.append(url)
+                if url == example.SITE:
+                    raise error
+                return body
+            signed = doc(row)
+            updated, report = apply_independently_verified_updates(
+                signed, signed, DAY, fetch=fetch, limit=48, tick=0)
+            self.assertEqual(updated, signed)
+            self.assertLessEqual(called.count(example.TICKET), 1)
+            if isinstance(error, OSError):
+                self.assertNotIn(example.TICKET, called)
