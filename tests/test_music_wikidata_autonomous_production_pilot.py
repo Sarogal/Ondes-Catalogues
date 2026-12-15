@@ -172,6 +172,14 @@ class ProductionWorkflowTests(unittest.TestCase):
         self.assertIn('"wrong_or_early_recovery_slot"',self.text)
         self.assertNotIn("actions: write",self.text)
 
+    def test_failure_logs_fixed_stage_without_raw_exception(self):
+        self.assertIn('"observe_stage":observe_stage',self.text)
+        self.assertIn("if stage in cycle.STAGES:",self.text)
+        self.assertIn("grep -Ex 'music_stage=(archive_fetch|archive_refresh|batch_qualification|regular_lane|reciprocal_admission)'",self.text)
+        self.assertLess(self.text.index("grep -Ex 'music_stage="),
+                        self.text.index("::error::Cycle refusé ou interrompu"))
+        self.assertNotIn('cat "$RUNNER_TEMP/production-error.log"',self.text)
+
     def test_no_raw_output_or_artifact(self):
         self.assertNotIn("upload-artifact",self.text)
         self.assertNotIn("git push",self.text)
