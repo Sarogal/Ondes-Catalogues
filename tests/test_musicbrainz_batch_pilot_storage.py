@@ -108,6 +108,16 @@ class BatchPilotStorageTests(unittest.TestCase):
         self.git.base = self.git.commit()
         envelope, _ = store.load(self.git.repo, self.git.base)
         self.assertEqual(envelope["reports"][DAY.isoformat()], report)
+        extended = copy.deepcopy(envelope)
+        extended["reports"][DAY.isoformat()]["logoFileHints"] = [
+            {"wikidataId": Q, "musicbrainzId": M, "commonsFilenames": ["Band logo.svg"]}]
+        store.validate(extended)
+        for changes in ({"wikidataId": "Q99999999"}, {"commonsFilenames": ["../bad.svg"]},
+                        {"musicbrainzId": "not-a-match"}):
+            invalid = copy.deepcopy(extended)
+            invalid["reports"][DAY.isoformat()]["logoFileHints"][0].update(changes)
+            with self.assertRaises(ValueError):
+                store.validate(invalid)
         invalid = copy.deepcopy(envelope)
         invalid["reports"] = {}
         with self.assertRaises(ValueError):

@@ -15,6 +15,7 @@ from scripts import concert_artist_scope_contract as scope
 from scripts import music_international_admission_contract as contract
 from scripts import music_international_admission_client as client
 from scripts import musicbrainz_artist_dump as dump
+from scripts import music_logo_claims as logo_claims
 
 WD_API = "https://www.wikidata.org/w/api.php"
 MAX_REQUEST_IDS = 50
@@ -139,12 +140,26 @@ def qualify(pairs, entities, *, archive, expected_sha, archive_date, today,
     scope.require(all(p["requiresEditorialAdmission"] is True
                       and p["eventPublicationAllowed"] is False
                       and p["commercialReuseCleared"] is False for p in proofs))
+    # Reuse the exact raw entities already fetched in this reserved lot.
+    # Only independently qualified groups surviving the complete archive scan.
+    # Do not change any proof, admission, or public metric.
+    logo_hints = []
+    for proof in proofs:
+        if proof["artistType"] != "Group":
+            continue
+        q = proof["wikidataId"]
+        files = logo_claims.filenames(entities[q])
+        if files:
+            logo_hints.append({"wikidataId": q, "musicbrainzId": proof["musicbrainzId"],
+                               "commonsFilenames": files})
     return {"schema": "grossesondes.music.private-batch-qualification.v1",
             "sourceSha256": report["sourceSha256"], "archiveDate": archive_date.isoformat(),
             "observedOn": today.isoformat(), "candidatePairs": len(pairs),
             "rowsScanned": report["rowsScanned"], "identityMatches": len(surviving),
             "qualifiedProofCount": len(proofs), "unconfirmedCount": len(pairs)-len(proofs),
-            "privateProofs": proofs, "requiresEditorialAdmission": True,
+            "privateProofs": proofs,
+            **({"logoFileHints": sorted(logo_hints, key=lambda row: row["wikidataId"])} if logo_hints else {}),
+            "requiresEditorialAdmission": True,
             "eventPublicationAllowed": False, "commercialReuseCleared": False}
 
 

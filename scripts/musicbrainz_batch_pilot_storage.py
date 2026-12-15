@@ -14,6 +14,7 @@ from scripts import musicbrainz_match_storage as storage
 from scripts import musicbrainz_batch_pilot as pilot
 from scripts import music_international_admission_registry as registry
 from scripts import music_international_admission_contract as contract
+from scripts import music_logo_claims as logo_claims
 
 TARGET = "automation/concerts/intake/musicbrainz-batch-pilot.json"
 SCHEMA = "grossesondes.music.private-batch-pilot-storage.v1"
@@ -37,7 +38,7 @@ def validate(envelope):
     for day, report in envelope["reports"].items():
         observed = registry.observed_date(day)
         scope.require(state["day"] is not None and day <= state["day"]
-                      and isinstance(report, dict) and set(report) == {
+                      and isinstance(report, dict) and set(report) - {"logoFileHints"} == {
                           "schema", "sourceSha256", "archiveDate", "observedOn",
                           "candidatePairs", "rowsScanned", "identityMatches",
                           "qualifiedProofCount", "unconfirmedCount", "privateProofs",
@@ -92,6 +93,24 @@ def validate(envelope):
             proven.add(key)
             seen_q.add(q)
             seen_m.add(m)
+        if "logoFileHints" in report:
+            hints = report["logoFileHints"]
+            groups = {p["wikidataId"]: p["musicbrainzId"] for p in report["privateProofs"]
+                      if p["artistType"] == "Group"}
+            scope.require(isinstance(hints, list) and 0 < len(hints) <= len(groups))
+            ids = []
+            for row in hints:
+                scope.require(isinstance(row, dict) and set(row) == {
+                    "wikidataId", "musicbrainzId", "commonsFilenames"})
+                q = row["wikidataId"]
+                names = row["commonsFilenames"]
+                scope.require(contract.qid(q) and q in groups
+                              and row["musicbrainzId"] == groups[q]
+                              and isinstance(names, list) and 1 <= len(names) <= logo_claims.MAX_LOGOS
+                              and all(logo_claims.valid_filename(n) for n in names)
+                              and names == sorted(set(names)))
+                ids.append(q)
+            scope.require(ids == sorted(set(ids)))
     scope.require(proven == {k for k, row in state["attempts"].items()
                              if row["status"] == "qualified"})
 
