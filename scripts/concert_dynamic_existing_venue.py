@@ -1015,13 +1015,6 @@ def canonical_labelled_support_bill(raw, nodes, html, url, when):
             or not isinstance(raw.get("name"), str)
             or discover.reject_listing(raw["name"])):
         return raw
-    single = _explicit_single_artist_concert_card(raw, nodes, html, url, when)
-    if single is not None:
-        artist, label, _ = single
-        result = {**raw, "performer": [{"@type": "MusicGroup", "name": artist}]}
-        if raw.get("genre") in (None, "", []):
-            result["genre"] = [label]
-        return result
     parser = _PresentedBlocks()
     try:
         parser.feed(html)
@@ -2085,6 +2078,23 @@ def complete_visible_official_place(raw, nodes, url, venue, html, when):
                     }}}
                 if raw.get("genre") in (None, "", []):
                     completed["genre"] = [label]
+                # This narrow empty-Place path already checked the explicit
+                # musical role, the exact artist and the canonical event.
+                # Do not broaden the separate headliner + support reader.
+                # Preserve a typed roster; only repair missing/untyped names
+                # and never promote an arbitrary linked profile.
+                if performer in (None, "", [], {}):
+                    completed["performer"] = [{"@type": "MusicGroup", "name": artist}]
+                elif not bridge.official_named_bill(performer):
+                    entry = entries[0]
+                    if isinstance(entry, str):
+                        entry = {"name": entry}
+                    if (entry.get("@type") in (None, "", [])
+                            or bridge._event_types(entry.get("@type")) == {"Organization"}):
+                        person = {"@type": "MusicGroup", "name": artist}
+                        if entry.get("genre") not in (None, "", []):
+                            person["genre"] = entry["genre"]
+                        completed["performer"] = [person]
                 return completed
     parser = _PresentedBlocks()
     try:

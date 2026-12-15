@@ -1553,6 +1553,14 @@ if __name__ == "__main__":
 
 
 class ExplicitSingleArtistVenueCardTests(unittest.TestCase):
+    def setUp(self):
+        # Same historical reference fixture isolation as the end-to-end
+        # admission tests above; no change to the actual Publisher contract.
+        old = publisher.NEW_REFERENCE_GEO_SOURCES.pop(fixture.VENUE_ID, None)
+        self.assertIsNotNone(old)
+        self.addCleanup(lambda: publisher.NEW_REFERENCE_GEO_SOURCES.__setitem__(
+            fixture.VENUE_ID, old))
+
     def test_empty_place_on_exclusive_venue_with_explicit_dated_artist_card(self):
         venue = next(v for v in BASE["venues"] if v["id"] == fixture.VENUE_ID)
         name = fixture.NAMES[0]
@@ -1593,6 +1601,9 @@ class ExplicitSingleArtistVenueCardTests(unittest.TestCase):
                     body(node, extra="<p>Lieu</p><p>Autre salle</p>"),
                     body(node, extra="<p>Hors les murs</p>"),
                     body(node, extra="<p>Première partie</p><p>Autre artiste</p>"),
+                    body(dict(node, performer=[{"@type": "MusicGroup", "name": name},
+                                               {"@type": "MusicGroup", "name": "Autre artiste"}])),
+                    body(dict(node, performer=[{"@type": "SportsTeam", "name": name}])),
                     body(node, extra="<p>Concert annulé</p>"),
                     body(dict(node, location={"@type": "Place", "name": "Autre salle"})),
                     body(dict(node, url=None)),
