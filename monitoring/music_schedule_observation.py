@@ -10,9 +10,12 @@ ACTIVE = {"requested", "queued", "in_progress", "pending", "waiting"}
 GRACE = dt.timedelta(minutes=45)
 RECENT = dt.timedelta(minutes=90)
 SOURCE = "Ondes — rattrapage autonome Festivals et Sorties enfants"
-# Only successful scheduled runs from these fixed same-repository workflows
-# may wake the observer. No upstream artifacts or outputs are consumed.
-SOURCES = frozenset((SOURCE,
+INTAKE_SOURCE = "Grosses Ondes — Concerts nationaux sur runner public, revue privée"
+# Only successful main runs from the fixed same-repository workflows may
+# wake the observer. Intake also runs after merges and manual catch-up;
+# its completion is useful because it shares the music execution lock.
+# No upstream artifacts or outputs are consumed.
+SOURCES = frozenset((SOURCE, INTAKE_SOURCE,
     "Grosses Ondes — concerts, synchronisation cloud sécurisée",
     "Grosses Ondes — synchronisation cloud securisee",
     "P'tites Ondes — lieux, prévalidation publique indépendante",
@@ -71,7 +74,9 @@ def trusted(payload):
     return (repo.get("full_name") == REPO and isinstance(head, dict)
             and head.get("full_name") == REPO and isinstance(run.get("name"), str)
             and run["name"] in SOURCES
-            and run.get("head_branch") == "main" and run.get("event") == "schedule"
+            and run.get("head_branch") == "main"
+            and (run.get("event") == "schedule" or
+                 (run["name"] == INTAKE_SOURCE and run.get("event") in ("push", "workflow_dispatch")))
             and run.get("status") == "completed" and run.get("conclusion") == "success")
 
 def main():
