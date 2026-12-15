@@ -190,7 +190,30 @@ def eligible(registry, catalogue, today, *, diagnostics=None):
     distinct = oa_aliases.unique_review_rows(leads, 3)
     if diagnostics is not None and len(distinct) < len(leads):
         diagnostics["exact_openagenda_alias"] += len(leads)-len(distinct)
-    leads = distinct
+    # A growing bill can yield several private candidate IDs for exactly
+    # the same official detail. The fresh verifier reads the full bill;
+    # candidate.name and classification do not authorize any performer.
+    # Share a review only when every input affecting that path agrees:
+    # exact URL, day, physical venue, source, lane and observed lead.
+    # OpenAgenda keeps its separate immutable-UID alias contract.
+    # Do not mutate historical observations or group different lead names.
+    leads = []
+    source_keys = set()
+    for row in sorted(distinct, key=lambda row: (
+            row[3].get("reviewBucket") != "genre_tag_review",
+            row[0], row[1], row[2], str(row[3].get("candidateId", "")))):
+        url, day, venue_id, c = row
+        lead = c.get("leadArtist")
+        normalized_lead = (intake.normalized(lead.split(" + ")[0])
+                           if isinstance(lead, str) else "")
+        if normalized_lead and not openagenda.is_openagenda_event_url(url):
+            key = (url, day, venue_id, c.get("source"),
+                   c.get("reviewBucket"), normalized_lead)
+            if key in source_keys:
+                held("exact_first_party_review_alias")
+                continue
+            source_keys.add(key)
+        leads.append(row)
     queues = defaultdict(deque)
     for item in leads:
         queues[item[2]].append(item)
