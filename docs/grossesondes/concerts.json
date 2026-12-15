@@ -17232,7 +17232,7 @@
       "date": "2027-10-30",
       "artistIds": [
         "septicflesh",
-        "old-mans-child",
+        "old-man-s-child",
         "hellripper"
       ],
       "venueId": "la-rayonne",
@@ -17256,6 +17256,10 @@
         {
           "date": "2026-12-15",
           "change": "Ajout après revue des preuves officielles"
+        },
+        {
+          "date": "2026-12-15",
+          "change": "Identité artistique rectifiée après nouvelle vérification de la fiche officielle"
         }
       ]
     }
