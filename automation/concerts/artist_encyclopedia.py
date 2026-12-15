@@ -321,7 +321,7 @@ def main():
     parser = argparse.ArgumentParser()
     for arg in ("catalogue", "manifest", "out"):
         parser.add_argument("--" + arg, required=True, type=Path)
-    for arg in ("official", "unverified"):
+    for arg in ("official", "unverified", "international", "visual-batch"):
         parser.add_argument("--" + arg, type=Path)
     args = parser.parse_args()
     def read(path):
@@ -331,10 +331,21 @@ def main():
             return read(path) if path else None
         except (OSError, ValueError):
             return None
-    report = build(read(args.catalogue), read(args.manifest),
-                   dt.datetime.now(ZoneInfo("Europe/Paris")).date(),
-                   official=optional(args.official), unverified=optional(args.unverified),
+    today = dt.datetime.now(ZoneInfo("Europe/Paris")).date()
+    official = optional(args.official)
+    report = build(read(args.catalogue), read(args.manifest), today,
+                   official=official, unverified=optional(args.unverified),
                    prior=optional(args.out))
+    if args.international:
+        try:
+            import music_visual_library_view as visual
+            batch = read(args.visual_batch) if args.visual_batch and args.visual_batch.exists() else None
+            report["visualLibrary"] = visual.build(report, official, batch,
+                                                    read(args.international), today=today)
+            report["visualLibraryOutcome"] = "refreshed"
+        except (OSError, ValueError, TypeError, KeyError, RecursionError, AttributeError):
+            # Source memories keep history. Never expose a stale active view.
+            report["visualLibraryOutcome"] = "held"
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=args.out.parent,
                                      delete=False) as handle:
