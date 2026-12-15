@@ -180,7 +180,7 @@ _CREDIT_NEUTRAL = frozenset({
     "rock", "pop", "jazz", "folk", "electro", "electronique", "techno",
     "hip hop", "rap", "chanson", "indie pop", "darkwave", "coldwave",
     "rock alternatif", "alternative rock", "blues", "soul", "reggae",
-    "classique", "musique classique",
+    "classique", "musique classique", "noise", "dj set",
 })
 # This is a vocabulary of origin descriptors in artist credits, not a list
 # of authorized countries, artists, venues or sites. Unknown descriptors
@@ -214,7 +214,9 @@ _CREDIT_COMPOUND_GENRES = (
 def inline_artist_credits(html, title):
     """Exact title bill independently confirmed by bold, standalone credits.
 
-    Supported grammar: **Artist** - Genre, or **Artist** - Origin - Genre.
+    Supported grammar: **Artist** - Genre, **Artist** - Origin - Genre,
+    or the same complete credit line in bold. A literal DJ-set suffix in
+    the title must be independently confirmed by the matching DJ-set credit.
     The bold name and the style must be on the SAME paragraph line, not in
     separate biographies, adjacent event cards or general venue tags.
     Never invent a performer, and never replace contradictory roster data.
@@ -223,8 +225,12 @@ def inline_artist_credits(html, title):
         return None
     if not isinstance(title, str):
         return None
-    names = [name.strip() for name in re.split(r"\s+\+\s+", title)]
+    title_names = [name.strip() for name in re.split(r"\s+\+\s+", title)]
+    dj_suffix = re.compile(r"\s+\(DJ set\)$", re.I)
+    names = [dj_suffix.sub("", name).strip() for name in title_names]
     keys = [words(name) for name in names]
+    dj_keys = {words(name) for original, name in zip(title_names, names)
+               if dj_suffix.search(original)}
     if (not names or any(not 2 <= len(n) <= 120 for n in names)
             or not all(keys) or len(set(keys)) != len(keys)
             or any(bridge.is_unnamed_performer(n) for n in names)):
@@ -274,11 +280,20 @@ def inline_artist_credits(html, title):
             match = re.fullmatch(
                 r"\s*" + parser.START + r"\s*(.{2,120}?)\s*" + parser.END
                 + r"\s+[–—-]\s+(.{2,160}?)\s*", line)
-            if not match:
-                continue
-            if any(marker in match[1] or marker in match[2] for marker in parser.MARKERS):
+            if match:
+                name, credit = match[1], match[2]
+            else:
+                # A complete bold credit is also common. Require the entire
+                # paragraph line, never a bold fragment embedded in prose.
+                whole = re.fullmatch(
+                    r"\s*" + parser.START + r"\s*(.{2,120}?)"
+                    + r"\s+[–—-]\s+(.{2,160}?)\s*" + parser.END + r"\s*", line)
+                if whole is None:
+                    continue
+                name, credit = whole[1], whole[2]
+            if any(marker in name or marker in credit for marker in parser.MARKERS):
                 return None
-            fields = re.split(r"\s+[–—-]\s+", match[2])
+            fields = re.split(r"\s+[–—-]\s+", credit)
             if len(fields) == 2 and words(fields[0]) in _CREDIT_ORIGINS:
                 style = fields[1]
             elif len(fields) == 1:
@@ -288,7 +303,9 @@ def inline_artist_credits(html, title):
             label = labels.get(words(style))
             if label is None:
                 continue
-            key = words(match[1])
+            key = words(name)
+            if key in dj_keys and words(style) != "dj set":
+                return None
             if key not in keys or key in found:
                 return None  # Another labelled act or duplicate credit.
             found[key] = label
