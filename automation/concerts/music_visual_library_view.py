@@ -17,11 +17,12 @@ import music_visual_reference_inventory as inventory
 import artist_genre_preflight as preflight
 from scripts import music_international_admission_scheduler as scheduler
 from scripts import musicbrainz_batch_pilot_storage as batch_store
+from scripts import music_logo_backfill as backfill
 
 SCHEMA = "grossesondes.music.active-visual-library.v1"
 
 
-def build(encyclopedia, official, batch, admissions, *, today):
+def build(encyclopedia, official, batch, admissions, *, today, names=None):
     scheduler.validate(admissions)
     international = admissions["admissions"]
     eligible = inventory.eligible_artist_refs(encyclopedia, international, today=today)
@@ -61,6 +62,22 @@ def build(encyclopedia, official, batch, admissions, *, today):
                                     quote(filename.replace(" ", "_"), safe=""),
                         "observedAt": day, "variant": "unknown", "sha256": None,
                         "rightsStatus": "unknown", "rightsEvidenceUrl": None})
+    if names is not None:
+        if (names.get("schema") != "grossesondes.concert.wikidata-research.v1"
+                or names.get("publicationAllowed") is not False or names.get("approvalsProposed") != 0):
+            raise ValueError("Invalid visual backfill source")
+        for q, hint in backfill.read(names, today=today)["groups"].items():
+            if (("international", q) not in eligible or hint["status"] != "found"
+                    or international["artists"][q]["musicbrainzId"] != hint["musicbrainzId"]):
+                continue
+            for filename in hint["commonsFilenames"]:
+                rows.append({"artistSource": "international", "artistReference": q,
+                    "sourceKind": "wikimedia_commons",
+                    "sourcePage": "https://www.wikidata.org/wiki/" + q,
+                    "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/" +
+                                quote(filename.replace(" ", "_"), safe=""),
+                    "observedAt": hint["observedOn"], "variant": "unknown", "sha256": None,
+                    "rightsStatus": "unknown", "rightsEvidenceUrl": None})
     active = inventory.add(inventory.empty(), rows, encyclopedia=encyclopedia,
                            international=international, today=today)
     counts = inventory.coverage(active)

@@ -5,6 +5,7 @@ from scripts import music_wikidata_rehearsal_report as rehearsal
 from scripts import music_wikidata_protected_discovery as discovery
 from scripts import music_wikidata_protected_names as names
 from scripts import music_targeted_review_attempts as attempts
+from scripts import music_logo_backfill as logo_backfill
 
 IDLE = {"held","not_due","other_lane","other_recovery","plan_changed",
         "pilot_not_qualified","would_recover","requires_separate_recovery"}
@@ -67,7 +68,13 @@ def validate(report):
             extras = {"discoveryOutcome"}
             scope.require(report.get("discoveryOutcome") in discovery.OUTCOMES)
         if reserved and action=="name_research":
-            if "targetedOutcome" in report:
+            if "logoBackfillChecked" in report:
+                extras = {"logoBackfillChecked", "logoBackfillFound", "serviceHeld"}
+                checked, found = report["logoBackfillChecked"], report.get("logoBackfillFound")
+                scope.require(type(checked) is int and type(found) is int
+                              and 0 <= found <= checked <= logo_backfill.LIMIT
+                              and report.get("serviceHeld") is (checked == 0))
+            elif "targetedOutcome" in report:
                 extras = {"targetedOutcome","admissionsAdded","serviceHeld"}
                 outcome = report["targetedOutcome"]
                 scope.require(isinstance(outcome,str)

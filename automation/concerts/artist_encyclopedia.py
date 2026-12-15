@@ -321,7 +321,7 @@ def main():
     parser = argparse.ArgumentParser()
     for arg in ("catalogue", "manifest", "out"):
         parser.add_argument("--" + arg, required=True, type=Path)
-    for arg in ("official", "unverified", "international", "visual-batch"):
+    for arg in ("official", "unverified", "international", "visual-batch", "visual-names"):
         parser.add_argument("--" + arg, type=Path)
     args = parser.parse_args()
     def read(path):
@@ -341,7 +341,8 @@ def main():
             import music_visual_library_view as visual
             batch = read(args.visual_batch) if args.visual_batch and args.visual_batch.exists() else None
             report["visualLibrary"] = visual.build(report, official, batch,
-                                                    read(args.international), today=today)
+                                                    read(args.international), today=today,
+                                                    names=optional(args.visual_names))
             report["visualLibraryOutcome"] = "refreshed"
         except (OSError, ValueError, TypeError, KeyError, RecursionError, AttributeError):
             # Source memories keep history. Never expose a stale active view.
