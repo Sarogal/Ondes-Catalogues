@@ -64,7 +64,8 @@ def candidates(reference, catalogue, approvals, today, *, include_pending=True):
     for row in corrections:
         referenced.update(row["artistIds"])
         proof = row.get("officialEvidence", [{}])[0].get("proofType")
-        if proof not in (lineup.PROMOTIONAL_PROOF, lineup.bill_identity.PROOF):
+        if proof not in (lineup.PROMOTIONAL_PROOF, lineup.bill_identity.PROOF,
+                         lineup.TYPOGRAPHY_PROOF):
             continue
         event = public.get(row["eventId"])
         if not event or event["artistIds"] != row["artistIds"] or event["title"] != row["title"]:

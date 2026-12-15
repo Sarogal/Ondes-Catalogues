@@ -104,6 +104,46 @@ class VisibleBillPublisherEndToEndTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             publisher(forged, cat)
 
+    def test_published_typography_repair_preserves_original_and_retires_duplicate(self):
+        from automation.concerts import published_lineup_patch_builder as builder
+        from scripts import concert_published_lineup_contract as contract
+        from scripts import concert_retired_artist_identity as retirement
+        candidate, page, cat = make(names=("EXAMPLE’S BAND", "ACT TWO"))
+        original = official_recheck.verify(candidate, page, cat, TODAY)
+        self.assertEqual(original["event"]["artistIds"][0], "examples-band")
+        canonical = {"id": "example-s-band", "name": "Example's Band", "aliases": []}
+        current = copy.deepcopy(cat)
+        current["artists"] = [canonical] + [
+            dict(a, aliases=[]) for a in original["newArtists"]]
+        current["events"] = [dict(original["event"], lastVerified=TODAY.isoformat(),
+                                  history=[])]
+        ledger = {"schema": "grossesondes.concert.approvals.v1", "approvals": [original]}
+        report = builder.build_typography(current, ledger, TODAY,
+                                          fetch=lambda url, cache: page)
+        self.assertEqual(len(report["proposals"]), 1, report)
+        row = report["proposals"][0]
+        self.assertEqual(row["artistIds"], ["example-s-band", "act-two"])
+        self.assertEqual(row["newArtists"], [])
+        after, changed, added = contract.apply(
+            row, original, current, TODAY, fetch=lambda url: page)
+        self.assertTrue(changed)
+        self.assertEqual(added, 0)
+        self.assertEqual(after["events"][0]["title"], current["events"][0]["title"])
+        self.assertEqual(after["artists"], current["artists"])
+        ledger["lineupCorrections"] = [row]
+        self.assertIn("examples-band", retirement.candidates(cat, after, ledger, TODAY))
+        replay, changed, added = contract.apply(
+            row, original, after, TODAY, fetch=lambda url: self.fail("unexpected fetch"))
+        self.assertEqual(replay, after)
+        self.assertFalse(changed)
+        for bad in (dict(row, artistIds=["act-two", "example-s-band"]),
+                    dict(row, title="Different Band")):
+            with self.assertRaises(ValueError):
+                contract.plan(bad, original, current, TODAY)
+        self.assertFalse(builder.build_typography(
+            current, ledger | {"lineupCorrections": []}, TODAY,
+            fetch=lambda url, cache: page.replace("EXAMPLE’S BAND", "OTHER BAND"))["proposals"])
+
     def test_explicit_metalcore_labels_survive_independent_publisher(self):
         for label in ("Metalcore", "Metalcore progressif"):
             with self.subTest(label=label):
