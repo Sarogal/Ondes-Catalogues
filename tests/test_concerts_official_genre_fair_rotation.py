@@ -772,3 +772,48 @@ class FairGenreReviewSlots(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FocusedExtractionRetryTests(unittest.TestCase):
+    def test_focus_reserves_only_half_and_keeps_geography_first(self):
+        queue = [row("unknown", i) for i in range(64)]
+        keys = [pipeline._review_key(r) for r in queue]
+        failures = {k: "a"*64 for k in keys[:32]}
+        recent_focus = set(keys[20:32])
+        window, chosen, pending = pipeline._prioritize_extraction_retries(
+            queue[32:64], queue, failures, "b"*64, 32,
+            recency={k: i for i, k in enumerate(keys)}, focus=recent_focus)
+        self.assertEqual(pending, 32)
+        self.assertEqual(len(window), 32)
+        self.assertEqual(len(chosen), 8)
+        self.assertEqual(len(chosen & recent_focus), 4)
+        self.assertEqual(len(chosen - recent_focus), 4)
+        geo = set(keys[10:18])
+        _, selected, _ = pipeline._prioritize_extraction_retries(
+            queue[32:64], queue, failures, "b"*64, 32,
+            recency={k: i for i, k in enumerate(keys)}, focus=recent_focus,
+            geo_stale=geo)
+        self.assertEqual(selected, geo)
+
+    def test_reason_memory_is_exact_bounded_and_revision_gated(self):
+        queue = [row("unknown", i) for i in range(64)]
+        keys = [pipeline._review_key(r) for r in queue]
+        reason = pipeline._MISSING_ADDRESS_REPLAY
+        failures = {k: "a"*64 for k in keys[:16]}
+        old = {"schema": pipeline.SCHEMA, "publicationAllowed": False,
+               "privateApprovalApplied": False,
+               "extractionRetryMemory": failures,
+               "extractionRetryReasonMemory": {keys[0]: reason, keys[1]: "invented",
+                                                keys[30]: reason},
+               "candidateChecks": [{"candidateId": queue[2][3]["candidateId"],
+                                     "date": queue[2][1], "venueId": queue[2][2],
+                                     "state": "held_event_or_source_not_verified",
+                                     "reason": reason}]}
+        result = pipeline._retry_reason_memory(old, queue, failures)
+        self.assertEqual(result, {keys[0]: reason, keys[2]: reason})
+        self.assertEqual(pipeline._retry_reason_memory(
+            dict(old, publicationAllowed=True), queue, failures), {})
+        _, chosen, pending = pipeline._prioritize_extraction_retries(
+            queue[16:32], queue, failures, "a"*64, 16, focus=set(result))
+        self.assertEqual(chosen, set())
+        self.assertEqual(pending, 0)

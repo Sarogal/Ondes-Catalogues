@@ -478,6 +478,47 @@ _EXTRACTION_REASONS = _GEO_REPLAY_REASONS | _VENUE_IDENTITY_REPLAY_REASONS | _VI
 })
 
 
+# Maintenance focus for the current location reader corrections. This
+# is a scheduling hint only; never grant a review or publication right.
+# Half of the existing changed-extractor quota remains unreserved.
+_RETRY_FOCUS_REASONS = _VENUE_IDENTITY_REPLAY_REASONS | frozenset({
+    _MISSING_ADDRESS_REPLAY,
+})
+
+
+def _retry_reason_memory(prior, selected, failures):
+    """Retain exact known diagnostics for active retry identities only."""
+    if (not isinstance(prior, dict) or prior.get("schema") != SCHEMA
+            or prior.get("publicationAllowed") is not False
+            or prior.get("privateApprovalApplied") is not False):
+        return {}
+    saved = prior.get("extractionRetryReasonMemory", {})
+    result = {key: reason for key, reason in saved.items()
+              if key in failures and isinstance(reason, str)
+              and reason in _EXTRACTION_REASONS} if isinstance(saved, dict) else {}
+    index = defaultdict(list)
+    for row in selected:
+        key = _review_key(row)
+        if key in failures:
+            index[(str(row[3].get("candidateId", ""))[:120], row[1], row[2])].append(key)
+    checks = prior.get("candidateChecks", [])
+    if not isinstance(checks, list):
+        return result
+    for check in checks[-MAX_REVIEW_CHECKS:]:
+        if (not isinstance(check, dict)
+                or check.get("state") != "held_event_or_source_not_verified"
+                or not isinstance(check.get("reason"), str)
+                or check["reason"] not in _EXTRACTION_REASONS):
+            continue
+        identity = (check.get("candidateId"), check.get("date"), check.get("venueId"))
+        if not all(isinstance(part, str) for part in identity):
+            continue
+        keys = index.get(identity, [])
+        if len(keys) == 1:
+            result[keys[0]] = check["reason"]
+    return result
+
+
 def _extractor_revision():
     digest = hashlib.sha256()
     try:
@@ -605,8 +646,12 @@ def _geo_retry_memory(prior, selected, fingerprints, exact):
 
 
 def _prioritize_extraction_retries(window, selected, failures, revision, limit,
-                                   geo_stale=(), recency=None):
+                                   geo_stale=(), recency=None, focus=()):
     """Use at most one quarter of the budget on changed-code retries.
+
+    At most half of that quota is explicitly reserved for a repair family.
+    Geography still comes first; remaining slots retain the ordinary
+    least-recent, venue-diverse order across all pending failures.
 
     Replace only rows from the SAME non-OpenAgenda lane; preserve its
     allocation and at least one ordinary rotation pick. Never retry a
@@ -645,25 +690,37 @@ def _prioritize_extraction_retries(window, selected, failures, revision, limit,
                 ordered.append(queue.popleft())
                 if not queue:
                     del by_venue[venue_id]
-    for row in ordered:
-        key = _review_key(row)
-        if len(prioritized) >= budget:
-            break
-        if key not in stale or key in picked:
-            continue
-        # Both genre-tagged and unknown queues retain their existing shares.
-        lane = row[3].get("reviewBucket") == "genre_tag_review"
-        replaceable = [i for i, current in enumerate(window)
-                       if current[3].get("source") != "agenda_officiel_openagenda"
-                       and (current[3].get("reviewBucket") == "genre_tag_review") == lane
-                       and _review_key(current) not in stale]
-        if len(replaceable) < 2:
-            continue  # Preserve at least one ordinary pick in each lane.
-        i = replaceable[-1]
-        picked.remove(_review_key(window[i]))
-        window[i] = row
-        picked.add(key)
-        prioritized.add(key)
+    focus = set(focus) & extraction_stale - geo_stale
+    # The focus reservation is independent of venue and genre lane. Select
+    # at most half of the retry quota early, then give EVERY remaining row
+    # the original fair order (including unclassified legacy failures).
+    phases = (
+        ([row for row in ordered if _review_key(row) in geo_stale], budget),
+        ([row for row in ordered if _review_key(row) in focus], budget // 2),
+        (ordered, budget),
+    )
+    for candidates, quota in phases:
+        taken = 0
+        for row in candidates:
+            key = _review_key(row)
+            if len(prioritized) >= budget or taken >= quota:
+                break
+            if key not in stale or key in picked:
+                continue
+            # Both genre-tagged and unknown queues retain existing shares.
+            lane = row[3].get("reviewBucket") == "genre_tag_review"
+            replaceable = [i for i, current in enumerate(window)
+                           if current[3].get("source") != "agenda_officiel_openagenda"
+                           and (current[3].get("reviewBucket") == "genre_tag_review") == lane
+                           and _review_key(current) not in stale]
+            if len(replaceable) < 2:
+                continue
+            i = replaceable[-1]
+            picked.remove(_review_key(window[i]))
+            window[i] = row
+            picked.add(key)
+            prioritized.add(key)
+            taken += 1
     return window, prioritized, pending
 
 
@@ -923,13 +980,17 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
                 picked.add(key)
     revision = _extractor_revision()
     retry_memory = _retry_memory(prior, selected)
+    retry_reasons = _retry_reason_memory(prior, selected, retry_memory)
+    focus_due = {key for key, reason in retry_reasons.items()
+                 if reason in _RETRY_FOCUS_REASONS
+                 and _valid_revision(revision) and retry_memory[key] != revision}
     fingerprints, exact_geo = _venue_fingerprints(catalogue, selected)
     geo_memory = _geo_retry_memory(prior, selected, fingerprints, exact_geo)
     geo_stale = {key for key, previous in geo_memory.items()
                  if key in exact_geo and fingerprints[key] != previous}
     window, prioritized, pending_retries = _prioritize_extraction_retries(
         window, selected, retry_memory, revision, limit,
-        geo_stale=geo_stale, recency=recency)
+        geo_stale=geo_stale, recency=recency, focus=focus_due)
     geo_prioritized = prioritized & geo_stale
     hint_levels = {**{key: 1 for key in catalogue_leads},
                    **{key: 2 for key in genre_leads}}
@@ -963,6 +1024,7 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
         # The unchanged code must not repeatedly get priority for one failure.
         if _valid_revision(revision):
             retry_memory.pop(key, None)
+            retry_reasons.pop(key, None)
         geo_memory.pop(key, None)
         try:
             approval = propose(row, working, today, fetch=fetch)
@@ -1012,6 +1074,7 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
             if (reason in _EXTRACTION_REASONS and _valid_revision(revision)
                     and candidate.get("source") != "agenda_officiel_openagenda"):
                 retry_memory[key] = revision
+                retry_reasons[key] = reason
             if reason in _GEO_REPLAY_REASONS and key in fingerprints:
                 geo_memory[key] = fingerprints[key]
         checks.append(check)
@@ -1025,6 +1088,12 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
         "schema": SCHEMA,
         "extractorRevision": revision,
         "extractionRetryMemory": dict(list(retry_memory.items())[-MAX_REVIEW_MEMORY:]),
+        "extractionRetryReasonMemory": {
+            key: retry_reasons[key] for key in list(retry_memory)[-MAX_REVIEW_MEMORY:]
+            if key in retry_reasons},
+        "focusedExtractorRetryPendingBefore": len(focus_due),
+        "focusedExtractorRetryExamined": len(focus_due & checked_set),
+        "focusedExtractorRetryPendingAfter": len(focus_due - checked_set),
         "changedExtractorRetryPendingBefore": pending_retries,
         "changedExtractorPriorityChecks": len((prioritized - geo_prioritized) & checked_set),
         "changedRetryPriorityDistinctVenues": len({
