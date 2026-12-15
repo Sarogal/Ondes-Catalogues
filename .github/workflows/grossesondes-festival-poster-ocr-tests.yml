@@ -3,12 +3,16 @@ on:
   pull_request:
     paths:
       - scripts/grossesondes_official_poster_ocr.py
+      - scripts/music_logo_raster_fingerprint.py
+      - tests/test_music_logo_raster_fingerprint.py
       - tests/test_grosses_official_poster_ocr.py
       - .github/workflows/grossesondes-festival-poster-ocr-tests.yml
   push:
     branches: [main]
     paths:
       - scripts/grossesondes_official_poster_ocr.py
+      - scripts/music_logo_raster_fingerprint.py
+      - tests/test_music_logo_raster_fingerprint.py
       - tests/test_grosses_official_poster_ocr.py
       - .github/workflows/grossesondes-festival-poster-ocr-tests.yml
 permissions:
@@ -31,3 +35,6 @@ jobs:
           tesseract --version
       - name: Validate OCR, cache and network guards offline
         run: /usr/bin/python3 -m unittest discover -s tests -p test_grosses_official_poster_ocr.py -v
+
+      - name: Validate visual logo fingerprints with real raster fixtures
+        run: /usr/bin/python3 -m unittest discover -s tests -p test_music_logo_raster_fingerprint.py -v
