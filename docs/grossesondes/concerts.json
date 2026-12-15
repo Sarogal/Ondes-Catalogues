@@ -2741,6 +2741,21 @@
       "id": "sixpenny-millionnaire",
       "name": "SixPenny Millionnaire",
       "aliases": []
+    },
+    {
+      "id": "septicflesh",
+      "name": "Septicflesh",
+      "aliases": []
+    },
+    {
+      "id": "old-man-s-child",
+      "name": "Old Man's Child",
+      "aliases": []
+    },
+    {
+      "id": "hellripper",
+      "name": "Hellripper",
+      "aliases": []
     }
   ],
   "venues": [
@@ -17118,6 +17133,39 @@
       "time": null,
       "timeMeaning": "non confirmé",
       "organizer": "Stereolux",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-15",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-15",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20271027-rennes-septicflesh",
+      "title": "Septicflesh + Old Man's Child + Hellripper",
+      "date": "2027-10-27",
+      "artistIds": [
+        "septicflesh",
+        "old-man-s-child",
+        "hellripper"
+      ],
+      "venueId": "antipode-rennes",
+      "genres": [
+        "Symphonic Death Metal",
+        "Symphonic Black Metal",
+        "Black/Speed Metal"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://antipode-rennes.fr/agenda/septicflesh-old-man-s-child-2027",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "Antipode",
       "ticketUrl": null,
       "lastVerified": "2026-12-15",
       "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
