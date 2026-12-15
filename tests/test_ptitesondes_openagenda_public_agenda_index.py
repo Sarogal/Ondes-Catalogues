@@ -187,6 +187,23 @@ class NationalOpenAgendaIndexTests(unittest.TestCase):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
                 read_index_page(KEY, opener=lambda req, timeout: Response(req, payload))
 
+    def test_cursor_failure_codes_are_fixed_and_preserve_strict_validation(self):
+        for payload, old, reason in (
+                (page([11], [1]), None, "shape"),
+                (page([11], [1, "secret"]), None, "type"),
+                (page([11], [0, 11]), None, "range"),
+                (page([11], [1, 11]), [1, 11], "unchanged"),
+                (page([], [1, 11]), None, "empty_page")):
+            expected = "invalid_oa_index_cursor_" + reason
+            for read in (
+                    lambda: _validated_page(payload, PAGE_SIZE, old),
+                    lambda: read_index_page(KEY, old, opener=lambda req, timeout:
+                                            Response(req, payload))):
+                with self.subTest(reason=reason), self.assertRaises(ValueError) as err:
+                    read()
+                self.assertEqual(str(err.exception), expected)
+        self.assertEqual(_validated_page(page([]), PAGE_SIZE, [1, 11]), ([], None))
+
     def test_invalid_page_and_stale_or_repeat_cursor_fail_closed(self):
         cases = (
             {"agendas": None, "after": None},
