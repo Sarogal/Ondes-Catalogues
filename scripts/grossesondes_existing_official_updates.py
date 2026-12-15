@@ -1939,6 +1939,33 @@ def counted_inline_artists(value):
     return names
 
 
+def existing_signed_partial_ticket_url(row):
+    """Previously published primary ticket evidence, never a new vendor URL.
+
+    The exact event slug, organizer, already signed partial roster and
+    prior audit attribution nominate a recheck, not permission to publish.
+    """
+    from official_ticket_links import provider_for_host
+    try:
+        site, source = row["officialSite"], row["source"]
+        brand = key(re.split(r"\b20[2-4]\d\b", row["name"], maxsplit=1)[0])
+        if (len(brand) < 8 or not partial_lineup_pending(row)
+                or row.get("cancelled") is True
+                or row.get("status") in (CANCELLED, POSTPONED)
+                or not isinstance(row.get("auditSources"), list)
+                or site not in row["auditSources"] or source not in row["auditSources"]
+                or source == site or safe_public_url(source) != source
+                or not provider_for_host(urlsplit(source).hostname)
+                or not isinstance(row.get("organizer"), str) or not row["organizer"].strip()):
+            return None
+        path = urlsplit(source).path.rstrip("/").rsplit("/", 1)[-1]
+        if "%" in path or key(path) not in {brand, brand + row["startDate"][:4]}:
+            return None
+        return source
+    except (KeyError, ValueError, TypeError):
+        return None
+
+
 def linked_signed_ticket_roster_url(root, row):
     """Reuse an already signed organizer ticket source linked by its site."""
     from official_ticket_links import provider_for_host
@@ -3530,7 +3557,7 @@ def apply_independently_verified_updates(
                for row in rows):
             partial_sites.append(site)
     partial_lane = (not calendar_lane and bool(partial_sites)
-                    and type(tick) is int and tick % 3 == 2)
+                    and type(tick) is int and (tick % 3 == 2 or limit >= 48))
     report["partial_roster_priority_hosts"] = sum(
         any(partial_lineup_pending(row) for row in rows) for _, rows in rotation)
     report["partial_roster_ticket_lane"] = partial_lane
@@ -3658,6 +3685,43 @@ def apply_independently_verified_updates(
                 # Do not log untrusted exception text, response HTML, or secrets.
                 report["unavailable_official_sources"].append({
                     "url": site, "error_type": type(exc).__name__})
+                # A verified 200 that exceeds the byte cap does not invalidate
+                # an already signed primary box office. Recheck that exact
+                # event independently, using the existing vendor budget.
+                # No fallback for rate limits, DNS failures or other errors.
+                if (raw_root_outcome == "OfficialHTMLSizeError"
+                        and not calendar_lane and ticket_roster_review_budget
+                        and (not partial_lane or site in partial_sites)):
+                    for old in rows:
+                        slug = old["slug"]
+                        current = result["festivals"][positions[slug]]
+                        ticket_url = existing_signed_partial_ticket_url(old)
+                        if not ticket_url or current != old:
+                            continue
+                        ticket_roster_review_budget -= 1
+                        report["rechecked_pages"] += 1
+                        names = []
+                        try:
+                            names = counted_signed_ticket_roster(fetch(ticket_url), old, today)
+                        except (OSError, TimeoutError, ValueError, TypeError,
+                                UnicodeError, RecursionError):
+                            pass
+                        previous = {key(n) for n in old["lineup"]}
+                        additions = [n for n in names if key(n) not in previous]
+                        if additions:
+                            current["lineup"] = old["lineup"] + additions
+                            current["bands"] = len(current["lineup"])
+                            current["lastVerified"] = today
+                            report["accepted"].append(slug)
+                            report["accepted_changes"].append({
+                                "slug": slug, "fields": ["lineup", "bands", "lastVerified"],
+                                "artists_added": len(additions)})
+                        report["ticket_roster_review"].append({
+                            "slug": slug, "expected": len(names), "cards": len(names),
+                            "outcome": ("SIGNED_COUNTED_ROSTER_OVERSIZED_ROOT" if additions
+                                        else "SIGNED_ROSTER_UNPROVEN"),
+                            "publication_authorized": bool(additions)})
+                        break
                 continue
         pages = [(site, root)]
         # Store only independently fetched, safely linked first-party HTML;
@@ -4109,11 +4173,15 @@ def apply_independently_verified_updates(
             # fetched here; private observations are not publication proof.
             current_keys = {key(n) for n in (old.get("lineup") or [])
                             if isinstance(n, str)}
-            if (not calendar_lane and ticket_roster_review_budget and raw_root_available
+            if (not calendar_lane and ticket_roster_review_budget
+                    and (raw_root_available or oversized_root_recovered)
                     and not any(key(n) not in current_keys for n in claims)
+                    and not status_sources
                     and site not in poster_rate_limited_hosts
                     and (not partial_lane or site in partial_sites)):
                 ticket_url = linked_signed_ticket_roster_url(root, old)
+                if not ticket_url and oversized_root_recovered:
+                    ticket_url = existing_signed_partial_ticket_url(old)
                 if ticket_url:
                     ticket_roster_review_budget -= 1
                     report["rechecked_pages"] += 1
