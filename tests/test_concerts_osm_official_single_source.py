@@ -299,7 +299,22 @@ class SingleOSMOfficialPublisherTests(unittest.TestCase):
                     merged, outcome = publisher.merge(BASE, BASE, proposals, TODAY)
                 self.assertEqual(outcome["newEvents"], 1, outcome["held"])
                 self.assertEqual(merged["venues"], BASE["venues"])
+                empty = dict(node, location={})
+                self.assertEqual(empty.get("url"), URL)
+                empty_body = page(empty)
+                empty_proposals, empty_report = pipeline.build(
+                    registry(), BASE, before, TODAY, limit=1, fetch=only_official(empty_body))
+                self.assertEqual(len(empty_proposals["approvals"]), 1, empty_report)
+                self.assertEqual(empty["location"], {})
+                with mock.patch.object(identity, "safe_fetch", side_effect=only_official(empty_body)):
+                    empty_merged, empty_outcome = publisher.merge(BASE, BASE, empty_proposals, TODAY)
+                self.assertEqual(empty_outcome["newEvents"], 1, empty_outcome["held"])
+                self.assertEqual(empty_merged["venues"], BASE["venues"])
                 for bad in (
+                        page(dict(empty, url=None)),
+                        page(dict(empty, location={"@type": "Organization"})),
+                        page(empty, footer=False),
+                        page(empty, paragraph.replace("Le Bikini", "Autre salle")),
                         page(node, name + " revient en concert."),
                         page(node, paragraph.replace("Le Bikini", "Autre salle")),
                         page(node, paragraph.replace("5 mars", "6 mars")),
