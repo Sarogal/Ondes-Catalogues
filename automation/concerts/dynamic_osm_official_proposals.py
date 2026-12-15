@@ -981,6 +981,8 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
     revision = _extractor_revision()
     retry_memory = _retry_memory(prior, selected)
     retry_reasons = _retry_reason_memory(prior, selected, retry_memory)
+    extractor_due = {key for key, previous in retry_memory.items()
+                     if _valid_revision(revision) and previous != revision}
     focus_due = {key for key, reason in retry_reasons.items()
                  if reason in _RETRY_FOCUS_REASONS
                  and _valid_revision(revision) and retry_memory[key] != revision}
@@ -1006,6 +1008,9 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
     reason_counts = Counter()
     address_replay_diagnostics = Counter()
     structured_event_diagnostics = Counter()
+    # Disjoint observed cohorts, not causal claims or publication counts.
+    retry_outcomes = defaultdict(Counter)
+    retry_reason_outcomes = defaultdict(Counter)
     checks = []
     started = time.monotonic()
     examined = []
@@ -1020,6 +1025,10 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
         check = {"candidateId": identifier, "date": row[1],
                  "venueId": row[2]}
         key = _review_key(row)
+        cohort = ("geography" if key in geo_stale else
+                  "focused_extractor" if key in focus_due else
+                  "other_extractor" if key in extractor_due else "ordinary")
+        previous_reason = retry_reasons.get(key)
         # Re-evaluation consumes the pending retry regardless of outcome.
         # The unchanged code must not repeatedly get priority for one failure.
         if _valid_revision(revision):
@@ -1077,6 +1086,21 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
                 retry_reasons[key] = reason
             if reason in _GEO_REPLAY_REASONS and key in fingerprints:
                 geo_memory[key] = fingerprints[key]
+        outcome = ("proposed" if check["state"] == "independently_verified_proposal"
+                   else "held")
+        retry_outcomes[cohort]["examined"] += 1
+        retry_outcomes[cohort][outcome] += 1
+        if cohort != "ordinary":
+            previous = previous_reason or "unknown_previous_reason"
+            retry_reason_outcomes[previous]["examined"] += 1
+            if outcome == "proposed":
+                retry_reason_outcomes[previous]["proposed"] += 1
+            elif previous_reason is None:
+                retry_reason_outcomes[previous]["held_unknown_previous"] += 1
+            elif check.get("reason") == previous_reason:
+                retry_reason_outcomes[previous]["held_same_reason"] += 1
+            else:
+                retry_reason_outcomes[previous]["held_different_reason"] += 1
         checks.append(check)
     checked_keys = [_review_key(row) for row in examined]
     checked_set = set(checked_keys)
@@ -1091,6 +1115,15 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
         "extractionRetryReasonMemory": {
             key: retry_reasons[key] for key in list(retry_memory)[-MAX_REVIEW_MEMORY:]
             if key in retry_reasons},
+        "retryOutcomeByCohort": {
+            name: {field: retry_outcomes[name][field]
+                   for field in ("examined", "proposed", "held")}
+            for name in ("geography", "focused_extractor", "other_extractor", "ordinary")},
+        "retryOutcomeByPreviousReason": {
+            reason: {field: counts[field] for field in
+                     ("examined", "proposed", "held_same_reason",
+                      "held_different_reason", "held_unknown_previous")}
+            for reason, counts in sorted(retry_reason_outcomes.items())},
         "focusedExtractorRetryPendingBefore": len(focus_due),
         "focusedExtractorRetryExamined": len(focus_due & checked_set),
         "focusedExtractorRetryPendingAfter": len(focus_due - checked_set),

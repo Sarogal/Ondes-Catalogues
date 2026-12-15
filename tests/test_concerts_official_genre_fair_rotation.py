@@ -817,3 +817,52 @@ class FocusedExtractionRetryTests(unittest.TestCase):
             queue[16:32], queue, failures, "a"*64, 16, focus=set(result))
         self.assertEqual(chosen, set())
         self.assertEqual(pending, 0)
+
+
+class RetryOutcomeMetricsTests(unittest.TestCase):
+    def test_outcomes_count_only_examined_and_do_not_claim_publication(self):
+        queue = [row("unknown", i) for i in range(4)]
+        reason = pipeline._MISSING_ADDRESS_REPLAY
+        keys = [pipeline._review_key(r) for r in queue]
+        prior = {"schema": pipeline.SCHEMA, "publicationAllowed": False,
+                 "privateApprovalApplied": False,
+                 "extractionRetryMemory": {k: "a"*64 for k in keys[:3]},
+                 "extractionRetryReasonMemory": {k: reason for k in keys[:3]}}
+        def outcome(candidate, *args, **kwargs):
+            if candidate == queue[0]:
+                return {"event": {"id": "test-event"}, "newArtists": []}
+            raise ValueError(reason if candidate == queue[1] else "different hold")
+        with mock.patch.object(pipeline, "eligible", return_value=queue), \
+             mock.patch.object(pipeline, "propose", side_effect=outcome), \
+             mock.patch.object(pipeline, "_extractor_revision", return_value="b"*64):
+            output, report = pipeline.build({}, CATALOGUE, BEFORE, TODAY,
+                                            limit=4, prior=prior)
+        cohorts = report["retryOutcomeByCohort"]
+        self.assertEqual(cohorts["focused_extractor"],
+                         {"examined": 3, "proposed": 1, "held": 2})
+        self.assertEqual(cohorts["ordinary"],
+                         {"examined": 1, "proposed": 0, "held": 1})
+        self.assertEqual(sum(c["examined"] for c in cohorts.values()), report["examined"])
+        self.assertEqual(report["retryOutcomeByPreviousReason"][reason],
+                         {"examined": 3, "proposed": 1, "held_same_reason": 1,
+                          "held_different_reason": 1, "held_unknown_previous": 0})
+        self.assertEqual(len(output["approvals"]), 1)
+        self.assertFalse(report["privateApprovalApplied"])
+        self.assertFalse(report["publicationAllowed"])
+
+    def test_legacy_and_unchanged_revision_not_misclassified(self):
+        queue = [row("unknown", i) for i in range(2)]
+        keys = [pipeline._review_key(r) for r in queue]
+        prior = {"schema": pipeline.SCHEMA, "publicationAllowed": False,
+                 "privateApprovalApplied": False,
+                 "extractionRetryMemory": {keys[0]: "legacy", keys[1]: "b"*64}}
+        with mock.patch.object(pipeline, "eligible", return_value=queue), \
+             mock.patch.object(pipeline, "propose", side_effect=ValueError("Held")), \
+             mock.patch.object(pipeline, "_extractor_revision", return_value="b"*64):
+            _, report = pipeline.build({}, CATALOGUE, BEFORE, TODAY,
+                                       limit=2, prior=prior)
+        self.assertEqual(report["retryOutcomeByCohort"]["other_extractor"]["examined"], 1)
+        self.assertEqual(report["retryOutcomeByCohort"]["ordinary"]["examined"], 1)
+        self.assertEqual(report["retryOutcomeByPreviousReason"]["unknown_previous_reason"],
+                         {"examined": 1, "proposed": 0, "held_same_reason": 0,
+                          "held_different_reason": 0, "held_unknown_previous": 1})
