@@ -268,8 +268,10 @@ def main():
         except (OSError, ValueError):
             # A damaged old diagnostic cannot prevent a fresh observation.
             pass
-    report = build(read(args.sources), read(args.catalogue),
-                   local_now.date(), scan_slot=scan_slot, prior=prior)
+    # Private sidecar uses the very same fetches; no new network budget.
+    import music_logo_preflight_reuse as visual_reuse
+    report = visual_reuse.build(read(args.sources), read(args.catalogue),
+                                local_now.date(), scan_slot=scan_slot, prior=prior)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(
         json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True)
