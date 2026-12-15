@@ -3837,3 +3837,53 @@ class FreshPosterPublisherTests(unittest.TestCase):
         self.assertEqual(reader.call_count, 2)
         self.assertEqual(new["lineup"], [])
         self.assertIsNone(new["price"])
+
+
+class CountedLinkedTicketRosterTests(unittest.TestCase):
+    SITE = "https://festival-exemple.fr/"
+    TICKET = "https://my.weezevent.com/festival-exemple"
+    ROW = dict(festival("festival-exemple", SITE, lineup=["Old Band", "Second Band"]),
+               name="Festival Exemple 2027 — Act I", city="Rennes",
+               organizer="Association Exemple", source=TICKET,
+               auditSources=[SITE, TICKET])
+    HOME = ("<main><h2>Edition 2027</h2>"
+            '<a href="' + TICKET + '">Tickets</a></main>')
+    HTML = ("<main><h1>Festival Exemple</h1><p>Association Exemple</p>"
+            "<p>Festival Exemple à Rennes les 23, 24 et 25 juillet 2027.</p>"
+            "<p>4 groupes français et internationaux.<br/>"
+            "Old Band / Second Band / New Band / Another Band</p></main>")
+
+    def test_exact_signed_source_partial_roster(self):
+        from grossesondes_existing_official_updates import (
+            linked_signed_ticket_roster_url, counted_signed_ticket_roster)
+        self.assertEqual(linked_signed_ticket_roster_url(page(self.HOME), self.ROW),
+                         self.TICKET)
+        self.assertEqual(counted_signed_ticket_roster(self.HTML, self.ROW, DAY),
+                         ["Old Band", "Second Band", "New Band", "Another Band"])
+        for bad in (
+                self.HTML.replace("4 groupes", "5 groupes"),
+                self.HTML.replace("Rennes", "Nantes"),
+                self.HTML.replace("23, 24 et 25", "24 et 25"),
+                self.HTML.replace("Association Exemple", "Autre association"),
+                self.HTML.replace("Old Band /", "Unknown Band /"),
+                self.HTML.replace("Another Band", "New Band"),
+                self.HTML.replace("Another Band", "<span hidden>Another Band</span>"),
+                self.HTML.replace("4 groupes", "Festival annulé. 4 groupes")):
+            self.assertEqual(counted_signed_ticket_roster(bad, self.ROW, DAY), [])
+        self.assertIsNone(linked_signed_ticket_roster_url(
+            page(self.HOME.replace(self.TICKET, self.TICKET + "-other")), self.ROW))
+        self.assertIsNone(linked_signed_ticket_roster_url(page(self.HOME),
+            dict(self.ROW, auditSources=[self.SITE])))
+
+    def test_real_publisher_additive_delta(self):
+        original = doc(self.ROW)
+        pages = {self.SITE: self.HOME, self.TICKET: self.HTML}
+        updated, report = apply_independently_verified_updates(
+            original, original, DAY, fetch=lambda url: pages[url], tick=1)
+        row = updated["festivals"][0]
+        self.assertEqual(row["lineup"], ["Old Band", "Second Band", "New Band", "Another Band"])
+        self.assertEqual(row["bands"], 4)
+        self.assertEqual(row["lastVerified"], DAY)
+        self.assertEqual(row["startDate"], self.ROW["startDate"])
+        self.assertEqual(row["lat"], self.ROW["lat"])
+        self.assertIn(self.ROW["slug"], report["accepted"])
