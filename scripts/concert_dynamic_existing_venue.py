@@ -1646,12 +1646,13 @@ def _official_incomplete_venue_address(raw, event, venue):
 
 
 def official_place_city_suffix(raw, venue, url):
-    """Recognize an exact room name with its own municipality appended.
+    """Recognize an exact room name with city suffix or optional article.
 
     Only a canonical event on the independently registered official origin
-    may use this alternative. Require a complete matching physical postal
-    address (or the narrowly defined incomplete historical pin contract).
-    Never infer the place from the hostname or accept a different room.
+    may use this alternative. Article-only variants require the complete
+    matching physical postal address; city suffixes retain their existing
+    narrowly defined incomplete historical pin contract. Never infer the
+    place from the hostname or accept a different room.
     """
     if (raw.get("url") != url
             or not official_source.official_origin(venue, url)):
@@ -1661,13 +1662,23 @@ def official_place_city_suffix(raw, venue, url):
             bridge._event_types(place.get("@type")) & {"Place", "MusicVenue"}):
         return False
     name, city = normal(venue.get("name")), normal(venue.get("city"))
-    if not name or not city or normal(place.get("name")) not in {
-            name + " " + city, name + " de " + city}:
+    observed = normal(place.get("name"))
+    if not name or not city or not observed:
+        return False
+    city_suffix = observed in {name + " " + city, name + " de " + city}
+    # A missing/added initial article is not an alias or fuzzy match.
+    # Require the entire remaining name, and never swap two articles.
+    def without_article(value):
+        return re.sub(r"^(?:le|la|les|l)\s+", "", value)
+    article_variant = (
+        (without_article(name) == observed and observed != name)
+        or (without_article(observed) == name and observed != name))
+    if not city_suffix and not article_variant:
         return False
     addr = place.get("address")
     if not isinstance(addr, dict) or "PostalAddress" not in bridge._event_types(addr.get("@type")):
         return False
-    if _official_incomplete_venue_address(raw, {"officialUrl": url}, venue):
+    if city_suffix and _official_incomplete_venue_address(raw, {"officialUrl": url}, venue):
         return True
     from venue_address_osm_source import eligible_address
     if not eligible_address(venue):

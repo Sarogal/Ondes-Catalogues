@@ -1616,3 +1616,64 @@ class ExplicitSingleArtistVenueCardTests(unittest.TestCase):
         with mock.patch.object(identity.official_source, "official_origin", return_value=None):
             self.assertIs(identity.complete_visible_official_place(
                 node, [node], URL, venue, body(node), "2027-03-05"), node)
+
+
+class ExactVenueArticleTests(unittest.TestCase):
+    def setUp(self):
+        # The fixture already includes the corrected historical Bikini.
+        # Isolate that one legacy migration, as in the other publisher tests.
+        # No production guard is modified.
+        original = publisher.NEW_REFERENCE_GEO_SOURCES.pop(fixture.VENUE_ID)
+        self.addCleanup(publisher.NEW_REFERENCE_GEO_SOURCES.__setitem__,
+                        fixture.VENUE_ID, original)
+
+    def test_article_variant_requires_full_exact_postal_identity_on_both_paths(self):
+        venue = next(v for v in BASE["venues"] if v["id"] == fixture.VENUE_ID)
+        before = {"schema": publisher.SCHEMA, "approvals": []}
+        with tempfile.TemporaryDirectory() as directory:
+            sources = Path(directory) / "sources.json"
+            sources.write_text(json.dumps({
+                "schema": "grossesondes.concert.sourcelist.v1",
+                "venues": [{"kind": "official_venue_agenda_candidate",
+                            "name": "Le Bikini", "city": "Ramonville-Saint-Agne",
+                            "url": "https://nouveau-domaine-independant.fr/"}]
+            }), encoding="utf-8")
+            def fetch_body(body):
+                def fetch(url, cache):
+                    self.assertEqual(url, URL)
+                    return body
+                return fetch
+            with mock.patch.object(pipeline.official_source, "SOURCES", sources), \
+                 mock.patch.object(identity.official_source, "SOURCES", sources):
+                valid = fixture.page(URL, venue_name="Bikini")
+                fetch = fetch_body(valid)
+                proposals, report = pipeline.build(
+                    registry(), BASE, before, TODAY, fetch=fetch)
+                self.assertEqual(len(proposals["approvals"]), 1, report)
+                with mock.patch.object(identity, "safe_fetch", side_effect=fetch):
+                    _, stats = publisher.merge(BASE, BASE, proposals, TODAY)
+                self.assertEqual(stats["newEvents"], 1, stats["held"])
+                for bad in (
+                    fixture.page(URL, venue_name="La Bikini"),
+                    fixture.page(URL, venue_name="Bikini Café"),
+                    fixture.page(URL, venue_name="Bikini", postal="75001"),
+                    fixture.page(URL, venue_name="Bikini", country="BE"),
+                    fixture.page(URL, venue_name="Bikini", city="Toulouse"),
+                    valid.replace('"url": "' + URL + '"', '"url": null'),
+                    valid.replace(json.dumps(venue["address"]),
+                                  json.dumps("35 rue Autre")),
+                ):
+                    bad_fetch = fetch_body(bad)
+                    out, report = pipeline.build(
+                        registry(), BASE, before, TODAY, fetch=bad_fetch)
+                    self.assertEqual(out, before, report)
+                    with mock.patch.object(identity, "safe_fetch", side_effect=bad_fetch):
+                        _, rejected = publisher.merge(BASE, BASE, proposals, TODAY)
+                    self.assertEqual(rejected["newEvents"], 0, rejected)
+                node = next(identity.discover.read_ld(valid))
+                self.assertFalse(identity.official_place_city_suffix(
+                    node, venue, "https://different.example/show"))
+                incomplete = {**venue, "address": "Adresse exacte à vérifier",
+                              "postalCode": "À vérifier"}
+                self.assertFalse(identity.official_place_city_suffix(
+                    node, incomplete, URL))
