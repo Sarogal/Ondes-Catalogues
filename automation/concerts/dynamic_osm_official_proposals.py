@@ -478,11 +478,16 @@ _EXTRACTION_REASONS = _GEO_REPLAY_REASONS | _VENUE_IDENTITY_REPLAY_REASONS | _VI
 })
 
 
-# Maintenance focus for the current location reader corrections. This
-# is a scheduling hint only; never grant a review or publication right.
-# Half of the existing changed-extractor quota remains unreserved.
+# Current repair families: official venue identity, full named credits
+# and the visible presenter card (including numbered street abbreviations).
+# Focus is a scheduling hint only; never grant a review or publication
+# right. Half of the existing changed-extractor quota remains unreserved.
+# A changed geographic fingerprint still comes before any reader focus.
 _RETRY_FOCUS_REASONS = _VENUE_IDENTITY_REPLAY_REASONS | frozenset({
     _MISSING_ADDRESS_REPLAY,
+    "official_event_content: Source admission: unique first-party music event not found: named_bill_missing_or_ambiguous",
+    "official_event_content: visible detail: unique_date_bill_genre_room_card_missing",
+    "official_event_content: Source admission: visible detail: unique_date_bill_genre_room_card_missing",
 })
 
 
