@@ -325,6 +325,52 @@ class SingleOSMOfficialPublisherTests(unittest.TestCase):
                     registry(), BASE, before, TODAY, limit=1, fetch=only_official(body))
                 self.assertEqual(result, before)
 
+    def test_explicit_headliner_and_support_fields_publish_complete_bill(self):
+        names = fixture.NAMES[:2]
+        raw = fixture.page(URL, names=[names[0]], genres=False)
+        raw = raw.replace(json.dumps(
+            [{"@type": "MusicGroup", "name": names[0]}]), "null")
+        visible = ("<ul><li>Concert</li><li>Ska Punk</li></ul>"
+                   "<h1>" + names[0] + "</h1><p>5 mars 2027</p>"
+                   "<section><p>Artiste</p><p>" + names[0] + "</p></section>"
+                   "<section><p>Première partie</p><p>" + names[1] + "</p></section>"
+                   "<h2>À voir aussi</h2><p>Première partie</p><p>Autre artiste</p>")
+        body = raw.replace("<h1>Nouvel événement</h1>", visible)
+        before = {"schema": publisher.SCHEMA, "approvals": []}
+        fetch = fixture.fake_fetch({"primary": body})
+        proposals, report = pipeline.build(registry(), BASE, before, TODAY,
+                                           limit=1, fetch=fetch)
+        self.assertEqual(len(proposals["approvals"]), 1, report)
+        signed = proposals["approvals"][0]
+        self.assertEqual(signed["officialEvidence"][0]["officialArtistNames"], names)
+        self.assertEqual(signed["officialEvidence"][0]["officialGenreLabels"], ["Ska Punk"])
+        node = identity.individual_event_nodes(body, accept_generic=True)[0]
+        recovered = identity.canonical_labelled_support_bill(
+            node, [node], body, URL, "2027-03-05")
+        self.assertEqual(recovered["genre"], ["Ska Punk"])
+        self.assertTrue(all("genre" not in p for p in recovered["performer"]))
+        self.assertIsNone(node["performer"])
+        with mock.patch.object(identity, "safe_fetch", side_effect=fetch):
+            merged, outcome = publisher.merge(BASE, BASE, proposals, TODAY)
+        self.assertEqual(outcome["newEvents"], 1, outcome["held"])
+        self.assertEqual(merged["events"][-1]["artistIds"], fixture.IDS[:2])
+        for bad in (
+                body.replace("5 mars 2027", "6 mars 2027"),
+                body.replace("<p>Artiste</p>", "<p>Organisateur</p>"),
+                body.replace("<p>" + names[1] + "</p>", "<p>À confirmer</p>"),
+                body.replace("<p>" + names[1] + "</p>", "<p hidden>" + names[1] + "</p>"),
+                body.replace("<section><p>Première partie", "<h2>À voir aussi</h2><section><p>Première partie", 1),
+                body.replace("<p>Artiste</p><p>" + names[0], "<p>Artiste</p><p>Autre groupe"),
+                body.replace('"performer": null', '"performer": [{"@type": "MusicGroup", "name": "Autre artiste"}]'),
+        ):
+            with self.subTest(bad=bad[:100]):
+                bad_node = identity.individual_event_nodes(bad, accept_generic=True)[0]
+                self.assertIs(identity.canonical_labelled_support_bill(
+                    bad_node, [bad_node], bad, URL, "2027-03-05"), bad_node)
+                result, _ = pipeline.build(registry(), BASE, before, TODAY,
+                                           limit=1, fetch=fixture.fake_fetch({"primary": bad}))
+                self.assertEqual(result, before)
+
     def test_one_first_party_venue_site_alone_publishes_eight_unknown_artists(self):
         # One officially identified room programme is sufficient: no OSM
         # website recheck, no second show page, no artist/domain allowlist.
