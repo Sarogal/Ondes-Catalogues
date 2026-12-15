@@ -18,13 +18,33 @@ from scripts import musicbrainz_renewable_refresh_controller as refresh
 from scripts import music_wikidata_renewable_batch_controller as qualify
 from scripts import music_wikidata_private_regular_controller as regular
 from scripts import music_wikidata_reciprocal_controller as reciprocal
+from scripts import music_autonomous_slot_guard as slots
 
 gate, remote = recovery.gate, recovery.remote
 
+STAGES = frozenset(("archive_fetch", "archive_refresh", "batch_qualification",
+                    "regular_lane", "reciprocal_admission"))
+
+
+def archive_preferred(plan, *, now):
+    """Keep regular work moving even when archive preparation repeatedly fails.
+
+    Prefer archive in alternating nominal two-hour slots. A slot without
+    regular work may still prepare the archive. This is a preference, not
+    a new operation, retry or authorization. Use the same :49 UTC boundary
+    as the durable slot guard, rather than the wall-clock hour boundary.
+    """
+    if plan["status"] != "would_select" or plan["lane"] not in (
+            "discovery", "name_research", "reciprocal_admission"):
+        return True
+    index = (slots.slot_at(now) - slots.OFFSET) // slots.PERIOD
+    return index % 2 == 0
+
 
 def run(public_repo, public_base, private_repo, private_base, *,
-        clock, mode="preview", archive_dir=None, keyring=None, observe_hold=None, bulk_admissions=False):
-    scope.require(callable(clock) and mode in ("preview","execute")
+        clock, mode="preview", archive_dir=None, keyring=None, observe_hold=None, bulk_admissions=False, observe_stage=None):
+    scope.require(callable(clock) and (observe_stage is None or callable(observe_stage))
+                  and mode in ("preview","execute")
                   and type(bulk_admissions) is bool and (not bulk_admissions or mode=="execute")
                   and (archive_dir is None) == (keyring is None))
     public, private = Path(public_repo).resolve(), Path(private_repo).resolve()
@@ -34,6 +54,11 @@ def run(public_repo, public_base, private_repo, private_base, *,
               "archiveAuthenticated":False,"reservationWritten":False,
               "historyWritten":False,"reservationRecovered":False,
               "eventPublicationAllowed":False}
+
+    def mark(stage):
+        scope.require(stage in STAGES)
+        if observe_stage is not None:
+            observe_stage(stage)
 
     def unchanged():
         preview.match.check_checkout(private,private_base)
@@ -99,7 +124,8 @@ def run(public_repo, public_base, private_repo, private_base, *,
     scope.require(latest is None or qualify.history.day(latest["observedOn"])<=day)
     due_refresh = latest is None or latest["observedOn"]!=day.isoformat()
     hints = preview.match.research.hints(preview.git_store.decode(source),today=day)
-    if available and hints and (plan["candidateCount"]>0 or due_refresh):
+    if (available and hints and (plan["candidateCount"]>0 or due_refresh)
+            and archive_preferred(plan, now=now)):
         if archive_dir is None:
             scope.require(mode=="preview")
             return finish("archive","would_prepare_archive",candidateCount=plan["candidateCount"])
@@ -109,6 +135,7 @@ def run(public_repo, public_base, private_repo, private_base, *,
                               and path not in repo.parents for repo in (public,private)))
         scope.require(folder!=keys and folder not in keys.parents and keys not in folder.parents)
         unchanged()
+        mark("archive_fetch")
         metadata = bundle.fetch(folder,keys,clock=clock)
         scope.require(metadata["archiveAuthenticated"] is True
                       and metadata["eventPublicationAllowed"] is False)
@@ -122,6 +149,7 @@ def run(public_repo, public_base, private_repo, private_base, *,
         coherent = qualify.coherent(private,private_base,sha=metadata["sourceSha256"],day=day)
         preparation = {}
         if not coherent or (plan["candidateCount"]==0 and due_refresh):
+            mark("archive_refresh")
             out = refresh.run(*args,archive_dir=folder,keyring=keys,clock=clock,
                         prepared_snapshot=metadata["snapshot"],
                         mode="preview" if mode=="preview" else "refresh")
@@ -158,6 +186,7 @@ def run(public_repo, public_base, private_repo, private_base, *,
             # qualify.run performs the full new committed readiness, signature,
             # shared hold, archive and reservation checks itself. A no-op is
             # terminal as well; no fallback to another musical lane.
+        mark("batch_qualification")
         out = qualify.run(*args,archive_dir=folder,keyring=keys,clock=clock,
                     snapshot=metadata["snapshot"],mode="preview" if mode=="preview" else "qualify",
                     observe_hold=observe_hold,
@@ -177,12 +206,14 @@ def run(public_repo, public_base, private_repo, private_base, *,
 
     lane = plan["lane"]
     if lane in regular.LANES:
+        mark("regular_lane")
         out = regular.run(*args,clock=clock,mode=mode,expected_lane=lane)
         scope.require(out["eventPublicationAllowed"] is False)
         metrics = {k:out[k] for k in ("namesChecked","serviceHeld","discoveryOutcome","targetedOutcome","admissionsAdded",
                                       "logoBackfillChecked","logoBackfillFound") if k in out}
         return finish(lane,out["status"],reservationWritten=out["reservationWritten"],**metrics)
     if lane=="reciprocal_admission":
+        mark("reciprocal_admission")
         out = reciprocal.run(*args,clock=clock,mode=mode)
         scope.require(out["eventPublicationAllowed"] is False
                       and out["reservationRecovered"] is False)
