@@ -1939,6 +1939,124 @@ def counted_inline_artists(value):
     return names
 
 
+def linked_signed_ticket_roster_url(root, row):
+    """Reuse an already signed organizer ticket source linked by its site."""
+    from official_ticket_links import provider_for_host
+    try:
+        site, source = row["officialSite"], row["source"]
+        brand = key(re.split(r"\b20[2-4]\d\b", row["name"], maxsplit=1)[0])
+        if (len(brand) < 8 or not isinstance(row.get("auditSources"), list)
+                or source not in row["auditSources"] or source == site
+                or safe_public_url(source) != source
+                or not provider_for_host(urlsplit(source).hostname)
+                or not isinstance(row.get("organizer"), str) or not row["organizer"].strip()
+                or not isinstance(row.get("lineup"), list) or not row["lineup"]
+                or type(row.get("bands")) is not int or row["bands"] != len(row["lineup"])):
+            return None
+        candidates = set()
+        for href, label in root.links[:300]:
+            if (not isinstance(href, str)
+                    or not re.fullmatch(r"(?:tickets?|billetterie|billets|reserver|reservation)",
+                                        fold(label))):
+                continue
+            url = urljoin(site, href)
+            if safe_public_url(url) == url and provider_for_host(urlsplit(url).hostname):
+                candidates.add(url)
+        path = urlsplit(source).path.rstrip("/").rsplit("/", 1)[-1]
+        if (candidates != {source} or "%" in path
+                or key(path) not in {brand, brand + row["startDate"][:4]}):
+            return None
+        return source
+    except (KeyError, ValueError, TypeError):
+        return None
+
+
+def counted_signed_ticket_roster(html, row, today):
+    """Full flat roster in the signed ticket description, not a daily schedule.
+
+    Require the current edition's named heading, exact date sentence and city,
+    organizer, declared total, and one complete delimiter-separated roster
+    containing every previously signed artist. No new artist registry,
+    inferred daily billing or arbitrary text after the list.
+    """
+    from grossesondes_reviewed_venue_city import blocks
+    from grossesondes_official_html_edition import explicit_ranges
+    try:
+        start, end = date.fromisoformat(row["startDate"]), date.fromisoformat(row["endDate"])
+        brand = key(re.split(r"\b20[2-4]\d\b", row["name"], maxsplit=1)[0])
+        city, organizer = fold(row["city"]), fold(row["organizer"])
+        if (not date.fromisoformat(today) <= start <= end or (end-start).days > 7
+                or len(brand) < 8 or not city or not organizer):
+            return []
+        parsed = page(html)
+        headings = {key(re.sub(r"\b20[2-4]\d\b", "", b["text"]))
+                    for b in parsed.blocks if b["tag"] == "h1"}
+        if headings != {brand}:
+            return []
+        lines = blocks(html)
+        words = fold(" ".join(lines))
+        if (not lines or SENSITIVE.search(words)
+                or not re.search(r"\b" + re.escape(organizer) + r"\b", words)):
+            return []
+        # The description must identify the event, city and exact advertised
+        # days together. An overnight ticketing end time is not a third day.
+        date_claims = []
+        for line in lines:
+            if brand not in key(line) or not re.search(
+                    r"\b" + re.escape(city) + r"\b", fold(line)):
+                continue
+            date_claims.extend((a, b) for _, _, a, b in explicit_ranges(line, start.year))
+        if set(date_claims) != {(start, end)}:
+            return []
+        counts = {int(n) for n in re.findall(
+            r"\b(\d{1,3})\s+(?:groupes|artistes|bands|artists)\b", words)}
+        if len(counts) != 1:
+            return []
+        expected = next(iter(counts))
+        old = row["lineup"]
+        if (not isinstance(old, list) or not old or len(old) != row["bands"]
+                or not len(old) < expected <= 350):
+            return []
+        old_keys = {key(n) for n in old}
+        if len(old_keys) != len(old):
+            return []
+        candidates = []
+        # A visible paragraph can contain a BR-separated list. Inspect the
+        # bounded existing paragraph blocks as well as a BR-aware view.
+        class RosterLines(VisibleParagraphs):
+            def handle_starttag(self, tag, attrs):
+                if tag in ("nav", "footer", "aside") or dict(attrs).get("role") == "contentinfo":
+                    attrs = list(attrs) + [("hidden", "")]
+                if tag == "br" and not self.hidden():
+                    self.parts.append(self.SEP)
+                super().handle_starttag(tag, attrs)
+        reader = RosterLines()
+        reader.feed(html)
+        reader.close()
+        lines += [" ".join(x.split()) for x in " ".join(reader.parts).split(reader.SEP)
+                  if x.strip()]
+        for line in lines:
+            if not 8 <= len(line) <= 40000:
+                continue
+            line = re.sub(r"^(?:line[ -]*up|programmation|affiche)\s*:\s*", "", line, flags=re.I)
+            for delimiter in (r"\s+/\s+", r"\s+[-–—]\s+"):
+                parts = re.split(delimiter, line)
+                if len(parts) != expected:
+                    continue
+                names = [good_artist(part) for part in parts]
+                if (not all(names) or any(re.search(r"[:;!?]", n) for n in names)
+                        or any(key(n) in {"tba", "avenir", "tobeannounced"} for n in names)):
+                    continue
+                keys = {key(n) for n in names}
+                if len(keys) == expected and old_keys <= keys:
+                    candidates.append(names)
+        if not candidates or len({frozenset(key(n) for n in x) for x in candidates}) != 1:
+            return []
+        return candidates[0]
+    except (KeyError, ValueError, TypeError, UnicodeError, RecursionError):
+        return []
+
+
 def listed_artists(blocks):
     names, active = [], False
     for i, b in enumerate(blocks):
@@ -3922,6 +4040,28 @@ def apply_independently_verified_updates(
                     report["ticket_roster_review"].append({
                         "slug": slug, "expected": expected, "cards": cards,
                         "outcome": verdict, "publication_authorized": False})
+            # Existing partial lineups deserve the same bounded vendor check
+            # as empty lineups. The linked, signed source is independently
+            # fetched here; private observations are not publication proof.
+            if (not calendar_lane and ticket_roster_review_budget and raw_root_available
+                    and not claims and site not in poster_rate_limited_hosts):
+                ticket_url = linked_signed_ticket_roster_url(root, old)
+                if ticket_url:
+                    ticket_roster_review_budget -= 1
+                    report["rechecked_pages"] += 1
+                    names = []
+                    try:
+                        names = counted_signed_ticket_roster(fetch(ticket_url), old, today)
+                    except (OSError, TimeoutError, ValueError, TypeError,
+                            UnicodeError, RecursionError):
+                        pass
+                    if names:
+                        claims.extend(names)
+                        sources.extend([site, ticket_url])
+                    report["ticket_roster_review"].append({
+                        "slug": slug, "expected": len(names), "cards": len(names),
+                        "outcome": "SIGNED_COUNTED_ROSTER" if names else "SIGNED_ROSTER_UNPROVEN",
+                        "publication_authorized": bool(names)})
             current_lineup = old.get("lineup")
             current_lineup = current_lineup if isinstance(current_lineup, list) else []
             cleaned_lineup = verified_artist_alias_cleanup(current_lineup, claims)
