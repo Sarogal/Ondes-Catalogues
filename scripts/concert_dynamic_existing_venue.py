@@ -2010,14 +2010,17 @@ def _explicit_single_artist_concert_card(raw, nodes, html, url, when):
     return section[roles[0]+1].strip(), label, section
 
 
-def complete_visible_official_place(raw, nodes, url, venue, html, when):
+def complete_visible_official_place(raw, nodes, url, venue, html, when, *,
+                                    fetch=None, cache=None):
     """Complete an incomplete Place from the event's OWN visible venue credit.
 
     First use the existing exact structured-address contract. If it cannot
     identify the room, an exclusive registered venue origin, one canonical
     dated Event, a matching H1, an explicit dated concert-at-room sentence
     and the exact published footer address can jointly fill missing fields.
-    The footer by itself is never evidence that this event takes place there.
+    A unique visible same-origin practical link can replace a missing postal
+    footer only after the same exact dated event credit. Neither page alone
+    grants source authority.
     """
     exact = complete_missing_official_place_name(raw, nodes, url, venue)
     if exact is not raw:
@@ -2147,8 +2150,7 @@ def complete_visible_official_place(raw, nodes, url, venue, html, when):
     try:
         parser.feed(html)
         parser.close()
-        if parser.tainted or not _footer_location(
-                html, venue["city"], venue["address"], venue["postalCode"]):
+        if parser.tainted:
             return raw
     except (ValueError, TypeError, RecursionError):
         return raw
@@ -2186,6 +2188,27 @@ def complete_visible_official_place(raw, nodes, url, venue, html, when):
             or visible._date_in(value) != when
             or re.search(r"\b(?:pas|sans|ne|ni|not|never|anciennement)\b", plain)):
         return raw
+    if not _footer_location(html, venue["city"], venue["address"], venue["postalCode"]):
+        # The event itself already identified the exact room and day.
+        # A separate practical page may supply the missing postal credit,
+        # not a new artist, date, location name or source authority.
+        # Do not replace a conflicting visible postal footer.
+        if fetch is None or raw.get("url") != url:
+            return raw
+        try:
+            footer = geo.NamedFooterBlocks()
+            footer.feed(html)
+            footer.close()
+            if any(geo.POSTAL_LOOKING.search(value) for _, value in footer.blocks):
+                return raw
+            site = geo._standalone_practical_address(
+                html, url, venue, fetch, {} if cache is None else cache)
+            if (normal(site.get("address")) != normal(venue["address"])
+                    or normal(site.get("postalCode")) != normal(venue["postalCode"])
+                    or normal(site.get("city")) != normal(venue["city"])):
+                return raw
+        except (ValueError, TypeError, KeyError, OSError, TimeoutError, RecursionError):
+            return raw
     return {**raw, "location": {**({"@type": "Place"} if empty_place else place),
         "name": venue["name"], "address": {
         **address, "@type": "PostalAddress", "streetAddress": venue["address"],
@@ -2469,7 +2492,8 @@ def validate(approval, venues, artists, today, *, fetch=None, music_snapshot=Non
         attested = []
         for raw in events:
             raw = complete_visible_official_place(
-                raw, events, event["officialUrl"], venue, html, event["date"])
+                raw, events, event["officialUrl"], venue, html, event["date"],
+                fetch=fetch, cache=cache)
             raw = complete_untyped_structured_bill(
                 raw, events, html, event["officialUrl"], event["date"],
                 city=venue.get("city"))
