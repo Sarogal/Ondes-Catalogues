@@ -1702,6 +1702,13 @@ def norm(value):
     return " ".join(re.findall(r"[a-z0-9]+", value.encode("ascii", "ignore").decode()))
 
 
+def artist_name_key(value):
+    """Compare artist typography without changing historical slug generation."""
+    return norm(str(value or "").translate(str.maketrans({
+        "’": "'", "‘": "'", "ʼ": "'", "＇": "'",
+    })))
+
+
 # Keep this publisher check independent of the intake triage implementation.
 # A regression test compares the explicit genre vocabulary of both gates.
 GENERIC_PUBLISHER_GENRES = (
@@ -4701,13 +4708,13 @@ def validate_approval(approval, venues, known_artist_ids, today, *, music_snapsh
                 and len(names) >= 1
                 and all(isinstance(name, str) and 3 <= len(norm(name)) <= 120
                         for name in names)
-                and len({norm(name) for name in names}) == len(names)
+                and len({artist_name_key(name) for name in names}) == len(names)
                 and event.get("title") == " + ".join(names),
                 "Générique : artistes nominatifs ou titre non corroborés")
         resolved = dict(known_artist_ids)
         resolved.update(added)
         require(all(aid in resolved and
-                    norm(resolved[aid]["name"]) == norm(name)
+                    artist_name_key(resolved[aid]["name"]) == artist_name_key(name)
                     for aid, name in zip(ids, names)),
                 "Générique : identité d'artiste différente de la preuve")
         existing_aliases = {norm(alias)

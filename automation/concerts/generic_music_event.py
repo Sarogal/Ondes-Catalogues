@@ -205,6 +205,13 @@ def verify(candidate, html_text, catalogue, today):
         names, genres, unnamed, "verified-first-party-structured-event-v1")
 
 
+def artist_name_key(value):
+    """Compare artist typography without changing historical slug generation."""
+    return norm(str(value or "").translate(str.maketrans({
+        "’": "'", "‘": "'", "ʼ": "'", "＇": "'",
+    })))
+
+
 def approve_verified_bill(catalogue, venue_id, source, url, today,
                           when, names, genres, unnamed, structure):
     """Common, strict artist/duplicate/approval builder for official proofs.
@@ -219,7 +226,7 @@ def approve_verified_bill(catalogue, venue_id, source, url, today,
             or not isinstance(names, list) or not names
             or any(not isinstance(n, str) or not 2 <= len(n.strip()) <= 120
                    for n in names)
-            or len({norm(n) for n in names}) != len(names)
+            or len({artist_name_key(n) for n in names}) != len(names)
             or not isinstance(genres, list) or not genres
             or any(not isinstance(g, str) or not 2 <= len(g.strip()) <= 80
                    for g in genres)
@@ -239,14 +246,14 @@ def approve_verified_bill(catalogue, venue_id, source, url, today,
     for a in catalogue.get("artists", []):
         if not isinstance(a, dict):
             raise ValueError("Catalogue artiste invalide")
-        known_names.setdefault(norm(a.get("name")), []).append(a)
-        aliases.update(norm(x) for x in a.get("aliases", [])
-                       if isinstance(x, str) and norm(x))
+        known_names.setdefault(artist_name_key(a.get("name")), []).append(a)
+        aliases.update(artist_name_key(x) for x in a.get("aliases", [])
+                       if isinstance(x, str) and artist_name_key(x))
     existing_ids = {a.get("id") for a in catalogue.get("artists", [])}
     ids, new_artists = [], []
     for name in names:
-        matching = known_names.get(norm(name), [])
-        if len(matching) > 1 or (not matching and norm(name) in aliases):
+        matching = known_names.get(artist_name_key(name), [])
+        if len(matching) > 1 or (not matching and artist_name_key(name) in aliases):
             raise ValueError("Artiste ou alias ambigu")
         ident = matching[0]["id"] if matching else slug(name)
         if (not isinstance(ident, str) or len(ident) < 3
