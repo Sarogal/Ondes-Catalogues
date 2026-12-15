@@ -1550,3 +1550,69 @@ class SingleOSMOfficialPublisherTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ExplicitSingleArtistVenueCardTests(unittest.TestCase):
+    def setUp(self):
+        # Same historical reference fixture isolation as the end-to-end
+        # admission tests above; no change to the actual Publisher contract.
+        old = publisher.NEW_REFERENCE_GEO_SOURCES.pop(fixture.VENUE_ID, None)
+        self.assertIsNotNone(old)
+        self.addCleanup(lambda: publisher.NEW_REFERENCE_GEO_SOURCES.__setitem__(
+            fixture.VENUE_ID, old))
+
+    def test_empty_place_on_exclusive_venue_with_explicit_dated_artist_card(self):
+        venue = next(v for v in BASE["venues"] if v["id"] == fixture.VENUE_ID)
+        name = fixture.NAMES[0]
+        node = identity.individual_event_nodes(fixture.page(URL, names=[name]), accept_generic=True)[0]
+        node["location"] = {}
+        node.pop("genre", None)
+        def body(raw, label="Punk", day="ven. 5 mars 2027", artist=name, extra=""):
+            return ("<html><body><main><ul><li>Concert</li><li>" + label
+                    + "</li></ul><h1>" + html.escape(name) + "</h1><p>" + day
+                    + "</p><p>Artiste</p><p>" + html.escape(artist) + "</p>"
+                    + extra + "</main><script type='application/ld+json'>"
+                    + json.dumps(raw) + "</script></body></html>")
+        before = {"schema": publisher.SCHEMA, "approvals": []}
+        with mock.patch.object(identity.official_source, "official_origin", return_value=URL), \
+             mock.patch.object(pipeline.official_source, "official_origin", return_value=URL):
+            for raw in (node, dict(node, performer=None),
+                        dict(node, performer=[{"@type": "Organization", "name": name}])):
+                page = body(raw)
+                recovered = identity.complete_visible_official_place(
+                    raw, [raw], URL, venue, page, "2027-03-05")
+                self.assertEqual(recovered["location"]["name"], venue["name"])
+                self.assertEqual(recovered["location"]["address"]["streetAddress"], venue["address"])
+                self.assertEqual(recovered["genre"], ["Punk"])
+                def fetch(url, cache):
+                    self.assertEqual(url, URL)
+                    return page
+                proposals, report = pipeline.build(registry(), BASE, before, TODAY,
+                                                    limit=1, fetch=fetch)
+                self.assertEqual(len(proposals["approvals"]), 1, report)
+                with mock.patch.object(identity, "safe_fetch", side_effect=fetch):
+                    merged, outcome = publisher.merge(BASE, BASE, proposals, TODAY)
+                self.assertEqual(outcome["newEvents"], 1, outcome["held"])
+                self.assertEqual(merged["venues"], BASE["venues"])
+            for page in (
+                    body(node, day="sam. 6 mars 2027"),
+                    body(node, label="Chanson"),
+                    body(node, artist="Autre artiste"),
+                    body(node, extra="<p>Lieu</p><p>Autre salle</p>"),
+                    body(node, extra="<p>Hors les murs</p>"),
+                    body(node, extra="<p>Première partie</p><p>Autre artiste</p>"),
+                    body(dict(node, performer=[{"@type": "MusicGroup", "name": name},
+                                               {"@type": "MusicGroup", "name": "Autre artiste"}])),
+                    body(dict(node, performer=[{"@type": "SportsTeam", "name": name}])),
+                    body(node, extra="<p>Concert annulé</p>"),
+                    body(dict(node, location={"@type": "Place", "name": "Autre salle"})),
+                    body(dict(node, url=None)),
+                    body(node).replace("<p>Artiste</p>", "<p hidden>Artiste</p>"),
+                ):
+                def fetch(url, cache):
+                    return page
+                result, _ = pipeline.build(registry(), BASE, before, TODAY, limit=1, fetch=fetch)
+                self.assertEqual(result, before)
+        with mock.patch.object(identity.official_source, "official_origin", return_value=None):
+            self.assertIs(identity.complete_visible_official_place(
+                node, [node], URL, venue, body(node), "2027-03-05"), node)

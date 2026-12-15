@@ -1871,6 +1871,98 @@ def complete_missing_official_place_name(raw, nodes, url, venue):
     return completed
 
 
+def _explicit_single_artist_concert_card(raw, nodes, html, url, when):
+    """Read an official canonical concert header with an explicit artist field.
+
+    Require the current H1, Concert + genre badges, full date and the
+    separately labelled artist. No artist identity from a title alone,
+    no other acts, no genre borrowed from recommendations.
+    """
+    import official_html_evidence as visible
+    from automation.concerts.open_world_visible_cards import _PresentedBlocks
+
+    if (len(nodes) != 1 or not isinstance(raw, dict)
+            or raw.get("url") != url or discover.iso_day(raw.get("startDate")) != when
+            or not isinstance(raw.get("name"), str)
+            or discover.reject_listing(raw["name"])
+            or not isinstance(html, str) or not 0 < len(html) <= probe.MAX_BYTES
+            or any(x in str(raw.get("eventStatus") or "").casefold()
+                   for x in ("cancel", "postpon", "resched", "annul", "report"))):
+        return None
+    title = normal(raw["name"])
+    if (not title or bridge.is_unnamed_performer(raw["name"])
+            or re.search(r"\s+[+/]\s+|[;]|\b(?:feat|featuring|festival|avec)\b",
+                         raw["name"], re.I)):
+        return None
+
+    def day(value):
+        exact = visible._date_in(value)
+        if exact:
+            return exact
+        match = re.fullmatch(
+            r"(?:(?:lun|mar|mer|jeu|ven|sam|dim) )?([0-3]?\d) "
+            r"(janv|fevr|mars|avr|mai|juin|juil|aout|sept|oct|nov|dec) (20\d{2})",
+            normal(value))
+        if not match:
+            return None
+        months = ("janv", "fevr", "mars", "avr", "mai", "juin",
+                  "juil", "aout", "sept", "oct", "nov", "dec")
+        try:
+            return dt.date(int(match[3]), months.index(match[2]) + 1,
+                           int(match[1])).isoformat()
+        except ValueError:
+            return "_invalid_date"
+
+    parser = _PresentedBlocks()
+    try:
+        parser.feed(html)
+        parser.close()
+    except (ValueError, TypeError, RecursionError):
+        return None
+    if parser.tainted:
+        return None
+    blocks = parser.blocks
+    headings = [i for i, (k, v) in enumerate(blocks) if k == "h1"]
+    if len(headings) != 1 or normal(blocks[headings[0]][1]) != title:
+        return None
+    i = headings[0]
+    prior = []
+    for kind, value in blocks[max(0, i-10):i]:
+        if kind in {"p", "li", "span", "div", "strong", "text"}:
+            if not prior or normal(prior[-1]) != normal(value):
+                prior.append(value)
+    if len(prior) < 2 or normal(prior[-2]) != "concert":
+        return None
+    label = prior[-1].strip()
+    if normal(label) != "rock" and not visible._explicit_label(label):
+        return None
+    section = []
+    for kind, value in blocks[i+1:]:
+        if normal(value) in visible.END_SECTION | {
+                "a voir aussi", "vous devriez aimer", "autres evenements",
+                "nous vous recommandons egalement", "we also recommend"}:
+            break
+        if kind in {"p", "div", "span", "strong", "li", "text", "time"}:
+            if not section or normal(section[-1]) != normal(value):
+                section.append(value)
+    if len(section) > 160 or any(re.search(
+            r"\b(?:annulee?|reportee?|cancelled|postponed|rescheduled|"
+            r"premieres? parties?|first support|special guests?|"
+            r"support act|opening act|en ouverture)\b", normal(v))
+            for v in section):
+        return None
+    fields = {"artiste", "artistes", "tete d affiche", "headliner"}
+    roles = [j for j, v in enumerate(section[:80]) if normal(v) in fields]
+    if (len(roles) != 1 or roles[0]+1 >= len(section)
+            or normal(section[roles[0]+1]) != title):
+        return None
+    if {d for v in section[:roles[0]] for d in [day(v)] if d} != {when}:
+        return None
+    # Return the whole visible section for a caller checking possible
+    # competing venue claims. A genre badge never grants location authority.
+    return section[roles[0]+1].strip(), label, section
+
+
 def complete_visible_official_place(raw, nodes, url, venue, html, when):
     """Complete an incomplete Place from the event's OWN visible venue credit.
 
@@ -1940,6 +2032,70 @@ def complete_visible_official_place(raw, nodes, url, venue, html, when):
     title, room = normal(raw.get("name")), normal(venue.get("name"))
     if not title or not room:
         return raw
+    # An empty location on the exclusive registered physical venue's
+    # canonical event can also be resolved by its own explicitly labelled
+    # concert card. No footer dependency for this route: the registered
+    # venue identity already supplies the independently known postal address.
+    if empty_place:
+        card = _explicit_single_artist_concert_card(raw, nodes, html, url, when)
+        if card is not None:
+            artist, label, fields = card
+            performer = raw.get("performer")
+            entries = performer if isinstance(performer, list) else [performer]
+            # Do not let a conflicting or additional structured performer
+            # turn this single-act card into an inferred complete bill.
+            consistent = performer in (None, "", [], {}) or (
+                len(entries) == 1 and
+                isinstance(entries[0], (dict, str)) and
+                normal(entries[0].get("name") if isinstance(entries[0], dict)
+                       else entries[0]) == normal(artist))
+            def other_location():
+                for j, field in enumerate(fields):
+                    value = normal(field)
+                    if re.search(r"\b(?:hors les murs|autre salle|autre lieu|"
+                                 r"off site|offsite|change of venue|changement de lieu|"
+                                 r"changement de salle|deplacee?)\b", value):
+                        return True
+                    if value in {"lieu", "salle", "adresse", "venue", "location",
+                                 "lieu du concert", "salle du concert"}:
+                        if j+1 >= len(fields) or normal(fields[j+1]) not in {
+                                room, normal(venue["address"]),
+                                normal(venue["address"] + " " + venue["postalCode"] + " " + venue["city"])}:
+                            return True
+                    # A different explicit concert-at-venue statement must
+                    # remain held; tour/biography text is not location proof.
+                    if re.search(r"\b(?:concert|show)\s+(?:a|au|aux|at)\s+", value) and not re.search(
+                            r"\b(?:concert|show)\s+(?:a|au|aux|at)\s+(?:la |le |les )?"
+                            + re.escape(room) + r"\b", value):
+                        return True
+                return False
+            if consistent and not other_location():
+                completed = {**raw, "location": {
+                    "@type": "Place", "name": venue["name"], "address": {
+                        "@type": "PostalAddress", "streetAddress": venue["address"],
+                        "postalCode": venue["postalCode"], "addressLocality": venue["city"],
+                        "addressCountry": "FR",
+                    }}}
+                if raw.get("genre") in (None, "", []):
+                    completed["genre"] = [label]
+                # This narrow empty-Place path already checked the explicit
+                # musical role, the exact artist and the canonical event.
+                # Do not broaden the separate headliner + support reader.
+                # Preserve a typed roster; only repair missing/untyped names
+                # and never promote an arbitrary linked profile.
+                if performer in (None, "", [], {}):
+                    completed["performer"] = [{"@type": "MusicGroup", "name": artist}]
+                elif not bridge.official_named_bill(performer):
+                    entry = entries[0]
+                    if isinstance(entry, str):
+                        entry = {"name": entry}
+                    if (entry.get("@type") in (None, "", [])
+                            or bridge._event_types(entry.get("@type")) == {"Organization"}):
+                        person = {"@type": "MusicGroup", "name": artist}
+                        if entry.get("genre") not in (None, "", []):
+                            person["genre"] = entry["genre"]
+                        completed["performer"] = [person]
+                return completed
     parser = _PresentedBlocks()
     try:
         parser.feed(html)
