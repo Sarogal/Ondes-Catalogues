@@ -184,7 +184,7 @@ class NationalShadowObservationTests(unittest.TestCase):
     def test_cursor_subtype_is_archived_without_private_values(self):
         from ptitesondes_national_shadow_observation import write_index_read_failure
         index = self.root / "index"
-        index.mkdir(parents=True, exist_ok=True)
+        index.mkdir(mode=0o700, parents=True, exist_ok=True)
         from datetime import date
         for reason in ("shape", "type", "range", "unchanged", "empty_page"):
             code = "invalid_oa_index_cursor_" + reason
