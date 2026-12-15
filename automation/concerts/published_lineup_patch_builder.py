@@ -226,6 +226,55 @@ def build_promotional(catalogue, approved, today, *, fetch=probe.safe_fetch, lim
     }
 
 
+def build_typography(catalogue, approved, today, *, fetch=probe.safe_fetch, limit=8):
+    """Use only the remaining existing correction budget, not a new scan."""
+    require(type(limit) is int and 0 <= limit <= 8, "invalid correction budget")
+    events = {e["id"]: e for e in catalogue["events"]}
+    corrected = {r["eventId"] for r in approved.get("lineupCorrections", [])}
+    proposals, held, cache = [], [], {}
+    for original in approved["approvals"]:
+        if len(proposals) + len(held) >= limit:
+            break
+        event = original["event"]
+        current = events.get(event["id"])
+        if (event["id"] in corrected or not current
+                or current["date"] < today.isoformat()
+                or current["artistIds"] != event["artistIds"]
+                or current["title"] != event["title"]
+                or current["status"] != "confirmed"):
+            continue
+        try:
+            mapping = contract.typography_mapping(original, catalogue)
+        except (ValueError, KeyError, TypeError):
+            continue  # no matching duplicate; no network call
+        try:
+            contract.recheck_typography(original, catalogue, today,
+                                         fetch=lambda url: fetch(url, cache))
+            row = {
+                "eventId": event["id"], "reviewDecision": "approved",
+                "reviewedBy": "automated-official-recheck",
+                "reviewedAt": today.isoformat(),
+                "date": event["date"], "venueId": event["venueId"],
+                "officialUrl": event["officialUrl"],
+                "oldArtistIds": list(event["artistIds"]),
+                "artistIds": mapping["ids"], "title": event["title"],
+                "newArtists": [],
+                "officialEvidence": [{
+                    "url": event["officialUrl"], "proofType": contract.TYPOGRAPHY_PROOF,
+                    "checkedAt": today.isoformat(),
+                    "checkedFields": ["artists", "date", "venue"],
+                    "confirmedArtists": mapping["names"],
+                }],
+            }
+            contract.plan(row, original, catalogue, today)
+            proposals.append(row)
+        except (ValueError, KeyError, TypeError, OSError, TimeoutError):
+            held.append({"eventId": event["id"], "reason": "typography_identity_unproven"})
+    return {"proposals": proposals, "held": held,
+            "stateCounts": {"typography_identity_proposed": len(proposals),
+                            "typography_identity_held": len(held)}}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--catalogue", required=True)
@@ -245,6 +294,13 @@ def main():
             row for row in identity["proposals"] if row["eventId"] not in already)
         doc["held"].extend(identity["held"])
         doc["stateCounts"].update(identity["stateCounts"])
+        typography = build_typography(cat, ledger, today, limit=max(
+            0, 8 - len(identity["proposals"]) - len(identity["held"])))
+        already = {row["eventId"] for row in doc["proposals"]}
+        doc["proposals"].extend(
+            row for row in typography["proposals"] if row["eventId"] not in already)
+        doc["held"].extend(typography["held"])
+        doc["stateCounts"].update(typography["stateCounts"])
     Path(args.output).write_text(
         json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("Lineup patch proposals prepared privately; no publication.")

@@ -27,6 +27,7 @@ PROOF_FIELDS = frozenset({
     "url", "proofType", "checkedAt", "checkedFields", "confirmedArtists",
 })
 EVENT_CORE = ("id", "date", "venueId", "officialUrl")
+TYPOGRAPHY_PROOF = "official-published-artist-typography-v1"
 PROMOTIONAL_PROOF = "official-published-promotional-identity-v1"
 ADDITIVE_PROOF = "official-published-lineup-v1"
 ADDITIVE_HISTORY = "Programmation complétée après nouvelle vérification de la fiche officielle"
@@ -162,6 +163,98 @@ def recheck_promotional(signed_original, current, *, fetch=None):
     return names
 
 
+def _apostrophe_display(value):
+    return " ".join(str(value or "").translate(str.maketrans({
+        "’": "'", "‘": "'", "ʼ": "'", "＇": "'",
+    })).casefold().split())
+
+
+def typography_mapping(signed_original, current):
+    """Only a provable legacy apostrophe slug collision, never fuzzy merging.
+
+    Both artist records must already exist, and the old one must be the
+    exact unaliased artist introduced by this signed generic visible bill.
+    The existing canonical slug and the entire displayed name must agree.
+    Other kinds of artist collision remain manual decisions.
+    """
+    require(isinstance(signed_original, dict)
+            and signed_original.get("reviewDecision") == "approved"
+            and signed_original.get("reviewedBy") == "automated-official-recheck",
+            "original generic approval required")
+    event = signed_original.get("event") or {}
+    evidence = signed_original.get("officialEvidence")
+    require(isinstance(evidence, list) and len(evidence) == 1
+            and isinstance(evidence[0], dict), "original generic proof required")
+    proof = evidence[0]
+    names = proof.get("officialArtistNames")
+    ids = event.get("artistIds")
+    require(proof.get("proofType") == "official-organizer-or-venue"
+            and proof.get("sourceStructure") == "verified-first-party-visible-bill-v1"
+            and proof.get("visibleBillProfile") == "heading-artist-genre-v1"
+            and proof.get("url") == event.get("officialUrl")
+            and proof.get("verifiedVenueId") == event.get("venueId")
+            and proof.get("checkedAt") == signed_original.get("reviewedAt")
+            and proof.get("checkedFields") == ["artists", "date", "venue", "genre"]
+            and proof.get("officialGenreLabels") == event.get("genres")
+            and isinstance(names, list) and isinstance(ids, list)
+            and bool(ids) and len(names) == len(ids)
+            and all(isinstance(n, str) and n.strip() for n in names)
+            and event.get("title") == " + ".join(names),
+            "original visible bill not exactly bound")
+    artists = {a["id"]: a for a in current["artists"]}
+    created = {a["id"]: a for a in signed_original.get("newArtists", [])}
+    mapped = []
+    for aid, name in zip(ids, names):
+        require(aid in artists and _apostrophe_display(artists[aid]["name"]) ==
+                _apostrophe_display(name), "original artist identity changed")
+        canonical = normal(_apostrophe_display(name)).replace(" ", "-")[:72].strip("-")
+        legacy = normal(name).replace(" ", "-")[:72].strip("-")
+        if aid == legacy and legacy != canonical and canonical in artists:
+            old = artists[aid]
+            target = artists[canonical]
+            require(created.get(aid) == {"id": aid, "name": old["name"]}
+                    and old.get("aliases") == []
+                    and _apostrophe_display(target["name"]) == _apostrophe_display(name),
+                    "not an exact archived typography duplicate")
+            hits = {a["id"] for a in artists.values()
+                    if any(_apostrophe_display(x) == _apostrophe_display(name)
+                           for x in [a.get("name"), *(a.get("aliases") or [])]
+                           if isinstance(x, str))}
+            require(hits == {aid, canonical}, "ambiguous typography identity")
+            mapped.append(canonical)
+        else:
+            mapped.append(aid)
+    require(mapped != ids and len(mapped) == len(set(mapped)),
+            "no unique typography correction")
+    return {"names": names, "ids": mapped}
+
+
+def recheck_typography(signed_original, current, today, *, fetch=None):
+    """The original committed venue and exact visible named bill must replay."""
+    mapping = typography_mapping(signed_original, current)
+    event = signed_original["event"]
+    source_dir = str(ROOT / "automation/concerts")
+    if source_dir not in sys.path:
+        sys.path.insert(0, source_dir)
+    import generic_visible_bill
+    import generic_music_event
+    venues = [v for v in current["venues"] if v["id"] == event["venueId"]]
+    require(len(venues) == 1, "original venue unavailable")
+    venue = venues[0]
+    match = generic_music_event.trusted_spec({
+        "venue": venue.get("name"), "city": venue.get("city"),
+        "department": venue.get("department"), "sourceUrl": event["officialUrl"]})
+    require(match is not None and match[0] == event["venueId"],
+            "original first-party venue contract missing")
+    source = fetch if fetch is not None else network_fetch
+    found = generic_visible_bill._visible_event(source(event["officialUrl"]), match[1], today)
+    require(found is not None and found["date"] == event["date"]
+            and [_apostrophe_display(n) for n in found["names"]] ==
+                [_apostrophe_display(n) for n in mapping["names"]],
+            "fresh official bill does not confirm the same artists")
+    return mapping
+
+
 def plan(row, signed_original, current, today):
     """Validate the complete immutable patch envelope; no network yet.
 
@@ -203,14 +296,20 @@ def plan(row, signed_original, current, today):
     proof = proofs[0]
     promotional = proof["proofType"] == PROMOTIONAL_PROOF
     repaired_bill = proof["proofType"] == bill_identity.PROOF
-    require(promotional or repaired_bill or proof["proofType"] == ADDITIVE_PROOF,
+    typography = proof["proofType"] == TYPOGRAPHY_PROOF
+    require(promotional or repaired_bill or typography or proof["proofType"] == ADDITIVE_PROOF,
             "unsupported correction proof")
     new_ids = row["artistIds"]
     require(isinstance(new_ids, list)
             and all(isinstance(i, str) and ID.fullmatch(i) for i in new_ids)
             and len(set(new_ids)) == len(new_ids),
             "invalid new artist set")
-    if promotional:
+    if typography:
+        source = typography_mapping(signed_original, current)
+        require(new_ids == source["ids"] and row["newArtists"] == []
+                and row["title"] == base["title"],
+                "typography correction changes more than artist identity")
+    elif promotional:
         source = promotional_source(signed_original, current)
         require(len(new_ids) == len(base["artistIds"])
                 and new_ids != base["artistIds"],
@@ -268,9 +367,13 @@ def plan(row, signed_original, current, today):
                 list(map(normal, source["names"])),
                 "correction does not match the signed promotional mapping")
     all_artists = list(existing.values()) + list(fresh.values())
-    require([_match_artist(name, all_artists)
-             for name in proof["confirmedArtists"]] == new_ids,
-            "signed names cannot be reconciled with artist IDs")
+    if typography:
+        require(proof["confirmedArtists"] == source["names"],
+                "typography proof changes the original named bill")
+    else:
+        require([_match_artist(name, all_artists)
+                 for name in proof["confirmedArtists"]] == new_ids,
+                "signed names cannot be reconciled with artist IDs")
     require(isinstance(row["title"], str)
             and normal(row["title"]) ==
                 normal(" + ".join(proof["confirmedArtists"])),
@@ -280,7 +383,8 @@ def plan(row, signed_original, current, today):
             "officialNames": list(proof["confirmedArtists"]),
             "newArtists": list(fresh.values()),
             "promotional": promotional, "repairedBill": repaired_bill,
-            "historyChange": PROMOTIONAL_HISTORY if (promotional or repaired_bill) else ADDITIVE_HISTORY}
+            "typography": typography,
+            "historyChange": PROMOTIONAL_HISTORY if (promotional or repaired_bill or typography) else ADDITIVE_HISTORY}
 
 
 def expected(event, plan_row):
@@ -328,7 +432,12 @@ def apply(row, signed_original, catalogue, today, *, fetch=None):
     venue_rows = [v for v in result["venues"] if v["id"] == row["venueId"]]
     require(len(venue_rows) == 1, "physical venue not in existing catalogue")
     source = fetch if fetch is not None else network_fetch
-    if signed["promotional"]:
+    if signed["typography"]:
+        mapping = recheck_typography(signed_original, result, today, fetch=source)
+        require(mapping["ids"] == signed["artistIds"]
+                and mapping["names"] == signed["officialNames"],
+                "fresh page disagrees with typography mapping")
+    elif signed["promotional"]:
         names = recheck_promotional(signed_original, result, fetch=source)
         require(list(map(normal, names)) == list(map(normal, signed["officialNames"])),
                 "fresh export disagrees with signed identities")
