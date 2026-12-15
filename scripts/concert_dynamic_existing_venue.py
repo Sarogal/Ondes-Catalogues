@@ -1245,8 +1245,9 @@ class AddressReplayHeld(ValueError):
         self.address_replay_diagnostics = tuple(sorted(set(diagnostics) & self.CODES))
 
 
-def _missing_address_from_own_visible_event(raw, event, venue, html, *, diagnostics=None):
-    """Recover ONLY an absent structured address from the same exact page.
+def _missing_address_from_own_visible_event(raw, event, venue, html, *, diagnostics=None,
+                                           partial_text=None):
+    """Recover an absent address, or a separately checked partial text address.
 
     This route is called after independent source attribution and the
     structured date, title roster and named Place have matched. Never use a
@@ -1265,7 +1266,9 @@ def _missing_address_from_own_visible_event(raw, event, venue, html, *, diagnost
     if (not isinstance(location, dict)
             or location.get("address") not in (None, "")
             or not bridge._event_types(location.get("@type")) & {"Place", "MusicVenue"}
-            or raw.get("url") != event.get("officialUrl")):
+            or raw.get("url") not in (event.get("officialUrl"), None)
+            or (raw.get("url") is None and (partial_text is None or not
+                official_source.official_origin(venue, event["officialUrl"], exclusive=True)))):
         return reject("structured_place_or_canonical_missing")
     if not eligible_address(venue) or geo_evidence.eligible(venue):
         return reject("catalogue_address_unusable")
@@ -1300,7 +1303,7 @@ def _missing_address_from_own_visible_event(raw, event, venue, html, *, diagnost
     for tag, text in parsed.blocks[index + 1:index + 161]:
         if normal(text) in geo_evidence.STOP | {
                 "vous devriez aimer", "nous vous recommandons egalement",
-                "we also recommend"}:
+                "we also recommend", "a voir aussi"}:
             break
         detail.append((tag, text))
     dates = {geo_evidence._event_day(text)
@@ -1338,6 +1341,8 @@ def _missing_address_from_own_visible_event(raw, event, venue, html, *, diagnost
                 continue
             # A civic forecourt name may precede the street, separated
             # explicitly by a dash. It never substitutes for the street.
+            access = re.match(r"^(parvis\s+[A-Za-zÀ-ÿ'’ .\-]{2,100}?)\s+[-–—]\s+",
+                              candidate, flags=re.I)
             candidate = re.sub(r"^parvis\s+[^–—]{1,100}?\s+[-–—]\s+",
                                "", candidate, flags=re.I)
             candidate = re.sub(r"\s+[-–—]\s+(?=\d{5}\s)", " ", candidate)
@@ -1351,6 +1356,19 @@ def _missing_address_from_own_visible_event(raw, event, venue, html, *, diagnost
             if (postal_codes != [venue["postalCode"]]
                     or actual not in {expected, expected + " france"}):
                 return reject("visible_address_conflict")
+            if partial_text is not None:
+                # The structured text is a partial claim, not missing data.
+                # It must match the exact street or an access name explicitly
+                # present in this same verified visible address line.
+                street, city = normal(venue["address"]), normal(venue["city"])
+                valid = {street, street + " " + city}
+                if access:
+                    prefix = normal(access[1])
+                    valid.update({prefix, prefix + " " + city,
+                                  prefix + " " + street,
+                                  prefix + " " + street + " " + city})
+                if partial_text not in valid:
+                    return reject("structured_address_conflict")
             observed.add((normal(venue["address"]), venue["postalCode"]))
     if observed != {(normal(venue["address"]), venue["postalCode"])}:
         return reject("visible_named_address_not_found")
@@ -1582,6 +1600,38 @@ def _exact_text_postal_address(raw, event, venue, *, diagnostics=None,
     return reject("text_normalized_postal_core_mismatch")
 
 
+def _partial_text_address_from_visible_event(raw, event, venue, html, *, diagnostics=None):
+    """Complete a postcode-less structured text from a matching visible address.
+
+    This route is limited to independently registered exclusive venue
+    origins. Preserve contradictory structured fields and any present
+    postcode; never turn an arbitrary street or access name into an address.
+    """
+    from html import unescape
+    import existing_venue_geo_evidence as geo
+    place = raw.get("location")
+    if (not isinstance(place, dict)
+            or normal(place.get("name")) != normal(venue.get("name"))
+            or not official_source.official_origin(
+                venue, event["officialUrl"], exclusive=True)):
+        return False
+    value = place.get("address")
+    if not isinstance(value, str) or not 0 < len(value) <= 500:
+        return False
+    value = unescape(value)
+    if (geo.POSTAL_LOOKING.search(value) or re.search(r"[<>/;]|\bou\b", value, re.I)
+            or geo.NONVENUE.search(normal(value))):
+        return False
+    # Explicit France is redundant, but another country cannot be removed.
+    partial = re.sub(r"\s+(?:france|fr)$", "", normal(value))
+    if not partial:
+        return False
+    candidate = {**raw, "location": {**place, "address": None}}
+    return _missing_address_from_own_visible_event(
+        candidate, event, venue, html, diagnostics=diagnostics,
+        partial_text=partial)
+
+
 def complete_missing_official_place_name(raw, nodes, url, venue):
     """Complete an omitted Place name from a uniquely bound official venue.
 
@@ -1797,7 +1847,9 @@ def _event_identity(raw, event, venue, artists, *, accept_generic=False,
     elif isinstance(addr, str) and addr and accept_generic:
         if not _exact_text_postal_address(
                 raw, event, venue, diagnostics=address_diagnostics,
-                unique_event_on_page=allow_visible_address):
+                unique_event_on_page=allow_visible_address) and not (
+                    allow_visible_address and _partial_text_address_from_visible_event(
+                        raw, event, venue, html, diagnostics=address_diagnostics)):
             if address_diagnostics is not None:
                 address_diagnostics.add("structured_text_address_unconfirmed")
             require(False, "physical venue address absent")
