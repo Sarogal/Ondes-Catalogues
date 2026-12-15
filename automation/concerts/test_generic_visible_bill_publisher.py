@@ -82,6 +82,28 @@ class VisibleBillPublisherEndToEndTests(unittest.TestCase):
                                  ["Death Metal"])
                 self.assertEqual(app["event"]["time"], None)
 
+    def test_typographic_apostrophe_reuses_existing_artist_in_both_paths(self):
+        candidate, page, cat = make(names=("EXAMPLE’S BAND", "ACT TWO"))
+        cat["artists"] = [{"id": "example-s-band", "name": "Example's Band",
+                           "aliases": []}]
+        app = official_recheck.verify(candidate, page, cat, TODAY)
+        self.assertEqual(app["event"]["artistIds"], ["example-s-band", "act-two"])
+        self.assertEqual([a["id"] for a in app["newArtists"]], ["act-two"])
+        event, new = publisher(app, cat)
+        self.assertEqual(event["artistIds"], ["example-s-band", "act-two"])
+        self.assertEqual(len(new), 1)
+        # A normalized collision remains ambiguous, never silently picked.
+        duplicate = copy.deepcopy(cat)
+        duplicate["artists"].append({"id": "examples-band",
+                                    "name": "Example’s Band", "aliases": []})
+        with self.assertRaises(ValueError):
+            official_recheck.verify(candidate, page, duplicate, TODAY)
+        forged = copy.deepcopy(app)
+        forged["officialEvidence"][0]["officialArtistNames"][0] = "Other Band"
+        forged["event"]["title"] = "Other Band + ACT TWO"
+        with self.assertRaises(ValueError):
+            publisher(forged, cat)
+
     def test_explicit_metalcore_labels_survive_independent_publisher(self):
         for label in ("Metalcore", "Metalcore progressif"):
             with self.subTest(label=label):
