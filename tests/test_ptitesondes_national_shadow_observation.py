@@ -181,6 +181,20 @@ class NationalShadowObservationTests(unittest.TestCase):
         self.assertEqual(retry.call_args.kwargs["sort"], "recentlyAddedEvents.desc")
         self.assertEqual(result["new_index_census"], 1)
 
+    def test_cursor_subtype_is_archived_without_private_values(self):
+        from ptitesondes_national_shadow_observation import write_index_read_failure
+        index = self.root / "index"
+        index.mkdir(parents=True, exist_ok=True)
+        from datetime import date
+        for reason in ("shape", "type", "range", "unchanged", "empty_page"):
+            code = "invalid_oa_index_cursor_" + reason
+            write_index_read_failure(index, "recent", date(2026, 12, 15),
+                                     ValueError(code))
+            record = json.loads((index / "last-recent-read-failure.json").read_text())
+            self.assertEqual(record["reason_code"], code)
+            self.assertEqual(record["public_writes"], 0)
+            self.assertFalse(record["publication_ready"])
+
     def test_failed_recent_sort_does_not_freeze_legacy_census(self):
         self.invoke()
         self.invoke(batch_id="second")

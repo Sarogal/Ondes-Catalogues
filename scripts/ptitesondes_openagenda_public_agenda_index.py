@@ -40,6 +40,22 @@ def valid_cursor(after):
             and all(type(n) is int and 0 < n < 10**15 for n in after))
 
 
+def _validate_response_cursor(after, old_cursor, has_rows):
+    """Fixed diagnostic codes only; never disclose cursor values."""
+    if after is None:
+        return
+    if not isinstance(after, list) or len(after) != 2:
+        raise ValueError("invalid_oa_index_cursor_shape")
+    if any(type(n) is not int for n in after):
+        raise ValueError("invalid_oa_index_cursor_type")
+    if not valid_cursor(after):
+        raise ValueError("invalid_oa_index_cursor_range")
+    if after == old_cursor:
+        raise ValueError("invalid_oa_index_cursor_unchanged")
+    if not has_rows:
+        raise ValueError("invalid_oa_index_cursor_empty_page")
+
+
 def _validated_page(payload, size, old_cursor):
     if not isinstance(payload, dict):
         raise ValueError("invalid_oa_index_page")
@@ -49,10 +65,7 @@ def _validated_page(payload, size, old_cursor):
             or not 0 <= held <= size or len(rows) + held > size):
         raise ValueError("invalid_oa_index_rows")
     after = payload.get("after")
-    if after is not None and (not valid_cursor(after)
-                              or after == old_cursor
-                              or not (rows or held)):
-        raise ValueError("invalid_oa_index_cursor")
+    _validate_response_cursor(after, old_cursor, bool(rows or held))
     clean = []
     known = set()
     for row in rows:
@@ -84,9 +97,7 @@ def _partition_live_index_page(payload, size, old_cursor):
     if not isinstance(rows, list) or len(rows) > size:
         raise ValueError("invalid_oa_index_rows")
     after = payload.get("after")
-    if after is not None and (not valid_cursor(after)
-                              or after == old_cursor or not rows):
-        raise ValueError("invalid_oa_index_cursor")
+    _validate_response_cursor(after, old_cursor, bool(rows))
     clean, seen = [], set()
     held = 0
     for row in rows:
