@@ -321,7 +321,7 @@ def main():
     parser = argparse.ArgumentParser()
     for arg in ("catalogue", "manifest", "out"):
         parser.add_argument("--" + arg, required=True, type=Path)
-    for arg in ("official", "unverified", "international", "visual-batch", "visual-names"):
+    for arg in ("official", "unverified", "international", "visual-batch", "visual-names", "music-research"):
         parser.add_argument("--" + arg, type=Path)
     args = parser.parse_args()
     def read(path):
@@ -347,6 +347,14 @@ def main():
         except (OSError, ValueError, TypeError, KeyError, RecursionError, AttributeError):
             # Source memories keep history. Never expose a stale active view.
             report["visualLibraryOutcome"] = "held"
+    if args.international and args.music_research:
+        try:
+            import music_encyclopedia_active_profiles as profiles
+            report["commonProfiles"] = profiles.build(report, read(args.international),
+                                                       read(args.music_research), today=today)
+            report["commonProfilesOutcome"] = "refreshed"
+        except (OSError, ValueError, TypeError, KeyError, RecursionError, AttributeError):
+            report["commonProfilesOutcome"] = "held"
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=args.out.parent,
                                      delete=False) as handle:
