@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "edition": "v0.6+cloud — vérifications officielles",
   "mode": "preview-public-unlisted",
-  "updatedAt": "2026-12-09",
+  "updatedAt": "2026-12-15",
   "source": "Catalogue v0.5 intégral + nouvelles dates sourcées des agendas officiels des salles, Ticketmaster en couche discovery future",
   "artists": [
     {
@@ -2735,6 +2735,11 @@
     {
       "id": "let-them-feel",
       "name": "Let Them Feel",
+      "aliases": []
+    },
+    {
+      "id": "sixpenny-millionnaire",
+      "name": "SixPenny Millionnaire",
       "aliases": []
     }
   ],
@@ -17091,6 +17096,36 @@
       "history": [
         {
           "date": "2026-12-09",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270313-nantes-steve-n-seagulls",
+      "title": "Steve'N'Seagulls + SixPenny Millionnaire",
+      "date": "2027-03-13",
+      "artistIds": [
+        "steve-n-seagulls",
+        "sixpenny-millionnaire"
+      ],
+      "venueId": "stereolux-nantes",
+      "genres": [
+        "Metal"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://openagenda.com/stereolux/events/52548327_stevenseagulls-138108",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "Stereolux",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-15",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-15",
           "change": "Ajout après revue des preuves officielles"
         }
       ]
