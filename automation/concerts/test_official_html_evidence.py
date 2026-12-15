@@ -298,3 +298,39 @@ class PrivatePreflightHtmlIntegrationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FullLineArtistCreditTests(unittest.TestCase):
+    def test_complete_bold_credit_with_origin_and_named_dj(self):
+        title = "Main Band + Noise Band + Named Selector (DJ set)"
+        page = ("<main><h1>" + title + "</h1>"
+                "<p><strong>Main Band - England - Post-Punk</strong></p>"
+                "<p><strong>Noise Band - France - Noise</strong></p>"
+                "<p><strong>Named Selector - France - DJ set</strong></p></main>")
+        result = html.inline_artist_credits(page, title)
+        self.assertIsNotNone(result)
+        self.assertEqual([p["name"] for p in result],
+                         ["Main Band", "Noise Band", "Named Selector"])
+        self.assertEqual([html.words(p["genre"]) for p in result],
+                         ["post punk", "noise", "dj set"])
+        for bad in (
+                page.replace("Named Selector - France - DJ set", "Named Selector - France - Rock"),
+                page.replace("Noise Band - France - Noise", "Another Band - France - Noise"),
+                page.replace("<p><strong>Noise Band", "<p hidden><strong>Noise Band"),
+                page.replace("</main>", "<p><strong>Unlisted Band - Punk</strong></p></main>"),
+                page.replace("Noise Band - France - Noise", "Noise Band - France - Unknown Style"),
+                page.replace("<p><strong>Named Selector", "<p>Vous devriez aimer</p><p><strong>Named Selector"),
+        ):
+            self.assertIsNone(html.inline_artist_credits(bad, title))
+
+    def test_mixed_credit_markup_and_exact_roster(self):
+        title = "Main Band + Support Band"
+        page = ("<h1>" + title + "</h1>"
+                "<p><strong>Main Band</strong> - Metal</p>"
+                "<p><strong>Support Band - France - Punk</strong></p>")
+        people = html.inline_artist_credits(page, title)
+        self.assertIsNotNone(people)
+        self.assertEqual([p["name"] for p in people], ["Main Band", "Support Band"])
+        self.assertIsNone(html.inline_artist_credits(
+            page.replace("Support Band - France - Punk",
+                         "Support Band - France - Punk</strong> in a biography<strong>"), title))
