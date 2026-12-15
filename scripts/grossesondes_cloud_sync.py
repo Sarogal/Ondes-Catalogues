@@ -49,6 +49,7 @@ from grossesondes_existing_official_updates import (
     parsed_seasonal_ticket_summary, valid_municipal_venue_label, municipal_venue_note,
     municipal_lineup_note, reconciled_split_edition_notes,
     reconciled_archive_commune_metadata, reconciled_reviewed_venue_metadata,
+    reconciled_signed_roster_metadata,
 )
 from grossesondes_structured_edition import (
     PROOF_MODE as EDITION_PROOF_MODE, ARCHIVED_PROOF_MODE,
@@ -361,6 +362,11 @@ def _verified_official_update_delta(old, new):
                if (k not in old) != (k not in new) or old.get(k) != new.get(k)}
     if new.get("status") in (CANCELLED, POSTPONED) and "status" in changed:
         return valid_status_delta(old, new)
+    # Exact deterministic normalization from previously signed artist names.
+    # Do not let this exception authorize a lineup or any other field change.
+    roster_metadata = reconciled_signed_roster_metadata(old)
+    if roster_metadata and changed == set(roster_metadata) and new == {**old, **roster_metadata}:
+        return True
     # Exact editorial normalization of an already signed certified marker.
     # No unrelated field, verification timestamp or source change is allowed.
     if changed == {"notes", "verificationStatus"}:
