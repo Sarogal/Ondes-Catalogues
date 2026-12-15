@@ -350,6 +350,50 @@ class UnlistedExistingVenueTests(unittest.TestCase):
             dynamic.validate(signed, venues, artists, TODAY,
                 fetch=fake_fetch({"primary": html("").replace("<br/>" + exact, "")}))
 
+    def test_partial_text_address_requires_matching_visible_street_or_access(self):
+        signed = signed_approval()
+        proof = signed["officialEvidence"][0]
+        proof["proofType"] = dynamic.OSM_SINGLE_PROFILE
+        proof.pop("corroboratingEventUrl")
+        node = next(dynamic.discover.read_ld(page(EVENT)))
+        venue = next(v for v in BASE["venues"] if v["id"] == VENUE_ID)
+        venues = {v["id"]: v for v in BASE["venues"]}
+        artists = {a["id"]: a for a in BASE["artists"]}
+        street, city = venue["address"], venue["city"]
+        exact = "Parvis des Arts - " + street + " - 31 520 " + city
+        def body(partial, address=exact, **fields):
+            n = copy.deepcopy(node)
+            n["location"].update(address=partial, **fields)
+            return ("<main><h1>" + n["name"] + "</h1><p>5 mars 2027</p>"
+                    "<script type='application/ld+json'>" + json.dumps(n)
+                    + "</script><p><strong>Informations sur les événements :</strong><br/>"
+                    + venue["name"] + "<br/>Centre culturel<br/>"
+                    + address + "</p></main>")
+        with mock.patch.object(dynamic.official_source, "official_origin", return_value=EVENT):
+            for partial in (street, street + ", " + city, "Parvis des Arts",
+                            "Parvis des Arts - " + street + ", " + city):
+                with self.subTest(partial=partial):
+                    self.assertTrue(dynamic.validate(signed, venues, artists, TODAY,
+                        fetch=fake_fetch({"primary": body(partial)})))
+            for primary in (
+                    body("Parvis Autre"),
+                    body("12 rue Autre"),
+                    body(street + " 75001 Paris"),
+                    body(street, country="BE"),
+                    body(street, postalCode="75001"),
+                    body(street, address="12 rue Autre 31520 " + city),
+                    body("Parvis des Arts", address=street + " 31520 " + city),
+                    body(street).replace("<p><strong>Informations", "<h2>À voir aussi</h2><p><strong>Informations"),
+                    body(street).replace("5 mars 2027", "6 mars 2027"),
+                    body(street).replace(venue["name"] + "<br/>", "Autre salle<br/>")):
+                with self.subTest(primary=primary[-200:]), self.assertRaises(ValueError):
+                    dynamic.validate(signed, venues, artists, TODAY,
+                                     fetch=fake_fetch({"primary": primary}))
+        with mock.patch.object(dynamic.official_source, "official_origin", return_value=None):
+            with self.assertRaises(ValueError):
+                dynamic.validate(signed, venues, artists, TODAY,
+                                 fetch=fake_fetch({"primary": body(street)}))
+
     def test_identity_bound_official_forecourt_preserves_exact_postal_address(self):
         from unittest.mock import patch
         node = next(dynamic.discover.read_ld(page(EVENT)))
