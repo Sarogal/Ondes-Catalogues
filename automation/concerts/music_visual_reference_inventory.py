@@ -12,6 +12,8 @@ import re
 from collections import defaultdict
 from urllib.parse import urlsplit
 
+from scripts import music_international_admission_registry as international_registry
+
 SCHEMA = "grossesondes.music.visual-references.v1"
 KINDS = frozenset({"concert", "international"})
 SOURCE_KINDS = frozenset({"artist_official", "label_official",
@@ -88,13 +90,62 @@ def validate(state):
     return rows
 
 
-def add(state, observations):
-    """Append distinct observations, preserving historical variants and sources."""
+def eligible_artist_refs(encyclopedia, international, *, today):
+    """Research only for artists already qualified in Grosses Ondes' scope.
+
+    Use the established musical admission rules, not a second genre taxonomy.
+    Festival name hints and unqualified catalogue identities are insufficient.
+    International Person entries may represent band members, not band logos.
+    Local qualified billed acts have no reliable Group/Person field yet.
+    Both documents must come from the trusted current private pipeline.
+    """
+    _require(type(today) is dt.date and isinstance(encyclopedia, dict)
+             and encyclopedia.get("schema") == "grossesondes.concert.artist-encyclopedia.v1"
+             and encyclopedia.get("publicationAllowed") is False
+             and encyclopedia.get("approvalsProposed") == 0
+             and encyclopedia.get("asOf") == today.isoformat()
+             and isinstance(encyclopedia.get("artists"), dict))
+    international_registry.validate(international)
+    eligible = set()
+    for ident, row in encyclopedia["artists"].items():
+        _require(isinstance(row, dict) and row.get("artistId") == ident
+                 and row.get("publicationAllowed") is False)
+        receipt = row.get("editorialEligibility")
+        if (row.get("status") == "catalogue_identity"
+                and isinstance(receipt, dict)
+                and receipt.get("status") == "accepted"
+                and receipt.get("scope") == "artist_music_only"
+                and receipt.get("eventPublicationAllowed") is False
+                and isinstance(receipt.get("basis"), list)
+                and bool(set(receipt["basis"]) & {
+                    "verified_individual_genre", "confirmed_published_solo_bill"})):
+            eligible.add(("concert", ident))
+    for ident, row in international["artists"].items():
+        if (row["artistType"] == "Group"
+                and dt.date.fromisoformat(row["admittedAt"]) <= today):
+            eligible.add(("international", ident))
+    return frozenset(eligible)
+
+
+def _identity(row):
+    return row["artistSource"], row["artistReference"]
+
+
+def active_references(state, *, encyclopedia, international, today):
+    """Reapply current scope so revoked or retired logos cannot be reused."""
+    eligible = eligible_artist_refs(encyclopedia, international, today=today)
+    return [row for row in validate(state) if _identity(row) in eligible]
+
+
+def add(state, observations, *, encyclopedia, international, today):
+    """Append only scoped observations; retain historical metadata separately."""
+    eligible = eligible_artist_refs(encyclopedia, international, today=today)
     old = validate(state)
     _require(isinstance(observations, list))
     records = {_key(row): row for row in old}
     for observation in observations:
         row = _validate_row(observation)
+        _require(_identity(row) in eligible)
         records.setdefault(_key(row), row)
     return {**empty(), "references": [records[k] for k in sorted(records)]}
 
