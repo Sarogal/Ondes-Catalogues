@@ -93,6 +93,18 @@ class VisualLibraryTests(unittest.TestCase):
         self.assertEqual(view.build(e,o,b,a,today=DAY)["counts"]["observations"], 0)
         self.assertFalse(view.build(e,None,None,a,today=DAY)["batchMemoryAvailable"])
 
+    def test_backfill_only_current_admitted_identity(self):
+        e,o,b,a = fixtures()
+        del b["reports"][DAY.isoformat()]["logoFileHints"]
+        names = {"schema": "grossesondes.concert.wikidata-research.v1",
+                 "publicationAllowed": False, "approvalsProposed": 0,
+                 "logoBackfill": {"lastAttempt": DAY.isoformat(), "groups": {
+                     Q: {"musicbrainzId": M, "observedOn": DAY.isoformat(),
+                         "status": "found", "commonsFilenames": ["Group logo.svg"]}}}}
+        self.assertEqual(view.build(e,o,b,a,today=DAY,names=names)["counts"]["internationalObservations"],1)
+        a["admissions"]["artists"] = {}
+        self.assertEqual(view.build(e,o,b,a,today=DAY,names=names)["counts"]["internationalObservations"],0)
+
     def test_invalid_source_report_rejected(self):
         e,o,b,a = fixtures()
         b["reports"][DAY.isoformat()]["logoFileHints"][0]["commonsFilenames"] = ["../bad.svg"]
