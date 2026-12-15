@@ -34,6 +34,7 @@ from scripts import music_publisher_registry_git as git_store
 from scripts import music_international_genre_taxonomy as taxonomy
 from scripts import music_wikidata_qualified_handoff as handoff
 from scripts import music_targeted_admission_plan as targeted
+from scripts import music_logo_backfill as logo_backfill
 from zoneinfo import ZoneInfo
 
 # Same reviewed dated origin as the existing MusicBrainz pilot workflow.
@@ -138,6 +139,12 @@ def run(public_repo, public_base, private_repo, private_base, *, now, archive_sh
     blocked_due = names.get("genreBlockedNamesDue", 0)
     scope.require(type(blocked_due) is int and 0 <= blocked_due <= due)
     priority_directory = action == "directory" and blocked_due >= 24
+    # Keep targeted admissions and the expressly reserved genre-backlog slot.
+    # Otherwise one existing name operation per two days may backfill logos.
+    if (action != "targeted" and not (priority_directory and (now // 7200) % 6 == 0)
+            and logo_backfill.select(names, reciprocal["admissions"], today=day, batch=batch_state)):
+        action = "logo_backfill"
+        priority_directory = False
     ready = {"discovery": any(g not in pages or not pages[g]["complete"] for g in genres),
              "name_research": action is not None,
              "reciprocal_admission": reciprocal_ticket is not None,
