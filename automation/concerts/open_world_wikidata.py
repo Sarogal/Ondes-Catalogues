@@ -29,6 +29,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from scripts import music_wikidata_name_review_hints as review_hints
 from scripts import music_targeted_review_attempts as review_attempts
+from scripts import music_logo_backfill as logo_backfill
 
 SCHEMA = "grossesondes.concert.wikidata-research.v1"
 BASE = "https://www.wikidata.org/w/api.php"
@@ -309,6 +310,7 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
     elif failure is None:
         observed = until = 0
     return {**({review_attempts.FIELD: targeted} if review_attempts.FIELD in prior else {}),
+            **({logo_backfill.FIELD: logo_backfill.read(prior)} if logo_backfill.FIELD in prior else {}),
             "schema": SCHEMA, "asOf": today.isoformat(),
             "publicationAllowed": False, "approvalsProposed": 0,
             "eligibleNames": len(names), "dueNames": len(due),
