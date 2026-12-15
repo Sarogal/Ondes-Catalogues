@@ -5212,14 +5212,14 @@
       "status": "Confirmé",
       "source": "https://my.weezevent.com/south-of-chaos",
       "lastVerified": "2026-12-15",
-      "notes": "PREMIÈRE ÉDITION À VENIR, annoncée officiellement les samedi 3 et dimanche 4 juillet 2027 à la Maladrerie, quai Sully Chalies, Millau (12). Billetterie officielle Weezevent publiée par Metalheads Millau : elle confirme le nom South of Chaos, les dates, le lieu et 10 groupes nommément listés (I Am Morbid, Marduk, Vader, Misþyrming, Vomitory, Gorod, Towering, Mourir, Numidian Killing Machine, Eternal Hunt). La billetterie annonce 22 groupes à terme, la programmation reste donc PARTIELLE. ACOD figure dans l’annonce du média Under a Metal Sun du 15/10/2026 mais pas dans les 10 noms listés sur la description Weezevent consultée : contribution rapportée par source secondaire, à recouper sur un support officiel. Pass 2 jours Early Bird 99 € au lieu de 129 €, limité à 200 exemplaires, mentionné par ce média ; tarif et disponibilité à vérifier sur l’interface de vente officielle. Aucun artiste réparti artificiellement par journée. Horaires Weezevent jusqu’au 5 juillet à 02 h correspondant à la fin de la soirée du 4 juillet : festival sur deux jours, pas trois. Les coordonnées GPS conservées sont de précision communale, pas celles de l’entrée exacte du site.",
+      "notes": "PREMIÈRE ÉDITION À VENIR, annoncée officiellement les samedi 3 et dimanche 4 juillet 2027 à la Maladrerie, quai Sully Chalies, Millau (12). Billetterie officielle Weezevent publiée par Metalheads Millau : elle confirme le nom South of Chaos, les dates, le lieu et 22 groupes nommément confirmés dans la programmation publiée. Le nombre annoncé de 22 groupes est atteint dans la programmation publiée. Pass 2 jours Early Bird 99 € au lieu de 129 €, limité à 200 exemplaires, mentionné par ce média ; tarif et disponibilité à vérifier sur l’interface de vente officielle. Aucun artiste réparti artificiellement par journée. Horaires Weezevent jusqu’au 5 juillet à 02 h correspondant à la fin de la soirée du 4 juillet : festival sur deux jours, pas trois. Les coordonnées GPS conservées sont de précision communale, pas celles de l’entrée exacte du site.",
       "lat": 44.0982,
       "lon": 3.1176,
       "geoPrecision": "commune",
-      "verificationStatus": "Identité South of Chaos = projet Metalheads Millau confirmée via billetterie ; première édition du 3 au 4 juillet 2027, lieu annoncé ; 10 artistes confirmés sur billetterie, ACOD rapporté par média ; tarifs Early Bird à vérifier dans le module de vente.",
+      "verificationStatus": "Identité South of Chaos = projet Metalheads Millau confirmée via billetterie ; première édition du 3 au 4 juillet 2027, lieu annoncé ; 22 artistes confirmés sur billetterie ; tarifs Early Bird à vérifier dans le module de vente.",
       "firstEdition": true,
       "venue": "Parc de loisirs de la Maladrerie, quai Sully Chalies, 12100 Millau",
-      "sourceConfidence": "Confirmé officiellement : Weezevent Metalheads Millau pour nom, date, site, programmation partielle de 10 groupes. Secondaire : Under a Metal Sun pour ACOD et tarif Early Bird.",
+      "sourceConfidence": "Confirmé officiellement : Weezevent Metalheads Millau pour nom, date, site, programmation de 22 groupes confirmés. Secondaire : Under a Metal Sun pour le tarif Early Bird.",
       "auditSources": [
         "https://millavois.com/2026/03/13/un-festival-de-metal-debarque-a-millau/",
         "https://fr.linkedin.com/posts/alexandre-saba_south-of-chaos-festival-open-air-activity-7511463217240444929-a0eP",
@@ -5252,9 +5252,7 @@
         "Temp Fate",
         "Sixilla"
       ],
-      "reportedLineupUnconfirmed": [
-        "ACOD"
-      ]
+      "reportedLineupUnconfirmed": []
     },
     {
       "slug": "kreiz-y-fest",
@@ -5813,9 +5811,7 @@
         "Baraka",
         "Ab Natural"
       ],
-      "reportedLineupUnconfirmed": [
-        "Vector"
-      ],
+      "reportedLineupUnconfirmed": [],
       "sourceConfidence": "Date et commune rapportées par page de collecte attribuée à organisateur ; lieu exact, programmation et statut de première édition à reconfirmer.",
       "verificationStatus": "Première édition à venir ; affiche, lieu et tarifs confirmés officiellement",
       "auditSources": [
