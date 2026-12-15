@@ -74,6 +74,48 @@ class SingleOSMOfficialPublisherTests(unittest.TestCase):
         self.addCleanup(lambda: publisher.NEW_REFERENCE_GEO_SOURCES.__setitem__(
             fixture.VENUE_ID, old))
 
+    def test_exact_first_party_bill_versions_share_one_fresh_review(self):
+        from collections import Counter
+        reg = registry()
+        first = reg["items"]["new-unique"]
+        first["candidate"].update(leadArtist=fixture.NAMES[0],
+                                  name=fixture.NAMES[0])
+        for i in (2, 3):
+            alias = copy.deepcopy(first)
+            alias["candidate"].update(candidateId="version-" + str(i),
+                                      name=" + ".join(fixture.NAMES[:i]))
+            reg["items"]["version-" + str(i)] = alias
+        pristine = copy.deepcopy(reg)
+        diagnostics = Counter()
+        rows = pipeline.eligible(reg, BASE, TODAY, diagnostics=diagnostics)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(diagnostics["exact_first_party_review_alias"], 2)
+        self.assertEqual(reg, pristine)
+        before = {"schema": publisher.SCHEMA, "approvals": []}
+        fetch = fixture.fake_fetch()
+        proposed, report = pipeline.build(reg, BASE, before, TODAY,
+                                          limit=8, fetch=fetch)
+        self.assertEqual(report["examined"], 1)
+        self.assertEqual(len(proposed["approvals"]), 1, report)
+        self.assertEqual(proposed["approvals"][0]["event"]["artistIds"], fixture.IDS)
+        self.assertEqual(reg, pristine)
+        with mock.patch.object(identity, "safe_fetch", side_effect=fetch):
+            published, counts = publisher.merge(BASE, BASE, proposed, TODAY)
+        self.assertEqual(counts["newEvents"], 1, counts["held"])
+        self.assertEqual(published["events"][-1]["artistIds"], fixture.IDS)
+        # Keep distinct date, lead and navigation lane. No inference from
+        # title length, partial historical roster, or a similar URL.
+        for key, changes in (
+                ("day", {"date": "2027-03-06"}),
+                ("lead", {"leadArtist": fixture.NAMES[1]}),
+                ("lane", {"reviewBucket": "genre_unknown"}),
+                ("url", {"eventDetailUrl": fixture.WITNESS,
+                         "sourceUrl": fixture.WITNESS, "sourcePage": fixture.WITNESS})):
+            alias = copy.deepcopy(first)
+            alias["candidate"].update(candidateId=key, **changes)
+            reg["items"][key] = alias
+        self.assertEqual(len(pipeline.eligible(reg, BASE, TODAY)), 5)
+
     def test_structured_rejection_diagnostics_are_bounded_and_do_not_approve(self):
         from automation.concerts import dynamic_first_party_venue_proposals as official
         venue = next(v for v in BASE["venues"] if v["id"] == fixture.VENUE_ID)
