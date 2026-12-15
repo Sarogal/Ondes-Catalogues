@@ -259,6 +259,72 @@ class SingleOSMOfficialPublisherTests(unittest.TestCase):
                                       {a["id"]: a for a in BASE["artists"]},
                                       TODAY, fetch=fixture.fake_fetch({"primary": bad}))
 
+    def test_missing_place_completed_by_dated_visible_room_credit_and_footer(self):
+        venue = next(v for v in BASE["venues"] if v["id"] == fixture.VENUE_ID)
+        before = {"schema": publisher.SCHEMA, "approvals": []}
+        name = fixture.NAMES[0]
+        node = identity.individual_event_nodes(
+            fixture.page(URL, names=[name]), accept_generic=True)[0]
+        node["location"] = {"@type": "Place", "address": {"@type": "PostalAddress"}}
+        paragraph = name + " revient pour un concert à Le Bikini le 5 mars 2027."
+        def page(raw, statement=paragraph, footer=True):
+            address = ("<footer><p>" + html.escape(venue["address"]) + ", "
+                       + venue["postalCode"] + " " + venue["city"] + "</p></footer>")
+            return ("<html><body><main><h1>" + name + "</h1><p>" + statement
+                    + "</p></main><script type='application/ld+json'>"
+                    + json.dumps(raw) + "</script>" + (address if footer else "")
+                    + "</body></html>")
+        with tempfile.TemporaryDirectory() as directory:
+            sources = Path(directory) / "sources.json"
+            source = {"kind": "official_venue_agenda_candidate",
+                      "name": venue["name"], "city": venue["city"],
+                      "url": "https://nouveau-domaine-independant.fr/"}
+            sources.write_text(json.dumps({
+                "schema": "grossesondes.concert.sourcelist.v1",
+                "venues": [source]}), encoding="utf-8")
+            def only_official(body):
+                def fetch(url, cache):
+                    self.assertEqual(url, URL)
+                    return body
+                return fetch
+            with mock.patch.object(pipeline.official_source, "SOURCES", sources), \
+                 mock.patch.object(identity.official_source, "SOURCES", sources):
+                body = page(node)
+                proposals, report = pipeline.build(
+                    registry(), BASE, before, TODAY, limit=1, fetch=only_official(body))
+                self.assertEqual(len(proposals["approvals"]), 1, report)
+                signed = proposals["approvals"][0]
+                self.assertNotIn("name", node["location"])
+                with mock.patch.object(identity, "safe_fetch", side_effect=only_official(body)):
+                    merged, outcome = publisher.merge(BASE, BASE, proposals, TODAY)
+                self.assertEqual(outcome["newEvents"], 1, outcome["held"])
+                self.assertEqual(merged["venues"], BASE["venues"])
+                for bad in (
+                        page(node, name + " revient en concert."),
+                        page(node, paragraph.replace("Le Bikini", "Autre salle")),
+                        page(node, paragraph.replace("5 mars", "6 mars")),
+                        page(node, paragraph, footer=False),
+                        page(node, "</p><h2>À voir aussi</h2><p>" + paragraph),
+                        page(dict(node, location={"@type": "Place", "name": "Autre salle"})),
+                        page(dict(node, location={"@type": "Place", "address": {
+                            "postalCode": "75001"}})),
+                        page(dict(node, location={"@type": "Place", "address": {
+                            "addressCountry": "BE"}})),
+                ):
+                    result, _ = pipeline.build(
+                        registry(), BASE, before, TODAY, limit=1, fetch=only_official(bad))
+                    self.assertEqual(result, before)
+                    with self.assertRaises(ValueError):
+                        identity.validate(signed, {v["id"]: v for v in BASE["venues"]},
+                                          {a["id"]: a for a in BASE["artists"]},
+                                          TODAY, fetch=only_official(bad))
+                sources.write_text(json.dumps({
+                    "schema": "grossesondes.concert.sourcelist.v1",
+                    "venues": [source, dict(source, name="Autre salle")]}), encoding="utf-8")
+                result, _ = pipeline.build(
+                    registry(), BASE, before, TODAY, limit=1, fetch=only_official(body))
+                self.assertEqual(result, before)
+
     def test_one_first_party_venue_site_alone_publishes_eight_unknown_artists(self):
         # One officially identified room programme is sufficient: no OSM
         # website recheck, no second show page, no artist/domain allowlist.
