@@ -85,6 +85,22 @@ class BatchQualificationTests(unittest.TestCase):
         self.assertFalse(result["eventPublicationAllowed"])
         self.assertNotIn(M,str(batch.metrics(result)))
 
+    def test_logo_claims_only_for_surviving_qualified_groups_and_no_public_metrics(self):
+        def logo(name, rank="normal", prop="P154"):
+            return {"rank": rank, "mainsnak": {"property": prop, "snaktype": "value",
+                    "datatype": "commonsMedia", "datavalue": {"type": "string", "value": name}}}
+        entities = copy.deepcopy(self.entities)
+        entities[Q]["claims"]["P154"] = [logo("Band logo.svg"), logo("old.svg", "deprecated"),
+                                          logo("../wrong.svg"), logo("photo.jpg", prop="P18")]
+        entities[Q2]["claims"]["P18"] = [logo("Other photo.jpg", prop="P18")]
+        report = self.qualify(entities=entities)
+        self.assertEqual(report["logoFileHints"], [{"wikidataId": Q, "musicbrainzId": M,
+                                                    "commonsFilenames": ["Band logo.svg"]}])
+        self.assertNotIn("logoFileHints", batch.metrics(report))
+        self.assertNotIn("logoFileHints", self.qualify(entities=entities, rows=self.rows+[self.rows[0]]))
+        entities[Q]["claims"]["P154"] = [logo(str(i)+".svg") for i in range(13)]
+        self.assertNotIn("logoFileHints", self.qualify(entities=entities))
+
     def test_conflicting_duplicate_or_changed_identity_not_qualified(self):
         result = self.qualify(rows=self.rows+[self.rows[0]])
         self.assertEqual(result["qualifiedProofCount"],1)
