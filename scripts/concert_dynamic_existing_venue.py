@@ -603,20 +603,27 @@ def _recover_visible_bill(section, names):
     return people if bridge.official_named_bill(people) else None
 
 
-def _promotional_release_bill(html, title, city):
-    """A bracketed release-party title and a complete set of artist cards.
+def _artist_origin_cards(html, title, city):
+    """Exact title bill independently confirmed by artist style/origin cards.
 
-    Only strip a literal release-party format label. The visible H1 must
-    still equal the full structured title; the cards may be ordered
-    differently, but the signed roster retains the title order.
+    The visible H1 must equal the full structured title; strip only the
+    literal release-party format label. Cards can be ordered differently
+    but retain title order. A style and origin must directly follow every
+    named heading. No inferred genres from biographies or recommendations.
     """
     import official_html_evidence as visible
+    if not isinstance(title, str):
+        return None
 
     prefix = re.fullmatch(r"\[(?:release party|release parties)\]\s+(.+)",
                           title.strip(), flags=re.I)
-    if not prefix or not normal(city) or not isinstance(html, str) or not 0 < len(html) <= probe.MAX_BYTES:
+    if not normal(city) or not isinstance(html, str) or not 0 < len(html) <= probe.MAX_BYTES:
         return None
-    names = [s.strip() for s in re.split(r"\s+\+\s+", prefix[1])]
+    names = [s.strip() for s in re.split(r"\s+\+\s+", prefix[1] if prefix else title)]
+    # For ordinary titles, this is a multi-artist card reader, not a way
+    # to infer a sole performer from a promotional headline.
+    if not prefix and len(names) < 2:
+        return None
     keys = [normal(n) for n in names]
     if (not all(2 <= len(n) <= 120 for n in names) or not all(keys)
             or len(set(keys)) != len(keys)
@@ -661,6 +668,10 @@ def _promotional_release_bill(html, title, city):
                 "we also recommend", "a voir aussi"}:
             break
         section.append((kind, text))
+    if len(section) > 160 or re.search(
+            r"\b(?:annulee?|reportee?|cancelled|postponed|rescheduled)\b",
+            normal(" ".join(v for _, v in section))):
+        return None
     # A format label does not grant license to omit an extra artist.
     # In this narrow card layout every subordinate heading is an artist.
     headings = [(i, normal(t)) for i, (k, t) in enumerate(section)
@@ -670,8 +681,11 @@ def _promotional_release_bill(html, title, city):
 
     allowed = {normal(g): g.title() for g in triage.POSITIVE_GENRES
                if normal(g) not in {"hardcore", "rock"}}
+    if not prefix:
+        allowed.update({"electro punk": "Electro Punk", "punk rock": "Punk Rock",
+                        "post punk": "Post Punk", "rock garage": "Garage Rock"})
     neutral = {"noise", "rock", "pop", "jazz", "folk", "electro", "rap", "hip hop",
-               "techno", "electronic", "chanson", "soul", "reggae"}
+               "techno", "electronic", "chanson", "soul", "reggae", "transe rock"}
     cards = {}
     for index, key in headings:
         # A literal local-origin credit (style · exact venue city) is not
@@ -683,7 +697,10 @@ def _promotional_release_bill(html, title, city):
         if kind not in {"p", "span", "strong", "text", "div"}:
             return None
         parts = value.split("·")
-        if len(parts) != 2 or normal(parts[1]) != normal(city):
+        origins = {normal(city)}
+        if not prefix:
+            origins.update(visible._CREDIT_ORIGINS)
+        if len(parts) != 2 or normal(parts[1]) not in origins:
             return None
         label = normal(parts[0])
         if label not in allowed and label not in neutral:
@@ -709,14 +726,16 @@ def visible_named_bill(html, title, *, city=None):
     if not isinstance(title, str):
         return None
     if re.match(r"^\[release part(?:y|ies)\]", title.strip(), re.I):
-        return _promotional_release_bill(html, title, city)
+        return _artist_origin_cards(html, title, city)
     section = _visible_artist_sections(html, title)
     legacy = [s.strip() for s in re.split(r"\s+\+\s+", title)]
     slash = [s.strip() for s in re.split(r"\s+(?:\+|/)\s+", title)]
     readings = [legacy] if slash == legacy else [legacy, slash]
     recovered = [_recover_visible_bill(section, list(names)) for names in readings]
     valid = [people for people in recovered if people is not None]
-    return valid[0] if len(valid) == 1 else None
+    if valid:
+        return valid[0] if len(valid) == 1 else None
+    return _artist_origin_cards(html, title, city)
 
 
 def canonical_dated_artist_badge(raw, nodes, html, url, when):
@@ -1087,7 +1106,7 @@ def canonical_labelled_support_bill(raw, nodes, html, url, when):
     return completed
 
 
-def complete_untyped_structured_bill(raw, nodes, html, url, when):
+def complete_untyped_structured_bill(raw, nodes, html, url, when, *, city=None):
     """Repair performer typing, never change the declared roster's identity.
 
     Strings and names with missing/Organization type may be real musical
@@ -1137,6 +1156,9 @@ def complete_untyped_structured_bill(raw, nodes, html, url, when):
     credits = visible.inline_artist_credits(html, raw.get("name"))
     if credits:
         witnesses.append((credits, raw.get("genre")))
+    cards = _artist_origin_cards(html, raw.get("name"), city)
+    if cards:
+        witnesses.append((cards, raw.get("genre")))
     for result in (canonical_labelled_support_bill(empty, nodes, html, url, when),
                    canonical_dated_artist_badge(empty, nodes, html, url, when)):
         if bridge.official_named_bill(result.get("performer")):
@@ -2435,7 +2457,8 @@ def validate(approval, venues, artists, today, *, fetch=None, music_snapshot=Non
             raw = complete_visible_official_place(
                 raw, events, event["officialUrl"], venue, html, event["date"])
             raw = complete_untyped_structured_bill(
-                raw, events, html, event["officialUrl"], event["date"])
+                raw, events, html, event["officialUrl"], event["date"],
+                city=venue.get("city"))
             raw = canonical_labelled_support_bill(
                 raw, events, html, event["officialUrl"], event["date"])
             raw = canonical_dated_artist_badge(raw, events, html, event["officialUrl"], event["date"])

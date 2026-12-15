@@ -210,7 +210,8 @@ def _individual_event(html, url, when, venue, *, accept_generic=False,
                 _location_diagnostic(place, venue))
             continue
         if accept_generic:
-            node = dynamic.complete_untyped_structured_bill(node, nodes, html, url, when)
+            node = dynamic.complete_untyped_structured_bill(
+                node, nodes, html, url, when, city=venue.get("city"))
             node = dynamic.canonical_labelled_support_bill(node, nodes, html, url, when)
             node = dynamic.canonical_dated_artist_badge(node, nodes, html, url, when)
         # Complete the missing schema.org bill only from THIS exact
