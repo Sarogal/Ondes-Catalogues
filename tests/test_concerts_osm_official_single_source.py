@@ -1619,6 +1619,14 @@ class ExplicitSingleArtistVenueCardTests(unittest.TestCase):
 
 
 class ExactVenueArticleTests(unittest.TestCase):
+    def setUp(self):
+        # The fixture already includes the corrected historical Bikini.
+        # Isolate that one legacy migration, as in the other publisher tests.
+        # No production guard is modified.
+        original = publisher.NEW_REFERENCE_GEO_SOURCES.pop(fixture.VENUE_ID)
+        self.addCleanup(publisher.NEW_REFERENCE_GEO_SOURCES.__setitem__,
+                        fixture.VENUE_ID, original)
+
     def test_article_variant_requires_full_exact_postal_identity_on_both_paths(self):
         venue = next(v for v in BASE["venues"] if v["id"] == fixture.VENUE_ID)
         before = {"schema": publisher.SCHEMA, "approvals": []}
