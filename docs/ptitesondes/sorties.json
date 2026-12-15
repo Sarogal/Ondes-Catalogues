@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-15T08:41:43+01:00",
+  "updated_at": "2026-12-15T08:51:42+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -31983,6 +31983,26 @@
       "geo_precision": "venue",
       "lat": 44.874018,
       "lng": -0.572724
+    },
+    {
+      "id": "openagenda-74326606-2027-06-16",
+      "title": "Concerts - Bicentenaire de la mort de Beethoven",
+      "category": "concert",
+      "category_label": "Concert",
+      "date_start": "2027-06-16",
+      "date_end": "2027-06-16",
+      "time": "18:00",
+      "city": "Villeneuve-d'Ascq",
+      "department": "Nord",
+      "region": "Hauts-de-France",
+      "venue": "Espace Rose des Vents",
+      "source_url": "https://openagenda.com/espace-rose-des-vents/events/74326606_concerts-dans-le-cadre-du-bicentenaire-de-la-mort-de-beethoven",
+      "source_label": "Espace Rose des Vents — Licence Ouverte 2.0 — données mises à jour le 03/12/2026",
+      "verified_at": "2026-12-15",
+      "geo_verified_at": "2026-12-15",
+      "geo_precision": "venue",
+      "lat": 50.620622,
+      "lng": 3.131018
     }
   ]
 }
