@@ -492,7 +492,8 @@ _VISIBLE_DETAIL_REPLAY_REASONS = frozenset(
                    "official_event_content: Source admission: visible detail: ")
     for reason in ("unique_date_bill_genre_room_card_missing",
                    "city_or_exact_footer_address_missing",
-                   "artist_heading_date_mismatch", "invalid_artist_heading")
+                   "artist_heading_date_mismatch", "invalid_artist_heading",
+                   "single_h1_missing")
 )
 _EXTRACTION_REASONS = _GEO_REPLAY_REASONS | _VENUE_IDENTITY_REPLAY_REASONS | _VISIBLE_DETAIL_REPLAY_REASONS | frozenset({
     _MISSING_ADDRESS_REPLAY,
@@ -511,6 +512,10 @@ _RETRY_FOCUS_REASONS = _VENUE_IDENTITY_REPLAY_REASONS | frozenset({
     "official_event_content: Source admission: unique first-party music event not found: named_bill_missing_or_ambiguous",
     "official_event_content: visible detail: unique_date_bill_genre_room_card_missing",
     "official_event_content: Source admission: visible detail: unique_date_bill_genre_room_card_missing",
+    "official_event_content: visible detail: city_or_exact_footer_address_missing",
+    "official_event_content: Source admission: visible detail: city_or_exact_footer_address_missing",
+    "official_event_content: visible detail: single_h1_missing",
+    "official_event_content: Source admission: visible detail: single_h1_missing",
 })
 
 
