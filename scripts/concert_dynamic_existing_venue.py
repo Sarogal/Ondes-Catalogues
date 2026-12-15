@@ -1048,7 +1048,7 @@ def canonical_labelled_support_bill(raw, nodes, html, url, when):
             or not isinstance(raw.get("name"), str)
             or discover.reject_listing(raw["name"])):
         return raw
-    parser = _PresentedBlocks()
+    parser = _PresentedBlocks(allow_decorative_svg=True)
     try:
         parser.feed(html)
         parser.close()
@@ -2143,7 +2143,7 @@ def complete_visible_official_place(raw, nodes, url, venue, html, when):
                             person["genre"] = entry["genre"]
                         completed["performer"] = [person]
                 return completed
-    parser = _PresentedBlocks()
+    parser = _PresentedBlocks(allow_decorative_svg=True)
     try:
         parser.feed(html)
         parser.close()

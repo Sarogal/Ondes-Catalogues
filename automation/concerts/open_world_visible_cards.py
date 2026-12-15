@@ -189,11 +189,31 @@ def _footer_location(html, city, address, postal):
 
 class _PresentedBlocks(visible.VisibleBlocks):
     """Opt-in strict visible fields; hidden text cannot complete a credit."""
-    def __init__(self):
+    def __init__(self, *, allow_decorative_svg=False):
         super().__init__(leaf_divs=True, complete_blocks=True)
         self.tainted = False
+        self.allow_decorative_svg = allow_decorative_svg
+        self.icon = False
+        self.icon_metadata = 0
 
     def handle_starttag(self, tag, attrs):
+        if self.icon:
+            # Only geometry and non-rendered accessibility metadata are
+            # permitted. SVG text or foreign HTML may carry a hidden roster.
+            if tag not in {"g", "path", "rect", "circle", "ellipse", "line",
+                           "polyline", "polygon", "defs", "clippath",
+                           "title", "desc"}:
+                self.tainted = True
+            if tag in {"title", "desc"}:
+                self.icon_metadata += 1
+            super().handle_starttag(tag, attrs)
+            return
+        if (self.allow_decorative_svg and not self.ignored and tag == "svg"
+                and not any(f[0] in {"h1", "h2", "h3", "h4", "h5", "p",
+                                      "strong", "time"} for f in self.frames)):
+            self.icon = True
+            self.ignored = 1
+            return
         flags = dict(attrs)
         hidden = (tag in {"template", "math", "iframe", "object"}
                   or "hidden" in flags or "inert" in flags
@@ -208,6 +228,27 @@ class _PresentedBlocks(visible.VisibleBlocks):
                 self.ignored = 1
             return
         super().handle_starttag(tag, attrs)
+
+
+    def handle_data(self, data):
+        if self.icon and not self.icon_metadata and data.strip():
+            self.tainted = True
+        super().handle_data(data)
+
+    def handle_endtag(self, tag):
+        if self.icon and tag in {"title", "desc"}:
+            self.icon_metadata -= 1
+        super().handle_endtag(tag)
+        if self.icon and not self.ignored:
+            if tag != "svg" or self.icon_metadata:
+                self.tainted = True
+            self.icon = False
+            self.icon_metadata = 0
+
+    def close(self):
+        super().close()
+        if self.icon:
+            self.tainted = True
 
 
 def _presented_detail(html, room, city, when, address, postal):
