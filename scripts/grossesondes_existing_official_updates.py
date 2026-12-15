@@ -2867,6 +2867,90 @@ def home_matches_edition(doc, row, today):
                 matches_edition(main_only, row, today, root_ok=False))
 
 
+def reconciled_signed_roster_metadata(row):
+    """Normalize exact stale roster assertions using the already signed roster.
+
+    No new source, artist, date, place, price or verification timestamp is
+    established here. Preserve bespoke editorial prose unless it matches
+    the explicit historical count/list and declared-total templates.
+    """
+    if not isinstance(row, dict) or row.get("cancelled") is True or row.get("status") in (CANCELLED, POSTPONED):
+        return {}
+    names, count = row.get("lineup"), row.get("bands")
+    if (not isinstance(names, list) or not names or type(count) is not int
+            or not 1 <= count <= 350 or count != len(names)
+            or not all(isinstance(n, str) and key(n) for n in names)):
+        return {}
+    confirmed = {key(n) for n in names}
+    if len(confirmed) != count:
+        return {}
+    if (not isinstance(row.get("auditSources"), list)
+            or not isinstance(row.get("source"), str)
+            or row["source"] not in row["auditSources"]):
+        return {}
+    changes = {}
+    reported = row.get("reportedLineupUnconfirmed")
+    resolved = []
+    if isinstance(reported, list) and all(isinstance(n, str) and key(n) for n in reported):
+        resolved = [n for n in reported if key(n) in confirmed]
+        remaining = [n for n in reported if key(n) not in confirmed]
+        if resolved:
+            changes["reportedLineupUnconfirmed"] = remaining
+    notes = row.get("notes")
+    if not isinstance(notes, str) or len(notes) > 16000:
+        return changes
+    # Match the entire old count/list assertion, not a random count in a
+    # venue description or tariff. Every historical name must still be signed.
+    listing = re.search(
+        r"\bet (\d{1,3}) groupes nommément listés \(([^()\n]{2,8000})\)\.",
+        notes)
+    total = re.search(
+        r"La billetterie annonce (\d{1,3}) groupes à terme, "
+        r"la programmation reste donc PARTIELLE\.", notes)
+    if not listing or not total or int(total[1]) != count:
+        return changes
+    old_count = int(listing[1])
+    old_keys = {key(n.strip()) for n in listing[2].split(",")}
+    if not 0 < old_count < count or len(old_keys) != old_count or not old_keys <= confirmed:
+        return changes
+    if len(list(re.finditer(re.escape(listing[0]), notes))) != 1 or len(list(re.finditer(re.escape(total[0]), notes))) != 1:
+        return changes
+    fresh = notes.replace(listing[0],
+        f"et {count} groupes nommément confirmés dans la programmation publiée.")
+    fresh = fresh.replace(total[0],
+        f"Le nombre annoncé de {count} groupes est atteint dans la programmation publiée.")
+    status = row.get("verificationStatus")
+    confidence = row.get("sourceConfidence")
+    if isinstance(status, str):
+        status = status.replace(f"{old_count} artistes confirmés sur billetterie",
+                                f"{count} artistes confirmés sur billetterie")
+    if isinstance(confidence, str):
+        confidence = confidence.replace(f"programmation partielle de {old_count} groupes",
+                                        f"programmation de {count} groupes confirmés")
+    for name in resolved:
+        # Only the obsolete artist-specific historical caveat is removed.
+        # Keep the original secondary-source attribution for ticket prices.
+        fresh = re.sub(
+            r"(?<!\S)" + re.escape(name) +
+            r" figure dans l’annonce du média [^;\n]{1,140} du \d{2}/\d{2}/20\d{2}"
+            r" mais pas dans les " + str(old_count) +
+            r" noms listés sur la description [^;\n]{1,100} consultée : "
+            r"contribution rapportée par source secondaire, à recouper sur un support officiel\. ",
+            "", fresh, count=1, flags=re.I)
+        if isinstance(status, str):
+            status = re.sub(r", " + re.escape(name) + r" rapporté par média(?= ;)",
+                            "", status, count=1, flags=re.I)
+        if isinstance(confidence, str):
+            confidence = re.sub(r"(?<= pour )" + re.escape(name) +
+                                r" et tarif Early Bird\b", "le tarif Early Bird",
+                                confidence, count=1, flags=re.I)
+    for field, value in (("notes", fresh), ("verificationStatus", status),
+                         ("sourceConfidence", confidence)):
+        if isinstance(value, str) and value != row.get(field):
+            changes[field] = value
+    return changes
+
+
 def partial_lineup_pending(row):
     """Scheduling hint only: an explicit incomplete roster in signed metadata.
 
@@ -5086,6 +5170,23 @@ def apply_independently_verified_updates(
             report["accepted_changes"].append({
                 "slug": slug, "fields": fields,
                 "artists_added": len(new_names) if "lineup" in fields else 0})
+    # Metadata-only pass over the already signed catalogue. No HTTP request,
+    # no dependence on the source rotation, no modification of fresh changes.
+    # Run only on a row exactly preserved by preceding stages.
+    report["signed_roster_metadata_normalized"] = []
+    for old in published["festivals"]:
+        slug = old["slug"]
+        current = result["festivals"][positions[slug]]
+        if current != old or slug in report["accepted"]:
+            continue
+        changes = reconciled_signed_roster_metadata(old)
+        if not changes:
+            continue
+        current.update(changes)
+        report["accepted"].append(slug)
+        report["accepted_changes"].append({
+            "slug": slug, "fields": sorted(changes), "artists_added": 0})
+        report["signed_roster_metadata_normalized"].append(slug)
     report["fresh_poster_images_read"] = MAX_PUBLISHER_POSTERS - poster_budget[0]
     if report["accepted"]:
         result["generatedAt"] = today

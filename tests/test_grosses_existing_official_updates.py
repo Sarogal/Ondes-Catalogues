@@ -4007,3 +4007,58 @@ class OversizedRootSignedTicketRosterTests(unittest.TestCase):
             self.assertLessEqual(called.count(example.TICKET), 1)
             if isinstance(error, OSError):
                 self.assertNotIn(example.TICKET, called)
+
+
+class SignedRosterMetadataReconciliationTests(unittest.TestCase):
+    def row(self):
+        return dict(
+            CountedLinkedTicketRosterTests.ROW,
+            lineup=["Old Band", "Second Band", "New Band", "Another Band"], bands=4,
+            status="Confirmé", reportedLineupUnconfirmed=["NEW BAND", "Unconfirmed Band"],
+            notes=("Dates et lieu confirmés, et 2 groupes nommément listés (Old Band, Second Band). "
+                   "La billetterie annonce 4 groupes à terme, la programmation reste donc PARTIELLE. "
+                   "NEW BAND figure dans l’annonce du média Exemple du 15/10/2026 "
+                   "mais pas dans les 2 noms listés sur la description Weezevent consultée : "
+                   "contribution rapportée par source secondaire, à recouper sur un support officiel. "
+                   "Pass 2 jours Early Bird 99 €. Coordonnées communales."),
+            verificationStatus="Dates ; 2 artistes confirmés sur billetterie, NEW BAND rapporté par média ; tarifs à vérifier.",
+            sourceConfidence="Confirmé officiellement : programmation partielle de 2 groupes. Secondaire : Exemple pour NEW BAND et tarif Early Bird.")
+
+    def test_exact_metadata_normalization_without_new_fetch(self):
+        from grossesondes_existing_official_updates import reconciled_signed_roster_metadata
+        old = self.row()
+        before = doc(old)
+        def no_fetch(url):
+            self.fail("Metadata normalization must not require network")
+        updated, report = apply_independently_verified_updates(
+            before, before, DAY, fetch=no_fetch, limit=0)
+        new = updated["festivals"][0]
+        self.assertEqual(new["reportedLineupUnconfirmed"], ["Unconfirmed Band"])
+        self.assertIn("4 groupes nommément confirmés", new["notes"])
+        self.assertIn("nombre annoncé de 4 groupes est atteint", new["notes"])
+        self.assertNotIn("PARTIELLE", new["notes"])
+        self.assertNotIn("contribution rapportée", new["notes"])
+        self.assertIn("Pass 2 jours Early Bird 99 €. Coordonnées communales.", new["notes"])
+        self.assertIn("4 artistes confirmés", new["verificationStatus"])
+        self.assertNotIn("NEW BAND rapporté", new["verificationStatus"])
+        self.assertIn("4 groupes confirmés", new["sourceConfidence"])
+        self.assertIn("Exemple pour le tarif Early Bird", new["sourceConfidence"])
+        self.assertEqual(new["lastVerified"], old["lastVerified"])
+        self.assertEqual(new["lineup"], old["lineup"])
+        self.assertEqual(new["lat"], old["lat"])
+        self.assertEqual(report["signed_roster_metadata_normalized"], [old["slug"]])
+        self.assertTrue(_verified_official_update_delta(old, new))
+        self.assertFalse(_verified_official_update_delta(old, dict(new, price="1 €")))
+        self.assertFalse(_verified_official_update_delta(old, dict(new, notes="Inventé")))
+        self.assertEqual(reconciled_signed_roster_metadata(new), {})
+
+    def test_count_conflict_unknown_old_name_and_unresolved_names(self):
+        from grossesondes_existing_official_updates import reconciled_signed_roster_metadata
+        old = self.row()
+        for notes in (old["notes"].replace("4 groupes à terme", "5 groupes à terme"),
+                      old["notes"].replace("Old Band, Second Band", "Other Band, Second Band"),
+                      "Description éditoriale libre."):
+            changes = reconciled_signed_roster_metadata(dict(old, notes=notes))
+            self.assertEqual(changes, {"reportedLineupUnconfirmed": ["Unconfirmed Band"]})
+        self.assertEqual(reconciled_signed_roster_metadata(dict(old, auditSources=[])), {})
+        self.assertEqual(reconciled_signed_roster_metadata(dict(old, cancelled=True)), {})
