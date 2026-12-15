@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-15T04:39:47+01:00",
+  "updated_at": "2026-12-15T08:41:43+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -31923,6 +31923,66 @@
       "geo_precision": "venue",
       "lat": 44.213328,
       "lng": -0.9188
+    },
+    {
+      "id": "openagenda-25968336-2026-12-19",
+      "title": "LE PERE NOEL DE CALIXTE",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2026-12-19",
+      "date_end": "2026-12-19",
+      "time": "13:00 ; 13:30",
+      "city": "Bordeaux",
+      "department": "Gironde",
+      "region": "Nouvelle-Aquitaine",
+      "venue": "PLACE CALIXTE CAMELLE 331000",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/25968336_le-pere-noel-de-calixte-9842854",
+      "source_label": "LE PERE NOEL DE CALIXTE — Licence Ouverte 2.0 — données mises à jour le 04/12/2026",
+      "verified_at": "2026-12-15",
+      "geo_verified_at": "2026-12-15",
+      "geo_precision": "venue",
+      "lat": 44.842902,
+      "lng": -0.549921
+    },
+    {
+      "id": "openagenda-27269596-2026-12-16",
+      "title": "Atelier d'éveil à l'art avec ABCD'ART",
+      "category": "atelier-musical",
+      "category_label": "Atelier musical",
+      "date_start": "2026-12-16",
+      "date_end": "2026-12-16",
+      "time": "10:30",
+      "city": "Bordeaux",
+      "department": "Gironde",
+      "region": "Nouvelle-Aquitaine",
+      "venue": "La Maison Marandon",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/27269596_la-maison-ouverte-des-enfants",
+      "source_label": "La Maison Ouverte — Licence Ouverte 2.0 — données mises à jour le 07/12/2026",
+      "verified_at": "2026-12-15",
+      "geo_verified_at": "2026-12-15",
+      "geo_precision": "venue",
+      "lat": 44.821457,
+      "lng": -0.579377
+    },
+    {
+      "id": "openagenda-28215629-2026-12-19",
+      "title": "Lectures Bébé bouquine",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2026-12-19",
+      "date_end": "2026-12-19",
+      "time": "11:00",
+      "city": "Bordeaux",
+      "department": "Gironde",
+      "region": "Nouvelle-Aquitaine",
+      "venue": "Bibliothèque Bordeaux-Lac",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/28215629_lectures-bebe-bouquine-7033130",
+      "source_label": "Bibliothèques de Bordeaux — Licence Ouverte 2.0 — données mises à jour le 17/11/2026",
+      "verified_at": "2026-12-15",
+      "geo_verified_at": "2026-12-15",
+      "geo_precision": "venue",
+      "lat": 44.874018,
+      "lng": -0.572724
     }
   ]
 }
