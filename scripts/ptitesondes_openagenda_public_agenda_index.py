@@ -36,8 +36,13 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def valid_cursor(after):
+    # The first component is an opaque integer sort value, not an
+    # agenda UID. Zero can be a valid sorting boundary. Preserve the
+    # positive second component and the original size/type bounds.
     return (isinstance(after, list) and len(after) == 2
-            and all(type(n) is int and 0 < n < 10**15 for n in after))
+            and all(type(n) is int for n in after)
+            and 0 <= after[0] < 10**15
+            and 0 < after[1] < 10**15)
 
 
 def _validate_response_cursor(after, old_cursor, has_rows):
