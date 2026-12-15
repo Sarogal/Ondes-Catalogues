@@ -163,7 +163,7 @@ def _individual_event(html, url, when, venue, *, accept_generic=False,
             rejected["event_date_mismatch"] += 1
             continue
         if accept_generic:
-            node = dynamic.complete_missing_official_place_name(node, nodes, url, venue)
+            node = dynamic.complete_visible_official_place(node, nodes, url, venue, html, when)
         place = node.get("location")
         if not isinstance(place, dict) or (
                 intake.normalized(place.get("name")) !=

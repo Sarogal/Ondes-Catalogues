@@ -1644,6 +1644,119 @@ def complete_missing_official_place_name(raw, nodes, url, venue):
     return completed
 
 
+def complete_visible_official_place(raw, nodes, url, venue, html, when):
+    """Complete an incomplete Place from the event's OWN visible venue credit.
+
+    First use the existing exact structured-address contract. If it cannot
+    identify the room, an exclusive registered venue origin, one canonical
+    dated Event, a matching H1, an explicit dated concert-at-room sentence
+    and the exact published footer address can jointly fill missing fields.
+    The footer by itself is never evidence that this event takes place there.
+    """
+    exact = complete_missing_official_place_name(raw, nodes, url, venue)
+    if exact is not raw:
+        return exact
+    if (len(nodes) != 1 or not isinstance(raw, dict)
+            or raw.get("url") not in (None, url)
+            or discover.iso_day(raw.get("startDate")) != when
+            or not official_source.official_origin(venue, url, exclusive=True)
+            or not isinstance(html, str) or not 0 < len(html) <= probe.MAX_BYTES
+            or discover.reject_listing(raw.get("name"))):
+        return raw
+    place = raw.get("location")
+    if (not isinstance(place, dict)
+            or place.get("name") not in (None, "")
+            or not bridge._event_types(place.get("@type")) & {"Place", "MusicVenue"}
+            or any(v not in (None, "", [], {}) for k, v in place.items()
+                   if k not in {"@type", "name", "address", "country",
+                                "addressCountry", "streetAddress", "postalCode",
+                                "addressLocality"})):
+        return raw
+    from venue_address_osm_source import eligible_address
+    import existing_venue_geo_evidence as geo
+    import official_html_evidence as visible
+    from automation.concerts.open_world_visible_cards import _PresentedBlocks, _footer_location
+    if not eligible_address(venue) or geo.eligible(venue):
+        return raw
+    address = place.get("address")
+    if address in (None, ""):
+        address = {}
+    if not isinstance(address, dict):
+        return raw
+    if (address.get("@type") not in (None, "", "PostalAddress",
+                                      "https://schema.org/PostalAddress",
+                                      "http://schema.org/PostalAddress")
+            or any(v not in (None, "", [], {}) for k, v in address.items()
+                   if k not in {"@type", "streetAddress", "postalCode",
+                                "addressLocality", "addressCountry"})):
+        return raw
+    for field, expected in (("streetAddress", venue["address"]),
+                            ("postalCode", venue["postalCode"]),
+                            ("addressLocality", venue["city"])):
+        for obj in (place, address):
+            if obj.get(field) not in (None, "") and normal(obj[field]) != normal(expected):
+                return raw
+    for country in (place.get("country"), place.get("addressCountry"),
+                    address.get("addressCountry")):
+        if country in (None, ""):
+            continue
+        if isinstance(country, dict):
+            country = country.get("name") or country.get("@id")
+        if normal(country) not in {"fr", "france", "republique francaise"}:
+            return raw
+    title, room = normal(raw.get("name")), normal(venue.get("name"))
+    if not title or not room:
+        return raw
+    parser = _PresentedBlocks()
+    try:
+        parser.feed(html)
+        parser.close()
+        if parser.tainted or not _footer_location(
+                html, venue["city"], venue["address"], venue["postalCode"]):
+            return raw
+    except (ValueError, TypeError, RecursionError):
+        return raw
+    headings = [(i, t) for i, (k, t) in enumerate(parser.blocks) if k == "h1"]
+    if len(headings) != 1 or normal(headings[0][1]) != title:
+        return raw
+    section = []
+    for kind, value in parser.blocks[headings[0][0]+1:]:
+        if normal(value) in visible.END_SECTION | {
+                "a voir aussi", "vous devriez aimer", "autres evenements",
+                "nous vous recommandons egalement", "we also recommend"}:
+            break
+        section.append((kind, value))
+    if len(section) > 160 or any(
+            re.search(r"\b(?:annulee?|reportee?|cancelled|postponed|rescheduled)\b", normal(v))
+            for _, v in section):
+        return raw
+    # The explicit event sentence must carry the artist/title, the exact
+    # room and the full event day together. Other dates in a biography
+    # are not concert dates, and a competing venue/date statement holds.
+    credits = []
+    pattern = (r"\b(?:concert|show)\s+(?:a|au|aux|at)\s+(?:la |le |les )?"
+               + re.escape(room) + r"\s+(?:le|on)\s+")
+    # Also handle a venue whose catalogue name already includes its article.
+    for kind, value in section:
+        if kind != "p" or len(value) > 2000:
+            continue
+        plain = normal(value)
+        if re.search(r"\b(?:concert|show)\s+(?:a|au|aux|at)\s+", plain):
+            credits.append((value, plain))
+    if len(credits) != 1:
+        return raw
+    value, plain = credits[0]
+    if (not visible._contains(plain, title) or not re.search(pattern, plain)
+            or visible._date_in(value) != when
+            or re.search(r"\b(?:pas|sans|ne|ni|not|never|anciennement)\b", plain)):
+        return raw
+    return {**raw, "location": {**place, "name": venue["name"], "address": {
+        **address, "@type": "PostalAddress", "streetAddress": venue["address"],
+        "postalCode": venue["postalCode"], "addressLocality": venue["city"],
+        "addressCountry": "FR",
+    }}}
+
+
 def _event_identity(raw, event, venue, artists, *, accept_generic=False,
                     html=None, allow_visible_address=False,
                     allow_incomplete_official_venue=False,
@@ -1916,7 +2029,8 @@ def validate(approval, venues, artists, today, *, fetch=None, music_snapshot=Non
         import event_site_pair_recheck as paired
         attested = []
         for raw in events:
-            raw = complete_missing_official_place_name(raw, events, event["officialUrl"], venue)
+            raw = complete_visible_official_place(
+                raw, events, event["officialUrl"], venue, html, event["date"])
             raw = canonical_dated_artist_badge(raw, events, html, event["officialUrl"], event["date"])
             if raw.get("performer") in (None, "", []):
                 names = paired._visible_artist_genres_from_this_event(
