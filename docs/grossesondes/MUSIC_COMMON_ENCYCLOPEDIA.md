@@ -2,7 +2,9 @@
 
 Lot 1a : index transversal en mémoire, hors réseau. Les sources restent propriétaires de leurs données : encyclopédie privée Concerts, noms observés dans les programmations Festivals, registre international durable. Un rapprochement par nom/alias ne fusionne aucune identité. Aucun changement de Publisher, d'approbation, de cadence ou de catalogue.
 
-Le module `automation/concerts/music_common_name_index.py` accepte les trois documents existants (pour l'international : champ admissions du document de planification). Il retourne des références typées, compte les recouvrements et exclut les identités retirées ou archivées. Il ne faut ni publier ni journaliser l'index privé. Les résultats servent à la navigation et à la préparation de vérifications, jamais à prouver un événement.
+Le contrat d’admission existant `scripts/music_common_name_index.py` reste inchangé. Le nouvel index de navigation ne le remplace pas.
+
+Le module `automation/concerts/music_encyclopedia_navigation.py` accepte les trois documents existants (pour l'international : champ admissions du document de planification). Il retourne des références typées, compte les recouvrements et exclut les identités retirées ou archivées. Il ne faut ni publier ni journaliser l'index privé. Les résultats servent à la navigation et à la préparation de vérifications, jamais à prouver un événement.
 
 ## Suite fonctionnelle
 
