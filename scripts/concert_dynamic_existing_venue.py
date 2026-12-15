@@ -996,6 +996,97 @@ def canonical_named_artist_introduction(raw, nodes, html, url, when):
              "genre": labels[match[1]]}]
 
 
+def canonical_labelled_support_bill(raw, nodes, html, url, when):
+    """Recover a missing bill from explicit headliner and support fields.
+
+    Use only the unique current dated Event, matching visible H1, a full
+    visible date and named roles before recommendations. A support credit
+    proves participation, not musical genre. Existing structured performers
+    and event genre labels are never overwritten by this fallback.
+    """
+    import official_html_evidence as visible
+    from automation.concerts.open_world_visible_cards import _PresentedBlocks
+
+    if (len(nodes) != 1 or not isinstance(raw, dict)
+            or raw.get("url") not in (None, url)
+            or discover.iso_day(raw.get("startDate")) != when
+            or raw.get("performer") not in (None, "", [])
+            or not isinstance(html, str) or not 0 < len(html) <= probe.MAX_BYTES
+            or not isinstance(raw.get("name"), str)
+            or discover.reject_listing(raw["name"])):
+        return raw
+    parser = _PresentedBlocks()
+    try:
+        parser.feed(html)
+        parser.close()
+    except (ValueError, TypeError, RecursionError):
+        return raw
+    if parser.tainted:
+        return raw
+    blocks = parser.blocks
+    headings = [(i, v) for i, (k, v) in enumerate(blocks) if k == "h1"]
+    if len(headings) != 1 or normal(headings[0][1]) != normal(raw["name"]):
+        return raw
+    index = headings[0][0]
+    section = []
+    for kind, value in blocks[index+1:]:
+        if normal(value) in visible.END_SECTION | {
+                "a voir aussi", "vous devriez aimer", "autres evenements",
+                "nous vous recommandons egalement", "we also recommend"}:
+            break
+        if kind in {"p", "div", "span", "strong", "li", "text", "time"}:
+            # Nested display markup often repeats the identical field.
+            if not section or normal(section[-1]) != normal(value):
+                section.append(value)
+    if len(section) > 160 or any(
+            re.search(r"\b(?:annulee?|reportee?|cancelled|postponed|rescheduled)\b", normal(v))
+            for v in section):
+        return raw
+    if {d for v in section[:20] for d in [visible._date_in(v)] if d} != {when}:
+        return raw
+    head = {"artiste", "artistes", "tete d affiche", "headliner"}
+    support = {"premiere partie", "premieres parties", "1re partie",
+               "1ere partie", "opening act", "support act", "special guest",
+               "special guests"}
+    roles = [(i, normal(v)) for i, v in enumerate(section[:80])
+             if normal(v) in head | support]
+    if (len(roles) != 2 or roles[0][1] not in head
+            or roles[1][1] not in support
+            or any(i+1 >= len(section) for i, _ in roles)):
+        return raw
+    primary, guests = [section[i+1].strip() for i, _ in roles]
+    if normal(primary) != normal(raw["name"]):
+        return raw
+    # Delimited names are explicit; never guess boundaries in a sentence,
+    # split a band name at an ampersand, or register an unnamed placeholder.
+    names = [primary] + [n.strip() for n in re.split(r"\s+\+\s+", guests)]
+    keys = [normal(n) for n in names]
+    if (not all(keys) or len(set(keys)) != len(keys)
+            or any(not 2 <= len(n) <= 120 or len(n.split()) > 15
+                   or bridge.is_unnamed_performer(n)
+                   or normal(n) in head | support | {"dj set", "surprise", "a confirmer"}
+                   or re.search(r"[:;!?]|\b(?:billetterie|tickets?|concerts?|"
+                                r"organisateur|placement|tarif|avec|tba)\b", n, re.I)
+                   for n in names)
+            or re.search(r"\s+[+/]\s+|[;]", primary)):
+        return raw
+    completed = {**raw, "performer": [
+        {"@type": "MusicGroup", "name": n} for n in names]}
+    if raw.get("genre") in (None, "", []):
+        # A compact event-category badge immediately before H1 is separate
+        # from performer fields. Retain it only as event-level evidence.
+        prior = []
+        for kind, value in blocks[max(0, index-8):index]:
+            if kind in {"p", "li", "span", "div", "strong", "text"}:
+                if not prior or normal(prior[-1]) != normal(value):
+                    prior.append(value)
+        if len(prior) >= 2 and normal(prior[-2]) == "concert":
+            label = prior[-1].strip()
+            if normal(label) == "rock" or visible._explicit_label(label):
+                completed["genre"] = [label]
+    return completed
+
+
 def event_genres(raw, official_url, *, fetch=None, cache=None, html=None,
                  profile_scan_day=None):
     """Replay a venue-attributed performer identity, never a name-only match.
@@ -2031,6 +2122,8 @@ def validate(approval, venues, artists, today, *, fetch=None, music_snapshot=Non
         for raw in events:
             raw = complete_visible_official_place(
                 raw, events, event["officialUrl"], venue, html, event["date"])
+            raw = canonical_labelled_support_bill(
+                raw, events, html, event["officialUrl"], event["date"])
             raw = canonical_dated_artist_badge(raw, events, html, event["officialUrl"], event["date"])
             if raw.get("performer") in (None, "", []):
                 names = paired._visible_artist_genres_from_this_event(
