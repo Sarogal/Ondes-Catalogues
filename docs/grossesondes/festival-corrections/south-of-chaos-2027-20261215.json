@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "reviewedAt": "2026-12-15",
+  "reason": "Full official lineup announced 2026-12-14; both first-party website and organizer ticket page enumerate 22 artists.",
+  "action": "update_confirmed_lineup_only",
+  "slug": "festival-metal-de-millau-nom-officiel-a-confirmer",
+  "previousBands": 10,
+  "newBands": 22,
+  "addedArtists": [
+    "Grave",
+    "Rotting Christ",
+    "Sventevith",
+    "Asphyx",
+    "Cryptopsy",
+    "Bölzer",
+    "Azarath",
+    "Asagraum",
+    "The Great Old Ones",
+    "ACOD",
+    "Tempt Fate",
+    "Sixilla"
+  ],
+  "evidence": [
+    "https://www.southofchaos.fr/",
+    "https://my.weezevent.com/south-of-chaos",
+    "https://amongtheliving.fr/news/south-of-chaos-festival-2027-laffiche-et-programmation/",
+    "https://loudtv.net/news/south-of-chaos-festival-2027-laffiche-complete/"
+  ],
+  "spellingNotes": "Asagraum and Tempt Fate corroborated by the 14 December announcement; site/ticket contain Asagranm or Temp Fate typos. Preserve the existing venue, dates, prices and coordinates."
+}
