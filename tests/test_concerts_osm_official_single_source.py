@@ -207,6 +207,58 @@ class SingleOSMOfficialPublisherTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     identity.validate(signed, venues, artists, TODAY, fetch=bad_fetch)
 
+    def test_named_compound_style_credits_replayed_by_real_publisher(self):
+        from automation.concerts import official_html_evidence as visible
+        names = fixture.NAMES[:3]
+        styles = ["Symphonic Death Metal", "Symphonic Black Metal", "Black/Speed Metal"]
+        origins = ["Grèce", "Norvège", "Écosse"]
+        title = " + ".join(names)
+        credits = [
+            "<strong>" + name + "</strong> - " + origin + " - " + style
+            for name, origin, style in zip(names, origins, styles)]
+        html = ("<h1>" + title + "</h1><p>Présentation du concert.<br/><br/>"
+                + credits[0] + "</p><p>Biographie du premier groupe.</p><p>"
+                + credits[1] + "</p><p>Biographie du deuxième groupe.</p><p>"
+                + credits[2] + "</p><p>Biographie du troisième groupe.</p>"
+                "<h2>Nous vous recommandons également…</h2>"
+                "<p><strong>Autre artiste</strong> - France - Punk</p>")
+        people = visible.inline_artist_credits(html, title)
+        self.assertIsNotNone(people)
+        self.assertEqual([p["name"] for p in people], names)
+        self.assertEqual([p["genre"] for p in people], styles)
+        raw = fixture.page(URL, names=names, genres=False)
+        raw = raw.replace(json.dumps(
+            [{"@type": "MusicGroup", "name": n} for n in names]), "[]")
+        body = raw.replace("<h1>Nouvel événement</h1>", html)
+        before = {"schema": publisher.SCHEMA, "approvals": []}
+        fetch = fixture.fake_fetch({"primary": body})
+        proposals, report = pipeline.build(registry(), BASE, before, TODAY,
+                                           limit=1, fetch=fetch)
+        self.assertEqual(len(proposals["approvals"]), 1, report)
+        signed = proposals["approvals"][0]
+        self.assertEqual(signed["officialEvidence"][0]["officialArtistNames"], names)
+        self.assertEqual(signed["officialEvidence"][0]["officialGenreLabels"], styles)
+        with mock.patch.object(identity, "safe_fetch", side_effect=fetch):
+            merged, outcome = publisher.merge(BASE, BASE, proposals, TODAY)
+        self.assertEqual(outcome["newEvents"], 1, outcome["held"])
+        self.assertEqual(merged["events"][-1]["artistIds"], fixture.IDS[:3])
+        for bad in (
+                body.replace(styles[0], "Influenced by Symphonic Death Metal"),
+                body.replace(styles[2], "Not Black/Speed Metal"),
+                body.replace(credits[1], "<strong>Autre artiste</strong> - France - Punk"),
+                body.replace(credits[2], ""),
+                body.replace(credits[1], "<span hidden>" + credits[1] + "</span>"),
+        ):
+            with self.subTest(bad=bad[:100]):
+                result, _ = pipeline.build(
+                    registry(), BASE, before, TODAY, limit=1,
+                    fetch=fixture.fake_fetch({"primary": bad}))
+                self.assertEqual(result, before)
+                with self.assertRaises(ValueError):
+                    identity.validate(signed, {v["id"]: v for v in BASE["venues"]},
+                                      {a["id"]: a for a in BASE["artists"]},
+                                      TODAY, fetch=fixture.fake_fetch({"primary": bad}))
+
     def test_one_first_party_venue_site_alone_publishes_eight_unknown_artists(self):
         # One officially identified room programme is sufficient: no OSM
         # website recheck, no second show page, no artist/domain allowlist.
