@@ -199,6 +199,18 @@ _CREDIT_ORIGINS = frozenset({
 })
 
 
+# Literal compact style labels observed in ordinary named performer credits.
+# Do not match fragments of free-form sentences or inherit another act's
+# genre. Keep the slash in a genuine hybrid style rather than splitting the
+# performer or losing one of its explicitly published musical labels.
+_CREDIT_COMPOUND_GENRES = (
+    "Symphonic Death Metal", "Symphonic Black Metal", "Black/Speed Metal",
+    "Speed Metal", "Melodic Death Metal", "Melodic Black Metal",
+    "Progressive Death Metal", "Technical Death Metal", "Nu Metal",
+    "Ska Punk", "Hardcore Punk",
+)
+
+
 def inline_artist_credits(html, title):
     """Exact title bill independently confirmed by bold, standalone credits.
 
@@ -222,6 +234,7 @@ def inline_artist_credits(html, title):
               (*POSITIVE_GENRES, *biographies.BIO_GENRES)
               if words(g) != "hardcore"}
     labels.update({g: g.title() for g in _CREDIT_NEUTRAL})
+    labels.update({words(g): g for g in _CREDIT_COMPOUND_GENRES})
     # Explicit electronic homonyms are neutral, not positive evidence.
     labels.update({g: g.title() for g in ELECTRONIC_HARDCORE_HOMONYMS})
     parser = ArtistCreditLines()
@@ -238,7 +251,8 @@ def inline_artist_credits(html, title):
         return None
     section = []
     for kind, value in parser.blocks[headings[0][0] + 1:]:
-        if words(value) in END_SECTION | {"vous devriez aimer", "we also recommend"}:
+        if words(value) in END_SECTION | {"vous devriez aimer", "we also recommend",
+                                           "nous vous recommandons egalement", "a voir aussi"}:
             break
         section.append((kind, value))
     if re.search(r"\b(?:annulee?|reportee?|cancelled|postponed|rescheduled)\b",
