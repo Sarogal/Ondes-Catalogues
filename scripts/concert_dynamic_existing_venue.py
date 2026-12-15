@@ -634,7 +634,8 @@ def _artist_origin_cards(html, title, city):
     class PublicCards(visible.VisibleBlocks):
         def __init__(self):
             super().__init__(leaf_divs=True, complete_blocks=True)
-            self.tainted = False
+            self.tainted_frames = set()
+            self.tainted_blocks = set()
 
         def handle_starttag(self, tag, attrs):
             flags = dict(attrs)
@@ -644,22 +645,33 @@ def _artist_origin_cards(html, title, city):
                       or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden",
                                    flags.get("style") or "", re.I))
             if not self.ignored and (hidden or tag in visible.IGNORE):
-                if any(f[0] in {"h1", "h2", "h3", "h4", "h5", "p", "span", "strong"}
-                       or (f[0] == "div" and not f[2]) for f in self.frames):
-                    self.tainted = True
+                # Hidden text must never complete a proof field. A hidden
+                # date variant, social SVG or video elsewhere is not evidence
+                # and must not invalidate an unrelated visible artist card.
+                self.tainted_frames.update(id(f) for f in self.frames)
                 if tag not in visible.VOID:
                     self.ignored = 1
                 return
             super().handle_starttag(tag, attrs)
 
+        def handle_endtag(self, tag):
+            frame = None if self.ignored else next(
+                (f for f in reversed(self.frames) if f[0] == tag), None)
+            before = len(self.blocks)
+            tainted = frame is not None and id(frame) in self.tainted_frames
+            super().handle_endtag(tag)
+            if frame is not None and not any(f is frame for f in self.frames):
+                self.tainted_frames.discard(id(frame))
+            if tainted and len(self.blocks) > before:
+                self.tainted_blocks.add(before)
+
     parser = PublicCards()
     parser.feed(html)
     parser.close()
-    if parser.tainted:
-        return None
     blocks = parser.blocks
     main = [(i, t) for i, (k, t) in enumerate(blocks) if k == "h1"]
-    if len(main) != 1 or normal(main[0][1]) != normal(title):
+    if (len(main) != 1 or normal(main[0][1]) != normal(title)
+            or main[0][0] in parser.tainted_blocks):
         return None
     section = []
     for kind, text in blocks[main[0][0] + 1:]:
@@ -691,7 +703,9 @@ def _artist_origin_cards(html, title, city):
         # A literal local-origin credit (style · exact venue city) is not
         # a biography, comparison or event-wide genre. Neutral styles prove
         # the identity of that card only; at least one act needs a true genre.
-        if index + 1 >= len(section):
+        if (index + 1 >= len(section)
+                or main[0][0] + 1 + index in parser.tainted_blocks
+                or main[0][0] + 2 + index in parser.tainted_blocks):
             return None
         kind, value = section[index + 1]
         if kind not in {"p", "span", "strong", "text", "div"}:
