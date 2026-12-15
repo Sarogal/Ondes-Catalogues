@@ -866,3 +866,34 @@ class RetryOutcomeMetricsTests(unittest.TestCase):
         self.assertEqual(report["retryOutcomeByPreviousReason"]["unknown_previous_reason"],
                          {"examined": 1, "proposed": 0, "held_same_reason": 0,
                           "held_different_reason": 0, "held_unknown_previous": 1})
+
+
+class CurrentReaderFocusTests(unittest.TestCase):
+    def test_current_repair_families_use_existing_revision_gated_focus(self):
+        queue = [row("unknown", i) for i in range(8)]
+        keys = [pipeline._review_key(r) for r in queue]
+        bill = ("official_event_content: Source admission: unique first-party "
+                "music event not found: named_bill_missing_or_ambiguous")
+        card = ("official_event_content: Source admission: visible detail: "
+                "unique_date_bill_genre_room_card_missing")
+        location = pipeline._MISSING_ADDRESS_REPLAY
+        unrelated = ("official_event_content: Source admission: visible detail: "
+                     "artist_heading_date_mismatch")
+        prior = {"schema": pipeline.SCHEMA, "publicationAllowed": False,
+                 "privateApprovalApplied": False,
+                 "extractionRetryMemory": {
+                     **{k: "a"*64 for k in keys[:4]}, keys[4]: "b"*64},
+                 "extractionRetryReasonMemory": dict(zip(
+                     keys[:5], [bill, card, location, unrelated, bill]))}
+        with mock.patch.object(pipeline, "eligible", return_value=queue), \
+             mock.patch.object(pipeline, "propose", side_effect=ValueError("Held")), \
+             mock.patch.object(pipeline, "_extractor_revision", return_value="b"*64):
+            output, report = pipeline.build({}, CATALOGUE, BEFORE, TODAY,
+                                            limit=8, prior=prior)
+        self.assertEqual(report["focusedExtractorRetryPendingBefore"], 3)
+        self.assertEqual(report["focusedExtractorRetryExamined"], 3)
+        self.assertEqual(report["retryOutcomeByCohort"]["other_extractor"]["examined"], 1)
+        self.assertEqual(report["retryOutcomeByCohort"]["ordinary"]["examined"], 4)
+        self.assertEqual(report["examined"], 8)
+        self.assertEqual(output, BEFORE)
+        self.assertFalse(report["publicationAllowed"])
