@@ -1103,6 +1103,49 @@ class SingleOSMOfficialPublisherTests(unittest.TestCase):
         # read, even when its later bill turns out to be incomplete.
         self.assertTrue(any("openstreetmap.org" in u for u in reads))
 
+    def test_split_date_room_street_and_named_credits_replay(self):
+        base = copy.deepcopy(BASE)
+        venue = next(v for v in base["venues"] if v["id"] == fixture.VENUE_ID)
+        venue["address"] = "19 rue des Jardins"
+        names = fixture.NAMES[:2]
+        title = " + ".join(names)
+        body = ("<article><h2>5</h2><h3>Mar</h3><h3>2027</h3>"
+                "<h4>@ Le Bikini</h4><h4>19 rue des Jardins</h4>"
+                "<h4>20:00</h4><h4>Entrée : 20€</h4>"
+                "<h1>" + title + "</h1><h2>Black Metal, Metal</h2>"
+                + "".join("<p><strong>" + name + "<br/>[Black Metal | France]</strong></p>"
+                          for name in names) + "</article>")
+        before = {"schema": publisher.SCHEMA, "approvals": []}
+        for valid in (body, body.replace("<article>", "<article><h1>" + title + "</h1>")):
+            fetch = fixture.fake_fetch({"primary": valid})
+            proposals, report = pipeline.build(registry(), base, before, TODAY,
+                                               limit=1, fetch=fetch)
+            self.assertEqual(len(proposals["approvals"]), 1, report)
+            self.assertEqual(proposals["approvals"][0]["event"]["artistIds"], fixture.IDS[:2])
+            with mock.patch.object(identity, "safe_fetch", side_effect=fetch):
+                merged, stats = publisher.merge(base, base, proposals, TODAY)
+            self.assertEqual(stats["newEvents"], 1, stats["held"])
+            self.assertEqual(merged["venues"], base["venues"])
+        for bad in (
+                body.replace("19 rue des Jardins", "21 rue des Jardins"),
+                body.replace("@ Le Bikini", "@ Autre salle"),
+                body.replace("<h2>5</h2>", "<h2>6</h2>"),
+                body.replace("<h3>2027</h3>", "<h3>2028</h3>"),
+                body.replace("Black Metal, Metal", "Hardcore Techno"),
+                body.replace(names[1] + "<br/>", "Autre artiste<br/>"),
+                body.replace("</article>", "<strong>Autre artiste [Punk | France]</strong></article>"),
+                body.replace("<h4>20:00</h4>", "<h4>Autre salle</h4>"),
+                body.replace("<h4>@ Le Bikini</h4>", "<h4 hidden>@ Le Bikini</h4>"),
+                body.replace("</article>", "<p>Concert annulé</p></article>")):
+            fetch = fixture.fake_fetch({"primary": bad})
+            rejected, _ = pipeline.build(registry(), base, before, TODAY,
+                                         limit=1, fetch=fetch)
+            self.assertEqual(rejected, before)
+            with self.assertRaises(ValueError):
+                identity.validate(proposals["approvals"][0],
+                    {v["id"]: v for v in base["venues"]},
+                    {a["id"]: a for a in base["artists"]}, TODAY, fetch=fetch)
+
     def test_nonmetal_official_event_stays_held_after_source_verification(self):
         first_party = fixture.page(URL).replace(
             "Black Metal", "Hardcore Techno")
