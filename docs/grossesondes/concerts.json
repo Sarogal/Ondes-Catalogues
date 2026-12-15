@@ -2756,6 +2756,16 @@
       "id": "hellripper",
       "name": "Hellripper",
       "aliases": []
+    },
+    {
+      "id": "carnage-piknik",
+      "name": "Carnage Piknik",
+      "aliases": []
+    },
+    {
+      "id": "see-you",
+      "name": "See You",
+      "aliases": []
     }
   ],
   "venues": [
@@ -17162,6 +17172,39 @@
       ],
       "status": "confirmed",
       "officialUrl": "https://antipode-rennes.fr/agenda/septicflesh-old-man-s-child-2027",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "Antipode",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-15",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-15",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270408-rennes-knives",
+      "title": "Knives + Carnage Piknik + See You",
+      "date": "2027-04-08",
+      "artistIds": [
+        "knives",
+        "carnage-piknik",
+        "see-you"
+      ],
+      "venueId": "antipode-rennes",
+      "genres": [
+        "Rock",
+        "Noise",
+        "Dj Set"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://antipode-rennes.fr/agenda/knives-2027",
       "sourceType": "salle",
       "time": null,
       "timeMeaning": "non confirmé",
