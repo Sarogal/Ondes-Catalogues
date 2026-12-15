@@ -125,6 +125,39 @@ class AutonomousCycleTests(unittest.TestCase):
         self.assertEqual(report["status"],"would_execute")
         self.assert_unchanged()
 
+    def test_archive_preference_uses_nominal_slot_and_keeps_regular_opportunities(self):
+        plan = {"status":"would_select", "lane":"name_research"}
+        start = cycle.slots.slot_at(NOW)
+        self.assertTrue(cycle.archive_preferred(plan,now=start))
+        self.assertTrue(cycle.archive_preferred(plan,now=start+7199))
+        self.assertFalse(cycle.archive_preferred(plan,now=start+7200))
+        self.assertFalse(cycle.archive_preferred(plan,now=start+14399))
+        self.assertTrue(cycle.archive_preferred(plan,now=start+14400))
+        self.assertTrue(cycle.archive_preferred({"status":"not_due","lane":None},
+                                                now=start+7200))
+
+    def test_regular_slot_can_execute_despite_pending_archive(self):
+        with patch.object(cycle.bundle,"fetch") as fetch, \
+             patch.object(cycle.qualify,"run") as qualify:
+            report = self.execute(now=NOW-7200)
+            fetch.assert_not_called()
+            qualify.assert_not_called()
+        self.assertIn(report["action"],cycle.regular.LANES+("reciprocal_admission",))
+        self.assertEqual(report["status"],"would_execute")
+        self.assert_unchanged()
+
+    def test_archive_failure_reports_only_fixed_stage(self):
+        stages=[]
+        with patch.object(cycle.bundle,"fetch",side_effect=ValueError("private fixture")), \
+             patch.object(cycle.regular,"run") as regular:
+            with self.assertRaises(ValueError):
+                cycle.run(self.f.public,self.f.public_base,self.f.repo,self.base,
+                          clock=lambda:NOW,mode="execute",archive_dir=self.folder,
+                          keyring=self.keys,observe_stage=stages.append)
+            regular.assert_not_called()
+        self.assertEqual(stages,["archive_fetch"])
+        self.assert_unchanged()
+
     def test_archive_failure_never_falls_back_to_artist_request(self):
         with patch.object(cycle.bundle,"fetch",side_effect=ValueError("fixture")), \
              patch.object(cycle.regular,"run") as regular, \
