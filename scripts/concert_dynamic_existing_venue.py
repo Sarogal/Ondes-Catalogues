@@ -1087,6 +1087,84 @@ def canonical_labelled_support_bill(raw, nodes, html, url, when):
     return completed
 
 
+def complete_untyped_structured_bill(raw, nodes, html, url, when):
+    """Repair performer typing, never change the declared roster's identity.
+
+    Strings and names with missing/Organization type may be real musical
+    performers. Require the exact complete independently credited visible
+    bill before adding a musical type. Other typed entities, nameless
+    references, duplicate names and incompatible lineups remain unchanged.
+    Existing genres and other performer fields are retained.
+    """
+    import official_html_evidence as visible
+    if (not isinstance(raw, dict) or len(nodes) != 1
+            or raw.get("url") not in (None, url)
+            or discover.iso_day(raw.get("startDate")) != when
+            or not isinstance(html, str) or not 0 < len(html) <= probe.MAX_BYTES
+            or discover.reject_listing(raw.get("name"))):
+        return raw
+    bill = raw.get("performer")
+    if bill in (None, "", [], {}) or bridge.official_named_bill(bill):
+        return raw
+    entries = bill if isinstance(bill, list) else [bill]
+    people = []
+    for item in entries:
+        if isinstance(item, str):
+            item = {"name": item}
+        if not isinstance(item, dict):
+            return raw
+        name = item.get("name")
+        if (not isinstance(name, str) or not 2 <= len(name.strip()) <= 120
+                or not normal(name) or bridge.is_unnamed_performer(name)):
+            return raw
+        types = bridge._event_types(item.get("@type"))
+        if types & {"MusicGroup", "Person"}:
+            people.append(dict(item))
+        elif (item.get("@type") in (None, "", [])
+              or types == {"Organization"}):
+            # Do not let an untyped organizer/URL become a new linked source.
+            # Only an explicitly confirmed musical identity may be retyped.
+            people.append({**item, "@type": "MusicGroup"})
+        else:
+            return raw
+    keys = [normal(p["name"]) for p in people]
+    if len(set(keys)) != len(keys):
+        return raw
+    empty = {**raw, "performer": None}
+    # Reuse the visible readers with their exact H1, named role/credit,
+    # cancellation, recommendation and genre-provenance checks.
+    witnesses = []
+    credits = visible.inline_artist_credits(html, raw.get("name"))
+    if credits:
+        witnesses.append((credits, raw.get("genre")))
+    for result in (canonical_labelled_support_bill(empty, nodes, html, url, when),
+                   canonical_dated_artist_badge(empty, nodes, html, url, when)):
+        if bridge.official_named_bill(result.get("performer")):
+            persons = result["performer"]
+            witnesses.append((persons if isinstance(persons, list) else [persons],
+                              result.get("genre")))
+    introduction = canonical_named_artist_introduction(empty, nodes, html, url, when)
+    if introduction:
+        witnesses.append((introduction, raw.get("genre")))
+    if not witnesses or any(
+            [normal(p.get("name")) for p in roster] != keys
+            for roster, _ in witnesses):
+        return raw
+    # Retain deterministic first evidence ordering; do not combine conflicting
+    # genre assertions from competing readers. The existing genre gate still
+    # decides if this event belongs in Grosses Ondes.
+    roster, event_genre = witnesses[0]
+    for person, witness in zip(people, roster):
+        if person.get("genre") in (None, "", []) and witness.get("genre"):
+            person["genre"] = witness["genre"]
+    if not bridge.official_named_bill(people):
+        return raw
+    completed = {**raw, "performer": people}
+    if raw.get("genre") in (None, "", []) and event_genre:
+        completed["genre"] = event_genre
+    return completed
+
+
 def event_genres(raw, official_url, *, fetch=None, cache=None, html=None,
                  profile_scan_day=None):
     """Replay a venue-attributed performer identity, never a name-only match.
@@ -2174,6 +2252,8 @@ def validate(approval, venues, artists, today, *, fetch=None, music_snapshot=Non
         for raw in events:
             raw = complete_visible_official_place(
                 raw, events, event["officialUrl"], venue, html, event["date"])
+            raw = complete_untyped_structured_bill(
+                raw, events, html, event["officialUrl"], event["date"])
             raw = canonical_labelled_support_bill(
                 raw, events, html, event["officialUrl"], event["date"])
             raw = canonical_dated_artist_badge(raw, events, html, event["officialUrl"], event["date"])

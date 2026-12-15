@@ -371,6 +371,84 @@ class SingleOSMOfficialPublisherTests(unittest.TestCase):
                                            limit=1, fetch=fixture.fake_fetch({"primary": bad}))
                 self.assertEqual(result, before)
 
+    def test_retype_complete_named_visible_bill_and_preserve_genre(self):
+        names = fixture.NAMES[:3]
+        credits = "<br/>".join("<strong>" + name + "</strong> - France - " + style
+                                for name, style in zip(names, ["Black Metal", "Jazz", "Punk"]))
+        body = fixture.page(URL, names=names, genres=False)
+        node = identity.individual_event_nodes(body, accept_generic=True)[0]
+        original = node["performer"]
+        declared = [{"@type": "Organization", "name": names[0]},
+                    {"name": names[1], "genre": "Jazz"}, names[2]]
+        before = {"schema": publisher.SCHEMA, "approvals": []}
+        def document(bill, text=credits):
+            return (body.replace(json.dumps(original), json.dumps(bill))
+                    .replace("<h1>Nouvel événement</h1>",
+                             "<h1>" + " + ".join(names) + "</h1><p>" + text + "</p>"))
+        actual = document(declared)
+        fetch = fixture.fake_fetch({"primary": actual})
+        proposals, report = pipeline.build(registry(), BASE, before, TODAY,
+                                           limit=1, fetch=fetch)
+        self.assertEqual(len(proposals["approvals"]), 1, report)
+        signed = proposals["approvals"][0]
+        self.assertEqual(signed["officialEvidence"][0]["officialArtistNames"], names)
+        self.assertEqual(signed["officialEvidence"][0]["officialGenreLabels"],
+                         ["Black Metal", "Jazz", "Punk"])
+        raw = identity.individual_event_nodes(actual, accept_generic=True)[0]
+        reconstructed = identity.complete_untyped_structured_bill(
+            raw, [raw], actual, URL, "2027-03-05")
+        self.assertEqual(raw["performer"], declared)
+        self.assertEqual(reconstructed["performer"][1]["genre"], "Jazz")
+        with mock.patch.object(identity, "safe_fetch", side_effect=fetch):
+            merged, outcome = publisher.merge(BASE, BASE, proposals, TODAY)
+        self.assertEqual(outcome["newEvents"], 1, outcome["held"])
+        self.assertEqual(merged["events"][-1]["artistIds"], fixture.IDS[:3])
+        for bad in (
+                document([declared[0], declared[1], "Autre artiste"]),
+                document([declared[0], declared[1], names[0]]),
+                document([{"@type": "Place", "name": names[0]}, *declared[1:]]),
+                document([{"@id": "#missing"}, *declared[1:]]),
+                document(declared, credits.replace("Black Metal", "Influenced by Black Metal")),
+                document(declared, "<span hidden>" + credits + "</span>"),
+                document(declared, "</p><h2>À voir aussi</h2><p>" + credits),
+        ):
+            with self.subTest(bad=bad[-200:]):
+                result, _ = pipeline.build(
+                    registry(), BASE, before, TODAY, limit=1,
+                    fetch=fixture.fake_fetch({"primary": bad}))
+                self.assertEqual(result, before)
+                with self.assertRaises(ValueError):
+                    identity.validate(signed, {v["id"]: v for v in BASE["venues"]},
+                                      {a["id"]: a for a in BASE["artists"]},
+                                      TODAY, fetch=fixture.fake_fetch({"primary": bad}))
+
+    def test_list_member_diagnostics_report_shapes_without_source_values(self):
+        venue = next(v for v in BASE["venues"] if v["id"] == fixture.VENUE_ID)
+        before = {"schema": publisher.SCHEMA, "approvals": []}
+        node = identity.individual_event_nodes(fixture.page(URL), accept_generic=True)[0]
+        altered = dict(node, performer=[
+            "PRIVATE SOURCE NAME",
+            {"name": "PRIVATE SOURCE NAME"},
+            {"@type": "Organization", "name": "PRIVATE SOURCE NAME"},
+            {"@type": "Place", "name": "PRIVATE PLACE"},
+            {"@type": "MusicGroup"}, 17,
+            {"@type": "Person", "name": "TBA"},
+        ])
+        with mock.patch.object(identity, "individual_event_nodes", return_value=[altered]), \
+             mock.patch.object(identity, "sparse_visible_event_detail", return_value=None):
+            result, report = pipeline.build(
+                registry(), BASE, before, TODAY, limit=1, fetch=fixture.fake_fetch())
+        expected = {"bill_list_unusable", "bill_member_text", "bill_member_non_object",
+                    "bill_member_type_missing", "bill_member_organization",
+                    "bill_member_nonmusical_type", "bill_member_name_missing",
+                    "bill_member_duplicate_name", "bill_member_placeholder"}
+        self.assertEqual(result, before)
+        self.assertEqual(set(report["structuredEventDiagnostics"]), expected)
+        self.assertEqual(set(report["candidateChecks"][0]["structuredEventDiagnostics"]),
+                         expected)
+        self.assertNotIn("PRIVATE SOURCE NAME", str(report))
+        self.assertNotIn("PRIVATE PLACE", str(report))
+
     def test_one_first_party_venue_site_alone_publishes_eight_unknown_artists(self):
         # One officially identified room programme is sufficient: no OSM
         # website recheck, no second show page, no artist/domain allowlist.

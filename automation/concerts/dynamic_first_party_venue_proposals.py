@@ -63,7 +63,10 @@ class StructuredEventHeld(ValueError):
         "location_name_unsupported_type", "location_city_suffix_unconfirmed",
         "location_name_conflict", "bill_absent", "bill_empty",
         "bill_text", "bill_object_unusable", "bill_list_unusable",
-        "bill_unsupported_type",
+        "bill_unsupported_type", "bill_member_text", "bill_member_non_object",
+        "bill_member_type_missing", "bill_member_organization",
+        "bill_member_nonmusical_type", "bill_member_name_missing",
+        "bill_member_duplicate_name", "bill_member_placeholder",
     })
 
     def __init__(self, message, codes):
@@ -106,6 +109,38 @@ def _bill_diagnostic(performer):
     if isinstance(performer, list):
         return "bill_list_unusable"
     return "bill_unsupported_type"
+
+
+def _bill_member_diagnostics(performer):
+    """Bounded shape-only details; no source strings, names or URLs."""
+    if not isinstance(performer, (list, dict)) or not performer:
+        return set()
+    members = performer if isinstance(performer, list) else [performer]
+    codes, names = set(), set()
+    for member in members:
+        if isinstance(member, str):
+            codes.add("bill_member_text")
+            continue
+        if not isinstance(member, dict):
+            codes.add("bill_member_non_object")
+            continue
+        types = bridge._event_types(member.get("@type"))
+        if not types:
+            codes.add("bill_member_type_missing")
+        elif not types & {"MusicGroup", "Person"}:
+            codes.add("bill_member_organization" if types == {"Organization"}
+                      else "bill_member_nonmusical_type")
+        name = member.get("name")
+        if not isinstance(name, str) or not 2 <= len(name.strip()) <= 120:
+            codes.add("bill_member_name_missing")
+        elif bridge.is_unnamed_performer(name):
+            codes.add("bill_member_placeholder")
+        else:
+            key = intake.normalized(name)
+            if key in names:
+                codes.add("bill_member_duplicate_name")
+            names.add(key)
+    return codes
 
 
 def _individual_event(html, url, when, venue, *, accept_generic=False,
@@ -175,6 +210,7 @@ def _individual_event(html, url, when, venue, *, accept_generic=False,
                 _location_diagnostic(place, venue))
             continue
         if accept_generic:
+            node = dynamic.complete_untyped_structured_bill(node, nodes, html, url, when)
             node = dynamic.canonical_labelled_support_bill(node, nodes, html, url, when)
             node = dynamic.canonical_dated_artist_badge(node, nodes, html, url, when)
         # Complete the missing schema.org bill only from THIS exact
@@ -193,8 +229,9 @@ def _individual_event(html, url, when, venue, *, accept_generic=False,
         bill = bridge.official_named_bill(node.get("performer"))
         if not bill:
             rejected["named_bill_missing_or_ambiguous"] += 1
-            shape_diagnostics.setdefault("named_bill_missing_or_ambiguous", set()).add(
-                _bill_diagnostic(node.get("performer")))
+            codes = shape_diagnostics.setdefault("named_bill_missing_or_ambiguous", set())
+            codes.add(_bill_diagnostic(node.get("performer")))
+            codes.update(_bill_member_diagnostics(node.get("performer")))
             continue
         names, unnamed = bill
         genres, scope = dynamic.event_genres(
