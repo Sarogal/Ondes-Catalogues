@@ -584,7 +584,8 @@ class FairGenreReviewSlots(unittest.TestCase):
                            "official_event_content: Source admission: visible detail: ")
             for reason in ("unique_date_bill_genre_room_card_missing",
                            "city_or_exact_footer_address_missing",
-                           "artist_heading_date_mismatch", "invalid_artist_heading")
+                           "artist_heading_date_mismatch", "invalid_artist_heading",
+                           "single_h1_missing")
         }
         self.assertEqual(pipeline._VISIBLE_DETAIL_REPLAY_REASONS, expected)
         for reason in sorted(expected):
@@ -869,6 +870,38 @@ class RetryOutcomeMetricsTests(unittest.TestCase):
 
 
 class CurrentReaderFocusTests(unittest.TestCase):
+    def test_split_card_holds_migrate_into_existing_focus_without_new_quota(self):
+        queue = [row("unknown", i) for i in range(64)]
+        keys = [pipeline._review_key(r) for r in queue]
+        for reason in ("single_h1_missing", "city_or_exact_footer_address_missing"):
+            for prefix in ("official_event_content: visible detail: ",
+                           "official_event_content: Source admission: visible detail: "):
+                code = prefix + reason
+                with self.subTest(code=code):
+                    prior = {"schema": pipeline.SCHEMA, "publicationAllowed": False,
+                             "privateApprovalApplied": False,
+                             "extractorRevision": "a"*64,
+                             "extractionRetryMemory": {},
+                             "candidateChecks": [
+                                 {"candidateId": r[3]["candidateId"], "date": r[1],
+                                  "venueId": r[2], "state": "held_event_or_source_not_verified",
+                                  "reason": code} for r in queue[:16]]}
+                    memory = pipeline._retry_memory(prior, queue)
+                    reasons = pipeline._retry_reason_memory(prior, queue, memory)
+                    self.assertEqual(memory, {k: "a"*64 for k in keys[:16]})
+                    self.assertEqual(reasons, {k: code for k in keys[:16]})
+                    self.assertIn(code, pipeline._RETRY_FOCUS_REASONS)
+                    unchanged, picked, pending = pipeline._prioritize_extraction_retries(
+                        queue[16:32], queue, memory, "a"*64, 16, focus=set(reasons))
+                    self.assertEqual(unchanged, queue[16:32])
+                    self.assertEqual(picked, set())
+                    self.assertEqual(pending, 0)
+                    updated, picked, pending = pipeline._prioritize_extraction_retries(
+                        queue[16:32], queue, memory, "b"*64, 16, focus=set(reasons))
+                    self.assertEqual(len(updated), 16)
+                    self.assertEqual(len(picked), 4)
+                    self.assertEqual(pending, 16)
+
     def test_current_repair_families_use_existing_revision_gated_focus(self):
         queue = [row("unknown", i) for i in range(8)]
         keys = [pipeline._review_key(r) for r in queue]
