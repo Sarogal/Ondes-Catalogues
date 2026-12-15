@@ -1702,6 +1702,33 @@ class UnlistedExistingVenueTests(unittest.TestCase):
         # Also recognize the complete cards if no schema roster exists.
         self.assertEqual([x["name"] for x in dynamic.visible_named_bill(
             visible, title, city=venue["city"])], names)
+        # Real concert pages include alternate accessible dates, nested titles,
+        # decorative social SVGs and video embeds outside the proof fields.
+        decorated = (
+            '<main><div><span>Vendredi<span aria-hidden="true">Ven.</span></span></div>'
+            '<h1><span>' + title + '</span></h1>'
+            '<article><div><h2><span>' + names[0] + '</span></h2>'
+            '<div>Electro punk · Espagne</div></div>'
+            '<div><a><svg aria-hidden="true"><path></path></svg></a></div>'
+            '<div><iframe title="Video"></iframe></div></article>'
+            '<article><div><h2><span>' + names[1] + '</span></h2>'
+            '<div>Electro punk · Royaume-Uni</div></article>'
+            '<h2>Vous devriez aimer…</h2><div><span aria-hidden="true">Janv.</span></div>'
+            '</main>')
+        decorated_fetch = fake_fetch({"primary": body(raw, decorated)})
+        self.assertEqual(proposals._individual_event(
+            body(raw, decorated), EVENT, signed["event"]["date"], venue,
+            accept_generic=True, fetch=decorated_fetch, cache={}), (names, ["Electro Punk"]))
+        self.assertTrue(dynamic.validate(
+            signed, {v["id"]: v for v in BASE["venues"]},
+            {a["id"]: a for a in BASE["artists"]}, TODAY, fetch=decorated_fetch))
+        for bad in (
+                decorated.replace("Electro punk · Espagne",
+                                  'Electro punk<span hidden> techno</span> · Espagne'),
+                decorated.replace('<h1><span>', '<h1><span hidden>Other</span><span>'),
+                decorated.replace('<h2><span>', '<h2><span hidden>Other</span><span>', 1)):
+            self.assertIsNone(dynamic._artist_origin_cards(bad, title, venue["city"]))
+
         for markup, node in (
                 (visible, dict(raw, performer=[{"@type": "Organization", "name": "Producer"}])),
                 (visible, dict(raw, performer=[{"@type": "Organization", "name": names[0]}])),
