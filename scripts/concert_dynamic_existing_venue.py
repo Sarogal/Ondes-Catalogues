@@ -1531,6 +1531,14 @@ def _missing_address_from_own_visible_event(raw, event, venue, html, *, diagnost
                 # present in this same verified visible address line.
                 street, city = normal(venue["address"]), normal(venue["city"])
                 valid = {street, street + " " + city}
+                # Some official schemas repeat the already named Place
+                # in its address field. This is a missing street, not an
+                # alternative street. Accept only the exact venue name,
+                # after the same visible full postal address comparison.
+                if (normal(raw["location"].get("name")) == normal(venue["name"])
+                        and official_source.official_origin(
+                            venue, event["officialUrl"], exclusive=True)):
+                    valid.add(normal(venue["name"]))
                 if access:
                     prefix = normal(access[1])
                     valid.update({prefix, prefix + " " + city,
@@ -1883,9 +1891,15 @@ def complete_visible_official_place(raw, nodes, url, venue, html, when):
             or discover.reject_listing(raw.get("name"))):
         return raw
     place = raw.get("location")
+    # An explicitly empty object is a real JSON-LD format used by some
+    # official sites. Only a canonical individual event may use this
+    # branch; the full visible room/date/footer proof below still applies.
+    empty_place = isinstance(place, dict) and not place
+    if empty_place and raw.get("url") != url:
+        return raw
     if (not isinstance(place, dict)
             or place.get("name") not in (None, "")
-            or not bridge._event_types(place.get("@type")) & {"Place", "MusicVenue"}
+            or (not empty_place and not bridge._event_types(place.get("@type")) & {"Place", "MusicVenue"})
             or any(v not in (None, "", [], {}) for k, v in place.items()
                    if k not in {"@type", "name", "address", "country",
                                 "addressCountry", "streetAddress", "postalCode",
@@ -1969,7 +1983,8 @@ def complete_visible_official_place(raw, nodes, url, venue, html, when):
             or visible._date_in(value) != when
             or re.search(r"\b(?:pas|sans|ne|ni|not|never|anciennement)\b", plain)):
         return raw
-    return {**raw, "location": {**place, "name": venue["name"], "address": {
+    return {**raw, "location": {**({"@type": "Place"} if empty_place else place),
+        "name": venue["name"], "address": {
         **address, "@type": "PostalAddress", "streetAddress": venue["address"],
         "postalCode": venue["postalCode"], "addressLocality": venue["city"],
         "addressCountry": "FR",

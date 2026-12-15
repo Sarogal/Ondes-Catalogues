@@ -371,12 +371,16 @@ class UnlistedExistingVenueTests(unittest.TestCase):
                     + address + "</p></main>")
         with mock.patch.object(dynamic.official_source, "official_origin", return_value=EVENT):
             for partial in (street, street + ", " + city, "Parvis des Arts",
-                            "Parvis des Arts - " + street + ", " + city):
+                            "Parvis des Arts - " + street + ", " + city,
+                            venue["name"]):
                 with self.subTest(partial=partial):
                     self.assertTrue(dynamic.validate(signed, venues, artists, TODAY,
                         fetch=fake_fetch({"primary": body(partial)})))
             for primary in (
                     body("Parvis Autre"),
+                    body("Autre salle"),
+                    body(venue["name"]).replace(venue["name"] + "<br/>", "Autre salle<br/>"),
+                    body(venue["name"]).replace(exact, "12 rue Autre 31520 " + city),
                     body("12 rue Autre"),
                     body(street + " 75001 Paris"),
                     body(street, country="BE"),
