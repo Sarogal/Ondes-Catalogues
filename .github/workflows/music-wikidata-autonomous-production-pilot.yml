@@ -334,8 +334,11 @@ jobs:
           def observe_hold(reason):
               if isinstance(reason,str) and reason in HOLD_REASONS:
                   print("hold_reason="+reason,file=sys.stderr,flush=True)
+          def observe_stage(stage):
+              if stage in cycle.STAGES:
+                  print("music_stage="+stage,file=sys.stderr,flush=True)
           options = {"bulk_admissions":os.environ["BULK_ADMISSIONS"]=="enabled",
-                     "observe_hold":observe_hold}
+                     "observe_hold":observe_hold, "observe_stage":observe_stage}
           if os.environ["ARCHIVE_DUE"]=="true":
               options.update(archive_dir=root/"production-archive",keyring=root/"production-keyring")
           if os.environ["SLOT_GUARD_MODE"] == "enabled":
@@ -351,6 +354,8 @@ jobs:
           print(json.dumps(validate(result),sort_keys=True))
           PY
           then
+            # Print only fixed, whole-line stage markers, never exception contents.
+            grep -Ex 'music_stage=(archive_fetch|archive_refresh|batch_qualification|regular_lane|reciprocal_admission)' "$RUNNER_TEMP/production-error.log" | tee -a "$GITHUB_STEP_SUMMARY" || true
             echo "::error::Cycle refusé ou interrompu ; vérifier les réservations persistantes avant toute nouvelle exécution."
             exit 1
           fi
