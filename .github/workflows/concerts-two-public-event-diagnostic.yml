@@ -1,0 +1,85 @@
+name: Concerts — diagnostic ponctuel de deux annonces publiques
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/concerts-two-public-event-diagnostic.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  public_shapes:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Read the two public event pages using production transport
+        run: |
+          python - <<'PY'
+          import json, sys
+          sys.path.insert(0, "scripts")
+          import concert_dynamic_existing_venue as identity
+          catalog = json.load(open("docs/grossesondes/concerts.json", encoding="utf-8"))
+          venues = {row["id"]: row for row in catalog["venues"]}
+          targets = (
+              ("antipode-rennes", "2027-10-27",
+               "https://antipode-rennes.fr/agenda/septicflesh-old-man-s-child-2027"),
+              ("la-cigale-paris", "2027-11-28",
+               "https://lacigale.fr/evenements/public-image-ltd/"),
+          )
+          # Only known public event fields. No raw HTML, headers, private
+          # registry, credentials, query strings, or arbitrary fetched URLs.
+          def bounded(value, depth=0):
+              if depth > 3:
+                  return None
+              if isinstance(value, str):
+                  return value[:400]
+              if isinstance(value, list):
+                  return [bounded(x, depth+1) for x in value[:8]]
+              if isinstance(value, dict):
+                  keys = ("@type", "name", "address", "streetAddress", "postalCode",
+                          "addressLocality", "addressCountry", "country", "description")
+                  return {k: bounded(value[k], depth+1) for k in keys if k in value}
+              return None
+          for venue_id, day, url in targets:
+              venue = venues[venue_id]
+              out = {"venueId": venue_id, "date": day, "publicationAuthorized": False}
+              try:
+                  exclusive = identity.official_source.official_origin(venue, url, exclusive=True)
+                  out["exclusiveRegisteredOrigin"] = bool(exclusive)
+                  html = identity.probe.safe_fetch(url, {})
+                  nodes = identity.individual_event_nodes(html, accept_generic=True)
+                  out["pageBytes"] = len(html.encode("utf-8"))
+                  out["nodeCount"] = len(nodes)
+                  out["sameDayNodes"] = []
+                  for node in nodes[:30]:
+                      if not isinstance(node, dict) or identity.discover.iso_day(node.get("startDate")) != day:
+                          continue
+                      repaired = identity.complete_visible_official_place(node, nodes, url, venue, html, day)
+                      diagnostics = set()
+                      address_replay = identity._partial_text_address_from_visible_event(
+                          node, {"date": day, "officialUrl": url}, venue, html,
+                          diagnostics=diagnostics)
+                      out["sameDayNodes"].append({
+                          "name": bounded(node.get("name")),
+                          "location": bounded(node.get("location")),
+                          "canonicalMatches": node.get("url") == url,
+                          "performerShape": type(node.get("performer")).__name__,
+                          "locationCompletionChanged": repaired is not node,
+                          "partialAddressReplay": address_replay,
+                          "addressDiagnostics": sorted(diagnostics),
+                      })
+              except Exception as exc:
+                  out["errorType"] = type(exc).__name__
+                  reason = getattr(exc, "reason", None)
+                  if isinstance(reason, str) and reason.isascii() and reason.isidentifier():
+                      out["reasonCode"] = reason
+              print(json.dumps(out, ensure_ascii=True))
+          PY
