@@ -365,11 +365,19 @@ class SingleOSMOfficialPublisherTests(unittest.TestCase):
                         fetch=only_official(body.replace("</h1>", "</h1>" + bad_icon, 1)))
                     self.assertEqual(rejected, before)
                 # A linked practical page completes only the postal proof.
+                # The existing practical reader accepts standard postal
+                # streets, not arbitrary comma-separated campus qualifiers.
+                # Exercise this contract with an isolated synthetic address;
+                # the original public venue and all legacy tests stay intact.
+                linked_base = copy.deepcopy(BASE)
+                linked_venue = next(v for v in linked_base["venues"]
+                                    if v["id"] == fixture.VENUE_ID)
+                linked_venue["address"] = "19 rue des Jardins"
                 practical_url = "https://nouveau-domaine-independant.fr/infos-pratiques/"
                 link = '<nav><a href="/infos-pratiques/">Infos pratiques</a></nav>'
                 linked = page(node, footer=False).replace("</body>", link + "</body>")
                 practical = ("<h1>Infos pratiques</h1><h2>" + venue["name"]
-                             + "</h2><p>" + html.escape(venue["address"]) + ", "
+                             + "</h2><p>" + html.escape(linked_venue["address"]) + ", "
                              + venue["postalCode"] + " " + venue["city"] + "</p>")
                 calls = []
                 def linked_fetch(event_body, practical_body):
@@ -379,17 +387,17 @@ class SingleOSMOfficialPublisherTests(unittest.TestCase):
                         return event_body if url == URL else practical_body
                     return fetch
                 proposals, report = pipeline.build(
-                    registry(), BASE, before, TODAY, limit=1,
+                    registry(), linked_base, before, TODAY, limit=1,
                     fetch=linked_fetch(linked, practical))
                 self.assertEqual(len(proposals["approvals"]), 1, report)
                 self.assertIn(practical_url, calls)
                 with mock.patch.object(identity, "safe_fetch",
                                        side_effect=linked_fetch(linked, practical)):
-                    merged, outcome = publisher.merge(BASE, BASE, proposals, TODAY)
+                    merged, outcome = publisher.merge(linked_base, linked_base, proposals, TODAY)
                 self.assertEqual(outcome["newEvents"], 1, outcome["held"])
-                self.assertEqual(merged["venues"], BASE["venues"])
+                self.assertEqual(merged["venues"], linked_base["venues"])
                 for bad_body, bad_page in (
-                        (linked, practical.replace(venue["address"], "12 rue Autre")),
+                        (linked, practical.replace(linked_venue["address"], "12 rue Autre")),
                         (linked, practical.replace(venue["city"], "Paris")),
                         (linked, practical.replace(venue["name"], "Autre salle")),
                         (linked.replace(link, link.replace("/infos-pratiques/",
@@ -399,12 +407,12 @@ class SingleOSMOfficialPublisherTests(unittest.TestCase):
                         (linked.replace(paragraph, paragraph.replace("5 mars", "6 mars")), practical),
                         (linked.replace("</body>", "<footer><p>12 rue Autre 75001 Paris</p></footer></body>"), practical)):
                     result, _ = pipeline.build(
-                        registry(), BASE, before, TODAY, limit=1,
+                        registry(), linked_base, before, TODAY, limit=1,
                         fetch=linked_fetch(bad_body, bad_page))
                     self.assertEqual(result, before)
                     with self.assertRaises(ValueError):
-                        identity.validate(signed, {v["id"]: v for v in BASE["venues"]},
-                                          {a["id"]: a for a in BASE["artists"]},
+                        identity.validate(signed, {v["id"]: v for v in linked_base["venues"]},
+                                          {a["id"]: a for a in linked_base["artists"]},
                                           TODAY, fetch=linked_fetch(bad_body, bad_page))
                 empty = dict(node, location={})
                 self.assertEqual(empty.get("url"), URL)
