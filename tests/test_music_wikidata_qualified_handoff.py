@@ -151,7 +151,15 @@ class QualifiedHandoffTests(unittest.TestCase):
         blocker = {"wikidataId":"Q98766",
                    "musicbrainzId":"12345678-1234-4234-8234-123456789abe",
                    "blockedDates":8}
-        self.assertEqual(handoff.choose([PAIR,OTHER,blocker],memory,state,now=NOW),
+        candidates, qualified = handoff.choose([PAIR,OTHER,blocker],memory,state,now=NOW)
+        self.assertFalse(qualified)
+        self.assertEqual(candidates, [OTHER, blocker])
+        _, ticket = S.reserve(state, candidates, now=NOW)
+        self.assertEqual(ticket["key"], S.pair_key(blocker["wikidataId"], blocker["musicbrainzId"]))
+        # A logo-bearing group without blocked concerts must not displace
+        # a genuine concert blocker either.
+        visual_only = dict(OTHER, blockedDates=0)
+        self.assertEqual(handoff.choose([PAIR,visual_only,blocker],memory,state,now=NOW),
                          ([blocker],False))
 
     def test_corrupt_envelope_is_refused(self):
