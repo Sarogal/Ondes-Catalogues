@@ -16,6 +16,7 @@ from grossesondes_linked_edition_detail import qualify_linked_edition
 
 MAX_NOMINATIONS = 200
 KIND = "linked-edition-detail-review-only"
+LEAD_KIND = "linked-edition-review-only"
 
 
 def permitted(url):
@@ -78,24 +79,28 @@ def apply_linked_editions(target, signed, history, patch, today, fetch, tick=0):
     all_rows = rows + history["knownFestivals"]
     nominations = {}
     for entry in patch["deferred"][-MAX_NOMINATIONS:]:
-        if (not isinstance(entry, dict) or entry.get("evidence_kind") != KIND
+        if (not isinstance(entry, dict)
+                or entry.get("evidence_kind") not in (KIND, LEAD_KIND)
                 or entry.get("safe_to_publish") is not False):
             continue
+        kind = entry["evidence_kind"]
         slug = entry.get("slug")
         parent = parents.get(slug) if isinstance(slug, str) else None
-        lead = entry.get("linked_edition_detail")
+        lead = entry.get("linked_edition_detail" if kind == KIND else "linked_edition_lead")
         if (not parent or not isinstance(lead, dict)
-                or lead.get("detail_verified") is not True
-                or lead.get("qualification") != "EXACT_LINKED_EDITION_DETAIL"
                 or lead.get("review_only") is not True
                 or lead.get("publication_authorized") is not False):
+            continue
+        if kind == KIND and (lead.get("detail_verified") is not True
+                or lead.get("qualification") != "EXACT_LINKED_EDITION_DETAIL"):
             continue
         root = parent.get("officialSite")
         if (not permitted(root) or urlsplit(root).path not in ("", "/")
                 or lead.get("source_url") != root):
             continue
         try:
-            reviewed = date.fromisoformat(lead["verified_at"])
+            reviewed = date.fromisoformat(
+                lead["verified_at"] if kind == KIND else entry["observed_at"])
             first = date.fromisoformat(lead["start_date_hint"])
             last = date.fromisoformat(lead["end_date_hint"])
             url = lead["detail_url"]
@@ -110,8 +115,12 @@ def apply_linked_editions(target, signed, history, patch, today, fetch, tick=0):
                                      root, (first, last), url)
         if not siblings:
             continue
-        nominations.setdefault((slug, url, first.isoformat(), last.isoformat()),
-                               (parent, lead, siblings))
+        # A discovery alone is a nomination, not publication evidence.
+        # Avoid waiting for a redundant private detail check: the Publisher
+        # ALWAYS performs its own fresh root AND detail validation below.
+        nomination_key = (slug, url, first.isoformat(), last.isoformat())
+        if kind == KIND or nomination_key not in nominations:
+            nominations[nomination_key] = (parent, lead, siblings)
     report["nominations"] = len(nominations)
     if not nominations:
         return out, report

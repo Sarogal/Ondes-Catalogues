@@ -145,3 +145,27 @@ class LinkedEditionPublisherTests(unittest.TestCase):
             _,_,report,calls=self.run_case(rows=[row,SIBLING])
             self.assertEqual(calls,[])
             self.assertEqual(report["accepted"],[])
+
+    def test_discovery_only_is_nomination_and_independently_reproved(self):
+        hint = {k:v for k,v in LEAD.items()
+                if k not in ("detail_verified","qualification","verified_at")}
+        patch = {"deferred":[{"slug":PARENT["slug"],
+            "evidence_kind":"linked-edition-review-only","safe_to_publish":False,
+            "observed_at":DAY,"linked_edition_lead":hint}]}
+        _,out,report,calls=self.run_case(patch=patch)
+        self.assertEqual(calls,[ROOT,AUTUMN])
+        self.assertEqual(report["accepted"],["northern-festival-2027-10-22"])
+        self.assertFalse(report["private_proposal_is_authority"])
+        _,_,report,calls=self.run_case(patch=patch,detail="<h1>Other event</h1>")
+        self.assertEqual(calls,[ROOT,AUTUMN])
+        self.assertEqual(report["accepted"],[])
+
+    def test_discovered_link_without_fresh_root_confirmation_is_not_fetched(self):
+        hint = {k:v for k,v in LEAD.items()
+                if k not in ("detail_verified","qualification","verified_at")}
+        patch = {"deferred":[{"slug":PARENT["slug"],
+            "evidence_kind":"linked-edition-review-only","safe_to_publish":False,
+            "observed_at":DAY,"linked_edition_lead":hint}]}
+        _,_,report,calls=self.run_case(patch=patch,home="<main>Old programme</main>")
+        self.assertEqual(calls,[ROOT])
+        self.assertEqual(report["accepted"],[])
