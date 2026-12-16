@@ -4385,7 +4385,7 @@
       "department": "13",
       "region": "Provence-Alpes-Côte d’Azur",
       "styles": "Metal",
-      "bands": 7,
+      "bands": 11,
       "days": "2",
       "capacity": null,
       "price": "75 € Early Bird / 85 € normal / 80 € réduit",
@@ -4394,7 +4394,7 @@
       "social": null,
       "status": "Confirmé",
       "source": "https://www.6mic-aix.fr/evenements/head-bang-fest-jour-1-2/",
-      "lastVerified": "2026-10-09",
+      "lastVerified": "2026-12-16",
       "notes": "7 premiers noms annoncés, programmation en cours. Le nombre total de groupes n’est pas encore connu. Tarif pass 2 jours Early Bird 75 €, régulier 85 €.",
       "lat": 43.536,
       "lon": 5.3879,
@@ -4406,10 +4406,17 @@
         "The Prestige",
         "Sunborn",
         "Wake the Dead",
-        "Septaria"
+        "Septaria",
+        "Alcest",
+        "Coilguns",
+        "Agriculture",
+        "Armor & Murmur"
       ],
       "venue": "6MIC, 160 rue Pascal Duverger, Aix-en-Provence",
-      "sourceConfidence": "salle officielle"
+      "sourceConfidence": "salle officielle",
+      "auditSources": [
+        "https://headbangfestival.fr/"
+      ]
     },
     {
       "slug": "petales-pogos",
