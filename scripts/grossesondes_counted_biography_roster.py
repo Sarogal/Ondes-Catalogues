@@ -31,6 +31,7 @@ class BioBlocks(VisibleText):
     def __init__(self):
         super().__init__()
         self.active = None
+        self.active_depth = None
         self.blocks = []
         self.structural_rejection = None
     def finish_block(self):
@@ -39,6 +40,7 @@ class BioBlocks(VisibleText):
         if any(lines):
             self.blocks.append((tag, lines))
         self.active = None
+        self.active_depth = None
 
     def handle_starttag(self, tag, attrs):
         if tag in ("nav","footer","aside","header","form"):
@@ -70,11 +72,17 @@ class BioBlocks(VisibleText):
                         "previous_nonempty": any(
                             bool(piece.strip()) for part in parts for piece in part),
                         "completed_blocks": len(self.blocks),
+                        "active_on_stack": (self.active_depth is not None
+                            and self.active_depth < len(self.stack)
+                            and self.stack[self.active_depth][0] == previous),
+                        "intervening_depth": (len(self.stack) - 2 - self.active_depth
+                            if self.active_depth is not None else None),
                         "line": line, "column": column,
                     }
                     raise ValueError("Nested nonempty programme blocks")
                 self.active = None
             self.active = (tag, [[]])
+            self.active_depth = len(self.stack) - 1
         elif tag == "br" and self.active:
             attributes = dict(attrs)
             if ("hidden" not in attributes
@@ -87,9 +95,17 @@ class BioBlocks(VisibleText):
             self.active[1][-1].append(data)
         super().handle_data(data)
     def handle_endtag(self, tag):
-        if self.active and self.active[0] == tag and not self.hidden():
-            self.finish_block()
+        was_hidden = self.hidden()
         super().handle_endtag(tag)
+        if self.active is None or self.active_depth < len(self.stack):
+            return
+        # The matching stack frame has actually been removed. A CMS can
+        # omit </p> before closing its container. Preserve the visible
+        # paragraph as a separate block; do not retain a stale active frame.
+        # Never repair a heading implicitly or a closure from hidden markup.
+        if was_hidden or (tag != self.active[0] and self.active[0] != "p"):
+            raise ValueError("Ambiguous programme block closure")
+        self.finish_block()
 
 
 def counted_biography_roster(html, row, today, good_artist, *, diagnostic=None):

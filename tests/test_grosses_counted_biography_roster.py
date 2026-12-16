@@ -141,3 +141,21 @@ class CountedBiographyRosterTests(unittest.TestCase):
         self.assertEqual(calls, [SITE])
         self.assertTrue(_verified_official_update_delta(ROW, updated))
         self.assertIn(ROW["slug"], report["accepted"])
+
+    def test_visible_ancestor_end_closes_paragraph_without_leaking_next_block(self):
+        html = HTML.replace("<p>Northern Festival", "<div><p>Northern Festival", 1)
+        html = html.replace("donnent le ton.</p>", "donnent le ton.</div>", 1)
+        html = html.replace("<p>New Storm", "<div><p>New Storm", 1)
+        html = html.replace("Biographie.</p><h3>Samedi",
+                            "Biographie.</div><h3>Samedi", 1)
+        self.assertEqual(self.read(html), EXPECTED)
+        self.assertEqual(self.read(html.replace("4 premiers", "5 premiers")), [])
+        self.assertEqual(self.read(html.replace("Samedi 23 octobre 2027</h3>",
+                                               "Infos pratiques</h3>")), [])
+        self.assertEqual(self.read(html.replace("Biographie.</div><h3>Samedi",
+                                               "Biographie.<span hidden></div><h3>Samedi")), [])
+
+    def test_nested_hidden_paragraph_does_not_close_visible_parent(self):
+        html = HTML.replace("New Storm (crossover)<br/>",
+                            "New Storm (crossover)<p hidden>Hidden words</p><br/>")
+        self.assertEqual(self.read(html), EXPECTED)
