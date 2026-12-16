@@ -4132,6 +4132,39 @@ class SignedRosterMetadataReconciliationTests(unittest.TestCase):
         self.assertFalse(_verified_official_update_delta(old, dict(new, notes="Inventé")))
         self.assertEqual(reconciled_signed_roster_metadata(new), {})
 
+    def test_formerly_empty_roster_metadata_reconciles_without_network(self):
+        old = festival("example-festival", MOZHELL, lineup=["Band A", "Band B"])
+        old.update(source=MOZHELL, status="Confirmé",
+                   notes="Dates confirmées. Programmation non annoncée. Tarif non vérifié.",
+                   verificationStatus="Dates et lieu futur confirmés ; programmation à venir")
+        before = doc(old)
+        updated, report = apply_independently_verified_updates(
+            before, before, DAY, fetch=lambda url: self.fail("No network"), limit=0)
+        new = updated["festivals"][0]
+        self.assertEqual(new["notes"],
+            "Dates confirmées. 2 artistes nommément confirmés dans la programmation publiée. Tarif non vérifié.")
+        self.assertEqual(new["verificationStatus"],
+            "Dates et lieu futur confirmés ; 2 artistes annoncés")
+        self.assertEqual(new["lastVerified"], old["lastVerified"])
+        self.assertEqual(new["lineup"], old["lineup"])
+        self.assertEqual(report["signed_roster_metadata_normalized"], [old["slug"]])
+        self.assertTrue(_verified_official_update_delta(old, new))
+        self.assertFalse(_verified_official_update_delta(old, dict(new, price="1 €")))
+        self.assertFalse(_verified_official_update_delta(old, dict(new, notes="Programmation complète.")))
+
+    def test_formerly_empty_note_preserves_qualified_or_ambiguous_prose(self):
+        from grossesondes_existing_official_updates import reconciled_signed_roster_metadata
+        old = festival("example-festival", MOZHELL, lineup=["Band A"])
+        old.update(source=MOZHELL, status="Confirmé",
+                   verificationStatus="Dates confirmées ; programmation à venir")
+        for notes in ("Programmation non annoncée intégralement.",
+                      "Programmation non annoncée. Programmation non annoncée.",
+                      "La mention Programmation non annoncée est historique."):
+            self.assertEqual(reconciled_signed_roster_metadata(dict(old, notes=notes)), {})
+        old["notes"] = "Programmation non annoncée."
+        for row in (dict(old, bands=0), dict(old, cancelled=True), dict(old, auditSources=[])):
+            self.assertEqual(reconciled_signed_roster_metadata(row), {})
+
     def test_count_conflict_unknown_old_name_and_unresolved_names(self):
         from grossesondes_existing_official_updates import reconciled_signed_roster_metadata
         old = self.row()

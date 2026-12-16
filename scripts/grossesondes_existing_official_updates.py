@@ -3035,6 +3035,20 @@ def reconciled_signed_roster_metadata(row):
     notes = row.get("notes")
     if not isinstance(notes, str) or len(notes) > 16000:
         return changes
+    # A formerly empty roster may retain an exact standalone editorial
+    # sentence. Reconcile only that sentence from the signed names; do not
+    # claim that the lineup is complete or alter price/location evidence.
+    empty_note = re.compile(r"(?<!\S)Programmation non annoncée\.(?=\s|$)")
+    if len(list(empty_note.finditer(notes))) == 1:
+        changes["notes"] = empty_note.sub(
+            f"{count} artistes nommément confirmés dans la programmation publiée.", notes)
+    status = row.get("verificationStatus")
+    if (isinstance(status, str) and
+            status.endswith(" ; programmation à venir") and
+            "notes" in changes):
+        changes["verificationStatus"] = (
+            status.removesuffix(" ; programmation à venir")
+            + f" ; {count} artistes annoncés")
     # Match the entire old count/list assertion, not a random count in a
     # venue description or tariff. Every historical name must still be signed.
     listing = re.search(
