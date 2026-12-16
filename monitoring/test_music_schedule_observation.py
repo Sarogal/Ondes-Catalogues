@@ -1,7 +1,9 @@
 import datetime as dt
 import unittest
 from pathlib import Path
-from music_schedule_observation import observe, trusted, REPO, SOURCE, SOURCES, INTAKE_SOURCE
+from music_schedule_observation import (
+    observe, trusted, REPO, SOURCE, SOURCES, INTAKE_SOURCE, FESTIVAL_PUBLISHER_SOURCE,
+)
 
 NOW = dt.datetime(2026, 12, 4, 9, 40, tzinfo=dt.timezone.utc)
 
@@ -51,20 +53,23 @@ class MusicScheduleObservationTests(unittest.TestCase):
             self.assertFalse(trusted({"repository":{"full_name":REPO},
                                       "workflow_run":dict(base,**change)}))
 
-    def test_only_intake_completion_can_wake_on_push_or_dispatch(self):
+    def test_fixed_main_push_wakeups_and_intake_dispatch_only(self):
         base={"head_repository":{"full_name":REPO}, "head_branch":"main",
               "status":"completed", "conclusion":"success"}
         for event in ("push","workflow_dispatch"):
             for source in SOURCES:
                 payload={"repository":{"full_name":REPO},
                          "workflow_run":dict(base,name=source,event=event)}
-                self.assertEqual(trusted(payload),source == INTAKE_SOURCE)
-        for change in ({"head_branch":"feature"}, {"conclusion":"failure"},
-                       {"head_repository":{"full_name":"other/repo"}},
-                       {"event":"pull_request"}, {"status":"in_progress"}):
-            row=dict(base,name=INTAKE_SOURCE,event="push")
-            row.update(change)
-            self.assertFalse(trusted({"repository":{"full_name":REPO},"workflow_run":row}))
+                expected = (source == INTAKE_SOURCE or
+                            (source == FESTIVAL_PUBLISHER_SOURCE and event == "push"))
+                self.assertEqual(trusted(payload),expected)
+        for source in (INTAKE_SOURCE,FESTIVAL_PUBLISHER_SOURCE):
+            for change in ({"head_branch":"feature"}, {"conclusion":"failure"},
+                           {"head_repository":{"full_name":"other/repo"}},
+                           {"event":"pull_request"}, {"status":"in_progress"}):
+                row=dict(base,name=source,event="push")
+                row.update(change)
+                self.assertFalse(trusted({"repository":{"full_name":REPO},"workflow_run":row}))
 
     def test_workflow_wakeup_list_matches_python_allowlist(self):
         path = Path(__file__).resolve().parents[1] / ".github/workflows/music-schedule-observation.yml"

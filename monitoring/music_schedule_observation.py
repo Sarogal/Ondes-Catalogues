@@ -11,13 +11,15 @@ GRACE = dt.timedelta(minutes=45)
 RECENT = dt.timedelta(minutes=90)
 SOURCE = "Ondes — rattrapage autonome Festivals et Sorties enfants"
 INTAKE_SOURCE = "Grosses Ondes — Concerts nationaux sur runner public, revue privée"
-# Only successful main runs from the fixed same-repository workflows may
-# wake the observer. Intake also runs after merges and manual catch-up;
-# its completion is useful because it shares the music execution lock.
+FESTIVAL_PUBLISHER_SOURCE = "Grosses Ondes — synchronisation cloud securisee"
+# Only successful main runs from fixed same-repository workflows may wake
+# the observer. Intake may run after merges and manual catch-up; a successful
+# festival publisher push is another existing independent wakeup when cron
+# is missing. These are observation-only, never an additional music slot.
 # No upstream artifacts or outputs are consumed.
 SOURCES = frozenset((SOURCE, INTAKE_SOURCE,
     "Grosses Ondes — concerts, synchronisation cloud sécurisée",
-    "Grosses Ondes — synchronisation cloud securisee",
+    FESTIVAL_PUBLISHER_SOURCE,
     "P'tites Ondes — lieux, prévalidation publique indépendante",
     "P'tites Ondes — prévalidation indépendante des sorties",
 ))
@@ -76,7 +78,8 @@ def trusted(payload):
             and run["name"] in SOURCES
             and run.get("head_branch") == "main"
             and (run.get("event") == "schedule" or
-                 (run["name"] == INTAKE_SOURCE and run.get("event") in ("push", "workflow_dispatch")))
+                 (run["name"] == INTAKE_SOURCE and run.get("event") in ("push", "workflow_dispatch")) or
+                 (run["name"] == FESTIVAL_PUBLISHER_SOURCE and run.get("event") == "push"))
             and run.get("status") == "completed" and run.get("conclusion") == "success")
 
 def main():
