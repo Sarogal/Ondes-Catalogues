@@ -3,7 +3,7 @@ import copy
 import io
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import music_visual_asset_intake as intake
 import music_visual_library_view as view
@@ -93,6 +93,59 @@ class VisualAssetIntakeTests(unittest.TestCase):
         args, ref = self.setup_inputs()
         with self.assertRaises(ValueError):
             self.bind(args, ref, body=b"not an image")
+
+    def official_raster_inputs(self):
+        args, _ = self.setup_inputs()
+        args[1]["visualReferences"]["references"][0]["imageUrl"] = (
+            "https://band.example.org/logo.png")
+        refs = view.build(*args, today=DAY)["inventory"]["references"]
+        return args, next(r for r in refs if r["artistSource"] == "concert")
+
+    def test_acquisition_refuses_unqualified_sources_before_transport(self):
+        args, ref = self.official_raster_inputs()
+        fetch = Mock()
+        for bad, authorized in ((dict(ref, artistReference="unlisted"), True),
+                                (ref, False)):
+            with self.assertRaises(ValueError):
+                intake.acquire_official_raster(
+                    *args, today=DAY, reference=bad,
+                    private_use_authorized=authorized, fetch=fetch)
+        for url in ("https://another.example/logo.png",
+                    "https://band.example.org/logo.svg",
+                    "https://band.example.org/logo.png?x=1"):
+            args[1]["visualReferences"]["references"][0]["imageUrl"] = url
+            with self.assertRaises(ValueError):
+                intake.acquire_official_raster(
+                    *args, today=DAY, reference=dict(ref, imageUrl=url),
+                    private_use_authorized=True, fetch=fetch)
+        args, ref = self.setup_inputs(kind="international")
+        with self.assertRaises(ValueError):
+            intake.acquire_official_raster(
+                *args, today=DAY, reference=ref,
+                private_use_authorized=True, fetch=fetch)
+        fetch.assert_not_called()
+
+    def test_acquisition_transport_failure_is_terminal(self):
+        args, ref = self.official_raster_inputs()
+        fetch = Mock(side_effect=TimeoutError("service held"))
+        with self.assertRaises(TimeoutError):
+            intake.acquire_official_raster(
+                *args, today=DAY, reference=ref,
+                private_use_authorized=True, fetch=fetch)
+        fetch.assert_called_once_with(ref["sourcePage"], ref["imageUrl"])
+
+    @unittest.skipUnless(Image is not None, "Pillow required for raster decode")
+    def test_acquisition_returns_bound_bytes_only_to_private_caller(self):
+        args, ref = self.official_raster_inputs()
+        body = sample()
+        fetch = Mock(return_value=("image/png", body))
+        record, original = intake.acquire_official_raster(
+            *args, today=DAY, reference=ref,
+            private_use_authorized=True, fetch=fetch)
+        fetch.assert_called_once_with(ref["sourcePage"], ref["imageUrl"])
+        self.assertEqual(original, body)
+        self.assertEqual(record, self.bind(args, ref, body=body))
+        self.assertFalse(record["publicationAllowed"])
 
 
 if __name__ == "__main__":
