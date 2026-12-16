@@ -31,6 +31,7 @@ from grossesondes_preview import (
 )
 from grossesondes_stage import official_text, stage, PROOF_MODE, norm
 from grossesondes_official_status import CANCELLED, POSTPONED, valid_status_delta
+from grossesondes_linked_edition_publisher import apply_linked_editions
 from grossesondes_admin_marker import valid_commune_marker_identity
 from grossesondes_admin_metadata import apply as apply_admin_metadata, fetch_metadata
 from grossesondes_future_geo_publisher import (
@@ -679,7 +680,8 @@ def build_candidate(snapshot, published, patch, official_sources, today, trusted
                     official_update_limit=8, official_update_browser_fetcher=None,
                     official_update_browser_sites=(), admin_metadata_reader=None,
                     official_update_poster_reader=None, official_update_sitemap_reader=None,
-                    official_update_external_poster_reader=None):
+                    official_update_external_poster_reader=None,
+                    linked_edition_fetcher=None):
     proven,report=stage(
         snapshot["festivals.json"],snapshot["festival-history.json"],
         patch,official_sources,today,
@@ -706,6 +708,16 @@ def build_candidate(snapshot, published, patch, official_sources, today, trusted
         reference = approved_calendar(snapshot["festivals.json"])
         target = merge_staged_with_approved(snapshot["festivals.json"], proven, reference)
         report["trusted_calendar_base"] = "publication_approuvee_124"
+    # Distinct same-year editions require fresh independent root + detail
+    # evidence, not a private proposal or a relaxation of annual dedup.
+    if trusted_published and linked_edition_fetcher is not None:
+        target, linked_report = apply_linked_editions(
+            target, published["festivals.json"], published["festival-history.json"],
+            patch, today, linked_edition_fetcher,
+            tick=official_update_tick if type(official_update_tick) is int else 0)
+        report["accepted_additions"].extend(linked_report["accepted"])
+        report["source_proofs"].extend(linked_report["source_proofs"])
+        report["linked_edition_publisher"] = linked_report
     # Only two pinned current-edition organizer pages can add the verified
     # Cernunnos 2027 daily running order. The private cumulative patch is
     # never trusted as proof of any new band or appearance date.
@@ -1634,6 +1646,7 @@ def main():
         admin_metadata_reader=fetch_metadata,
         city_review=city_review,
         official_update_fetcher=fetch_public_html,
+        linked_edition_fetcher=fetch_public_html,
         official_update_browser_fetcher=isolated_browser_fetch,
         official_update_browser_sites=tuple(isolated_pages),
         official_update_poster_reader=poster_reader,
