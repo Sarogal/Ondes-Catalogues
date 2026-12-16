@@ -124,6 +124,21 @@ def music_link(node):
         return False
 
 
+def listening_name(node):
+    """Explicit named artist link, not an album, playlist or free-text link."""
+    if not music_link(node):
+        return None
+    url = urlsplit(node.attrs.get("href", ""))
+    if (url.hostname != "open.spotify.com"
+            or not re.fullmatch(r"/(?:intl-[a-zA-Z-]+/)?artist/[A-Za-z0-9]+/?",
+                                url.path)):
+        return None
+    label = node.attrs.get("aria-label", "")
+    match = re.fullmatch(r"\s*(?:écouter|ecouter|listen to)\s+(.+?)\s*",
+                         label, re.I)
+    return clean_name(match[1]) if match else None
+
+
 def card_name(card):
     nodes = list(card.walk())
     explicit = bool(tokens(card.attrs) & CARDS)
@@ -142,6 +157,24 @@ def card_name(card):
     for value in labels + alts:
         if value:
             candidates.setdefault(key(value), value)
+    # A named listening link can corroborate an otherwise unmarked text
+    # label in a CMS card. It cannot supply a name by itself: require the
+    # exact standalone visible name, or the already observed logo/title.
+    listening = {key(value): value for node in nodes
+                 if (value := listening_name(node))}
+    if len(listening) > 1:
+        return None
+    if listening:
+        named_key = next(iter(listening))
+        if candidates and named_key not in candidates:
+            return None
+        if not candidates:
+            for node in nodes:
+                if node.tag not in {"div", "span", "strong", "b", "p"}:
+                    continue
+                value = clean_name(node.text())
+                if value and key(value) == named_key:
+                    candidates.setdefault(named_key, value)
     # A card with two different plausible names is ambiguous, not two artists.
     return next(iter(candidates.values())) if len(candidates) == 1 else None
 
