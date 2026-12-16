@@ -5840,7 +5840,7 @@
       "department": "69",
       "region": "Auvergne-Rhône-Alpes",
       "styles": "Thrash Metal / Death Metal / Black Metal",
-      "bands": null,
+      "bands": 10,
       "days": "2",
       "capacity": null,
       "price": null,
@@ -5849,7 +5849,7 @@
       "social": null,
       "status": "Confirmé",
       "source": "https://my.weezevent.com/lions-metal-festival-2027",
-      "lastVerified": "2026-10-22",
+      "lastVerified": "2026-12-16",
       "notes": "Billetterie organisateur : 15 mai 2027 à 12 h au 16 mai à 23 h 30. Programmation non annoncée. Tarif 2027 non vérifié : ne pas réutiliser les prix 2026. La billetterie écrit « rue des érables » ; adresse à préciser sans inventer de coordonnées. | Audit carte 22/10/2026 : 273 allée des Érables : adresse officiellement confirmée par la mairie de Montagny et la billetterie.",
       "lat": 45.611176,
       "lon": 4.768259,
@@ -5857,10 +5857,23 @@
       "venue": "Le Trait d'Union, 273 allée des Érables, 69700 Montagny",
       "futureVenueConfirmed": true,
       "showOnMap": true,
-      "lineup": [],
+      "lineup": [
+        "SAKIS TOLIS",
+        "BLOODRED HOURGLASS",
+        "NIGHTFALL",
+        "THULCANDRA",
+        "MISANTHROPE",
+        "DEATH DECLINE",
+        "SKAPHOS",
+        "LOMOR",
+        "RANKKEN",
+        "FALLEN ONE"
+      ],
       "auditSources": [
         "https://my.weezevent.com/lions-metal-festival-2027",
-        "https://data.geopf.fr/geocodage/search?q=Le%20Trait%20d%27Union%20273%20all%C3%A9e%20des%20%C3%A9rables%20Montagny%2069700&index=address&limit=3"
+        "https://data.geopf.fr/geocodage/search?q=Le%20Trait%20d%27Union%20273%20all%C3%A9e%20des%20%C3%A9rables%20Montagny%2069700&index=address&limit=3",
+        "https://www.lionsmetalfestival.com/",
+        "https://www.lionsmetalfestival.com/artistes-2026"
       ],
       "sourceConfidence": "Confirmé officiellement",
       "verificationStatus": "Dates et lieu futur confirmés ; programmation à venir",
