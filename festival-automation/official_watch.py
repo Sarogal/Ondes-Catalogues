@@ -417,6 +417,10 @@ def run(folder, today, phase="primary", limit=24, download_json=None,
     origin = download_origin() if download_origin else download_json(ORIGIN)
     reference = verify_references(pages, git, origin)
     inventory, without_source = source_inventory(pages, date.fromisoformat(today))
+    scripts = str(Path(__file__).resolve().parents[1] / "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    from grossesondes_linked_edition_leads import linked_edition_leads
     leads = source_leads(pages, date.fromisoformat(today))
     statefile = folder / "source-watch-state.json"
     state = json.loads(statefile.read_text(encoding="utf-8")) if statefile.exists() else {"schema": "grossesondes.source-watch.v1", "sources": {}}
@@ -430,6 +434,7 @@ def run(folder, today, phase="primary", limit=24, download_json=None,
               "phase": phase, "rotationTick": rotation_tick,
               "references": reference, "scanned": [], "changed": [],
               "baselines": [], "unavailable": [], "structured_candidates": [],
+              "linked_edition_leads_review_only": [],
               "candidate_updates": [], "candidateUpdateCount": 0,
                "candidate_editions": [], "candidateEditionCount": 0, "deferredAdded": 0,
               "ticket_status_observed": [], "ticket_status_review": [],
@@ -475,7 +480,27 @@ def run(folder, today, phase="primary", limit=24, download_json=None,
             # A provider link on the registered page is a review lead only.
             # It is never fetched as proof or promoted to ticketAvailability.
             ticket_links = ticket_link_leads(html, url, permitted_url)
+            linked_seen = set()
             for related_slug in inventory[url]["slugs"]:
+                for lead in linked_edition_leads(
+                        html, url, live[related_slug], pages["festivals"], today,
+                        permitted_url):
+                    signature = (lead["detail_url"], lead["start_date_hint"],
+                                 lead["end_date_hint"])
+                    if signature in linked_seen:
+                        continue
+                    linked_seen.add(signature)
+                    report["linked_edition_leads_review_only"].append({
+                        "slug": related_slug, **lead})
+                    lead_digest = sha256(json.dumps(
+                        lead, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+                    findings.append({
+                        "slug": related_slug,
+                        "issue": "Lien officiel d'une édition distincte à qualifier indépendamment.",
+                        "sources": [url], "observed_at": today,
+                        "fingerprint_sha256": lead_digest,
+                        "evidence_kind": "linked-edition-review-only",
+                        "linked_edition_lead": lead, "safe_to_publish": False})
                 # Event-linked JSON-LD offers take priority over generic
                 # anchors. Both are private leads, never publication proof.
                 exact_offers = structured_offer_links(
