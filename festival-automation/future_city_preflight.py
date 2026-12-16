@@ -1290,6 +1290,119 @@ def _city_from_branded_title_and_return_announcement(html, row):
     return city if found else None
 
 
+
+def _city_from_dated_return_and_practical_venue(html, row):
+    """Two explicit current-edition location claims on the signed detail page.
+
+    Require the named return sentence and a separately labelled practical
+    date + venue/town block to agree. No inherited venue or coordinates.
+    The existing Publisher must still resolve the unique commune nationally.
+    """
+    from grossesondes_counted_biography_roster import BioBlocks, WEEKDAYS
+    from grossesondes_linked_edition_detail import detail_periods
+    from grossesondes_linked_edition_leads import base_name, normalized, same_brand
+    from grossesondes_visible_artist_cards import Parser
+    from grossesondes_structured_edition import no_same_edition_jsonld_contradiction
+    if not isinstance(html, str) or not 0 < len(html) <= 650_000:
+        return None
+    try:
+        start, end = iso_day(row.get("startDate")), iso_day(row.get("endDate"))
+        site = urlsplit(row["officialSite"])
+        brand = base_name(row["name"])
+        if (not start or not end or start.year != end.year
+                or start.month != end.month or (end-start).days != 1
+                or site.scheme != "https" or not site.path.strip("/")
+                or len(brand.replace(" ", "")) < 8):
+            return None
+        parser = Parser()
+        parser.feed(html)
+        parser.close()
+        if dominant_visible_range(detail_periods(
+                list(parser.root.walk()), start.year) or set()) != (start,end):
+            return None
+        if not no_same_edition_jsonld_contradiction(html, row["name"], start, end):
+            return None
+        body = BioBlocks()
+        body.feed(html)
+        body.close()
+        headings = [" ".join(lines) for tag, lines in body.blocks if tag == "h1"]
+        if (len(headings) != 1 or not same_brand(headings[0], brand)
+                or set(re.findall(r"\b20[2-4]\d\b", headings[0])) != {str(start.year)}
+                or CANCEL.search(fold(headings[0]))):
+            return None
+        tail = normalized(headings[0])[len(brand):]
+        if re.search(r"\b(?:warm up|warmup|after party|afterparty|off festival|"
+                     r"billetterie|tournee)\b", tail):
+            return None
+        weekday = "|".join(WEEKDAYS)
+        month = "|".join(OFFICIAL_MONTHS)
+        date_text = (r"(?P<w1>"+weekday+r")\s+(?P<d1>\d{1,2})"
+                     r"\s+(?:et|&|[+])\s+(?P<w2>"+weekday+r")\s+"
+                     r"(?P<d2>\d{1,2})\s+(?P<m>"+month+r")\s+(?P<y>20[2-4]\d)")
+        def correct(match):
+            return (int(match["y"]) == start.year
+                    and OFFICIAL_MONTHS[match["m"]] == start.month
+                    and int(match["d1"]) == start.day and int(match["d2"]) == end.day
+                    and match["w1"] == WEEKDAYS[start.weekday()]
+                    and match["w2"] == WEEKDAYS[end.weekday()])
+        city_word = r"[A-ZÀ-ÖØ-Ý][A-Za-zÀ-ÖØ-öø-ÿ'’\-]+"
+        city_text = city_word+r"(?:\s+"+city_word+r"){0,3}"
+        # Preserve the displayed capitalization of the candidate town.
+        intro = re.compile(
+            r"^(?:Le |La |Les |L['’])?"+r"[\W_]+".join(map(re.escape,brand.split()))
+            +r"\s+(?:revient|est de retour)\s+(?:au|aux|à la|à l['’])\s*"
+            +r"(?P<venue>[\w'’ -]{2,80}?)\s+(?:de|d['’])\s*"
+            +r"(?P<city>"+city_text+r")\s+les\s+",
+            re.I)
+        returns, practical = {}, {}
+        active = False
+        for tag, lines in body.blocks:
+            text = " ".join(lines)
+            if tag.startswith("h"):
+                if CANCEL.search(fold(text)):
+                    return None
+                active = bool(re.fullmatch(
+                    r"(?:infos?|informations?)\s+pratiques(?:\s+"+
+                    re.escape(brand)+r"\s+"+str(start.year)+r")?",
+                    normalized(text)))
+                continue
+            if tag != "p":
+                continue
+            hit = intro.match(text)
+            if hit:
+                period = re.match(date_text+r"(?!\d)", fold(text[hit.end():]))
+                if (not period or not correct(period) or CANCEL.search(fold(text))
+                        or not re.search(r"\bedition\b",fold(text))):
+                    return None
+                city = _name(hit["city"])
+                venue = normalized(hit["venue"])
+                if not city or not venue:
+                    return None
+                returns[(venue,_normal(city))] = city
+            if not active or len(lines)<2:
+                continue
+            period = re.fullmatch(date_text,fold(lines[0]))
+            if not period:
+                continue
+            if not correct(period) or CANCEL.search(fold(text)):
+                return None
+            place = re.fullmatch(
+                r"(?P<venue>[\w'’ -]{2,85}?)\s+[–—-]\s+"
+                r"(?P<city>"+city_text+r")(?:\s*\([^()]{2,50}\))?",lines[1])
+            if not place:
+                continue
+            city = _name(place["city"])
+            venue = re.sub(r"^(?:le|la|les|l)\s+", "", normalized(place["venue"]))
+            if not city or not venue:
+                return None
+            practical[(venue,_normal(city))] = city
+        if len(returns)!=1 or len(practical)!=1 or set(returns)!=set(practical):
+            return None
+        return next(iter(practical.values()))
+    except (ValueError,TypeError,KeyError,UnicodeError,RecursionError):
+        return None
+
+
 def exact_edition_city(html, row):
     """One city of one 2027 edition, or nothing. Never infer from old years."""
     if not isinstance(html, str) or not 0 < len(html) <= 650_000:
@@ -1321,16 +1434,18 @@ def exact_edition_city(html, row):
     named_venue_hero = _city_from_dated_named_venue_hero(html, row)
     title_place = _city_from_official_title_plus_named_current_dates(html, row)
     branded_return_place = _city_from_branded_title_and_return_announcement(html, row)
+    repeated_venue_place = _city_from_dated_return_and_practical_venue(html, row)
     image_alt_place = _city_from_current_edition_image_alt(html, row)
     tourism_place = _signed_tourism_current_postal_city(html, row)
     description = current_edition_description(html, row)
     description_city = description['city'] if description else None
     evidence = [c for c in (structured, visible, title, evergreen, countdown_place, multivenue_place, named_venue_hero, title_place,
-                            image_alt_place, tourism_place, description_city, branded_return_place) if c is not None]
+                            image_alt_place, tourism_place, description_city, branded_return_place, repeated_venue_place) if c is not None]
     if len({_normal(c) for c in evidence}) > 1:
         return None
     city = (structured or visible or title or evergreen or countdown_place or multivenue_place or title_place
-            or named_venue_hero or image_alt_place or tourism_place or description_city or branded_return_place)
+            or named_venue_hero or image_alt_place or tourism_place or description_city or branded_return_place
+            or repeated_venue_place)
     if not city or (row.get("city") and _normal(city) != _normal(row["city"])):
         return None
     return {"slug": row["slug"], "city": city, "source": row["officialSite"]}
