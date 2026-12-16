@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-16T05:47:52+01:00",
+  "updated_at": "2026-12-16T08:07:40+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -32651,6 +32651,26 @@
       "geo_precision": "venue",
       "lat": 44.835619,
       "lng": -0.574691
+    },
+    {
+      "id": "openagenda-27269596-2027-02-03",
+      "title": "Atelier d'éveil à l'art avec ABCD'ART",
+      "category": "atelier-musical",
+      "category_label": "Atelier musical",
+      "date_start": "2027-02-03",
+      "date_end": "2027-02-03",
+      "time": "10:30",
+      "city": "Bordeaux",
+      "department": "Gironde",
+      "region": "Nouvelle-Aquitaine",
+      "venue": "La Maison Marandon",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/27269596_la-maison-ouverte-des-enfants",
+      "source_label": "La Maison Ouverte — Licence Ouverte 2.0 — données mises à jour le 07/12/2026",
+      "verified_at": "2026-12-16",
+      "geo_verified_at": "2026-12-16",
+      "geo_precision": "venue",
+      "lat": 44.821457,
+      "lng": -0.579377
     }
   ]
 }
