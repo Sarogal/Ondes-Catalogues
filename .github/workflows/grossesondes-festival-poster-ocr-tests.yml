@@ -6,6 +6,8 @@ on:
       - scripts/music_logo_raster_fingerprint.py
       - automation/concerts/music_visual_asset_intake.py
       - automation/concerts/music_visual_asset_storage.py
+      - automation/concerts/music_visual_commons_raster.py
+      - automation/concerts/test_music_visual_commons_raster.py
       - automation/concerts/test_music_visual_asset_storage.py
       - automation/concerts/test_music_visual_asset_intake.py
       - tests/test_music_logo_raster_fingerprint.py
@@ -18,6 +20,8 @@ on:
       - scripts/music_logo_raster_fingerprint.py
       - automation/concerts/music_visual_asset_intake.py
       - automation/concerts/music_visual_asset_storage.py
+      - automation/concerts/music_visual_commons_raster.py
+      - automation/concerts/test_music_visual_commons_raster.py
       - automation/concerts/test_music_visual_asset_storage.py
       - automation/concerts/test_music_visual_asset_intake.py
       - tests/test_music_logo_raster_fingerprint.py
@@ -52,3 +56,6 @@ jobs:
 
       - name: Validate private logo storage with local Git and real raster fixtures
         run: /usr/bin/python3 -m unittest discover -s automation/concerts -p test_music_visual_asset_storage.py -v
+
+      - name: Validate Commons raster resolution offline
+        run: /usr/bin/python3 -m unittest discover -s automation/concerts -p test_music_visual_commons_raster.py -v
