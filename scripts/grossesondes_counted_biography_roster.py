@@ -33,6 +33,13 @@ class BioBlocks(VisibleText):
         self.active = None
         self.blocks = []
         self.structural_rejection = None
+    def finish_block(self):
+        tag, parts = self.active
+        lines = [" ".join(" ".join(line).split()) for line in parts]
+        if any(lines):
+            self.blocks.append((tag, lines))
+        self.active = None
+
     def handle_starttag(self, tag, attrs):
         if tag in ("nav","footer","aside","header","form"):
             attrs = list(attrs) + [("hidden", "")]
@@ -45,7 +52,16 @@ class BioBlocks(VisibleText):
                 # paragraphs. Browsers implicitly close that paragraph.
                 # Never concatenate two nonempty programme blocks.
                 previous, parts = self.active
-                if previous != "p" or any(
+                if (previous == "p" and tag in HEADING_TAGS
+                        and len(self.stack) >= 2
+                        and self.stack[-2] == ("p", False)):
+                    # A directly following visible heading implicitly closes
+                    # a paragraph in HTML. Preserve its text as a separate
+                    # block, and remove only that paragraph from the stack.
+                    # Never repair nested headings or ambiguous inline markup.
+                    self.finish_block()
+                    del self.stack[-2]
+                elif previous != "p" or any(
                         piece.strip() for line in parts for piece in line):
                     # Only bounded structural metadata; never page text or attributes.
                     line, column = self.getpos()
@@ -72,10 +88,7 @@ class BioBlocks(VisibleText):
         super().handle_data(data)
     def handle_endtag(self, tag):
         if self.active and self.active[0] == tag and not self.hidden():
-            lines = [" ".join(" ".join(parts).split()) for parts in self.active[1]]
-            if any(lines):
-                self.blocks.append((tag, lines))
-            self.active = None
+            self.finish_block()
         super().handle_endtag(tag)
 
 
