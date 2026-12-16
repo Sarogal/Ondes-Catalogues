@@ -85,20 +85,27 @@ def signed_daily_ticket_url(row):
     return got[0] if got else None
 
 
-def signed_daily_ticket_roster(html, row, today, good_artist):
+def signed_daily_ticket_roster(html, row, today, good_artist, *, diagnostic=None):
     """Return confirmed names only, with existing spellings kept for aliases."""
+    if diagnostic is None:
+        diagnostic = {}
+    diagnostic.update(outcome="NOT_CHECKED", day_blocks=0, unique_days=0,
+                      unambiguous_names=0, signed_names=0)
+    def reject(reason):
+        diagnostic["outcome"] = reason
+        return []
     signed = signed_ticket_identity(row)
     if not signed:
-        return []
+        return reject("SIGNED_IDENTITY_REJECTED")
     try:
         first, last = date.fromisoformat(row["startDate"]), date.fromisoformat(row["endDate"])
         if (not date.fromisoformat(today) <= first <= last
                 or first.year != last.year or not 1 <= (last-first).days <= 7):
-            return []
+            return reject("SIGNED_DATES_REJECTED")
         name, city = normalized(brand(row)), normalized(row["city"])
         lines = blocks(html)
         if not lines:
-            return []
+            return reject("NO_VISIBLE_BLOCKS")
         # Bind the dates, event and city in a single visible edition statement.
         # The association is authenticated editorially by the already signed
         # provider URL; do not use a private lead or guess its event slug.
@@ -111,17 +118,17 @@ def signed_daily_ticket_roster(html, row, today, good_artist):
             dates = {(a,b) for _,_,a,b in explicit_ranges(line, first.year)}
             if dates:
                 if dates != {(first,last)} or CANCEL.search(fold(line)):
-                    return []
+                    return reject("CONFLICTING_EDITION_STATEMENT")
                 relevant.append(words)
         if not relevant:
-            return []
+            return reject("NO_DATED_EDITION_STATEMENT")
         if signed[1] is not None and not any(re.search(
                 r"\b" + str(signed[1]) + r"(?:e|eme|er|re)?\s+edition\b", line)
                 for line in relevant):
-            return []
+            return reject("EDITION_NUMBER_UNPROVEN")
         if not no_same_edition_jsonld_contradiction(
                 html, brand(row) + " " + str(first.year), first, last):
-            return []
+            return reject("STRUCTURED_EDITION_CONFLICT")
         per_day = {}
         for line in lines:
             # Only a complete day-labelled paragraph, not a random
@@ -129,11 +136,12 @@ def signed_daily_ticket_roster(html, row, today, good_artist):
             match = DAY_LIST.fullmatch(line)
             if not match or "," not in match["body"]:
                 continue
+            diagnostic["day_blocks"] += 1
             day = date(first.year, MONTHS[fold(match["month"])], int(match["day"]))
             if (match["year"] not in (None, str(first.year))
                     or DAYS[day.weekday()] != fold(match["weekday"])
                     or not first <= day <= last or CANCEL.search(fold(line))):
-                return []
+                return reject("DAY_LABEL_CONFLICT")
             names = []
             for token in match["body"].split(","):
                 token = token.strip()
@@ -146,32 +154,38 @@ def signed_daily_ticket_roster(html, row, today, good_artist):
                     continue
                 if (not plain or NON_ARTIST.search(plain)
                         or re.search(r"[:;!?]", token)):
-                    return []
+                    return reject("UNSAFE_BILLING_TOKEN")
                 artist = good_artist(token)
                 if not artist:
-                    return []
+                    return reject("ARTIST_LABEL_REJECTED")
                 names.append(artist)
             keys = tuple(identity(n) for n in names)
             if not 2 <= len(keys) <= 40 or len(set(keys)) != len(keys):
-                return []
+                return reject("INVALID_DAY_ROSTER")
             if day in per_day and keys != per_day[day][0]:
-                return []
+                return reject("CONFLICTING_REPEATED_DAY")
             per_day.setdefault(day, (keys, names))
+            diagnostic["unique_days"] = len(per_day)
         expected_days = {first + timedelta(days=n) for n in range((last-first).days+1)}
         if set(per_day) != expected_days:
-            return []
+            return reject("INCOMPLETE_DAY_COVERAGE")
         known = {identity(n): n for n in row["lineup"]}
+        diagnostic["signed_names"] = len(known)
         if len(known) != len(row["lineup"]):
-            return []
+            return reject("SIGNED_ALIAS_COLLISION")
         result = {}
         for day in sorted(per_day):
             for artist in per_day[day][1]:
                 artist_key = identity(artist)
                 result.setdefault(artist_key, known.get(artist_key, artist))
-        if not set(known) <= set(result) or not len(known) < len(result) <= 150:
-            return []
+        diagnostic["unambiguous_names"] = len(result)
+        if not set(known) <= set(result):
+            return reject("SIGNED_ROSTER_NOT_CONTAINED")
+        if not len(known) < len(result) <= 150:
+            return reject("NO_ADDITIVE_ROSTER")
         # Do not advertise a complete roster: unresolved plus tails and
         # future announcements are deliberately outside the proof.
+        diagnostic["outcome"] = "PROVEN_ADDITIVE_ROSTER"
         return list(result.values())
     except (KeyError, ValueError, TypeError, UnicodeError, RecursionError):
-        return []
+        return reject("INVALID_ROSTER_INPUT")
