@@ -69,3 +69,23 @@ class CountedBiographyRosterTests(unittest.TestCase):
         self.assertEqual(calls,[SITE])
         self.assertTrue(_verified_official_update_delta(ROW,updated))
         self.assertIn(ROW["slug"],report["accepted"])
+
+    def test_diagnostic_reports_rejection_stage_without_html_or_names(self):
+        for html, reason in (
+                (HTML.replace("4 premiers", "5 premiers"), "ARTIST_COUNT_MISMATCH"),
+                (HTML.replace("4 premiers noms de l’affiche", "des noms"), "ANNOUNCED_COUNT_UNPROVEN"),
+                (HTML.replace("Northern Festival -","Other Festival -"), "TITLE_IDENTITY_UNPROVEN"),
+                (HTML.replace("Samedi 23 octobre 2027</h3>", "Programmation</h3>"), "INCOMPLETE_DAY_COVERAGE"),
+                (HTML.replace("<p>Northern Festival", "<p>Other text<p>Northern Festival", 1),
+                 "VISIBLE_BLOCK_PARSE_REJECTED")):
+            diagnostic={}
+            self.assertEqual(counted_biography_roster(
+                html,ROW,DAY,good_artist,diagnostic=diagnostic),[])
+            self.assertEqual(diagnostic["outcome"],reason)
+            self.assertNotIn("Old Thunder",str(diagnostic))
+        diagnostic={}
+        self.assertEqual(counted_biography_roster(
+            HTML,ROW,DAY,good_artist,diagnostic=diagnostic),EXPECTED)
+        self.assertEqual(diagnostic["outcome"],"PROVEN_ROSTER")
+        self.assertEqual(diagnostic["artist_labels"],4)
+        self.assertEqual(diagnostic["matched_days"],2)

@@ -69,19 +69,27 @@ class BioBlocks(VisibleText):
         super().handle_endtag(tag)
 
 
-def counted_biography_roster(html, row, today, good_artist):
-    if not isinstance(html,str) or not 0 < len(html) <= 650_000:
+def counted_biography_roster(html, row, today, good_artist, *, diagnostic=None):
+    if diagnostic is None:
+        diagnostic = {}
+    diagnostic.update(outcome="NOT_CHECKED", headings=0, periods=0,
+                      announced_counts=0, matched_days=0, artist_labels=0)
+    def reject(reason):
+        diagnostic["outcome"] = reason
         return []
+    if not isinstance(html,str) or not 0 < len(html) <= 650_000:
+        return reject("INVALID_HTML")
     try:
         start,end = date.fromisoformat(row["startDate"]),date.fromisoformat(row["endDate"])
         site = urlsplit(row["officialSite"])
         if (site.scheme != "https" or not site.path.strip("/")
                 or not date.fromisoformat(today) <= start <= end
                 or start.year != end.year or not 1 <= (end-start).days <= 7):
-            return []
+            return reject("SIGNED_EDITION_NOT_ELIGIBLE")
         brand = base_name(row["name"])
         if len(brand.replace(" ","")) < 8:
-            return []
+            return reject("SIGNED_BRAND_NOT_ELIGIBLE")
+        diagnostic["outcome"] = "DOM_PARSE_REJECTED"
         parser=Parser()
         parser.feed(html)
         parser.close()
@@ -89,23 +97,27 @@ def counted_biography_roster(html, row, today, good_artist):
         periods=detail_periods(nodes,start.year)
         # One exact printed period, with only contained individual days.
         from grossesondes_official_html_edition import dominant_visible_range
+        diagnostic["periods"] = len(periods or ())
         if not periods or dominant_visible_range(periods)!=(start,end):
-            return []
+            return reject("DATE_BLOCKS_UNPROVEN")
+        diagnostic["outcome"] = "VISIBLE_BLOCK_PARSE_REJECTED"
         blocks=BioBlocks()
         blocks.feed(html)
         blocks.close()
         headings=[" ".join(lines) for tag,lines in blocks.blocks if tag=="h1"]
+        diagnostic["headings"] = len(headings)
         if len(headings)!=1 or not same_brand(headings[0],brand):
-            return []
+            return reject("TITLE_IDENTITY_UNPROVEN")
         if set(re.findall(r"\b20[2-4]\d\b",headings[0]))!={str(start.year)}:
-            return []
+            return reject("TITLE_YEAR_UNPROVEN")
         # An edition-labelled heading may not name an unrelated side event.
         tail=normalized(headings[0])[len(brand):].strip()
         if re.search(r"\b(?:warm up|warmup|after party|afterparty|off festival|"
                      r"billetterie|annulation|tournee)\b",tail):
-            return []
+            return reject("AUXILIARY_EVENT_TITLE")
         if not no_same_edition_jsonld_contradiction(html,row["name"],start,end):
-            return []
+            return reject("STRUCTURED_EDITION_CONFLICT")
+        diagnostic["outcome"] = "INVALID_PROGRAMME_INPUT"
         names,days,counts=[],[],set()
         active=False
         started=False
@@ -114,14 +126,15 @@ def counted_biography_roster(html, row, today, good_artist):
             plain=normalized(text)
             if tag in HEADING_TAGS:
                 if CANCEL.search(fold(text)):
-                    return []
+                    return reject("SENSITIVE_HEADING") 
                 match=DAY.fullmatch(plain)
                 if match:
                     day=date(int(match[4]),MONTHS[match[3]],int(match[2]))
                     if (not start<=day<=end or day.weekday()!=WEEKDAYS.index(match[1])
                             or days and day<=days[-1]):
-                        return []
+                        return reject("DAY_HEADING_CONFLICT")
                     days.append(day)
+                    diagnostic["matched_days"] = len(days)
                     active=started=True
                 else:
                     active=False
@@ -129,8 +142,9 @@ def counted_biography_roster(html, row, today, good_artist):
             if not started:
                 if brand in plain:
                     if CANCEL.search(fold(text)):
-                        return []
+                        return reject("SENSITIVE_EDITION_ANNOUNCEMENT")
                     counts.update(int(n) for n in COUNT.findall(fold(text)))
+                    diagnostic["announced_counts"] = len(counts)
                 continue
             if not active or tag!="p" or len(lines)<2:
                 continue
@@ -142,16 +156,24 @@ def counted_biography_roster(html, row, today, good_artist):
                 continue
             name=good_artist(match[1])
             if not name or CANCEL.search(fold(lines[0])):
-                return []
+                return reject("ARTIST_LABEL_REJECTED")
             names.append(name)
+            diagnostic["artist_labels"] = len(names)
         expected=[start+timedelta(days=n) for n in range((end-start).days+1)]
         keys={normalized(n).replace(" ","") for n in names}
         old=row.get("lineup")
-        if (days!=expected or len(counts)!=1 or not 2<=len(names)<=80
-                or len(names)!=len(keys) or counts!={len(names)}
-                or not isinstance(old,list) or row.get("bands")!=len(old)
+        if days!=expected:
+            return reject("INCOMPLETE_DAY_COVERAGE")
+        if len(counts)!=1:
+            return reject("ANNOUNCED_COUNT_UNPROVEN")
+        if not 2<=len(names)<=80 or len(names)!=len(keys) or counts!={len(names)}:
+            return reject("ARTIST_COUNT_MISMATCH")
+        if (not isinstance(old,list) or row.get("bands")!=len(old)
                 or not {normalized(n).replace(" ","") for n in old}<=keys):
-            return []
+            return reject("SIGNED_ROSTER_NOT_CONTAINED")
+        diagnostic["outcome"] = "PROVEN_ROSTER"
         return names
     except (ValueError,TypeError,KeyError,UnicodeError,RecursionError):
-        return []
+        return reject(diagnostic["outcome"] if diagnostic["outcome"] in
+                      ("DOM_PARSE_REJECTED","VISIBLE_BLOCK_PARSE_REJECTED")
+                      else "INVALID_PROGRAMME_INPUT")
