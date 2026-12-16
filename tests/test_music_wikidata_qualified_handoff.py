@@ -107,9 +107,12 @@ class QualifiedHandoffTests(unittest.TestCase):
         newer = envelope(OTHER["wikidataId"], OTHER["musicbrainzId"], now=NOW)
         report = next(iter(newer["reports"].values()))
         self.assertEqual(report["privateProofs"][0]["artistType"], "Group")
-        report["logoFileHints"] = [{**OTHER, "commonsFilenames": ["Group logo.svg"]}]
+        report["logoFileHints"] = [{"wikidataId": OTHER["wikidataId"],
+                                    "musicbrainzId": OTHER["musicbrainzId"],
+                                    "commonsFilenames": ["Group logo.svg"]}]
         memory["reports"].update(newer["reports"])
         memory["pilot"]["day"] = newer["pilot"]["day"]
+        memory["pilot"]["dailyRequests"] = newer["pilot"]["dailyRequests"]
         memory["pilot"]["nextAllowedAt"] = newer["pilot"]["nextAllowedAt"]
         memory["pilot"]["attempts"].update(newer["pilot"]["attempts"])
         handoff.store.validate(memory)
