@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-16T11:52:45+01:00",
+  "updated_at": "2026-12-16T15:52:46+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -32711,6 +32711,26 @@
       "geo_precision": "venue",
       "lat": 50.648025,
       "lng": 3.08604
+    },
+    {
+      "id": "openagenda-41747603-2027-06-05",
+      "title": "BB Bouquine",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2027-06-05",
+      "date_end": "2027-06-05",
+      "time": "10:30",
+      "city": "Bordeaux",
+      "department": "Gironde",
+      "region": "Nouvelle-Aquitaine",
+      "venue": "Bibliothèque Jardin public",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/41747603_bb-bouquine-6378764",
+      "source_label": "Bibliothèques de Bordeaux — Licence Ouverte 2.0 — données mises à jour le 14/11/2026",
+      "verified_at": "2026-12-16",
+      "geo_verified_at": "2026-12-16",
+      "geo_precision": "venue",
+      "lat": 44.847662,
+      "lng": -0.579532
     }
   ]
 }
