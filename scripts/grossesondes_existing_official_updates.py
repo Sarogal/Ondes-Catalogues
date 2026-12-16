@@ -44,6 +44,7 @@ from grossesondes_official_html_edition import (
     fold as official_date_fold, visible_official_edition,
 )
 from grossesondes_visible_artist_cards import read_artist_cards
+from grossesondes_signed_daily_ticket_roster import signed_daily_ticket_url, signed_daily_ticket_roster
 
 MAX_LINKS = 5
 MAX_HOSTS = 8
@@ -3003,7 +3004,7 @@ def partial_lineup_pending(row):
         return count < next(iter(totals)) <= 350
     return bool(re.search(
         r"\b(?:programmation|affiche)\s+(?:reste\s+)?(?:donc\s+)?"
-        r"(?:partielle|incomplete|a completer)\b|"
+        r"(?:potentiellement\s+)?(?:partielle|incomplete|a completer)\b|"
         r"\bpremiers?\s+(?:noms|groupes|artistes)\b", words))
 
 
@@ -4305,12 +4306,22 @@ def apply_independently_verified_updates(
                 ticket_url = linked_signed_ticket_roster_url(root, old)
                 if not ticket_url and oversized_root_recovered:
                     ticket_url = existing_signed_partial_ticket_url(old)
+                # A signed organizer-specific ticket URL can carry a newer
+                # edition than its stale homepage. The provider path and
+                # exact current-edition paragraph are independently checked.
+                if not ticket_url and partial_lineup_pending(old):
+                    ticket_url = signed_daily_ticket_url(old)
                 if ticket_url:
                     ticket_roster_review_budget -= 1
                     report["rechecked_pages"] += 1
                     names = []
+                    roster_kind = "SIGNED_COUNTED_ROSTER"
                     try:
-                        names = counted_signed_ticket_roster(fetch(ticket_url), old, today)
+                        ticket_html = fetch(ticket_url)
+                        names = counted_signed_ticket_roster(ticket_html, old, today)
+                        if not names and signed_daily_ticket_url(old) == ticket_url:
+                            names = signed_daily_ticket_roster(ticket_html, old, today, good_artist)
+                            roster_kind = "SIGNED_DAILY_ROSTER"
                     except (OSError, TimeoutError, ValueError, TypeError,
                             UnicodeError, RecursionError):
                         pass
@@ -4321,7 +4332,7 @@ def apply_independently_verified_updates(
                         sources.extend([site, ticket_url])
                     report["ticket_roster_review"].append({
                         "slug": slug, "expected": len(names), "cards": len(names),
-                        "outcome": "SIGNED_COUNTED_ROSTER" if names else "SIGNED_ROSTER_UNPROVEN",
+                        "outcome": roster_kind if names else "SIGNED_ROSTER_UNPROVEN",
                         "publication_authorized": bool(names)})
             current_lineup = old.get("lineup")
             current_lineup = current_lineup if isinstance(current_lineup, list) else []
