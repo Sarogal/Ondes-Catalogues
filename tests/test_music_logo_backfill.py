@@ -24,6 +24,19 @@ def logo(name):
 
 
 class LogoBackfillTests(unittest.TestCase):
+    def test_one_nominal_daily_logo_opportunity_survives_archive_preference(self):
+        from scripts import music_wikidata_autonomous_cycle as cycle
+        start = int(dt.datetime.combine(DAY, dt.time(0,49), tzinfo=dt.timezone.utc).timestamp())
+        slots = [start+i*7200 for i in range(12)]
+        for delay in (0, 1200, 3600, 7199):
+            chosen = [i for i, now in enumerate(slots)
+                      if backfill.priority_slot(now+delay)]
+            self.assertEqual(chosen, [5])
+            self.assertFalse(cycle.archive_preferred(
+                {"status":"would_select", "lane":"name_research"}, now=slots[5]+delay))
+        self.assertTrue(backfill.priority_slot(slots[5]+86400))
+        self.assertFalse(backfill.priority_slot(slots[5]+7200))
+
     def test_select_only_admitted_groups_and_skip_known_batch_logo(self):
         a = state()
         self.assertEqual(backfill.select({},a,today=DAY),[Q])

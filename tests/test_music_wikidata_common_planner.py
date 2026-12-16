@@ -21,11 +21,22 @@ class CommonPlannerTests(unittest.TestCase):
                        "networkQualificationAllowed": False, "eventPublicationAllowed": False}
 
     def plan(self, *, now=NOW, archive=True, scheduled=True, qualified=False,
-             priority_directory=False):
+             priority_directory=False, priority_logo=False):
         return planner.plan(self.report, self.shared, self.batch, self.reciprocal,
                             self.ready, now=now, archive_authenticated=archive,
                             scheduled=scheduled, qualified_bootstrap=qualified,
-                            priority_directory=priority_directory)
+                            priority_directory=priority_directory, priority_logo=priority_logo)
+
+    def test_logo_priority_respects_batch_readiness_and_holds(self):
+        self.assertEqual(self.plan(priority_logo=True)["lane"], "batch_qualification")
+        self.assertEqual(self.plan(archive=False, qualified=True, priority_logo=True)["lane"],
+                         "name_research")
+        self.ready["name_research"] = False
+        self.assertNotEqual(self.plan(archive=False, qualified=True, priority_logo=True)["lane"],
+                            "name_research")
+        self.ready["name_research"] = True
+        self.report["nextKnownAllowedAt"] = NOW+1
+        self.assertEqual(self.plan(priority_logo=True)["status"], "held")
 
     def test_batch_priority_requires_authenticated_archive(self):
         self.assertEqual(self.plan()["lane"], "batch_qualification")

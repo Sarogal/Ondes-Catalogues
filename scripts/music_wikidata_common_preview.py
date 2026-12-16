@@ -141,8 +141,10 @@ def run(public_repo, public_base, private_repo, private_base, *, now, archive_sh
     priority_directory = action == "directory" and blocked_due >= 24
     # Keep targeted admissions and the expressly reserved genre-backlog slot.
     # Otherwise one existing name operation per two days may backfill logos.
-    if (action != "targeted" and not (priority_directory and (now // 7200) % 6 == 0)
-            and logo_backfill.select(names, reciprocal["admissions"], today=day, batch=batch_state)):
+    logo_due = bool(logo_backfill.select(names, reciprocal["admissions"], today=day, batch=batch_state))
+    priority_logo = logo_due and logo_backfill.priority_slot(now)
+    if priority_logo or (logo_due and action != "targeted"
+                         and not (priority_directory and (now // 7200) % 6 == 0)):
         action = "logo_backfill"
         priority_directory = False
     ready = {"discovery": any(g not in pages or not pages[g]["complete"] for g in genres),
@@ -152,7 +154,7 @@ def run(public_repo, public_base, private_repo, private_base, *, now, archive_sh
     decision = planner.plan(audit, state, batch_state["pilot"], reciprocal, ready,
                             now=now, archive_authenticated=matches,
                             qualified_bootstrap=qualified_bootstrap,
-                            priority_directory=priority_directory)
+                            priority_directory=priority_directory, priority_logo=priority_logo)
     match.check_checkout(private, private_base)
     preflight.publisher.load(public, public_base)
     scope.require(remote.remote_head(public) == public_base

@@ -11,11 +11,22 @@ from scripts import concert_artist_scope_contract as scope
 from scripts import music_international_admission_registry as registry
 from scripts import music_international_admission_contract as contract
 from scripts import music_logo_claims as claims
+from scripts import music_autonomous_slot_guard as slots
 
 FIELD = "logoBackfill"
 LIMIT = 50
 INTERVAL_DAYS = 2
 RETRY_DAYS = 90
+
+
+def priority_slot(now):
+    """One ordinary name slot at 10:49 UTC; stable across runner delays.
+
+    This is already a regular (non-archive-preferred) nominal slot.
+    Eligibility and the two-day attempt interval still come from select().
+    No request budget or scheduled trigger is created here.
+    """
+    return (slots.slot_at(now) - slots.OFFSET) // slots.PERIOD % 12 == 5
 
 
 def read(memory, *, today=None):
