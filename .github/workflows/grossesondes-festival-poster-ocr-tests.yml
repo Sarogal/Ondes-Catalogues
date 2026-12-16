@@ -10,6 +10,8 @@ on:
       - automation/concerts/music_visual_svg_intake.py
       - automation/concerts/test_music_visual_svg_intake.py
       - automation/concerts/music_visual_asset_storage.py
+      - automation/concerts/music_visual_collection_preview.py
+      - automation/concerts/test_music_visual_collection_preview.py
       - automation/concerts/music_visual_commons_raster.py
       - automation/concerts/test_music_visual_commons_raster.py
       - automation/concerts/test_music_visual_asset_storage.py
@@ -28,6 +30,8 @@ on:
       - automation/concerts/music_visual_svg_intake.py
       - automation/concerts/test_music_visual_svg_intake.py
       - automation/concerts/music_visual_asset_storage.py
+      - automation/concerts/music_visual_collection_preview.py
+      - automation/concerts/test_music_visual_collection_preview.py
       - automation/concerts/music_visual_commons_raster.py
       - automation/concerts/test_music_visual_commons_raster.py
       - automation/concerts/test_music_visual_asset_storage.py
@@ -73,3 +77,6 @@ jobs:
 
       - name: Validate scoped SVG acquisition and private storage
         run: /usr/bin/python3 -m unittest discover -s automation/concerts -p test_music_visual_svg_intake.py -v
+
+      - name: Validate visual collection planner with committed private fixtures
+        run: /usr/bin/python3 -m unittest discover -s automation/concerts -p test_music_visual_collection_preview.py -v
