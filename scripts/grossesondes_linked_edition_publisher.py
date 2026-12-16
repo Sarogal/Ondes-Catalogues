@@ -14,13 +14,13 @@ from ondes_robots_policy import excluded_source
 from grossesondes_linked_edition_leads import linked_edition_leads, base_name, same_brand
 from grossesondes_linked_edition_detail import qualify_linked_edition
 
-MAX_REVIEW_AGE = 14
 MAX_NOMINATIONS = 200
 KIND = "linked-edition-detail-review-only"
 
 
 def permitted(url):
-    return safe_public_url(url) == url and not excluded_source(url)
+    return (isinstance(url, str) and safe_public_url(url) == url
+            and not excluded_source(url))
 
 
 def interval(row):
@@ -99,7 +99,7 @@ def apply_linked_editions(target, signed, history, patch, today, fetch, tick=0):
             first = date.fromisoformat(lead["start_date_hint"])
             last = date.fromisoformat(lead["end_date_hint"])
             url = lead["detail_url"]
-            if (not 0 <= (now - reviewed).days <= MAX_REVIEW_AGE
+            if (reviewed > now
                     or not now <= first <= last or (last-first).days > 7
                     or first.year != last.year or first.year > now.year + 2
                     or not permitted(url) or urlsplit(url).hostname != urlsplit(root).hostname):
