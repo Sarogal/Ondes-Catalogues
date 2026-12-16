@@ -1,9 +1,13 @@
 """Bridge current scoped logo references to caller-supplied private raster bytes.
 
-No network, filesystem writes, rights clearance, or artist/event approval.
+No filesystem writes, rights clearance, or artist/event approval.
+Binding is offline; explicit acquisition reuses the bounded first-party transport.
 A trusted acquisition controller must establish the actual response URL,
 provenance and lawful private processing before supplying any bytes.
 """
+from pathlib import Path
+import sys
+
 import music_visual_library_view as view
 from scripts import music_logo_raster_fingerprint as raster
 
@@ -37,3 +41,36 @@ def bind(encyclopedia, official, batch, admissions, *, today, reference,
             "reviewOnly": True, "rightsClearedByIntake": False,
             "artistIdentityVerified": False, "recognitionAllowed": False,
             "publicationAllowed": False, "eventPublicationAllowed": False}
+
+
+def acquire_official_raster(encyclopedia, official, batch, admissions, *,
+                            today, reference, private_use_authorized,
+                            names=None, fetch=None):
+    """Acquire one current first-party raster with the existing pinned transport.
+
+    The caller owns scheduling, per-origin cooldown, and lawful private use.
+    Only exact same-origin official raster URLs are handled in this adapter.
+    Commons, SVG and redirects need separate transport support, not a bypass.
+    Return the bound record and original bytes to the private caller; no writes.
+    """
+    _require(private_use_authorized is True and isinstance(reference, dict))
+    current = view.build(encyclopedia, official, batch, admissions,
+                         today=today, names=names)
+    _require(reference in current["inventory"]["references"]
+             and reference["artistSource"] == "concert"
+             and reference["sourceKind"] == "artist_official")
+    # Reuse the audited image transport rather than adding an HTTP client.
+    root = Path(__file__).resolve().parents[2]
+    festival_path = str(root / "festival-automation")
+    if festival_path not in sys.path:
+        sys.path.insert(0, festival_path)
+    from scripts import grossesondes_official_poster_ocr as transport
+    source, url = reference["sourcePage"], reference["imageUrl"]
+    _require(transport.qualified_url(source, url))
+    # No retry or fallback. Propagate service and validation errors so the
+    # caller can record the failure and apply its existing cooldown.
+    mime, body = (fetch or transport.fetch_poster)(source, url)
+    record = bind(encyclopedia, official, batch, admissions, today=today,
+                  reference=reference, actual_url=url, mime=mime, body=body,
+                  private_use_authorized=private_use_authorized, names=names)
+    return record, body
