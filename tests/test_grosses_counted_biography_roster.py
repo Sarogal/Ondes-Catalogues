@@ -32,6 +32,15 @@ class CountedBiographyRosterTests(unittest.TestCase):
         return counted_biography_roster(html,row,DAY,good_artist)
     def test_exact_count_and_days_without_existing_roster(self):
         self.assertEqual(self.read(),EXPECTED)
+    def test_cms_empty_outer_paragraph_and_inline_artist_genre(self):
+        # Reproduce the raw CMS shape, not the cleaned semantic extraction.
+        html = HTML.replace("<p>Northern Festival", "<p>  <p>Northern Festival", 1)
+        html = html.replace("</main>", "</p></main>")
+        html = html.replace("<strong>Old Thunder (punk rock)</strong>",
+                            "<strong>Old Thunder</strong> <em>(punk rock)</em>")
+        self.assertEqual(self.read(html), EXPECTED)
+        self.assertEqual(self.read(html.replace("<p>  <p>", "<p>Other text<p>", 1)), [])
+        self.assertEqual(self.read(HTML.replace("<br/>", "<br hidden/>", 1)), [])
     def test_no_biography_or_outside_programme_names(self):
         self.assertNotIn("Other Name",self.read())
         self.assertEqual(self.read(HTML.replace("<br/>Biographie."," Biographie.",1)),[])

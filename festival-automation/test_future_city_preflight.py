@@ -53,6 +53,8 @@ class FutureCityProofTests(unittest.TestCase):
                 "<h3>Infos pratiques – Northern Festival 2027</h3>"
                 "<p>Vendredi 22 &amp; samedi 23 octobre 2027<br/>Les Tilleuls – Colonne (Jura)<br/>Prévente : 60 €</p></main>")
         self.assertEqual(_city_from_dated_return_and_practical_venue(html,row),"Colonne")
+        wrapped = html.replace("<p>Le Northern", "<p> <p>Le Northern", 1).replace("</main>", "</p></main>")
+        self.assertEqual(_city_from_dated_return_and_practical_venue(wrapped,row),"Colonne")
         self.assertEqual(exact_edition_city(html,row),
                          {"slug":row["slug"],"city":"Colonne","source":row["officialSite"]})
         for bad in (

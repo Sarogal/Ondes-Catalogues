@@ -40,10 +40,22 @@ class BioBlocks(VisibleText):
             return
         if tag in BLOCK_TAGS:
             if self.active is not None:
-                raise ValueError("Nested programme blocks")
+                # A CMS may emit an empty outer <p> before its actual
+                # paragraphs. Browsers implicitly close that paragraph.
+                # Never concatenate two nonempty programme blocks.
+                previous, parts = self.active
+                if previous != "p" or any(
+                        piece.strip() for line in parts for piece in line):
+                    raise ValueError("Nested nonempty programme blocks")
+                self.active = None
             self.active = (tag, [[]])
         elif tag == "br" and self.active:
-            self.active[1].append([])
+            attributes = dict(attrs)
+            if ("hidden" not in attributes
+                    and attributes.get("aria-hidden") != "true"
+                    and not re.search(r"display\s*:\s*none|visibility\s*:\s*hidden",
+                                      attributes.get("style") or "", re.I)):
+                self.active[1].append([])
     def handle_data(self, data):
         if self.active and not self.hidden():
             self.active[1][-1].append(data)
