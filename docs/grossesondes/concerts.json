@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "edition": "v0.6+cloud — vérifications officielles",
   "mode": "preview-public-unlisted",
-  "updatedAt": "2026-12-15",
+  "updatedAt": "2026-12-16",
   "source": "Catalogue v0.5 intégral + nouvelles dates sourcées des agendas officiels des salles, Ticketmaster en couche discovery future",
   "artists": [
     {
@@ -2765,6 +2765,11 @@
     {
       "id": "see-you",
       "name": "See You",
+      "aliases": []
+    },
+    {
+      "id": "cold-stress",
+      "name": "Cold Stress",
       "aliases": []
     }
   ],
@@ -17255,6 +17260,37 @@
         {
           "date": "2026-12-15",
           "change": "Identité artistique rectifiée après nouvelle vérification de la fiche officielle"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270402-nantes-burning-heads",
+      "title": "Burning Heads + Cold Stress",
+      "date": "2027-04-02",
+      "artistIds": [
+        "burning-heads",
+        "cold-stress"
+      ],
+      "venueId": "le-ferrailleur-nantes",
+      "genres": [
+        "Hardcore",
+        "Punk"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://www.leferrailleur.fr/evenement/burning-heads-cold-stress/5349",
+      "sourceType": "salle",
+      "time": "20:30",
+      "timeMeaning": "début du concert",
+      "organizer": "Le Ferrailleur",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-16",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-16",
+          "change": "Ajout après revue des preuves officielles"
         }
       ]
     }
