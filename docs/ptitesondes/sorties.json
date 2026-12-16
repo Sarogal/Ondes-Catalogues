@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-16T08:46:52+01:00",
+  "updated_at": "2026-12-16T11:52:45+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -32691,6 +32691,26 @@
       "geo_precision": "venue",
       "lat": 44.831451,
       "lng": -0.558555
+    },
+    {
+      "id": "openagenda-1567089-2027-01-23",
+      "title": "Contes pour enfants présenté par le griot \"Shabaaz Mystik\"",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2027-01-23",
+      "date_end": "2027-01-23",
+      "time": "15:30",
+      "city": "Lille",
+      "department": "Nord",
+      "region": "Hauts-de-France",
+      "venue": "Médiathèque de Saint-Maurice Pellevoisin",
+      "source_url": "https://openagenda.com/bml/events/1567089_contes-pour-enfants-presente-par-le-griot-shabaaz-mystik",
+      "source_label": "Bibliothèque municipale de Lille — Licence Ouverte 2.0 — données mises à jour le 16/12/2026",
+      "verified_at": "2026-12-16",
+      "geo_verified_at": "2026-12-16",
+      "geo_precision": "venue",
+      "lat": 50.648025,
+      "lng": 3.08604
     }
   ]
 }
