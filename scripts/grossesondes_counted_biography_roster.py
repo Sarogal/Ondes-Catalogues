@@ -32,6 +32,7 @@ class BioBlocks(VisibleText):
         super().__init__()
         self.active = None
         self.blocks = []
+        self.structural_rejection = None
     def handle_starttag(self, tag, attrs):
         if tag in ("nav","footer","aside","header","form"):
             attrs = list(attrs) + [("hidden", "")]
@@ -46,6 +47,15 @@ class BioBlocks(VisibleText):
                 previous, parts = self.active
                 if previous != "p" or any(
                         piece.strip() for line in parts for piece in line):
+                    # Only bounded structural metadata; never page text or attributes.
+                    line, column = self.getpos()
+                    self.structural_rejection = {
+                        "previous_tag": previous, "incoming_tag": tag,
+                        "previous_nonempty": any(
+                            bool(piece.strip()) for part in parts for piece in part),
+                        "completed_blocks": len(self.blocks),
+                        "line": line, "column": column,
+                    }
                     raise ValueError("Nested nonempty programme blocks")
                 self.active = None
             self.active = (tag, [[]])
@@ -72,6 +82,7 @@ class BioBlocks(VisibleText):
 def counted_biography_roster(html, row, today, good_artist, *, diagnostic=None):
     if diagnostic is None:
         diagnostic = {}
+    diagnostic.pop("structural_rejection", None)
     diagnostic.update(outcome="NOT_CHECKED", headings=0, periods=0,
                       announced_counts=0, matched_days=0, artist_labels=0)
     def reject(reason):
@@ -102,8 +113,13 @@ def counted_biography_roster(html, row, today, good_artist, *, diagnostic=None):
             return reject("DATE_BLOCKS_UNPROVEN")
         diagnostic["outcome"] = "VISIBLE_BLOCK_PARSE_REJECTED"
         blocks=BioBlocks()
-        blocks.feed(html)
-        blocks.close()
+        try:
+            blocks.feed(html)
+            blocks.close()
+        except (ValueError,TypeError,KeyError,UnicodeError,RecursionError):
+            if blocks.structural_rejection is not None:
+                diagnostic["structural_rejection"] = blocks.structural_rejection
+            return reject("VISIBLE_BLOCK_PARSE_REJECTED")
         headings=[" ".join(lines) for tag,lines in blocks.blocks if tag=="h1"]
         diagnostic["headings"] = len(headings)
         if len(headings)!=1 or not same_brand(headings[0],brand):
