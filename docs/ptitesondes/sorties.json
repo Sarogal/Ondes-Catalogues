@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-16T08:07:40+01:00",
+  "updated_at": "2026-12-16T08:46:52+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -32671,6 +32671,26 @@
       "geo_precision": "venue",
       "lat": 44.821457,
       "lng": -0.579377
+    },
+    {
+      "id": "openagenda-79942550-2027-01-02",
+      "title": "CONCERT DU NOUVEL AN",
+      "category": "concert",
+      "category_label": "Concert",
+      "date_start": "2027-01-02",
+      "date_end": "2027-01-02",
+      "time": "10:30 ; 14:00 ; 16:30 ; 18:45",
+      "city": "Bordeaux",
+      "department": "Gironde",
+      "region": "Nouvelle-Aquitaine",
+      "venue": "Château Théâtre Descas",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/79942550_concert-du-nouvel-an-6300677",
+      "source_label": "Les Concerts Classiques — Licence Ouverte 2.0 — données mises à jour le 18/11/2026",
+      "verified_at": "2026-12-16",
+      "geo_verified_at": "2026-12-16",
+      "geo_precision": "venue",
+      "lat": 44.831451,
+      "lng": -0.558555
     }
   ]
 }
