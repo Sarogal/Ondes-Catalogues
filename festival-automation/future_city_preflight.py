@@ -1350,7 +1350,7 @@ def _city_from_dated_return_and_practical_venue(html, row):
         # Preserve the displayed capitalization of the candidate town.
         intro = re.compile(
             r"^(?:Le |La |Les |L['’])?"+r"[\W_]+".join(map(re.escape,brand.split()))
-            +r"\s+(?:revient|est de retour)\s+(?:au|aux|à la|à l['’])\s*"
+            +r"\s+(?:revient|est de retour)\s+(?:(?:aux|au|à la)\s+|à l['’]\s*)"
             +r"(?P<venue>[\w'’ -]{2,80}?)\s+(?:de|d['’])\s*"
             +r"(?P<city>"+city_text+r")\s+les\s+",
             re.I)
