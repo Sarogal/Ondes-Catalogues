@@ -4062,6 +4062,7 @@ def apply_independently_verified_updates(
                        or matches_edition(current_home, old, today,
                                           root_ok=False))
             claims, prices, sources = [], {}, []
+            biography_diagnostic = {"outcome": "NOT_ATTEMPTED"}
             for url, doc in pages:
                 if not matches_edition(doc, old, today, root_ok=root_ok):
                     continue
@@ -4099,7 +4100,8 @@ def apply_independently_verified_updates(
                     if card_names:
                         claims.extend(card_names)
                         sources.append(url)
-                    bio_names = counted_biography_roster(html, old, today, good_artist)
+                    bio_names = counted_biography_roster(
+                        html, old, today, good_artist, diagnostic=biography_diagnostic)
                     if bio_names:
                         claims.extend(bio_names)
                         sources.append(url)
@@ -5169,6 +5171,7 @@ def apply_independently_verified_updates(
                     "fresh_poster_tariff_found": poster_price is not None,
                     "artist_names_claimed": len(claims),
                     "artist_names_new": len(new_names),
+                    "biography_roster_diagnostic": biography_diagnostic,
                     "open_pass_categories_found": sorted(prices),
                     "seasonal_ticket_tiers_found": len(seasonal_offers),
                     "seasonal_ticket_conflict": seasonal_conflict,
