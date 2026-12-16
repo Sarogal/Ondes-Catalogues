@@ -40,6 +40,40 @@ def catalogue(row=ROW):
 
 class FutureCityProofTests(unittest.TestCase):
 
+    def test_return_and_practical_venue_agree_on_exact_dated_commune(self):
+        from future_city_preflight import _city_from_dated_return_and_practical_venue
+        row = dict(ROW, name="Northern Festival 2027",
+                   officialSite=SITE+"events/northern-2027/",
+                   startDate="2027-10-22", endDate="2027-10-23")
+        html = ("<main><h1>Northern Festival - vendredi 22 + samedi 23 octobre 2027</h1>"
+                "<p>Vendredi 22 octobre 2027 au samedi 23 octobre 2027</p>"
+                "<p>Le Northern Festival revient aux Tilleuls de Colonne les vendredi 22 et samedi 23 octobre 2027 pour une 7ème édition.</p>"
+                "<h3>Vendredi 22 octobre 2027</h3><p>Artist (rock)<br/>Biographie.</p>"
+                "<h3>Samedi 23 octobre 2027</h3><p>Artist (punk)<br/>Biographie.</p>"
+                "<h3>Infos pratiques – Northern Festival 2027</h3>"
+                "<p>Vendredi 22 &amp; samedi 23 octobre 2027<br/>Les Tilleuls – Colonne (Jura)<br/>Prévente : 60 €</p></main>")
+        self.assertEqual(_city_from_dated_return_and_practical_venue(html,row),"Colonne")
+        wrapped = html.replace("<p>Le Northern", "<p> <p>Le Northern", 1).replace("</main>", "</p></main>")
+        self.assertEqual(_city_from_dated_return_and_practical_venue(wrapped,row),"Colonne")
+        self.assertEqual(exact_edition_city(html,row),
+                         {"slug":row["slug"],"city":"Colonne","source":row["officialSite"]})
+        for bad in (
+                html.replace("Les Tilleuls – Colonne", "Les Tilleuls – Douai"),
+                html.replace("Les Tilleuls – Colonne", "Le Théâtre – Colonne"),
+                html.replace("vendredi 22 et samedi 23", "jeudi 22 et samedi 23"),
+                html.replace("Vendredi 22 &amp; samedi 23", "Vendredi 22 &amp; dimanche 23"),
+                html.replace("Infos pratiques", "Contacts"),
+                html.replace("<p>Le Northern", "<p hidden>Le Northern"),
+                html.replace("Les Tilleuls – Colonne", "<span hidden>Les Tilleuls – Colonne</span>"),
+                html.replace("une 7ème édition", "une 7ème édition annulée"),
+                html.replace("Northern Festival -", "Other Festival -"),
+                html.replace("</main>","<p>19/02/2027 au 20/02/2027</p></main>")):
+            with self.subTest(html=bad):
+                self.assertIsNone(_city_from_dated_return_and_practical_venue(bad,row))
+        self.assertIsNone(exact_edition_city(html,dict(row,city="Douai")))
+
+
+
     def test_branded_title_and_named_return_sentence_after_old_recap(self):
         row = dict(ROW, name="ExempleFest 2027", startDate="2027-09-04", endDate="2027-09-04")
         html = ("<html><head><title>ExempleFest · Festival metal à Colonne</title></head>"
