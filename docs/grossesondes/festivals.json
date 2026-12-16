@@ -7007,16 +7007,24 @@
       "name": "Rock Your Brain Fest 2027",
       "startDate": "2027-10-22",
       "endDate": "2027-10-23",
-      "city": null,
+      "city": "Sélestat",
       "department": null,
       "region": null,
       "venue": null,
-      "lat": null,
-      "lon": null,
-      "showOnMap": false,
+      "lat": 48.2507,
+      "lon": 7.4588,
+      "showOnMap": true,
       "dateRangeIsContinuous": false,
-      "lineup": [],
-      "bands": 0,
+      "lineup": [
+        "HOMMAGE A PARABELLUM",
+        "ELMER FOOD BEAT",
+        "LES TAMBOURS DU BRONX",
+        "BLACK BOMB A",
+        "KRAV BOCA",
+        "LES GARCONS BOUCHERS",
+        "LOS TRES PUNTOS"
+      ],
+      "bands": 7,
       "price": null,
       "status": "Annoncé",
       "officialSite": "https://www.zone51.net/evenements/rock-your-brain-fest-2027/",
@@ -7028,7 +7036,18 @@
       ],
       "notes": "Édition distincte confirmée sur l'agenda et la page officielle ; programmation, lieu, tarifs et coordonnées à compléter.",
       "verificationStatus": "Deux éditions distinctes revérifiées sur le site officiel",
-      "sourceConfidence": "Agenda et page officielle de l'édition revérifiés indépendamment"
+      "sourceConfidence": "Agenda et page officielle de l'édition revérifiés indépendamment",
+      "geoCity": "Sélestat",
+      "geoPrecision": "commune",
+      "geoInsee": "67462",
+      "geoSource": "https://geo.api.gouv.fr/communes?nom=S%C3%A9lestat&fields=nom%2Ccode%2CcodeDepartement%2Cdepartement%2Ccentre&format=geojson&geometry=centre&zone=metro%2Cdrom%2Ccom",
+      "geoVerification": {
+        "proofMode": "current-edition-commune-direct-official.v1",
+        "firstObserved": "2026-12-16",
+        "verifiedAt": "2026-12-16",
+        "officialSite": "https://www.zone51.net/evenements/rock-your-brain-fest-2027/",
+        "markerMeaning": "centre_indicatif_de_commune"
+      }
     }
   ]
 }
