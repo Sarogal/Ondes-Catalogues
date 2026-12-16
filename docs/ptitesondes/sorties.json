@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-16T23:16:47+01:00",
+  "updated_at": "2026-12-17T00:01:50+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -32841,6 +32841,66 @@
       "lng": 3.926486,
       "age_min": 3,
       "age_label": "Dès 3 ans"
+    },
+    {
+      "id": "openagenda-32792402-2027-06-16",
+      "title": "Mercredis des tout-petits",
+      "category": "eveil-musical",
+      "category_label": "Éveil musical",
+      "date_start": "2027-06-16",
+      "date_end": "2027-06-16",
+      "time": "10:00",
+      "city": "Paris",
+      "department": "Paris",
+      "region": "Île-de-France",
+      "venue": "Bibliothèque Astrid Lindgren",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/32792402_mercredis-des-tout-petits",
+      "source_label": "Que faire à Paris — Licence Ouverte 2.0 — données mises à jour le 26/10/2026",
+      "verified_at": "2026-12-17",
+      "geo_verified_at": "2026-12-17",
+      "geo_precision": "venue",
+      "lat": 48.88486,
+      "lng": 2.382934
+    },
+    {
+      "id": "openagenda-81826305-2027-06-16",
+      "title": "Le voyage des comptines à la maison des 1000 premiers jours du 18ème",
+      "category": "eveil-musical",
+      "category_label": "Éveil musical",
+      "date_start": "2027-06-16",
+      "date_end": "2027-06-16",
+      "time": "11:00",
+      "city": "Paris",
+      "department": "Paris",
+      "region": "Île-de-France",
+      "venue": "Maison des 1000 premiers jours du 18ème arrondissement",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "source_label": "Que faire à Paris — Licence Ouverte 2.0 — données mises à jour le 01/12/2026",
+      "verified_at": "2026-12-17",
+      "geo_verified_at": "2026-12-17",
+      "geo_precision": "venue",
+      "lat": 48.886808,
+      "lng": 2.3548
+    },
+    {
+      "id": "openagenda-81826305-2027-06-17",
+      "title": "Le voyage des comptines à la maison des 1000 premiers jours du 18ème",
+      "category": "eveil-musical",
+      "category_label": "Éveil musical",
+      "date_start": "2027-06-17",
+      "date_end": "2027-06-17",
+      "time": "11:00",
+      "city": "Paris",
+      "department": "Paris",
+      "region": "Île-de-France",
+      "venue": "Maison des 1000 premiers jours du 18ème arrondissement",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "source_label": "Que faire à Paris — Licence Ouverte 2.0 — données mises à jour le 01/12/2026",
+      "verified_at": "2026-12-17",
+      "geo_verified_at": "2026-12-17",
+      "geo_precision": "venue",
+      "lat": 48.886808,
+      "lng": 2.3548
     }
   ]
 }
