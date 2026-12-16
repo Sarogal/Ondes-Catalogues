@@ -105,3 +105,38 @@ class LinkedEditionPublisherTests(unittest.TestCase):
             startDate="2027-10-22",endDate="2027-10-23")])
         self.assertEqual(calls,[])
         self.assertEqual(report["accepted"],[])
+
+    def test_build_candidate_signed_integration_and_replay(self):
+        from test_grosses_stage import fixtures
+        from grossesondes_cloud_sync import build_candidate
+        cal, hist, patch = fixtures()
+        cal["festivals"][0] = deepcopy(PARENT)
+        cal["festivals"][3] = deepcopy(SIBLING)
+        patch["deferred"] = deepcopy(PATCH["deferred"])
+        snapshot = {"festivals.json":cal, "festival-history.json":hist}
+        calls = []
+        def fetch(url):
+            calls.append(url)
+            return {ROOT:HOME, AUTUMN:DETAIL}[url]
+        out, report = build_candidate(
+            snapshot, snapshot, patch, {}, DAY, trusted_published=True,
+            linked_edition_fetcher=fetch)
+        self.assertEqual(calls, [ROOT,AUTUMN])
+        slug = "northern-festival-2027-10-22"
+        self.assertEqual(report["linked_edition_publisher"]["accepted"], [slug])
+        self.assertIn(slug, report["accepted_additions"])
+        self.assertTrue(report["changed"])
+        self.assertEqual(out["festivals"][:-1], cal["festivals"])
+        replay, second = build_candidate(
+            snapshot, {"festivals.json":out,"festival-history.json":hist},
+            patch, {}, DAY, trusted_published=True,
+            linked_edition_fetcher=lambda _: self.fail("Duplicate fetch"))
+        self.assertEqual(replay, out)
+        self.assertFalse(second["changed"])
+
+    def test_untrusted_or_missing_signed_root_never_fetched(self):
+        for row in (dict(PARENT, officialSite=None),
+                    dict(PARENT, officialSite="http://organizer.example.org/")):
+            _,_,report,calls=self.run_case(rows=[row,SIBLING])
+            self.assertEqual(calls,[])
+            self.assertEqual(report["accepted"],[])
