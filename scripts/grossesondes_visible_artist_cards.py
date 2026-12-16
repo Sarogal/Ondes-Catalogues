@@ -179,7 +179,7 @@ def card_name(card):
     return next(iter(candidates.values())) if len(candidates) == 1 else None
 
 
-def read_artist_cards(html, known_names=()):
+def read_artist_cards(html, known_names=(), *, edition_year=None):
     """Return bounded observations; no edition date or publication certified.
 
     An explicit programme scope and at least two previously known artist
@@ -204,6 +204,26 @@ def read_artist_cards(html, known_names=()):
               and tokens(n.attrs) & PROGRAMME]
     if len(scopes) != 1:
         return []
+    if edition_year is not None:
+        # A publisher can require an explicitly dated programme label. The
+        # exact event dates and identity are checked separately by the caller.
+        if type(edition_year) is not int or not 2020 <= edition_year <= 2049:
+            return []
+        labelled_years = set()
+        for node in scopes[0].walk():
+            if node.tag not in {"h1", "h2", "h3", "h4", "h5", "h6",
+                                "div", "span", "p", "strong"}:
+                continue
+            label = node.text()
+            if len(label) > 60:
+                continue
+            match = re.fullmatch(
+                r"\s*(?:programmation|programme|program|line[\s-]?up|affiche)"
+                r"\s*[:–—-]?\s*(20[2-4]\d)\s*", label, re.I)
+            if match:
+                labelled_years.add(int(match[1]))
+        if labelled_years != {edition_year}:
+            return []
     found = {}
     for card in scopes[0].walk():
         if card is scopes[0]:

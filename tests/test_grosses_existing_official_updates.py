@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "festival-automatio
 from grossesondes_existing_official_updates import (
     apply_independently_verified_updates, linked_pages, page,
     signed_rotation, listed_artists, advertised_passes,
-    current_official_ticket_city,
+    current_official_ticket_city, current_visible_artist_card_roster,
 )
 from grossesondes_cloud_sync import _verified_official_update_delta
 
@@ -68,6 +68,86 @@ MOTO_ARTICLE = (
     "Les Bâtards du Roi, Les Garçons Bouchers, Lion’s Law, "
     "Spitting Glass, Suicidal Angels et VCTMS.</p>"
     "</article></main>")
+
+
+
+class VisibleProgrammeCardPublisherTests(unittest.TestCase):
+    SITE = "https://northern-festival.example.org/"
+    KNOWN = ["Old Thunder", "Iron Wolf"]
+    HOME = (
+        '<main><h1>Northern Festival 2027 — 23 au 25 juillet 2027</h1>'
+        '<section id="programmation"><div>Programmation 2027</div>'
+        '<article><img alt="Old Thunder"><a aria-label="Écouter Old Thunder" '
+        'href="https://open.spotify.com/artist/Ab123">Écouter</a></article>'
+        '<article><div>Iron Wolf</div><a aria-label="Écouter Iron Wolf" '
+        'href="https://open.spotify.com/artist/Cd456">Écouter</a></article>'
+        '<article><img alt="New Storm"><a aria-label="Écouter New Storm" '
+        'href="https://open.spotify.com/intl-fr/artist/Ef789">Écouter</a></article>'
+        '<article><div>Storm &amp; River</div><a aria-label="Écouter Storm &amp; River" '
+        'href="https://open.spotify.com/artist/Gh123">Écouter</a></article>'
+        '<article><div>Prochaine annonce</div><form><img alt="loader"></form></article>'
+        '</section></main>')
+
+    def row(self):
+        return dict(festival("northern-festival", self.SITE,
+                             lineup=list(self.KNOWN)),
+                    name="Northern Festival")
+
+    def test_exact_dated_programme_and_signed_edition(self):
+        self.assertEqual(current_visible_artist_card_roster(
+            self.HOME, self.row(), DAY),
+            self.KNOWN + ["New Storm", "Storm & River"])
+
+    def test_old_undated_and_conflicting_programme_labels_are_not_proof(self):
+        for html in (
+            self.HOME.replace("Programmation 2027", "Programmation 2026"),
+            self.HOME.replace("Programmation 2027", "Programmation"),
+            self.HOME.replace("Programmation 2027</div>",
+                              "Programmation 2027</div><div>Programmation 2026</div>"),
+            self.HOME.replace("23 au 25 juillet", "24 au 26 juillet"),
+            self.HOME.replace("Northern Festival 2027", "Other Festival 2027"),
+            self.HOME.replace("Northern Festival 2027", "Northern Festival 2027 annulé"),
+        ):
+            with self.subTest(html=html):
+                self.assertEqual(current_visible_artist_card_roster(
+                    html, self.row(), DAY), [])
+
+    def test_structured_date_conflict_refuses_visible_card_route(self):
+        conflict = ('<script type="application/ld+json">'
+                    '{"@type":"MusicFestival","name":"Northern Festival 2027",'
+                    '"startDate":"2027-07-24","endDate":"2027-07-26"}'
+                    '</script>')
+        self.assertEqual(current_visible_artist_card_roster(
+            self.HOME + conflict, self.row(), DAY), [])
+
+    def test_no_anchor_cancelled_or_expired_edition(self):
+        self.assertEqual(current_visible_artist_card_roster(
+            self.HOME, dict(self.row(), lineup=["Other One", "Other Two"]), DAY), [])
+        self.assertEqual(current_visible_artist_card_roster(
+            self.HOME, dict(self.row(), cancelled=True), DAY), [])
+        self.assertEqual(current_visible_artist_card_roster(
+            self.HOME, self.row(), "2027-07-26"), [])
+
+    def test_actual_publisher_additive_delta_no_extra_fetch(self):
+        row = self.row()
+        signed = doc(row)
+        calls = []
+        def fetch(url):
+            calls.append(url)
+            if url != self.SITE:
+                raise AssertionError("Unexpected external fetch")
+            return self.HOME
+        out, report = apply_independently_verified_updates(
+            signed, signed, DAY, fetch=fetch, limit=1, tick=0)
+        updated = out["festivals"][0]
+        self.assertEqual(updated["lineup"], self.KNOWN + ["New Storm", "Storm & River"])
+        self.assertEqual(updated["bands"], 4)
+        self.assertEqual(updated["startDate"], row["startDate"])
+        self.assertEqual(updated["endDate"], row["endDate"])
+        self.assertEqual(signed["festivals"][0], row)
+        self.assertEqual(report["accepted"], [row["slug"]])
+        self.assertTrue(_verified_official_update_delta(row, updated))
+        self.assertEqual(calls, [self.SITE])
 
 
 class ReviewedVenueCommuneTests(unittest.TestCase):

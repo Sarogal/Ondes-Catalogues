@@ -41,8 +41,9 @@ from grossesondes_archived_html_intake import (
 from grossesondes_official_html_edition import (
     VisibleText, VisibleParagraphs, VOID, MONTHS as OFFICIAL_MONTHS, CANCEL as OFFICIAL_CANCELLATION,
     explicit_ranges as current_visible_ranges,
-    fold as official_date_fold,
+    fold as official_date_fold, visible_official_edition,
 )
+from grossesondes_visible_artist_cards import read_artist_cards
 
 MAX_LINKS = 5
 MAX_HOSTS = 8
@@ -2867,6 +2868,37 @@ def home_matches_edition(doc, row, today):
                 matches_edition(main_only, row, today, root_ok=False))
 
 
+def current_visible_artist_card_roster(html, row, today):
+    """Additive evidence on the signed, current-edition organizer page.
+
+    Exact visible date/identity and a dated programme scope are required;
+    the card reader itself is not a publication authority. No links or image
+    URLs are fetched by this route. The existing Publisher applies the delta.
+    """
+    try:
+        start = date.fromisoformat(row["startDate"])
+        end = date.fromisoformat(row["endDate"])
+        known = row.get("lineup")
+        if (start < date.fromisoformat(today) or start > end
+                or start.year != end.year
+                or not isinstance(known, list) or not known
+                or type(row.get("bands")) is not int
+                or row["bands"] != len(known)
+                or row.get("cancelled") is True
+                or row.get("status") in (CANCELLED, POSTPONED)
+                or not visible_official_edition(html, row["name"], start, end)):
+            return []
+        parent = {"name": re.sub(r"\s+20[2-4]\d$", "", row["name"])}
+        if (matching_official_jsonld_present(html, parent, start.year)
+                and official_structured_date(html, parent, start.year) != (start, end)):
+            return []
+        observed = read_artist_cards(html, known, edition_year=start.year)
+        return [name for item in observed
+                if (name := good_artist(item["name"]))]
+    except (ValueError, KeyError, TypeError, RecursionError):
+        return []
+
+
 def reconciled_signed_roster_metadata(row):
     """Normalize exact stale roster assertions using the already signed roster.
 
@@ -4058,6 +4090,13 @@ def apply_independently_verified_updates(
                 if grid_names:
                     claims.extend(grid_names)
                     sources.append(url)
+                # Reuse the already fetched signed homepage. No additional
+                # requests, no private proposal or external listening proof.
+                if url == site and raw_root_available:
+                    card_names = current_visible_artist_card_roster(html, old, today)
+                    if card_names:
+                        claims.extend(card_names)
+                        sources.append(url)
             # Bounded first-party profile admission. Each new name needs a
             # fresh individual proof in this run. Preserve all signed names;
             # on later cycles spend the budget only on still-unknown artists.
