@@ -89,3 +89,21 @@ class CountedBiographyRosterTests(unittest.TestCase):
         self.assertEqual(diagnostic["outcome"],"PROVEN_ROSTER")
         self.assertEqual(diagnostic["artist_labels"],4)
         self.assertEqual(diagnostic["matched_days"],2)
+
+    def test_structural_rejection_reports_only_tags_and_position(self):
+        diagnostic = {}
+        html = HTML.replace("<p>Northern Festival", "<p>Private text<p>Northern Festival", 1)
+        self.assertEqual(counted_biography_roster(
+            html, ROW, DAY, good_artist, diagnostic=diagnostic), [])
+        self.assertEqual(diagnostic["outcome"], "VISIBLE_BLOCK_PARSE_REJECTED")
+        detail = diagnostic["structural_rejection"]
+        self.assertEqual(detail["previous_tag"], "p")
+        self.assertEqual(detail["incoming_tag"], "p")
+        self.assertTrue(detail["previous_nonempty"])
+        self.assertGreaterEqual(detail["completed_blocks"], 2)
+        self.assertGreaterEqual(detail["line"], 1)
+        self.assertGreaterEqual(detail["column"], 0)
+        self.assertNotIn("Private text", str(diagnostic))
+        self.assertEqual(counted_biography_roster(
+            HTML, ROW, DAY, good_artist, diagnostic=diagnostic), EXPECTED)
+        self.assertNotIn("structural_rejection", diagnostic)
