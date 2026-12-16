@@ -36,7 +36,7 @@ OCR_PROFILE = "tesseract-fra-eng-psm11-contrast-v2"
 MIME_FORMAT = {"image/jpeg": "JPEG", "image/png": "PNG", "image/webp": "WEBP"}
 
 
-def qualified_url(site, url):
+def _qualified_image_url(site, url, *, svg=False):
     """Same-origin, visible-candidate URL contract; no new domain or redirect."""
     if (not isinstance(site, str) or not isinstance(url, str)
             or safe_public_url(site) != site or safe_public_url(url) != url):
@@ -45,20 +45,38 @@ def qualified_url(site, url):
     return (urlsplit(site).hostname == urlsplit(url).hostname
             and not any(c in path for c in ("%","\\"))
             and ".." not in path.split("/")
-            and bool(re.search(r"\.(?:jpe?g|png|webp)$", path, re.I)))
+            and bool(re.search(r"\.svg$" if svg else r"\.(?:jpe?g|png|webp)$", path, re.I)))
+
+
+def qualified_url(site, url):
+    return _qualified_image_url(site, url)
+
+
+def qualified_svg_url(site, url):
+    return _qualified_image_url(site, url, svg=True)
 
 
 def fetch_poster(site, url):
-    if not qualified_url(site, url):
+    return _fetch_image(site, url, svg=False)
+
+
+def fetch_svg_logo(site, url):
+    return _fetch_image(site, url, svg=True)
+
+
+def _fetch_image(site, url, *, svg):
+    if not _qualified_image_url(site, url, svg=svg):
         raise ValueError("Unqualified image URL")
     parts = urlsplit(url)
+    allowed = ("image/svg+xml",) if svg else MIME_FORMAT
+    maximum = 256 * 1024 if svg else MAX_BYTES
     connection = DNSPinnedHTTPSConnection(
         parts.hostname, port=443, timeout=8, context=ssl.create_default_context())
     deadline = monotonic() + 18
     try:
         connection.request("GET", parts.path, headers={
             "User-Agent": "GrossesOndesOfficialPosterReview/1.0",
-            "Accept": "image/jpeg,image/png,image/webp",
+            "Accept": ",".join(allowed),
             "Accept-Encoding": "identity",
         })
         response = connection.getresponse()
@@ -66,21 +84,21 @@ def fetch_poster(site, url):
         if response.status != 200:
             raise OfficialHTTPStatusError(response.status)
         mime = (response.getheader("Content-Type") or "").split(";", 1)[0].strip().lower()
-        if mime not in MIME_FORMAT or (response.getheader("Content-Encoding") or "identity").lower() != "identity":
+        if mime not in allowed or (response.getheader("Content-Encoding") or "identity").lower() != "identity":
             raise ValueError("Unsupported image response")
         size = response.getheader("Content-Length")
         if size is not None and (not size.isascii() or not size.isdecimal()
-                                 or len(size) > 8 or not 0 < int(size) <= MAX_BYTES):
+                                 or len(size) > 8 or not 0 < int(size) <= maximum):
             raise ValueError("Image length exceeds budget")
         data = bytearray()
         while True:
             if monotonic() >= deadline:
                 raise TimeoutError("Image download time budget")
-            block = response.read1(min(65536, MAX_BYTES + 1 - len(data)))
+            block = response.read1(min(65536, maximum + 1 - len(data)))
             if not block:
                 break
             data.extend(block)
-            if len(data) > MAX_BYTES:
+            if len(data) > maximum:
                 raise ValueError("Image exceeds byte budget")
         if not data or (size is not None and len(data) != int(size)):
             raise ValueError("Empty or incomplete image")

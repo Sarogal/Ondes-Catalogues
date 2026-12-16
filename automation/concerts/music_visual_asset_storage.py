@@ -83,9 +83,15 @@ def _decode(raw):
              and 0 < len(body) <= intake.raster.MAX_BYTES
              and type(record.get("byteCount")) is int
              and record["byteCount"] == len(body)
-             and record.get("mime") in intake.raster.FORMATS)
+             and record.get("mime") in (*intake.raster.FORMATS, intake.SVG_MIME))
     intake.raster._validate(record["fingerprint"])
-    _require(hashlib.sha256(body).hexdigest() == record["fingerprint"]["sha256"])
+    if record["mime"] == intake.SVG_MIME:
+        _require(len(body) <= intake.svg.MAX_BYTES
+                 and record.get("rendererProfile") == "go-svg-simple-rsvg-v1"
+                 and record.get("sourceSha256") == hashlib.sha256(body).hexdigest())
+    else:
+        _require("sourceSha256" not in record and "rendererProfile" not in record
+                 and hashlib.sha256(body).hexdigest() == record["fingerprint"]["sha256"])
     return record, body
 
 

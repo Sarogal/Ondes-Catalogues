@@ -22,7 +22,7 @@ def _require(ok):
         raise ValueError("Invalid Commons raster reference")
 
 
-def original_url(reference):
+def original_url(reference, *, svg=False):
     _require(isinstance(reference, dict)
              and reference.get("artistSource") == "international"
              and reference.get("sourceKind") == "wikimedia_commons")
@@ -33,7 +33,8 @@ def original_url(reference):
     _require(music_logo_claims.valid_filename(filename)
              and filename == filename.replace(" ", "_")
              and quote(filename, safe="") == encoded
-             and filename.lower().endswith((".png", ".jpg", ".jpeg", ".webp")))
+             and filename.lower().endswith((".svg",) if svg else
+                                           (".png", ".jpg", ".jpeg", ".webp")))
     # Commons normalizes the first letter. Refuse noncanonical first letters
     # rather than silently selecting a differently named asset.
     _require(filename[0] == filename[0].upper())
@@ -66,6 +67,7 @@ def acquire(encyclopedia, official, batch, admissions, *, today, reference,
         _require(transport.qualified_url(UPLOAD, direct))
         fetch = transport.fetch_poster
     mime, body = fetch(UPLOAD, direct)
+    _require(mime in intake.raster.FORMATS)
     record = intake.bind(encyclopedia, official, batch, admissions,
                          today=today, reference=reference,
                          actual_url=reference["imageUrl"], mime=mime, body=body,
