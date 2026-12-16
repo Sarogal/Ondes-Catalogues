@@ -20,14 +20,14 @@ REGULAR = ("discovery", "name_research", "reciprocal_admission")
 
 def plan(report, state, batch_state, reciprocal_state, readiness, *,
          now, archive_authenticated, scheduled=True, qualified_bootstrap=False,
-         priority_directory=False):
+         priority_directory=False, priority_logo=False):
     gate.validate(state)
     batch.validate(batch_state)
     reciprocal.validate(reciprocal_state)
     now = gate.clock.timestamp(now)
     scope.require(type(archive_authenticated) is bool and type(scheduled) is bool
                   and type(qualified_bootstrap) is bool
-                  and type(priority_directory) is bool
+                  and type(priority_directory) is bool and type(priority_logo) is bool
                   and isinstance(readiness, dict) and set(readiness) == gate.LANES
                   and all(type(v) is bool for v in readiness.values()))
     observed = preflight.decision(report, "discovery", now=now)
@@ -79,7 +79,10 @@ def plan(report, state, batch_state, reciprocal_state, readiness, *,
     # while preserving the original rotation on the other half. Archive
     # qualification remains first when its authenticated opportunity is due.
     slot = now // 7200
-    if priority_directory and ready["name_research"] and slot % 6 == 0:
+    if priority_logo and ready["name_research"]:
+        regular = ("name_research",) + tuple(
+            lane for lane in regular if lane != "name_research")
+    elif priority_directory and ready["name_research"] and slot % 6 == 0:
         # One additional directory slot per 12-hour nominal rotation.
         # This even slot preserves directory rather than targeted-review
         # selection and leaves the other five slots' preferences untouched.
