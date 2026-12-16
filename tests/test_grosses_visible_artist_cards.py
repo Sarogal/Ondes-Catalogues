@@ -77,6 +77,35 @@ class VisibleArtistCardsTests(unittest.TestCase):
     def test_one_known_artist_can_anchor_small_roster(self):
         self.assertEqual(self.names(programme(), ["Iron Wolf"]), KNOWN)
 
+    def test_cms_div_name_with_exact_named_artist_link(self):
+        extra = ('<article class="site-card"><span>Post-metal</span>'
+                 '<div class="site-c-name">Storm &amp; River</div>'
+                 '<p>Description of the band.</p>'
+                 '<a aria-label="Écouter Storm &amp; River" '
+                 'href="https://open.spotify.com/intl-fr/artist/Ab123">'
+                 'Écouter</a></article>')
+        self.assertEqual(self.names(programme(extra)), KNOWN + ["Storm & River"])
+
+    def test_named_link_without_visible_exact_name_is_not_evidence(self):
+        extra = ('<article><p>We like New Storm in this scene.</p>'
+                 '<a aria-label="Écouter New Storm" '
+                 'href="https://open.spotify.com/artist/Ab123">Écouter</a></article>')
+        self.assertEqual(self.names(programme(extra)), KNOWN)
+
+    def test_playlist_or_foreign_link_does_not_corroborate_div(self):
+        extra = ('<article><div>New Storm</div>'
+                 '<a aria-label="Écouter New Storm" '
+                 'href="https://open.spotify.com/playlist/Ab123">Écouter</a></article>')
+        self.assertEqual(self.names(programme(extra)), KNOWN)
+        self.assertEqual(self.names(programme(extra.replace(
+            "open.spotify.com/playlist", "example.com/artist"))), KNOWN)
+
+    def test_conflicting_logo_and_named_link_is_ambiguous(self):
+        extra = ('<article><img alt="New Storm">'
+                 '<a aria-label="Écouter Other Name" '
+                 'href="https://open.spotify.com/artist/Ab123">Écouter</a></article>')
+        self.assertEqual(self.names(programme(extra)), KNOWN)
+
     def test_invalid_input_is_not_evidence(self):
         for value in (None, {}, "", "x" * 1_400_001):
             self.assertEqual(self.names(value), [])
