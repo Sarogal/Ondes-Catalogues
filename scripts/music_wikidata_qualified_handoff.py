@@ -43,7 +43,7 @@ def qualified_keys(envelope, *, today):
 
 
 def choose(hints, envelope, state, *, now):
-    """Prioritize concert blockers after bootstrap, then qualified current pairs."""
+    """Concert blockers first; logo-bearing qualified pairs before other archive work."""
     scheduler.validate(state)
     scope.require(isinstance(hints,list) and len(hints)<=scheduler.MAX_HINTS)
     keys = qualified_keys(envelope,today=scheduler.day_for(now))
@@ -71,6 +71,17 @@ def choose(hints, envelope, state, *, now):
             return targeted,ticket["key"] in keys
     proven = [row for row in unique
               if scheduler.pair_key(row["wikidataId"],row["musicbrainzId"]) in keys]
+    # The logo hint affects order ONLY within already-qualified, current,
+    # unambiguous pairs, after the concert blocker path. A filename never
+    # supplies musical evidence and cannot create an admission.
+    with_logo = {scheduler.pair_key(h["wikidataId"], h["musicbrainzId"])
+                 for report in envelope["reports"].values()
+                 for h in report.get("logoFileHints", [])}
+    visual = [row for row in proven
+              if scheduler.pair_key(row["wikidataId"], row["musicbrainzId"]) in with_logo]
+    _, ticket = scheduler.reserve(state, visual, now=now)
+    if ticket is not None:
+        return visual, True
     # The normal scheduler still enforces all revocations, conflicts,
     # retry dates, holds and budgets. Never replace those conditions.
     _,ticket = scheduler.reserve(state,proven,now=now)

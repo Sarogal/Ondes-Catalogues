@@ -100,6 +100,57 @@ class QualifiedHandoffTests(unittest.TestCase):
         self.assertEqual(handoff.choose([qualified,blocker],memory,state,now=NOW),
                          ([qualified],True))
 
+    def logo_envelope(self):
+        # Two independently qualified, current pairs. Use different report
+        # days so each report retains its original validated proof shape.
+        memory = envelope(now=NOW-86400)
+        newer = envelope(OTHER["wikidataId"], OTHER["musicbrainzId"], now=NOW)
+        report = next(iter(newer["reports"].values()))
+        self.assertEqual(report["privateProofs"][0]["artistType"], "Group")
+        report["logoFileHints"] = [{**OTHER, "commonsFilenames": ["Group logo.svg"]}]
+        memory["reports"].update(newer["reports"])
+        memory["pilot"]["day"] = newer["pilot"]["day"]
+        memory["pilot"]["nextAllowedAt"] = newer["pilot"]["nextAllowedAt"]
+        memory["pilot"]["attempts"].update(newer["pilot"]["attempts"])
+        handoff.store.validate(memory)
+        return memory
+
+    def test_logo_hint_prioritizes_only_already_qualified_pairs(self):
+        memory = self.logo_envelope()
+        state = S.empty()
+        self.assertEqual(handoff.choose([PAIR,OTHER],memory,state,now=NOW),
+                         ([OTHER],True))
+        self.assertEqual(handoff.choose([PAIR],memory,state,now=NOW),
+                         ([PAIR],True))
+        self.assertEqual(handoff.choose([OTHER],handoff.store.empty(),state,now=NOW),
+                         ([],False))
+
+    def test_logo_hint_does_not_override_cooldown_revocation_or_conflict(self):
+        memory = self.logo_envelope()
+        state = S.empty()
+        state["attempts"][S.pair_key(OTHER["wikidataId"],OTHER["musicbrainzId"])] = {
+            "status":"unconfirmed","retryAt":NOW+1}
+        self.assertEqual(handoff.choose([PAIR,OTHER],memory,state,now=NOW),
+                         ([PAIR,OTHER],True))
+        _, ticket = S.reserve(state, handoff.choose([PAIR,OTHER],memory,state,now=NOW)[0],now=NOW)
+        self.assertEqual(ticket["key"], S.pair_key(Q,M))
+        state = S.empty()
+        state["admissions"]["revokedWikidataIds"] = [OTHER["wikidataId"]]
+        _, ticket = S.reserve(state, handoff.choose([PAIR,OTHER],memory,state,now=NOW)[0],now=NOW)
+        self.assertEqual(ticket["key"], S.pair_key(Q,M))
+        conflict = dict(OTHER, musicbrainzId="12345678-1234-4234-8234-123456789abf")
+        self.assertEqual(handoff.choose([PAIR,OTHER,conflict],memory,S.empty(),now=NOW),
+                         ([PAIR],True))
+
+    def test_real_concert_blocker_remains_first_even_with_qualified_logo_hint(self):
+        state = self.admitted_state()
+        memory = self.logo_envelope()
+        blocker = {"wikidataId":"Q98766",
+                   "musicbrainzId":"12345678-1234-4234-8234-123456789abe",
+                   "blockedDates":8}
+        self.assertEqual(handoff.choose([PAIR,OTHER,blocker],memory,state,now=NOW),
+                         ([blocker],False))
+
     def test_corrupt_envelope_is_refused(self):
         memory=envelope()
         memory["reports"].clear()
