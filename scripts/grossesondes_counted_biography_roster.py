@@ -1,0 +1,145 @@
+"""Read counted genre-labelled artist biographies on a signed edition page.
+
+Only explicit daily programme blocks with a matching announced count supply
+names. Text below the first line break is biography, never artist evidence.
+No network, no geography, no historical lineup inheritance.
+"""
+from datetime import date, timedelta
+import re
+from urllib.parse import urlsplit
+
+from grossesondes_official_html_edition import VisibleText, fold, CANCEL, MONTHS
+from grossesondes_linked_edition_detail import detail_periods
+from grossesondes_linked_edition_leads import base_name, normalized, same_brand
+from grossesondes_visible_artist_cards import Parser
+from grossesondes_structured_edition import no_same_edition_jsonld_contradiction
+
+DAY = re.compile(r"(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)"
+                 r"\s+(\d{1,2})\s+([a-z]+)\s+(20[2-4]\d)")
+WEEKDAYS = ("lundi","mardi","mercredi","jeudi","vendredi","samedi","dimanche")
+COUNT = re.compile(r"\b(\d{1,3})\s+(?:premiers?\s+|nouveaux\s+)?"
+                   r"(?:noms|groupes|artistes)\s+(?:de\s+l.affiche|annonces|"
+                   r"au\s+programme|de\s+la\s+programmation)\b")
+GENRE = re.compile(r"\b(?:rock|metal|punk|hardcore|crossover|grindcore|"
+                   r"metalcore|deathcore|ska|doom|stoner|sludge|thrash|noise|"
+                   r"gothique|grunge|crust)\b")
+HEADING_TAGS = {"h1","h2","h3","h4","h5","h6"}
+BLOCK_TAGS = HEADING_TAGS | {"p"}
+
+
+class BioBlocks(VisibleText):
+    def __init__(self):
+        super().__init__()
+        self.active = None
+        self.blocks = []
+    def handle_starttag(self, tag, attrs):
+        if tag in ("nav","footer","aside","header","form"):
+            attrs = list(attrs) + [("hidden", "")]
+        super().handle_starttag(tag, attrs)
+        if self.hidden():
+            return
+        if tag in BLOCK_TAGS:
+            if self.active is not None:
+                raise ValueError("Nested programme blocks")
+            self.active = (tag, [[]])
+        elif tag == "br" and self.active:
+            self.active[1].append([])
+    def handle_data(self, data):
+        if self.active and not self.hidden():
+            self.active[1][-1].append(data)
+        super().handle_data(data)
+    def handle_endtag(self, tag):
+        if self.active and self.active[0] == tag and not self.hidden():
+            lines = [" ".join(" ".join(parts).split()) for parts in self.active[1]]
+            if any(lines):
+                self.blocks.append((tag, lines))
+            self.active = None
+        super().handle_endtag(tag)
+
+
+def counted_biography_roster(html, row, today, good_artist):
+    if not isinstance(html,str) or not 0 < len(html) <= 650_000:
+        return []
+    try:
+        start,end = date.fromisoformat(row["startDate"]),date.fromisoformat(row["endDate"])
+        site = urlsplit(row["officialSite"])
+        if (site.scheme != "https" or not site.path.strip("/")
+                or not date.fromisoformat(today) <= start <= end
+                or start.year != end.year or not 1 <= (end-start).days <= 7):
+            return []
+        brand = base_name(row["name"])
+        if len(brand.replace(" ","")) < 8:
+            return []
+        parser=Parser()
+        parser.feed(html)
+        parser.close()
+        nodes=list(parser.root.walk())
+        periods=detail_periods(nodes,start.year)
+        # One exact printed period, with only contained individual days.
+        from grossesondes_official_html_edition import dominant_visible_range
+        if not periods or dominant_visible_range(periods)!=(start,end):
+            return []
+        blocks=BioBlocks()
+        blocks.feed(html)
+        blocks.close()
+        headings=[" ".join(lines) for tag,lines in blocks.blocks if tag=="h1"]
+        if len(headings)!=1 or not same_brand(headings[0],brand):
+            return []
+        if set(re.findall(r"\b20[2-4]\d\b",headings[0]))!={str(start.year)}:
+            return []
+        # An edition-labelled heading may not name an unrelated side event.
+        tail=normalized(headings[0])[len(brand):].strip()
+        if re.search(r"\b(?:warm up|warmup|after party|afterparty|off festival|"
+                     r"billetterie|annulation|tournee)\b",tail):
+            return []
+        if not no_same_edition_jsonld_contradiction(html,row["name"],start,end):
+            return []
+        names,days,counts=[],[],set()
+        active=False
+        started=False
+        for tag,lines in blocks.blocks:
+            text=" ".join(lines)
+            plain=normalized(text)
+            if tag in HEADING_TAGS:
+                if CANCEL.search(fold(text)):
+                    return []
+                match=DAY.fullmatch(plain)
+                if match:
+                    day=date(int(match[4]),MONTHS[match[3]],int(match[2]))
+                    if (not start<=day<=end or day.weekday()!=WEEKDAYS.index(match[1])
+                            or days and day<=days[-1]):
+                        return []
+                    days.append(day)
+                    active=started=True
+                else:
+                    active=False
+                continue
+            if not started:
+                if brand in plain:
+                    if CANCEL.search(fold(text)):
+                        return []
+                    counts.update(int(n) for n in COUNT.findall(fold(text)))
+                continue
+            if not active or tag!="p" or len(lines)<2:
+                continue
+            # Explicit name (genre) followed by a nonempty biography.
+            if not lines[0] or not any(lines[1:]):
+                continue
+            match=re.fullmatch(r"(.{2,110}?)\s*\(([^()]{2,70})\)",lines[0])
+            if not match or not GENRE.search(normalized(match[2])):
+                continue
+            name=good_artist(match[1])
+            if not name or CANCEL.search(fold(lines[0])):
+                return []
+            names.append(name)
+        expected=[start+timedelta(days=n) for n in range((end-start).days+1)]
+        keys={normalized(n).replace(" ","") for n in names}
+        old=row.get("lineup")
+        if (days!=expected or len(counts)!=1 or not 2<=len(names)<=80
+                or len(names)!=len(keys) or counts!={len(names)}
+                or not isinstance(old,list) or row.get("bands")!=len(old)
+                or not {normalized(n).replace(" ","") for n in old}<=keys):
+            return []
+        return names
+    except (ValueError,TypeError,KeyError,UnicodeError,RecursionError):
+        return []
