@@ -7001,6 +7001,34 @@
       "auditSources": [
         "https://billetterie.leplan.com/en/event/871004-we-metal-fest-2027"
       ]
+    },
+    {
+      "slug": "rock-your-brain-fest-2027-10-22",
+      "name": "Rock Your Brain Fest 2027",
+      "startDate": "2027-10-22",
+      "endDate": "2027-10-23",
+      "city": null,
+      "department": null,
+      "region": null,
+      "venue": null,
+      "lat": null,
+      "lon": null,
+      "showOnMap": false,
+      "dateRangeIsContinuous": false,
+      "lineup": [],
+      "bands": 0,
+      "price": null,
+      "status": "Annoncé",
+      "officialSite": "https://www.zone51.net/evenements/rock-your-brain-fest-2027/",
+      "source": "https://www.zone51.net/evenements/rock-your-brain-fest-2027/",
+      "lastVerified": "2026-12-16",
+      "auditSources": [
+        "https://www.zone51.net/",
+        "https://www.zone51.net/evenements/rock-your-brain-fest-2027/"
+      ],
+      "notes": "Édition distincte confirmée sur l'agenda et la page officielle ; programmation, lieu, tarifs et coordonnées à compléter.",
+      "verificationStatus": "Deux éditions distinctes revérifiées sur le site officiel",
+      "sourceConfidence": "Agenda et page officielle de l'édition revérifiés indépendamment"
     }
   ]
 }
