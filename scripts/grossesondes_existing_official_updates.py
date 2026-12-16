@@ -4321,23 +4321,33 @@ def apply_independently_verified_updates(
                     report["rechecked_pages"] += 1
                     names = []
                     roster_kind = "SIGNED_COUNTED_ROSTER"
+                    ticket_diagnostic = {"fetch": "NOT_ATTEMPTED", "daily": {}}
                     try:
                         ticket_html = fetch(ticket_url)
+                        ticket_diagnostic["fetch"] = "OK"
                         names = counted_signed_ticket_roster(ticket_html, old, today)
                         if not names and signed_daily_ticket_url(old) == ticket_url:
-                            names = signed_daily_ticket_roster(ticket_html, old, today, good_artist)
+                            names = signed_daily_ticket_roster(
+                                ticket_html, old, today, good_artist,
+                                diagnostic=ticket_diagnostic["daily"])
                             roster_kind = "SIGNED_DAILY_ROSTER"
+                    except OfficialHTMLSizeError:
+                        ticket_diagnostic["fetch"] = "HTML_SIZE_LIMIT"
+                    except OfficialHTTPStatusError as exc:
+                        ticket_diagnostic["fetch"] = "HTTP_" + str(exc.status_code)
                     except (OSError, TimeoutError, ValueError, TypeError,
-                            UnicodeError, RecursionError):
-                        pass
+                            UnicodeError, RecursionError) as exc:
+                        ticket_diagnostic["fetch"] = type(exc).__name__
                     if names and not {key(n) for n in claims} <= {key(n) for n in names}:
                         names = []
+                        ticket_diagnostic["outcome"] = "CONFLICT_WITH_OTHER_OFFICIAL_CLAIMS"
                     if names:
                         claims.extend(names)
                         sources.extend([site, ticket_url])
                     report["ticket_roster_review"].append({
                         "slug": slug, "expected": len(names), "cards": len(names),
                         "outcome": roster_kind if names else "SIGNED_ROSTER_UNPROVEN",
+                        "diagnostic": ticket_diagnostic,
                         "publication_authorized": bool(names)})
             current_lineup = old.get("lineup")
             current_lineup = current_lineup if isinstance(current_lineup, list) else []

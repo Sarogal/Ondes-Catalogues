@@ -91,3 +91,48 @@ class SignedDailyTicketRosterTests(unittest.TestCase):
         self.assertEqual(calls.count(TICKET),1)
         self.assertTrue(_verified_official_update_delta(ROW,updated))
         self.assertIn(ROW["slug"],report["accepted"])
+
+    def test_diagnostic_distinguishes_proof_rejection_without_raw_content(self):
+        for html, reason in (
+                (HTML.replace("Rennes","Nantes"),"NO_DATED_EDITION_STATEMENT"),
+                (HTML.replace("7e édition","8e édition"),"EDITION_NUMBER_UNPROVEN"),
+                (HTML.replace("Rebel Storm","Other Storm",1),"CONFLICTING_REPEATED_DAY"),
+                (HTML.replace("Old Thunder","Unknown Storm"),"SIGNED_ROSTER_NOT_CONTAINED")):
+            diagnostic={}
+            self.assertEqual(signed_daily_ticket_roster(
+                html,ROW,TODAY,good_artist,diagnostic=diagnostic),[])
+            self.assertEqual(diagnostic["outcome"],reason)
+            self.assertNotIn("Other Storm",str(diagnostic))
+        diagnostic={}
+        self.assertEqual(signed_daily_ticket_roster(
+            HTML,ROW,TODAY,good_artist,diagnostic=diagnostic),EXPECTED)
+        self.assertEqual(diagnostic["outcome"],"PROVEN_ADDITIVE_ROSTER")
+        self.assertEqual(diagnostic["unique_days"],3)
+
+    def test_provider_header_span_and_repeated_tier_descriptions(self):
+        # The provider's introductory text is not in a paragraph; it is
+        # a span followed by generated programme and per-day ticket blocks.
+        html=HTML.replace(
+            '<p>Festival Exemple revient à Rennes les 14, 15 et 16 mai 2027 pour une 7e édition.</p>',
+            '<div class="CampaignHeader--Description collapsed gradient">'
+            '<span>Festival Exemple revient à Rennes les 14, 15 et 16 mai 2027 pour une 7e édition.</span>'
+            '<div class="GeneratedContentWrapper">')
+        html=html.replace("<p>Pass VENDREDI","</div></div><p>Pass VENDREDI",1)
+        self.assertEqual(self.read(html),EXPECTED)
+
+    def test_fetch_size_rejection_is_reported_without_extra_fetch(self):
+        from dns_pinned_https import OfficialHTMLSizeError
+        original={"schema":1,"generatedAt":"2026-12-15","festivals":[deepcopy(ROW)]}
+        calls=[]
+        def fetch(url):
+            calls.append(url)
+            if url == TICKET:
+                raise OfficialHTMLSizeError("fixture")
+            return HOME
+        out,report=apply_independently_verified_updates(
+            original,original,TODAY,fetch=fetch,tick=1)
+        self.assertEqual(out,original)
+        self.assertEqual(calls.count(TICKET),1)
+        diagnostic=report["ticket_roster_review"][0]["diagnostic"]
+        self.assertEqual(diagnostic["fetch"],"HTML_SIZE_LIMIT")
+        self.assertFalse(report["ticket_roster_review"][0]["publication_authorized"])
