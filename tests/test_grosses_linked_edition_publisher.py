@@ -58,7 +58,12 @@ class LinkedEditionPublisherTests(unittest.TestCase):
         self.assertIsNone(added["lat"])
         self.assertFalse(added["showOnMap"])
         self.assertEqual(report["accepted"],[added["slug"]])
-        self.assertTrue(safe_target(signed,out,signed))
+        # Exercise the actual production cardinality guard without altering it.
+        filler = [{"slug": "fixture-" + str(i), "name": "Unrelated fixture"}
+                  for i in range(98)]
+        full_signed = dict(signed, festivals=signed["festivals"] + filler)
+        full_out = dict(out, festivals=full_signed["festivals"] + [added])
+        self.assertTrue(safe_target(full_signed,full_out,full_signed))
 
     def test_missing_sibling_card_may_be_reschedule_not_new_edition(self):
         _,out,report,calls = self.run_case(home=HOME[HOME.index("<a href='"+AUTUMN):])
