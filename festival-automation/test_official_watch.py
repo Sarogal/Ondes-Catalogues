@@ -321,6 +321,56 @@ class OfficialWatchTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             merge_deferred(p, [], "2026-11-06")
 
+    def test_linked_edition_detail_is_bounded_and_stays_private(self):
+        doc = catalogue()
+        for row in doc["festivals"]:
+            row["officialSite"] = None
+        root = "https://organizer.example.org/"
+        doc["festivals"][0].update(name="Northern Festival 2026",
+                                   officialSite=root, startDate="2026-10-23",
+                                   endDate="2026-10-24")
+        doc["festivals"][1].update(name="Northern Festival 2027 Winter Edition",
+                                   officialSite=None, startDate="2027-02-19",
+                                   endDate="2027-02-20")
+        title = "Northern Festival - vendredi 22 + samedi 23 octobre 2027"
+        home = ("<main><a href='/events/autumn/'><h5>" + title + "</h5>"
+                "<p>22/10/2027 au 23/10/2027</p></a>"
+                "<a href='/events/other/'><h5>Northern Festival 2028</h5>"
+                "<p>27/10/2028 au 28/10/2028</p></a>"
+                "<p>" + "Official organizer programme. " * 10 + "</p></main>")
+        detail = ("<main><h1>" + title + "</h1>"
+                  "<p>Vendredi 22 octobre 2027 au samedi 23 octobre 2027</p>"
+                  "<p>Concerts / Festivals — deux jours de punk rock.</p></main>")
+        calls = []
+        def page(url):
+            calls.append(url)
+            if url == root:
+                return home
+            if url == root + "events/autumn/":
+                return detail
+            raise AssertionError("Unexpected extra fetch " + url)
+        p = patch()
+        p["source"]["festivals"] = {"url": ORIGIN,
+            "generatedAt": doc["generatedAt"], "count": 100}
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder/"patch-2026-11-03.json").write_text(json.dumps(p), encoding="utf-8")
+            # Force an even rotation tick, the first sorted detail target.
+            (folder/"source-watch-state.json").write_text(json.dumps({
+                "schema": "grossesondes.source-watch.v1", "sources": {},
+                "rotation_next_tick": 0}), encoding="utf-8")
+            report = run(folder, "2026-12-16", limit=1,
+                         download_json=lambda _: doc, download_page=page)
+            self.assertEqual(calls, [root, root + "events/autumn/"])
+            self.assertEqual(report["linked_edition_detail_checks"], 1)
+            self.assertEqual(len(report["linked_edition_detail_qualified_review_only"]), 1)
+            self.assertEqual(report["publishedChanges"], 0)
+            saved = latest_patch(folder, "2026-12-16")
+            self.assertEqual(saved["additions"], p["additions"])
+            self.assertFalse(saved["safe_to_publish"])
+            self.assertTrue(any(x.get("evidence_kind") == "linked-edition-detail-review-only"
+                                for x in saved["deferred"]))
+
     def test_run_baseline_no_patch_generated_then_detects_change(self):
         doc = catalogue()
         html = "<html>" + " Festival metal avec programmation et billetterie officielles." * 5 + "</html>"

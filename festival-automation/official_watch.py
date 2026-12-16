@@ -421,6 +421,7 @@ def run(folder, today, phase="primary", limit=24, download_json=None,
     if scripts not in sys.path:
         sys.path.insert(0, scripts)
     from grossesondes_linked_edition_leads import linked_edition_leads
+    from grossesondes_linked_edition_detail import qualify_linked_edition
     leads = source_leads(pages, date.fromisoformat(today))
     statefile = folder / "source-watch-state.json"
     state = json.loads(statefile.read_text(encoding="utf-8")) if statefile.exists() else {"schema": "grossesondes.source-watch.v1", "sources": {}}
@@ -435,6 +436,8 @@ def run(folder, today, phase="primary", limit=24, download_json=None,
               "references": reference, "scanned": [], "changed": [],
               "baselines": [], "unavailable": [], "structured_candidates": [],
               "linked_edition_leads_review_only": [],
+              "linked_edition_detail_checks": 0,
+              "linked_edition_detail_qualified_review_only": [],
               "candidate_updates": [], "candidateUpdateCount": 0,
                "candidate_editions": [], "candidateEditionCount": 0, "deferredAdded": 0,
               "ticket_status_observed": [], "ticket_status_review": [],
@@ -593,6 +596,32 @@ def run(folder, today, phase="primary", limit=24, download_json=None,
         except (OSError, ValueError, UnicodeError) as error:
             report["unavailable"].append({"slug": slug, "url": url,
                                           "reason": (type(error).__name__ + ": " + str(error))[:180]})
+    # Only freshly read registered-root links may nominate a detail fetch.
+    # One extra request per existing watcher pass, no new schedule or stale
+    # private URL authority. Rotate the single slot across the fresh leads.
+    fresh_links = sorted(report["linked_edition_leads_review_only"],
+                         key=lambda item: (item["detail_url"], item["slug"]))
+    if fresh_links:
+        lead = fresh_links[rotation_tick % len(fresh_links)]
+        report["linked_edition_detail_checks"] = 1
+        try:
+            proof = qualify_linked_edition(
+                download_page(lead["detail_url"]), lead, live[lead["slug"]],
+                today, permitted_url)
+        except (OSError, ValueError, UnicodeError, TypeError):
+            proof = None
+        if proof:
+            report["linked_edition_detail_qualified_review_only"].append(proof)
+            fingerprint_detail = sha256(json.dumps(
+                {k: v for k, v in proof.items() if k != "verified_at"},
+                sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+            findings.append({
+                "slug": lead["slug"],
+                "issue": "Édition distincte : page officielle et dates concordantes, admission à contrôler.",
+                "sources": [lead["source_url"], lead["detail_url"]],
+                "observed_at": today, "fingerprint_sha256": fingerprint_detail,
+                "evidence_kind": "linked-edition-detail-review-only",
+                "linked_edition_detail": proof, "safe_to_publish": False})
     # Read-only provider diagnostics: an organizer link is not a ticket proof.
     # Expired editions are omitted from live probes, but archived link leads
     # remain in the report for historical research.
