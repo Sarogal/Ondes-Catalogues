@@ -45,6 +45,7 @@ from grossesondes_official_html_edition import (
 )
 from grossesondes_visible_artist_cards import read_artist_cards
 from grossesondes_signed_daily_ticket_roster import signed_daily_ticket_url, signed_daily_ticket_roster
+from grossesondes_counted_biography_roster import counted_biography_roster
 
 MAX_LINKS = 5
 MAX_HOSTS = 8
@@ -4097,6 +4098,10 @@ def apply_independently_verified_updates(
                     card_names = current_visible_artist_card_roster(html, old, today)
                     if card_names:
                         claims.extend(card_names)
+                        sources.append(url)
+                    bio_names = counted_biography_roster(html, old, today, good_artist)
+                    if bio_names:
+                        claims.extend(bio_names)
                         sources.append(url)
             # Bounded first-party profile admission. Each new name needs a
             # fresh individual proof in this run. Preserve all signed names;
