@@ -1,7 +1,9 @@
 """Synthetic local asset bridge regressions; no network or private writes."""
 import copy
 import io
+import os
 import unittest
+from unittest.mock import patch
 
 import music_visual_asset_intake as intake
 import music_visual_library_view as view
@@ -10,6 +12,8 @@ from test_music_visual_library_view import DAY, Q, fixtures
 try:
     from PIL import Image, ImageDraw
 except ImportError:
+    if os.environ.get("GO_REAL_POSTER_OCR") == "1":
+        raise
     Image = None
 
 
@@ -31,9 +35,9 @@ class VisualAssetIntakeTests(unittest.TestCase):
         reference = next(r for r in refs if r["artistSource"] == kind)
         return args, reference
 
-    def bind(self, args, reference, **changes):
-        options = dict(today=DAY, reference=reference,
-                       actual_url=reference["imageUrl"], mime="image/png",
+    def bind(self, args, default_reference, **changes):
+        options = dict(today=DAY, reference=default_reference,
+                       actual_url=default_reference["imageUrl"], mime="image/png",
                        body=b"invalid", private_use_authorized=True)
         options.update(changes)
         return intake.bind(*args, **options)
@@ -44,18 +48,22 @@ class VisualAssetIntakeTests(unittest.TestCase):
                        {"actual_url": "https://other.example/logo.png"},
                        {"reference": dict(ref, imageUrl="https://other.example/logo.png")},
                        {"reference": dict(ref, artistReference="unlisted")}):
-            with self.subTest(change=change), self.assertRaises(ValueError):
-                self.bind(args, ref, **change)
+            with self.subTest(change=change), patch.object(intake.raster, "fingerprint") as decode:
+                with self.assertRaises(ValueError):
+                    self.bind(args, ref, **change)
+                decode.assert_not_called()
 
     def test_removed_source_or_revoked_group_rejected_before_decode(self):
         args, ref = self.setup_inputs()
         args[0]["artists"]["band"]["officialSourceUrls"] = []
-        with self.assertRaises(ValueError):
-            self.bind(args, ref)
-        args, ref = self.setup_inputs(kind="international")
-        args[3]["admissions"]["artists"].pop(Q)
-        with self.assertRaises(ValueError):
-            self.bind(args, ref)
+        with patch.object(intake.raster, "fingerprint") as decode:
+            with self.assertRaises(ValueError):
+                self.bind(args, ref)
+            args, ref = self.setup_inputs(kind="international")
+            args[3]["admissions"]["artists"].pop(Q)
+            with self.assertRaises(ValueError):
+                self.bind(args, ref)
+            decode.assert_not_called()
 
     @unittest.skipUnless(Image is not None, "Pillow required for raster decode")
     def test_bind_current_reference_and_compute_real_fingerprint(self):

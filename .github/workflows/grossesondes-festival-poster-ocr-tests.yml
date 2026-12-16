@@ -4,6 +4,8 @@ on:
     paths:
       - scripts/grossesondes_official_poster_ocr.py
       - scripts/music_logo_raster_fingerprint.py
+      - automation/concerts/music_visual_asset_intake.py
+      - automation/concerts/test_music_visual_asset_intake.py
       - tests/test_music_logo_raster_fingerprint.py
       - tests/test_grosses_official_poster_ocr.py
       - .github/workflows/grossesondes-festival-poster-ocr-tests.yml
@@ -12,6 +14,8 @@ on:
     paths:
       - scripts/grossesondes_official_poster_ocr.py
       - scripts/music_logo_raster_fingerprint.py
+      - automation/concerts/music_visual_asset_intake.py
+      - automation/concerts/test_music_visual_asset_intake.py
       - tests/test_music_logo_raster_fingerprint.py
       - tests/test_grosses_official_poster_ocr.py
       - .github/workflows/grossesondes-festival-poster-ocr-tests.yml
@@ -38,3 +42,6 @@ jobs:
 
       - name: Validate visual logo fingerprints with real raster fixtures
         run: /usr/bin/python3 -m unittest discover -s tests -p test_music_logo_raster_fingerprint.py -v
+
+      - name: Validate scoped private logo intake with real raster fixtures
+        run: /usr/bin/python3 -m unittest discover -s automation/concerts -p test_music_visual_asset_intake.py -v
