@@ -10,6 +10,9 @@ import sys
 
 import music_visual_library_view as view
 from scripts import music_logo_raster_fingerprint as raster
+from scripts import music_logo_svg_render as svg
+
+SVG_MIME = "image/svg+xml"
 
 SCHEMA = "grossesondes.music.private-logo-fingerprint.v1"
 
@@ -32,12 +35,22 @@ def bind(encyclopedia, official, batch, admissions, *, today, reference,
                          today=today, names=names)
     _require(reference in current["inventory"]["references"]
              and actual_url == reference["imageUrl"])
-    fingerprint = raster.fingerprint(mime, body)
+    extra = {}
+    if mime == SVG_MIME:
+        # Keep the original SVG digest distinct from the generated PNG.
+        rendered, _ = svg.render(body)
+        fingerprint = rendered["fingerprint"]
+        source_hash = rendered["sourceSha256"]
+        extra = {"sourceSha256": source_hash,
+                 "rendererProfile": rendered["rendererProfile"]}
+    else:
+        fingerprint = raster.fingerprint(mime, body)
+        source_hash = fingerprint["sha256"]
     _require(reference["sha256"] is None
-             or reference["sha256"] == fingerprint["sha256"])
+             or reference["sha256"] == source_hash)
     return {"schema": SCHEMA, "asOf": today.isoformat(),
             "reference": dict(reference), "mime": mime,
-            "byteCount": len(body), "fingerprint": fingerprint,
+            "byteCount": len(body), "fingerprint": fingerprint, **extra,
             "reviewOnly": True, "rightsClearedByIntake": False,
             "artistIdentityVerified": False, "recognitionAllowed": False,
             "publicationAllowed": False, "eventPublicationAllowed": False}
@@ -70,6 +83,7 @@ def acquire_official_raster(encyclopedia, official, batch, admissions, *,
     # No retry or fallback. Propagate service and validation errors so the
     # caller can record the failure and apply its existing cooldown.
     mime, body = (fetch or transport.fetch_poster)(source, url)
+    _require(mime in raster.FORMATS)
     record = bind(encyclopedia, official, batch, admissions, today=today,
                   reference=reference, actual_url=url, mime=mime, body=body,
                   private_use_authorized=private_use_authorized, names=names)
