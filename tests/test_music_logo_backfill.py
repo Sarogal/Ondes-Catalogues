@@ -81,8 +81,32 @@ class LogoBackfillTests(unittest.TestCase):
         self.assertEqual(report,{"entities":None,"retryAfter":7200})
         result=backfill.apply({},state(),[Q],None,today=DAY)
         self.assertEqual(result[backfill.FIELD]["groups"],{})
-        self.assertEqual(backfill.select(result,state(),today=DAY+dt.timedelta(days=1)),[])
+        self.assertEqual(backfill.select(result,state(),today=DAY),[])
+        with self.assertRaises(ValueError):
+            backfill.apply(result,state(),[Q],None,today=DAY)
+        self.assertEqual(backfill.select(result,state(),today=DAY+dt.timedelta(days=1)),[Q])
         self.assertEqual(backfill.select(result,state(),today=DAY+dt.timedelta(days=2)),[Q])
+
+    def test_completed_observation_keeps_two_day_interval_after_hold(self):
+        a = state()
+        held = backfill.apply({},a,[Q],None,today=DAY)
+        next_day = DAY + dt.timedelta(days=1)
+        result = backfill.apply(held,a,[Q],{Q:WD},today=next_day)
+        checkpoint = backfill.read(result,today=next_day)
+        self.assertFalse(backfill.attempt_due(checkpoint,today=next_day))
+        self.assertFalse(backfill.attempt_due(checkpoint,today=next_day+dt.timedelta(days=1)))
+        self.assertTrue(backfill.attempt_due(checkpoint,today=next_day+dt.timedelta(days=2)))
+        self.assertEqual(backfill.select(result,a,today=next_day+dt.timedelta(days=89)),[])
+        self.assertEqual(backfill.select(result,a,today=next_day+dt.timedelta(days=90)),[Q])
+
+    def test_hold_after_prior_observation_uses_latest_attempt_only(self):
+        a = state()
+        prior = backfill.apply({},a,[Q],{Q:WD},today=DAY)
+        later = DAY + dt.timedelta(days=90)
+        held = backfill.apply(prior,a,[Q],None,today=later)
+        self.assertEqual(held[backfill.FIELD]["groups"],prior[backfill.FIELD]["groups"])
+        self.assertEqual(backfill.select(held,a,today=later),[])
+        self.assertEqual(backfill.select(held,a,today=later+dt.timedelta(days=1)),[Q])
 
     def test_partial_or_unadmitted_response_refused(self):
         for selected,response in (([Q],{}),(["Q999"],{"Q999":WD})):

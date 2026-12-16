@@ -16,6 +16,7 @@ from scripts import music_autonomous_slot_guard as slots
 FIELD = "logoBackfill"
 LIMIT = 50
 INTERVAL_DAYS = 2
+HELD_INTERVAL_DAYS = 1
 RETRY_DAYS = 90
 
 
@@ -51,10 +52,26 @@ def read(memory, *, today=None):
     return state
 
 
+def attempt_due(state, *, today):
+    """Distinguish a service hold from a completed observation.
+
+    Every successful response records at least one group on lastAttempt.
+    A hold records no group. Reuse that existing invariant, without a new
+    checkpoint field or extra request; the common lease and Retry-After
+    remain mandatory. Never repeat an attempt on the same UTC day.
+    """
+    last = state["lastAttempt"]
+    if last is None:
+        return True
+    observed = any(row["observedOn"] == last for row in state["groups"].values())
+    interval = INTERVAL_DAYS if observed else HELD_INTERVAL_DAYS
+    return (today-registry.observed_date(last)).days >= interval
+
+
 def select(memory, international, *, today, batch=None):
     registry.validate(international)
     state = read(memory, today=today)
-    if state["lastAttempt"] and (today-registry.observed_date(state["lastAttempt"])).days < INTERVAL_DAYS:
+    if not attempt_due(state, today=today):
         return []
     known = {(h["wikidataId"], h["musicbrainzId"])
              for report in (batch or {}).get("reports", {}).values()
@@ -78,8 +95,7 @@ def apply(memory, international, selected, response, *, today):
     old = read(memory, today=today)
     scope.require(isinstance(selected, list) and 1 <= len(selected) <= LIMIT
                   and selected == sorted(set(selected))
-                  and (old["lastAttempt"] is None or
-                       (today-registry.observed_date(old["lastAttempt"])).days >= INTERVAL_DAYS))
+                  and attempt_due(old, today=today))
     scope.require(response is None or isinstance(response, dict) and set(response) == set(selected))
     result = copy.deepcopy(memory)
     state = copy.deepcopy(old)
