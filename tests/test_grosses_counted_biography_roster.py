@@ -107,3 +107,37 @@ class CountedBiographyRosterTests(unittest.TestCase):
         self.assertEqual(counted_biography_roster(
             HTML, ROW, DAY, good_artist, diagnostic=diagnostic), EXPECTED)
         self.assertNotIn("structural_rejection", diagnostic)
+
+    def test_direct_heading_implicitly_closes_nonempty_paragraph(self):
+        html = HTML.replace("donnent le ton.</p>", "donnent le ton.", 1)
+        html = html.replace("Biographie.</p><h3>Samedi",
+                            "Biographie.<h3>Samedi", 1)
+        diagnostic = {}
+        self.assertEqual(counted_biography_roster(
+            html, ROW, DAY, good_artist, diagnostic=diagnostic), EXPECTED)
+        self.assertEqual(diagnostic["outcome"], "PROVEN_ROSTER")
+        self.assertEqual(diagnostic["matched_days"], 2)
+        self.assertEqual(self.read(html.replace("4 premiers", "5 premiers")), [])
+        self.assertEqual(self.read(html.replace("Samedi 23 octobre 2027</h3>",
+                                               "Infos pratiques</h3>")), [])
+        self.assertEqual(self.read(html.replace("Biographie.<h3>Samedi",
+                                               "Biographie.<strong><h3>Samedi")), [])
+        self.assertEqual(self.read(html.replace("<h3>Samedi", "<h3 hidden>Samedi")), [])
+
+    def test_implicit_paragraph_heading_integrated_delta(self):
+        html = HTML.replace("donnent le ton.</p>", "donnent le ton.", 1)
+        original = {"schema": 1, "generatedAt": "2026-12-15",
+                    "festivals": [deepcopy(ROW)]}
+        calls = []
+        def fetch(url):
+            calls.append(url)
+            self.assertEqual(url, SITE)
+            return html
+        out, report = apply_independently_verified_updates(
+            original, original, DAY, fetch=fetch, tick=1)
+        updated = out["festivals"][0]
+        self.assertEqual(updated["lineup"], EXPECTED)
+        self.assertEqual(updated["bands"], 4)
+        self.assertEqual(calls, [SITE])
+        self.assertTrue(_verified_official_update_delta(ROW, updated))
+        self.assertIn(ROW["slug"], report["accepted"])
