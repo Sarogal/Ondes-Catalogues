@@ -2130,6 +2130,108 @@ def listed_artists(blocks):
 
 
 
+
+def linked_year_labelled_biographies(url, html, row, today, *, root, root_ok,
+                                    diagnostic=None):
+    """Add explicitly billed artists from a current-year official programme page.
+
+    The dated navigation label on the signed home and the visible programme
+    heading must agree. A legacy year in the URL is not content evidence.
+    Only genre-labelled headings with their own biographies count; mentions
+    in the prose do not. This is additive, not a claim of a complete lineup.
+    """
+    diagnostic = {} if diagnostic is None else diagnostic
+    diagnostic.update(outcome="NOT_ELIGIBLE", artist_labels=0)
+    def reject(reason):
+        diagnostic["outcome"] = reason
+        return []
+    try:
+        site = row["officialSite"]
+        start, end = date.fromisoformat(row["startDate"]), date.fromisoformat(row["endDate"])
+        if (not root_ok or safe_public_url(url) != url or url == site
+                or urlsplit(url).hostname != urlsplit(site).hostname
+                or not date.fromisoformat(today) <= start <= end
+                or start.year != end.year or (end-start).days > 7
+                or row.get("cancelled") is True
+                or row.get("status") in (CANCELLED, POSTPONED)
+                or not isinstance(html, str) or not 0 < len(html.encode("utf-8")) <= 650_000):
+            return []
+        year = str(start.year)
+        label = re.compile(r"(?:artistes|artists|groupes|bands|programmation|programme|line up|lineup) " + year)
+        # Exact visible, current-edition navigation label; never infer a
+        # destination from the URL or permit a conflicting archive label.
+        labels = {fold(text) for href, text in root.links[:300]
+                  if isinstance(href, str) and urljoin(site, href) == url and text.strip()}
+        if not labels or not any(label.fullmatch(x) for x in labels):
+            return reject("CURRENT_NAVIGATION_UNPROVEN")
+        if any(re.search(r"\b20[2-4]\d\b", x) and not label.fullmatch(x) for x in labels):
+            return reject("NAVIGATION_YEAR_CONFLICT")
+        from grossesondes_counted_biography_roster import BioBlocks, GENRE
+        from grossesondes_structured_edition import no_same_edition_jsonld_contradiction
+        if not no_same_edition_jsonld_contradiction(html, row["name"], start, end):
+            return reject("STRUCTURED_EDITION_CONFLICT")
+        blocks = BioBlocks()
+        blocks.feed(html)
+        blocks.close()
+        if blocks.active is not None:
+            return reject("UNCLOSED_BLOCK")
+        visible = [(tag, " ".join(lines)) for tag, lines in blocks.blocks]
+        headings = [(i, text) for i, (tag, text) in enumerate(visible)
+                    if tag.startswith("h") and label.fullmatch(fold(text))]
+        if len(headings) != 1:
+            return reject("CURRENT_PROGRAMME_TITLE_UNPROVEN")
+        anchor = headings[0][0]
+        if any(re.fullmatch(r"(?:artistes|artists|groupes|bands|programmation|programme|line up|lineup) 20[2-4]\d", fold(text))
+               and not label.fullmatch(fold(text)) for tag, text in visible if tag.startswith("h")):
+            return reject("PROGRAMME_YEAR_CONFLICT")
+        # A visible, exact festival brand in the scoped page establishes the
+        # identity beyond a generic "Artistes 2027" title.
+        brand = fold(re.sub(r"\b20[2-4]\d\b", "", row["name"]))
+        if len(brand.replace(" ", "")) < 8:
+            return reject("BRAND_UNPROVEN")
+        section = visible[anchor+1:]
+        names, seen, pending = [], set(), None
+        brand_seen = False
+        for tag, text in section:
+            plain = fold(text)
+            if tag.startswith("h"):
+                if pending is not None:
+                    return reject("BIOGRAPHY_UNPROVEN")
+                if SENSITIVE.search(plain):
+                    return reject("SENSITIVE_HEADING")
+                # Explicit announcement of later artists is not a bill.
+                if re.fullmatch(r"(?:la suite de la programmation|prochaines annonces|plus d artistes) (?:tres )?(?:prochainement|a venir)", plain) or plain.startswith("suivez nous sur nos reseaux sociaux"):
+                    continue
+                match = re.fullmatch(r"(.{2,110}?)\s*\(([^()]{2,60})\)\s*[-–—]\s*(.{2,100})", text)
+                if match is None:
+                    if names:
+                        break
+                    continue
+                name = good_artist(match[1])
+                country = match[2].strip()
+                # No free-text date, stage or promotional label as country.
+                if (not name or not re.fullmatch(r"[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ /'’\-]{1,59}", country)
+                        or not GENRE.search(fold(match[3]))
+                        or key(name) in seen):
+                    return reject("ARTIST_HEADING_UNPROVEN")
+                pending = name
+            elif tag == "p":
+                if SENSITIVE.search(plain):
+                    return reject("SENSITIVE_PROGRAMME_TEXT")
+                if re.search(r"(?<![a-z0-9])" + re.escape(brand) + r"(?![a-z0-9])", plain):
+                    brand_seen = True
+                if pending is not None and len(plain) >= 30:
+                    names.append(pending)
+                    seen.add(key(pending))
+                    pending = None
+        if pending is not None or not brand_seen or not 2 <= len(names) <= 350:
+            return reject("BIOGRAPHY_OR_BRAND_UNPROVEN")
+        diagnostic.update(outcome="PROVEN_ADDITIVE_ROSTER", artist_labels=len(names))
+        return names
+    except (ValueError, KeyError, TypeError, UnicodeError, RecursionError):
+        return reject("VISIBLE_PROGRAMME_PARSE_REJECTED")
+
+
 def linked_artist_grid(url, html, row, today):
     """Extract visible, individually linked artist cards on an edition grid.
 
@@ -4063,6 +4165,7 @@ def apply_independently_verified_updates(
                                           root_ok=False))
             claims, prices, sources = [], {}, []
             biography_diagnostic = {"outcome": "NOT_ATTEMPTED"}
+            linked_biography_diagnostics = []
             for url, doc in pages:
                 if not matches_edition(doc, old, today, root_ok=root_ok):
                     continue
@@ -4093,6 +4196,15 @@ def apply_independently_verified_updates(
                 if grid_names:
                     claims.extend(grid_names)
                     sources.append(url)
+                if url != site and raw_root_available and url in selected_links:
+                    linked_diagnostic = {}
+                    linked_names = linked_year_labelled_biographies(
+                        url, html, old, today, root=root, root_ok=root_ok,
+                        diagnostic=linked_diagnostic)
+                    linked_biography_diagnostics.append(linked_diagnostic)
+                    if linked_names:
+                        claims.extend(linked_names)
+                        sources.extend((site, url))
                 # Reuse the already fetched signed homepage. No additional
                 # requests, no private proposal or external listening proof.
                 if url == site and raw_root_available:
@@ -5172,6 +5284,7 @@ def apply_independently_verified_updates(
                     "artist_names_claimed": len(claims),
                     "artist_names_new": len(new_names),
                     "biography_roster_diagnostic": biography_diagnostic,
+                    "linked_biography_diagnostics": linked_biography_diagnostics,
                     "open_pass_categories_found": sorted(prices),
                     "seasonal_ticket_tiers_found": len(seasonal_offers),
                     "seasonal_ticket_conflict": seasonal_conflict,
