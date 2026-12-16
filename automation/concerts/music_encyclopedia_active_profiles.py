@@ -1,0 +1,68 @@
+"""Private, read-only view of admitted musical profiles and shared name references.
+
+Use only the already validated CC0 Wikidata genre portion of international
+admissions. Site hints remain navigation hints; never conflate homonyms,
+authenticate an official domain, admit an artist or authorize an event.
+"""
+import datetime as dt
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import music_encyclopedia_navigation as navigation
+import source_admission_intake as sites
+from scripts import music_international_admission_scheduler as scheduler
+from scripts import music_international_admission_registry as registry
+from scripts import music_international_genre_taxonomy as taxonomy
+
+SCHEMA = "grossesondes.music.active-profiles.v1"
+
+
+def build(encyclopedia, admissions, discovery, *, today):
+    scheduler.validate(admissions)
+    international = admissions["admissions"]
+    if (type(today) is not dt.date or encyclopedia.get("asOf") != today.isoformat()
+            or not isinstance(discovery, dict)
+            or discovery.get("schema") != "grossesondes.music.wikidata-cycle.v1"
+            or discovery.get("publicationAllowed") is not False
+            or discovery.get("approvalsProposed") != 0):
+        raise ValueError("Invalid musical profile source")
+    research = discovery["research"]
+    if not isinstance(research.get("wikidataCandidates"), dict):
+        raise ValueError("Missing discovery candidates")
+    current = {q: a for q,a in international["artists"].items()
+               if registry.observed_date(a["admittedAt"]) <= today}
+    active = {**international, "artists": current}
+    index = navigation.build(encyclopedia, research, active)
+    profiles = {}
+    for q, artist in sorted(current.items()):
+        sources = artist.get("genreEvidenceBySource", {})
+        licenses = artist.get("genreEvidenceLicenses", {})
+        genre_ids = sources.get("wikidata:P136", []) if licenses.get("wikidata:P136") == "CC0-1.0" else []
+        row = research["wikidataCandidates"].get(q)
+        hints = []
+        if (isinstance(row, dict) and row.get("qid") == q
+                and row.get("publicationAllowed") is False
+                and row.get("identifierConflict") is False
+                and row.get("musicbrainzIdHints") == [artist["musicbrainzId"]]
+                and registry.observed_date(row["lastObserved"]) <= today):
+            urls = row.get("websiteHints", [])
+            if isinstance(urls, list) and len(urls) <= 30:
+                hints = sorted({url for url in urls if isinstance(url, str)
+                                and len(url) <= 1000 and sites.valid_https(url)})
+        profiles[q] = {"wikidataId": q, "musicbrainzId": artist["musicbrainzId"],
+                       "name": artist["name"], "artistType": artist["artistType"],
+                       "admittedAt": artist["admittedAt"], "wikidataGenreQids": sorted(genre_ids),
+                       "wikidataGenres": sorted(taxonomy.GENRES[g] for g in genre_ids),
+                       "websiteHints": hints, "officialWebsiteAuthenticated": False,
+                       "scope": "artist_music_only", "eventPublicationAllowed": False}
+    return {"schema": SCHEMA, "asOf": today.isoformat(), "internationalProfiles": profiles,
+            "nameIndex": index, "counts": {"internationalProfiles": len(profiles),
+                "groups": sum(p["artistType"] == "Group" for p in profiles.values()),
+                "withCC0Genre": sum(bool(p["wikidataGenres"]) for p in profiles.values()),
+                "groupsWithWebsiteHints": sum(p["artistType"] == "Group" and bool(p["websiteHints"])
+                                              for p in profiles.values())},
+            "publicationAllowed": False, "eventPublicationAllowed": False}
