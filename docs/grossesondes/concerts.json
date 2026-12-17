@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "edition": "v0.6+cloud — vérifications officielles",
   "mode": "preview-public-unlisted",
-  "updatedAt": "2026-12-16",
+  "updatedAt": "2026-12-17",
   "source": "Catalogue v0.5 intégral + nouvelles dates sourcées des agendas officiels des salles, Ticketmaster en couche discovery future",
   "artists": [
     {
@@ -2770,6 +2770,26 @@
     {
       "id": "cold-stress",
       "name": "Cold Stress",
+      "aliases": []
+    },
+    {
+      "id": "tony-the-kiki",
+      "name": "Tony & The Kiki",
+      "aliases": []
+    },
+    {
+      "id": "carach-angren",
+      "name": "CARACH ANGREN",
+      "aliases": []
+    },
+    {
+      "id": "ex-deo",
+      "name": "EX DEO",
+      "aliases": []
+    },
+    {
+      "id": "ignea",
+      "name": "IGNEA",
       "aliases": []
     }
   ],
@@ -17290,6 +17310,97 @@
       "history": [
         {
           "date": "2026-12-16",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270609-tourcoing-tony-the-kiki",
+      "title": "Tony & The Kiki",
+      "date": "2027-06-09",
+      "artistIds": [
+        "tony-the-kiki"
+      ],
+      "venueId": "le-grand-mix-tourcoing",
+      "genres": [
+        "punk"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://openagenda.com/fnac-spectacles/events/tony-and-the-kiki-4668671",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "Le Grand Mix",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-17",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-17",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270305-nilvange-arkona",
+      "title": "ARKONA + SETH + THE GREAT OLD ONES",
+      "date": "2027-03-05",
+      "artistIds": [
+        "arkona",
+        "seth",
+        "the-great-old-ones"
+      ],
+      "venueId": "le-gueulard-plus-nilvange",
+      "genres": [
+        "metal"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://openagenda.com/seeticket/events/arkona-seth-the-great-old-ones-guest",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "Le Gueulard Plus",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-17",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-17",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270514-paris-carach-angren",
+      "title": "CARACH ANGREN + EX DEO + IGNEA",
+      "date": "2027-05-14",
+      "artistIds": [
+        "carach-angren",
+        "ex-deo",
+        "ignea"
+      ],
+      "venueId": "petit-bain-paris",
+      "genres": [
+        "metal"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://openagenda.com/seeticket/events/carach-angren-ex-deo-ignea",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "Petit Bain",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-17",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-17",
           "change": "Ajout après revue des preuves officielles"
         }
       ]
