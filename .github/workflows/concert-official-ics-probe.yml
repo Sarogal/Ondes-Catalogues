@@ -1,0 +1,36 @@
+name: Grosses Ondes — diagnostic iCalendar officiel
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/concert-official-ics-probe.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: concert-official-ics-probe
+  cancel-in-progress: false
+
+jobs:
+  ics-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate offline guards
+        run: python -m unittest discover -s automation/concerts -p test_official_ics_review.py
+      - name: Read official public calendar only
+        run: python automation/concerts/official_ics_probe.py --catalogue docs/grossesondes/concerts.json --output "$RUNNER_TEMP/official-ics-review.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: official-ics-public-review
+          path: ${{ runner.temp }}/official-ics-review.json
+          retention-days: 7
+          if-no-files-found: error
