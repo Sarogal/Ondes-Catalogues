@@ -65,3 +65,8 @@ class HistoricalTablePreviewTests(unittest.TestCase):
         r = run(TABLE.replace("12 h 00 &gt; 12 h 30", "Doors open"))
         self.assertEqual(r["lineup"], ["EXAMPLE BAND", "Replacement Band"])
         self.assertNotIn("Doors open", r["lineup"])
+
+    def test_css_strikethrough_is_held(self):
+        r = run(TABLE.replace("Replacement Band", '<span style="text-decoration: line-through">Replacement Band</span>'))
+        self.assertEqual(r["lineup"], ["Example Band"])
+        self.assertEqual(r["heldCellsOrRows"], 4)
