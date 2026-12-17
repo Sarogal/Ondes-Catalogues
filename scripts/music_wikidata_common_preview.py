@@ -73,7 +73,7 @@ def reciprocal_hints(history, discovery, single, *, today, intake=None):
     return handoff.current_hints(history, discovery, single, today=today, intake=intake)
 
 
-def name_action(registry, names, single, reciprocal, *, now):
+def name_action(registry, names, single, reciprocal, *, now, festivals=None):
     """Select one of two operations within the existing name lease.
 
     Two-hour slot parity rotates across the nominal lane's six-hour
@@ -81,7 +81,7 @@ def name_action(registry, names, single, reciprocal, *, now):
     A nonempty alternative always remains eligible when the other is idle.
     """
     day = dt.datetime.fromtimestamp(now, ZoneInfo("Europe/Paris")).date()
-    report = targeted.plan(registry, names, single, reciprocal,
+    report = targeted.plan(registry, names, single, reciprocal, festivals,
                            today=day, limit=1, route="wikidata_only")
     due = names["dueNames"]
     scope.require(type(due) is int and due >= 0)
@@ -132,7 +132,9 @@ def run(public_repo, public_base, private_repo, private_base, *, now, archive_sh
     authenticated = archive_sha is not None
     scope.require(not authenticated or dump.SHA.fullmatch(archive_sha))
     matches = authenticated and archive_sha == expected
-    action = name_action(registry, names, single, reciprocal["admissions"], now=now)
+    festivals = targeted.committed_festivals(public, public_base)
+    action = name_action(registry, names, single, reciprocal["admissions"], now=now,
+                         festivals=festivals)
     # Previous committed directory metrics are scheduling hints, not proof
     # of present-day readiness. A full normal operation's worth of genre
     # blockers justifies the extra slot only if the directory is selected.
