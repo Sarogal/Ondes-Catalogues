@@ -54,5 +54,71 @@ class LinkedStageRosterAuditTests(unittest.TestCase):
             audit.index_links(index(351),year=2027)
 
 
+class LiveStageAuditTests(unittest.TestCase):
+    def setUp(self):
+        self.row = {"officialSite":"https://hellfest.fr/","status":"Confirmé",
+                    "startDate":START.isoformat(),"endDate":END.isoformat(),
+                    "lineup":["BILLY TALENT","THE INTERRUPTERS"]}
+        self.calls = []
+        self.today = dt.date(2026,12,17)
+
+    class HTTPError(ValueError):
+        pass
+
+    def run_live(self, responses, **kwargs):
+        def fetch(url, **options):
+            self.calls.append((url, options))
+            value = responses[url]
+            if isinstance(value, Exception):
+                raise value
+            return value
+        return audit.live_audit(self.row,today=self.today,fetch=fetch,
+                                http_error=self.HTTPError,**kwargs)
+
+    def test_exact_seed_and_read_only_report(self):
+        report = self.run_live({audit.PROGRAMME:INDEX,URL:PAGE},
+                               limit=1,seed_name="Billy Talent")
+        self.assertEqual(report["status"],"observations_ready")
+        self.assertEqual(report["newNameHints"],1)
+        self.assertEqual(report["profilesAttempted"],1)
+        self.assertNotIn("leads",report)
+        self.assertFalse(report["publicationAllowed"])
+        self.assertEqual(self.calls,[(audit.PROGRAMME,{"max_redirects":1}),
+                                     (URL,{"max_redirects":0})])
+
+    def test_service_hold_stops_without_retry(self):
+        report = self.run_live({audit.PROGRAMME:INDEX,URL:self.HTTPError()},
+                               limit=2,seed_name="Billy Talent")
+        self.assertEqual(report["status"],"service_held")
+        self.assertTrue(report["serviceHeld"])
+        self.assertEqual(report["profilesAttempted"],1)
+        self.assertEqual(len(self.calls),2)
+
+    def test_index_hold_and_unrecognized_index_are_distinct(self):
+        report=self.run_live({audit.PROGRAMME:self.HTTPError()})
+        self.assertEqual(report["status"],"service_held")
+        self.assertEqual(report["profilesAttempted"],0)
+        report=self.run_live({audit.PROGRAMME:"<main>Not a programme</main>"})
+        self.assertEqual(report["status"],"index_unverified")
+
+    def test_seed_must_be_observed(self):
+        report=self.run_live({audit.PROGRAMME:INDEX},seed_name="Unknown")
+        self.assertEqual(report["status"],"seed_unverified")
+        self.assertEqual(len(self.calls),1)
+
+    def test_unrecognized_profile_not_zero_missing(self):
+        report=self.run_live({audit.PROGRAMME:INDEX,URL:"<main>Unknown</main>"},
+                             limit=1,seed_name="Billy Talent")
+        self.assertEqual(report["status"],"profiles_unverified")
+        self.assertEqual(report["profilesRefused"],1)
+
+    def test_no_related_profiles_distinct_from_verified_leads(self):
+        report=self.run_live({audit.PROGRAMME:INDEX,
+                              URL:PAGE.replace("<div>","<div hidden>")},
+                             limit=1,seed_name="Billy Talent")
+        self.assertEqual(report["status"],"no_related_profiles")
+        self.assertEqual(report["seedProfilesRead"],1)
+
+
 if __name__ == "__main__":
     unittest.main()
