@@ -12,6 +12,8 @@ on:
       - automation/concerts/music_visual_asset_storage.py
       - automation/concerts/music_visual_collection_preview.py
       - automation/concerts/music_visual_collection_gate.py
+      - automation/concerts/music_visual_collection_controller.py
+      - automation/concerts/test_music_visual_collection_controller.py
       - automation/concerts/music_visual_collection_gate_storage.py
       - automation/concerts/test_music_visual_collection_gate.py
       - automation/concerts/test_music_visual_collection_preview.py
@@ -35,6 +37,8 @@ on:
       - automation/concerts/music_visual_asset_storage.py
       - automation/concerts/music_visual_collection_preview.py
       - automation/concerts/music_visual_collection_gate.py
+      - automation/concerts/music_visual_collection_controller.py
+      - automation/concerts/test_music_visual_collection_controller.py
       - automation/concerts/music_visual_collection_gate_storage.py
       - automation/concerts/test_music_visual_collection_gate.py
       - automation/concerts/test_music_visual_collection_preview.py
@@ -89,3 +93,6 @@ jobs:
 
       - name: Validate graphical collection reservation and recovery
         run: /usr/bin/python3 -m unittest discover -s automation/concerts -p test_music_visual_collection_gate.py -v
+
+      - name: Validate remote graphical collection transitions with local Git
+        run: /usr/bin/python3 -m unittest discover -s automation/concerts -p test_music_visual_collection_controller.py -v
