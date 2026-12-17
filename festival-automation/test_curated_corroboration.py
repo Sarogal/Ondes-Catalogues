@@ -6,9 +6,9 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).parent))
-from curated_future_lead_watch import load_leads, PRIVATE_STATUS
+from curated_future_lead_watch import load_leads, PRIVATE_STATUS, ALLOWED, DRAIG_ID, DRAIG_TICKET, DRAIG_HOME
 from curated_corroboration import (
-    SOURCES, SCHEMA, RECORD_STATUS, build_report, scan, inspect_source,
+    SOURCES, SCHEMA, RECORD_STATUS, PRIMARY_PUBLISHERS, build_report, scan, inspect_source,
     choose_checks, valid_secondary, validate_sources,
 )
 
@@ -103,7 +103,7 @@ class CorroborationTests(unittest.TestCase):
 
     def test_esqui_riot_undated_is_never_assigned_dates(self):
         report = build_report(LEADS, state(), {"festivals": []}, TODAY)
-        row = report["dossiers"][-1]
+        row = next(r for r in report["dossiers"] if r["id"] == "esqui-riot-2027")
         self.assertEqual(row["candidate_status"], "DISCOVERED")
         self.assertIsNone(row["field_provenance"]["start_date"]["value_hint"])
         self.assertEqual(row["field_provenance"]["start_date"]["sources"], [])
@@ -232,3 +232,30 @@ class CorroborationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DraigPublisherTests(unittest.TestCase):
+    def test_every_allowed_lead_has_a_primary_publisher(self):
+        self.assertEqual(set(PRIMARY_PUBLISHERS), set(ALLOWED))
+
+    def test_draig_ticket_not_independent_of_organizer(self):
+        lead = {"id": DRAIG_ID, "name": "DraigFest", "source_url": DRAIG_TICKET,
+                "official_home_candidate": DRAIG_HOME,
+                "date_phrase": "samedi 29 mai 2027",
+                "start_date": "2027-05-29", "end_date": "2027-05-29",
+                "city_hint": "La Roche-Maurice", "region_hint": "Bretagne",
+                "genre_hint": "Metal"}
+        leads = [x for x in LEADS if x["id"] != DRAIG_ID] + [lead]
+        s = state()
+        s["curated_future_lead_observations"][DRAIG_ID] = primary(lead)
+        source = {"id": "draig-home", "lead": DRAIG_ID,
+                  "url": DRAIG_HOME, "role": "FESTIVAL_SITE",
+                  "publisher": "draig-production", "independence_verified": False}
+        scan(s, leads, TODAY, fetch=lambda _: html(lead), limit=1, sources=(source,))
+        report = build_report(leads, s, {"festivals": []}, TODAY, sources=(source,))
+        self.assertEqual(report["total"], len(leads))
+        self.assertEqual(report["independently_corroborated_count"], 0)
+        self.assertEqual(report["publication_authorized_count"], 0)
+        with self.assertRaises(ValueError):
+            validate_sources((dict(source, role="INDEPENDENT_MEDIA",
+                                   independence_verified=True),), leads)
