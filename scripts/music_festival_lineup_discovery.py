@@ -18,17 +18,19 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts import concert_artist_scope_contract as scope
+from scripts import music_festival_trust_policy as trust
 
 SCHEMA = "grossesondes.music.festival-lineup-discovery.v1"
 STATUSES = ("unknown", "known_not_accepted", "needs_identity_review",
             "ambiguous", "accepted_identity_candidate", "invalid")
 
 
-def plan(catalogue, index, *, today):
+def plan(catalogue, index, *, today, policy=None):
     scope.require(type(today) is dt.date and isinstance(catalogue, dict)
                   and catalogue.get("schema") == 1
                   and isinstance(catalogue.get("festivals"), list)
                   and len(catalogue["festivals"]) <= 5000)
+    reviewed = trust.validate(policy) if policy is not None else {}
     observations = defaultdict(list)
     variants = defaultdict(set)
     seen = set()
@@ -57,6 +59,7 @@ def plan(catalogue, index, *, today):
         if not lineup:
             continue
         counts["festivalsWithLineup"] += 1
+        scope_policy = trust.classify(festival, reviewed, today=today)
         source = festival.get("source")
         # A stored link is only a provenance hint, never a fetch target.
         source = source if isinstance(source, str) and 0 < len(source) <= 4096 else None
@@ -74,7 +77,7 @@ def plan(catalogue, index, *, today):
                 variants[folded].add(key)
             observations[key].append({"festivalSlug": slug,
                 "festivalEndDate": end.isoformat(), "names": sorted(spellings),
-                "sourceHint": source})
+                "sourceHint": source, "festivalScopePolicy": scope_policy})
     rows = []
     for key, sightings in observations.items():
         result = index.lookup(key)
@@ -118,7 +121,11 @@ def run(public, public_base, private, private_base, *, today):
     oid = storage.blob_at(source.public, public_base, storage.FESTIVALS_PATH)
     scope.require(oid is not None)
     catalogue = storage.read_blob(source.public, oid)
-    report = plan(catalogue, index, today=today)
+    policy_raw = storage.git(source.public, "show",
+                             public_base + ":automation/music/festival-trust-policy.json")
+    policy = storage.decode(policy_raw)
+    report = plan(catalogue, index, today=today, policy=policy)
+    report["festivalTrust"] = trust.summarize(catalogue, policy, today=today)
     source.check_heads()
     # Only aggregate counts in the CLI; no private identity data in logs.
     report.pop("observations")
