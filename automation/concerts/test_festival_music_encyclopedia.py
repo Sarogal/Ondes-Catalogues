@@ -168,5 +168,75 @@ class FestivalWikidataTests(unittest.TestCase):
         self.assertNotIn("untrusted", row["historicalFestivalSlugs"])
 
 
+class HistoricalFestivalSeedTests(unittest.TestCase):
+    def archive(self, *rows):
+        return {"schema":2,"knownFestivals":list(rows)}
+
+    def edition(self, slug="old", **updates):
+        return dict({"slug":slug,"startDate":"2024-06-01","endDate":"2024-06-02",
+                     "source":"https://festival.example.org/2024",
+                     "lineup":["Arc","Archive Only","Archive Only","TBA"]}, **updates)
+
+    def test_archived_observations_do_not_become_current_or_verified(self):
+        report=m.build(BASE,FEST,TODAY,archive=self.archive(self.edition()))
+        archived=report["festivalNames"][m.stable_name_key("Archive Only")]
+        current=report["festivalNames"][m.stable_name_key("Arc")]
+        self.assertTrue(archived["archived"])
+        self.assertEqual(archived["festivalSlugs"],[])
+        self.assertEqual(archived["historicalFestivalSlugs"],["old"])
+        self.assertEqual(len(archived["archiveObservations"]),1)
+        self.assertEqual(archived["archiveObservations"][0]["startDate"],"2024-06-01")
+        self.assertFalse(archived["archiveObservations"][0]["performanceVerified"])
+        self.assertFalse(archived["identityAuthenticated"])
+        self.assertFalse(archived["genreAuthenticated"])
+        self.assertFalse(archived["concertVerified"])
+        self.assertFalse(current["archived"])
+        self.assertEqual(current["festivalSlugs"],["one","two"])
+        self.assertEqual(current["historicalFestivalSlugs"],["old","one","two"])
+        self.assertNotIn(m.stable_name_key("TBA"),report["festivalNames"])
+        self.assertEqual(report["counts"]["currentFestivalNames"],3)
+        self.assertEqual(report["counts"]["festivalNamesWithDatedArchiveObservations"],2)
+        self.assertFalse(report["publicationAllowed"])
+
+    def test_old_provenance_retained_without_refresh_or_duplicate(self):
+        first=m.build(BASE,FEST,TODAY,archive=self.archive(self.edition()))
+        next_day=TODAY+dt.timedelta(days=1)
+        fid=m.stable_name_key("Archive Only")
+        later=m.build(BASE,FEST,next_day,prior=first)
+        self.assertEqual(later["festivalNames"][fid]["archiveObservations"],
+                         first["festivalNames"][fid]["archiveObservations"])
+        self.assertEqual(later["festivalNames"][fid]["lastSeen"],TODAY.isoformat())
+        refreshed=m.build(BASE,FEST,next_day,prior=later,archive=self.archive(self.edition()))
+        self.assertEqual(len(refreshed["festivalNames"][fid]["archiveObservations"]),1)
+        self.assertEqual(refreshed["festivalNames"][fid]["firstSeen"],TODAY.isoformat())
+
+    def test_reject_future_cancelled_missing_source_and_oversize(self):
+        archive=self.archive(
+            self.edition("future",startDate="2027-01-01",endDate="2027-01-02",lineup=["Future"]),
+            self.edition("cancelled",cancelled=True,lineup=["Cancelled"]),
+            self.edition("unverified",source=None,lineup=["No source"]),
+            self.edition("bad-date",startDate="2024-02-31",lineup=["Bad date"]))
+        result=m.build(BASE,FEST,TODAY,archive=archive)
+        self.assertEqual(result["counts"]["festivalNamesWithDatedArchiveObservations"],0)
+        for invalid in (self.archive(self.edition(),self.edition()),
+                        self.archive(self.edition(lineup=["Band"]*1001)),
+                        {"schema":1,"knownFestivals":[]}):
+            with self.assertRaises(ValueError):
+                m.build(BASE,FEST,TODAY,archive=invalid)
+
+    def test_real_archives_add_names_without_network(self):
+        root=Path(__file__).resolve().parents[2]
+        archive=json.loads((root/"docs/grossesondes/festival-history.json").read_text("utf-8"))
+        festivals=json.loads((root/"docs/grossesondes/festivals.json").read_text("utf-8"))
+        today=dt.date(2026,12,17)
+        first=m.build(BASE,festivals,today)
+        later=m.build(BASE,festivals,today,prior=first,archive=archive)
+        self.assertGreaterEqual(later["counts"]["festivalNamesWithDatedArchiveObservations"],1000)
+        self.assertGreaterEqual(len(later["festivalNames"])-len(first["festivalNames"]),700)
+        self.assertEqual(first["counts"]["currentFestivalNames"],later["counts"]["currentFestivalNames"])
+        self.assertEqual(later["wikidataCandidates"],{})
+        self.assertEqual(later["approvalsProposed"],0)
+
+
 if __name__ == "__main__":
     unittest.main()
