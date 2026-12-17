@@ -6,7 +6,8 @@ on that page. Never turn these tokens directly into catalogue fields.
 from __future__ import annotations
 
 import csv
-from datetime import date
+from datetime import date, datetime, timezone
+from email.utils import parsedate_to_datetime
 from hashlib import sha256
 import io
 import json
@@ -82,7 +83,18 @@ def _fetch_image(site, url, *, svg):
         response = connection.getresponse()
         # No redirects or retries: never follow a CDN or bypass a 429.
         if response.status != 200:
-            raise OfficialHTTPStatusError(response.status)
+            exc = OfficialHTTPStatusError(response.status)
+            retry = (response.getheader("Retry-After") or "").strip()
+            if retry.isascii() and retry.isdecimal():
+                exc.retry_after = int(retry) if len(retry) <= 10 else 253402300799
+            elif retry:
+                try:
+                    until = parsedate_to_datetime(retry)
+                    if until.tzinfo is not None:
+                        exc.retry_after = max(0, int((until - datetime.now(timezone.utc)).total_seconds()) + 1)
+                except (ValueError, TypeError, OverflowError):
+                    pass
+            raise exc
         mime = (response.getheader("Content-Type") or "").split(";", 1)[0].strip().lower()
         if mime not in allowed or (response.getheader("Content-Encoding") or "identity").lower() != "identity":
             raise ValueError("Unsupported image response")

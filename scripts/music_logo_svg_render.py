@@ -7,6 +7,7 @@ This renderer is not an acquisition, licensing, or recognition decision.
 import hashlib
 import io
 import math
+import os
 import re
 import subprocess
 import xml.etree.ElementTree as ET
@@ -132,7 +133,8 @@ def render(body):
     sanitized, size = sanitize(body)
     result = subprocess.run(["rsvg-convert", "--format=png"], input=sanitized,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                            timeout=8, check=False)
+                            timeout=8, check=False,
+                            env={"PATH":os.defpath,"LC_ALL":"C.UTF-8"})
     require(result.returncode == 0 and 0 < len(result.stdout) <= raster.MAX_BYTES)
     with Image.open(io.BytesIO(result.stdout)) as img:
         require(img.format == "PNG" and img.size == size)

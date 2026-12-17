@@ -52,9 +52,9 @@ def route(reference):
 
 
 def plan(encyclopedia, official, batch, admissions, *, today, read_asset,
-         names=None, private_use_authorized=False):
+         names=None, private_use_authorized=False, due=None):
     """Choose one missing supported reference, never use an image as proof."""
-    if type(private_use_authorized) is not bool or not callable(read_asset):
+    if type(private_use_authorized) is not bool or not callable(read_asset) or (due is not None and not callable(due)):
         raise ValueError("Invalid visual collection plan")
     library = view.build(encyclopedia, official, batch, admissions,
                          today=today, names=names)
@@ -65,7 +65,7 @@ def plan(encyclopedia, official, batch, admissions, *, today, read_asset,
     for row in rows:
         by_path.setdefault(storage.asset_path(row), []).append(row)
     artists_with_files, stored, missing, candidates = set(), 0, 0, []
-    unsupported = restricted = conflicts = invalid = denied = 0
+    unsupported = restricted = conflicts = invalid = denied = cooling = 0
     for path, observations in sorted(by_path.items()):
         # Stable path groups several observations of the same original.
         # Any explicit restriction or inconsistent known digest wins.
@@ -100,6 +100,9 @@ def plan(encyclopedia, official, batch, admissions, *, today, read_asset,
         if not private_use_authorized:
             denied += 1
             continue
+        if due is not None and not due(ref, method):
+            cooling += 1
+            continue
         candidates.append((ref, method))
     # Prefer a first visual reference for an artist, then oldest observation.
     # No special names, IDs, origin-specific exception or download quota here.
@@ -117,13 +120,12 @@ def plan(encyclopedia, official, batch, admissions, *, today, read_asset,
             "missingReferences": missing, "unsupportedReferences": unsupported,
             "restrictedReferences": restricted, "conflictingReferences": conflicts,
             "invalidStoredReferences": invalid, "authorizationRequired": denied,
-            "readyReferences": len(candidates), "selected": selected,
+            "readyReferences": len(candidates), "cooldownReferences": cooling, "selected": selected,
             "networkAllowed": False, "publicationAllowed": False,
             "eventPublicationAllowed": False}
 
 
-def committed_preview(public_repo, public_base, private_repo, private_base, *, today,
-                      private_use_authorized=False):
+def committed_inputs(public_repo, public_base, private_repo, private_base):
     public, private = Path(public_repo).resolve(), Path(private_repo).resolve()
     if (public == private or git_store.git(public,"remote","get-url","origin")
             .decode().strip() not in PUBLIC_ORIGINS):
@@ -140,12 +142,18 @@ def committed_preview(public_repo, public_base, private_repo, private_base, *, t
     raw = storage._committed(private, private_base, OFFICIAL)
     official = None if raw is None else git_store.decode(raw)
     batch, _ = batch_store.load(private, private_base)
-    report = plan(encyclopedia, official, batch, admissions, today=today,
-                  names=names, private_use_authorized=private_use_authorized,
-                  read_asset=lambda path: storage._committed(private, private_base, path))
     match.check_checkout(private, private_base)
     git_store.pinned_main(public, public_base)
-    return report
+    return (encyclopedia, official, batch, admissions), names
+
+
+def committed_preview(public_repo, public_base, private_repo, private_base, *, today,
+                      private_use_authorized=False):
+    inputs, names = committed_inputs(public_repo, public_base, private_repo, private_base)
+    return plan(*inputs, today=today, names=names,
+                private_use_authorized=private_use_authorized,
+                read_asset=lambda path: storage._committed(
+                    Path(private_repo).resolve(), private_base, path))
 
 
 def main():
