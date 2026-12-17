@@ -5840,7 +5840,7 @@
       "department": "69",
       "region": "Auvergne-Rhône-Alpes",
       "styles": "Thrash Metal / Death Metal / Black Metal",
-      "bands": 10,
+      "bands": 12,
       "days": "2",
       "capacity": null,
       "price": null,
@@ -5849,7 +5849,7 @@
       "social": null,
       "status": "Confirmé",
       "source": "https://my.weezevent.com/lions-metal-festival-2027",
-      "lastVerified": "2026-12-16",
+      "lastVerified": "2026-12-17",
       "notes": "Billetterie organisateur : 15 mai 2027 à 12 h au 16 mai à 23 h 30. 10 artistes nommément confirmés dans la programmation publiée. Tarif 2027 non vérifié : ne pas réutiliser les prix 2026. La billetterie écrit « rue des érables » ; adresse à préciser sans inventer de coordonnées. | Audit carte 22/10/2026 : 273 allée des Érables : adresse officiellement confirmée par la mairie de Montagny et la billetterie.",
       "lat": 45.611176,
       "lon": 4.768259,
@@ -5867,7 +5867,9 @@
         "SKAPHOS",
         "LOMOR",
         "RANKKEN",
-        "FALLEN ONE"
+        "FALLEN ONE",
+        "UNLEASHED",
+        "THORMESIS"
       ],
       "auditSources": [
         "https://my.weezevent.com/lions-metal-festival-2027",
@@ -6507,13 +6509,15 @@
       "price": "Tarifs annoncés — Pass 2 jours : 95 € (+ frais de location)",
       "startDate": "2027-07-30",
       "lon": 2.1711,
-      "bands": 4,
+      "bands": 6,
       "region": "Occitanie",
       "lineup": [
         "The Casualties",
         "Chaser",
         "Get The Shot",
-        "Ten 56"
+        "Ten 56",
+        "Aurore",
+        "Enhancer"
       ],
       "endDate": "2027-07-31",
       "status": "Annoncé",
@@ -6526,7 +6530,7 @@
       "name": "Xtreme Fest 2027",
       "dateRangeIsContinuous": true,
       "showOnMap": true,
-      "lastVerified": "2026-12-13",
+      "lastVerified": "2026-12-17",
       "slug": "xtreme-fest-2027",
       "lat": 44.0029,
       "days": "2",
@@ -6538,7 +6542,9 @@
         "https://xtremefest.fr/get-the-shot/",
         "https://xtremefest.fr/",
         "https://xtremefest.fr/ten56/",
-        "https://xtremefest.fr/billetterie/"
+        "https://xtremefest.fr/billetterie/",
+        "https://xtremefest.fr/aurore/",
+        "https://xtremefest.fr/enhancer/"
       ],
       "geoCity": "Le Garric",
       "geoPrecision": "commune",
