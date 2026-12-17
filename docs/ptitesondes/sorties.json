@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-17T19:54:34+01:00",
+  "updated_at": "2026-12-17T20:05:07+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -34021,6 +34021,66 @@
       "geo_precision": "venue",
       "lat": 50.628896,
       "lng": 3.0578
+    },
+    {
+      "id": "openagenda-10694919-2026-12-29",
+      "title": "La Fée des Comptines Chante Noël - Théâtre de La Boussole, Paris",
+      "category": "eveil-musical",
+      "category_label": "Éveil musical",
+      "date_start": "2026-12-29",
+      "date_end": "2026-12-29",
+      "time": "11:00",
+      "city": "PARIS",
+      "department": "Paris",
+      "region": "Île-de-France",
+      "venue": "THEATRE LA BOUSSOLE petite salle",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/10694919_la-fee-des-comptines-chante-noel-theatre-de-la-boussole-paris",
+      "source_label": "Fnac Spectacles — Licence Ouverte 2.0 — données mises à jour le 11/12/2026",
+      "verified_at": "2026-12-17",
+      "geo_verified_at": "2026-12-17",
+      "geo_precision": "venue",
+      "lat": 48.880221,
+      "lng": 2.352988
+    },
+    {
+      "id": "openagenda-16115460-2026-12-30",
+      "title": "Les Comptines de Capucine - Comédie de Paris",
+      "category": "eveil-musical",
+      "category_label": "Éveil musical",
+      "date_start": "2026-12-30",
+      "date_end": "2026-12-30",
+      "time": "11:00",
+      "city": "PARIS",
+      "department": "Paris",
+      "region": "Île-de-France",
+      "venue": "Comédie de Paris",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/16115460_les-comptines-de-capucine-comedie-de-paris",
+      "source_label": "Fnac Spectacles — Licence Ouverte 2.0 — données mises à jour le 11/12/2026",
+      "verified_at": "2026-12-17",
+      "geo_verified_at": "2026-12-17",
+      "geo_precision": "venue",
+      "lat": 48.883059,
+      "lng": 2.333398
+    },
+    {
+      "id": "openagenda-28560264-2027-01-10",
+      "title": "Rémi Comptines - Totomobile en Fête",
+      "category": "eveil-musical",
+      "category_label": "Éveil musical",
+      "date_start": "2027-01-10",
+      "date_end": "2027-01-10",
+      "time": "11:00 ; 17:00",
+      "city": "TOURS",
+      "department": "Indre-et-Loire",
+      "region": "Centre-Val de Loire",
+      "venue": "Comédie de Tours",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/28560264_remi-comptines-totomobile-en-fete-4190749",
+      "source_label": "Fnac Spectacles — Licence Ouverte 2.0 — données mises à jour le 10/12/2026",
+      "verified_at": "2026-12-17",
+      "geo_verified_at": "2026-12-17",
+      "geo_precision": "venue",
+      "lat": 47.38805,
+      "lng": 0.691571
     }
   ]
 }
