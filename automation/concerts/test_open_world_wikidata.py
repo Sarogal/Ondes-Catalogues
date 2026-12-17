@@ -273,9 +273,12 @@ class FestivalNameBudgetTests(unittest.TestCase):
             calls.append(params["search"])
             return {"search":[]}
         result=wd.build(reg,DAY,festivals=self.catalogue(names),request=empty)
-        self.assertEqual(len(calls),24)
-        self.assertEqual(sum(n.startswith("Festival") for n in calls),6)
-        self.assertEqual(sum(n.startswith("Concert") for n in calls),18)
+        # Each name is searched independently in French and English.
+        self.assertEqual(result["namesChecked"],24)
+        self.assertEqual(len(set(calls)),24)
+        self.assertEqual(len(calls),48)
+        self.assertEqual(sum(n.startswith("Festival") for n in set(calls)),6)
+        self.assertEqual(sum(n.startswith("Concert") for n in set(calls)),18)
         self.assertFalse(result["publicationAllowed"])
         self.assertTrue(all(not row["identityVerified"] for row in result["entries"].values()))
 
