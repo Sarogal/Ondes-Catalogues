@@ -1,0 +1,61 @@
+{
+  "schema": "grossesondes.music.festival-trust-policy.v1",
+  "admissionAllowed": false,
+  "eventPublicationAllowed": false,
+  "editions": [
+    {
+      "slug": "hellfest",
+      "startDate": "2027-06-17",
+      "endDate": "2027-06-20",
+      "officialSite": "https://hellfest.fr/",
+      "reviewUrl": "https://hellfest.fr/line-up",
+      "scopePolicy": "individual_genre_required",
+      "reviewedOn": "2026-12-17"
+    },
+    {
+      "slug": "motocultor-festival",
+      "startDate": "2027-08-19",
+      "endDate": "2027-08-22",
+      "officialSite": "https://www.motocultor-festival.com/",
+      "reviewUrl": "https://www.motocultor-festival.com/actualites/25-nouveaux-groupes/",
+      "scopePolicy": "individual_genre_required",
+      "reviewedOn": "2026-12-17"
+    },
+    {
+      "slug": "festival-metal-de-millau-nom-officiel-a-confirmer",
+      "startDate": "2027-07-03",
+      "endDate": "2027-07-04",
+      "officialSite": "https://www.southofchaos.fr/",
+      "reviewUrl": "https://www.southofchaos.fr/home-1-1-1",
+      "scopePolicy": "specialized_scope_candidate",
+      "reviewedOn": "2026-12-17"
+    },
+    {
+      "slug": "lions-metal-festival-2027",
+      "startDate": "2027-05-15",
+      "endDate": "2027-05-16",
+      "officialSite": "https://www.lionsmetalfestival.com/",
+      "reviewUrl": "https://www.lionsmetalfestival.com/artistes-2026",
+      "scopePolicy": "specialized_scope_candidate",
+      "reviewedOn": "2026-12-17"
+    },
+    {
+      "slug": "we-metal-fest-2027",
+      "startDate": "2027-04-02",
+      "endDate": "2027-04-04",
+      "officialSite": "https://billetterie.leplan.com/en/event/871004-we-metal-fest-2027",
+      "reviewUrl": "https://billetterie.leplan.com/de/event/871004-we-metal-fest-2027",
+      "scopePolicy": "specialized_scope_candidate",
+      "reviewedOn": "2026-12-17"
+    },
+    {
+      "slug": "xtreme-fest-2027",
+      "startDate": "2027-07-30",
+      "endDate": "2027-07-31",
+      "officialSite": "https://xtremefest.fr/",
+      "reviewUrl": "https://xtremefest.fr/lefestival/",
+      "scopePolicy": "specialized_scope_candidate",
+      "reviewedOn": "2026-12-17"
+    }
+  ]
+}
