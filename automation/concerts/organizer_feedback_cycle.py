@@ -58,6 +58,7 @@ def validate(state, today):
                     or snapshot.get("publicationAllowed") is not False
                     or snapshot.get("approvalsProposed") != 0
                     or dt.date.fromisoformat(snapshot["asOf"]) > attempt
+                    or (row["status"] == "read" and snapshot["asOf"] != row["attemptedOn"])
                     or not isinstance(snapshot.get("rows"), list)
                     or len(snapshot["rows"]) > 300):
                 raise ValueError("Invalid previous snapshot")
