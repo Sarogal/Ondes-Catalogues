@@ -95,14 +95,18 @@ def execute(receipt, public_repo, public_base, *, clock):
     scope.require(0 < festival_size <= match.MAX_BYTES)
     festivals = git_store.git(public_repo, "cat-file", "blob", festival_oid)
     scope.require(len(festivals) == festival_size)
+    archive_oid = git_store.blob_at(public_repo, public_base, git_store.FESTIVAL_HISTORY_PATH)
+    scope.require(archive_oid is not None)
+    archive = git_store.encode(git_store.read_blob(public_repo, archive_oid))
     with tempfile.TemporaryDirectory(prefix="music-discovery-") as folder:
         root = Path(folder)
         for name, raw in (("state.json", previous), ("encyclopedia.json", encyclopedia),
-                          ("festivals.json", festivals)):
+                          ("festivals.json", festivals), ("festival-history.json", archive)):
             (root / name).write_bytes(raw)
         script = public_repo / "automation/concerts/wikidata_music_cycle.py"
         argv = [sys.executable, str(script), "--encyclopedia", str(root / "encyclopedia.json"),
-                "--festivals", str(root / "festivals.json"), "--state", str(root / "state.json"),
+                "--festivals", str(root / "festivals.json"), "--archive", str(root / "festival-history.json"),
+                "--state", str(root / "state.json"),
                 "--limit", "100"]
         env = {"PATH": os.defpath, "HOME": str(root), "LC_ALL": "C.UTF-8",
                "PYTHONDONTWRITEBYTECODE": "1"}
