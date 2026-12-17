@@ -14,6 +14,10 @@ import tempfile
 import time
 
 sys.dont_write_bytecode = True
+# The credential-free subprocess intentionally receives no PYTHONPATH.
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 import music_visual_collection_preview as preview
 import music_visual_collection_gate as gate
 import music_visual_collection_gate_storage as state_store
