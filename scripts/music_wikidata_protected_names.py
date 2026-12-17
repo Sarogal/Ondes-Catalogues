@@ -99,15 +99,20 @@ def execute(receipt, public_repo, public_base, *, clock):
     festival_oid = git_store.blob_at(public_repo, public_base, git_store.FESTIVALS_PATH)
     scope.require(festival_oid is not None)
     festivals = git_store.encode(git_store.read_blob(public_repo, festival_oid))
+    archive_oid = git_store.blob_at(public_repo, public_base, git_store.FESTIVAL_HISTORY_PATH)
+    scope.require(archive_oid is not None)
+    archive = git_store.encode(git_store.read_blob(public_repo, archive_oid))
     scope.require(remote.remote_head(public_repo) == public_base)
     with tempfile.TemporaryDirectory(prefix="music-name-") as folder:
         root = Path(folder)
         (root / "registry.json").write_bytes(registry)
         (root / "names.json").write_bytes(previous)
         (root / "festivals.json").write_bytes(festivals)
+        (root / "festival-history.json").write_bytes(archive)
         script = public_repo / "automation/concerts/open_world_wikidata.py"
         argv = [sys.executable, str(script), "--registry", str(root / "registry.json"),
-                "--out", str(root / "names.json"), "--festivals", str(root / "festivals.json")]
+                "--out", str(root / "names.json"), "--festivals", str(root / "festivals.json"),
+                "--archive", str(root / "festival-history.json")]
         env = {"PATH": os.defpath, "HOME": str(root), "LC_ALL": "C.UTF-8",
                "PYTHONDONTWRITEBYTECODE": "1"}
         def read_result():
