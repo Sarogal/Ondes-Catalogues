@@ -2791,6 +2791,11 @@
       "id": "ignea",
       "name": "IGNEA",
       "aliases": []
+    },
+    {
+      "id": "forever-nu-2027",
+      "name": "Forever Nu! 2027",
+      "aliases": []
     }
   ],
   "venues": [
@@ -17393,6 +17398,35 @@
       "time": null,
       "timeMeaning": "non confirmé",
       "organizer": "Petit Bain",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-17",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-17",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20271110-nantes-forever-nu-2027",
+      "title": "Forever Nu! 2027",
+      "date": "2027-11-10",
+      "artistIds": [
+        "forever-nu-2027"
+      ],
+      "venueId": "le-ferrailleur-nantes",
+      "genres": [
+        "Nu Metal"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://www.leferrailleur.fr/evenement/forever-nu-2027/5442",
+      "sourceType": "salle",
+      "time": "19:30",
+      "timeMeaning": "début du concert",
+      "organizer": "Le Ferrailleur",
       "ticketUrl": null,
       "lastVerified": "2026-12-17",
       "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
