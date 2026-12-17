@@ -8,7 +8,7 @@ import datetime as dt
 from collections import Counter, defaultdict
 
 from automation.concerts import open_world_frontier as frontier
-from automation.concerts.festival_music_encyclopedia import archive_observations
+from automation.concerts.festival_music_encyclopedia import archive_observations, date, name_key, slug_ok, website
 
 from scripts import concert_artist_scope_contract as scope
 from scripts import music_international_admission_contract as contract
@@ -111,10 +111,51 @@ def committed_festivals(repo, base):
     return None if oid is None else storage.read_blob(repo, oid)
 
 
+def merge_archives(baseline, supplement):
+    """Add review-only editions in memory; never change the public archive."""
+    if supplement is None:
+        return baseline
+    scope.require(isinstance(baseline, dict) and baseline.get("schema") == 2
+                  and isinstance(baseline.get("knownFestivals"), list)
+                  and isinstance(supplement, dict)
+                  and set(supplement) == {"schema", "publicationAllowed", "approvalsProposed", "editions"}
+                  and supplement["schema"] == "grossesondes.music.historical-editions.v1"
+                  and supplement["publicationAllowed"] is False
+                  and type(supplement["approvalsProposed"]) is int
+                  and supplement["approvalsProposed"] == 0
+                  and isinstance(supplement["editions"], list)
+                  and len(supplement["editions"]) <= 1000)
+    original = baseline["knownFestivals"]
+    scope.require(all(isinstance(row, dict) for row in original))
+    seen = {(r.get("slug"), r.get("startDate"), r.get("endDate")) for r in original}
+    added = []
+    for row in supplement["editions"]:
+        scope.require(isinstance(row, dict)
+                      and set(row) == {"slug", "startDate", "endDate", "source",
+                                       "corroboratingSource", "lineup", "coverage", "performanceVerified"}
+                      and slug_ok(row["slug"]) and date(row["startDate"]) and date(row["endDate"])
+                      and row["startDate"] <= row["endDate"]
+                      and website(row["source"]) and website(row["corroboratingSource"])
+                      and row["source"] != row["corroboratingSource"]
+                      and row["coverage"] in {"partial", "complete_announced"}
+                      and row["performanceVerified"] is False
+                      and isinstance(row["lineup"], list) and 0 < len(row["lineup"]) <= 1000
+                      and all(name_key(n) for n in row["lineup"]))
+        scope.require(len({name_key(n) for n in row["lineup"]}) == len(row["lineup"]))
+        key = (row["slug"], row["startDate"], row["endDate"])
+        scope.require(key not in seen)
+        seen.add(key)
+        added.append(dict(row))
+    scope.require(len(original) + len(added) <= 5000)
+    return dict(baseline, knownFestivals=original + added)
+
+
 def committed_archive(repo, base):
     from scripts import music_publisher_registry_git as storage
     oid = storage.blob_at(repo, base, storage.FESTIVAL_HISTORY_PATH)
-    return None if oid is None else storage.read_blob(repo, oid)
+    baseline = None if oid is None else storage.read_blob(repo, oid)
+    supplemental = storage.blob_at(repo, base, storage.MUSIC_HISTORY_PATH)
+    return merge_archives(baseline, None if supplemental is None else storage.read_blob(repo, supplemental))
 
 
 def historical_dates(archive, today, current_names):
