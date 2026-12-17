@@ -6,6 +6,12 @@ it never proves an identity, genre, performance or publication authority.
 The caller supplies independently obtained HTML, under existing HTTPS rules.
 """
 import datetime as dt
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 import re
 from urllib.parse import urljoin, urlsplit
 
@@ -137,3 +143,51 @@ def audit(index_html, profile_pages, published_names, *, start, end):
             "newNameHints":sum(not r["alreadyPublishedByName"] for r in leads.values()),
             "leads":[leads[k] for k in sorted(leads)],
             "publicationAllowed":False, "eventPublicationAllowed":False}
+
+
+def main():
+    import argparse
+    import json
+    from pathlib import Path
+    import sys
+    root = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(root / "festival-automation"))
+    from dns_pinned_https import fetch_public_html, OfficialHTTPStatusError
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--limit", type=int, default=3)
+    parser.add_argument("--offset", type=int, default=0)
+    args = parser.parse_args()
+    scope.require(1 <= args.limit <= 10 and args.offset >= 0)
+    rows = json.loads((root / "docs/grossesondes/festivals.json").read_text(
+        encoding="utf-8"))["festivals"]
+    matches = [r for r in rows if r.get("slug") == "hellfest"]
+    scope.require(len(matches) == 1)
+    row = matches[0]
+    scope.require(row["officialSite"] == "https://hellfest.fr/"
+                  and row["status"] in ("Confirmé","Annoncé"))
+    start, end = (dt.date.fromisoformat(row[k]) for k in ("startDate","endDate"))
+    scope.require(dt.date.today() <= start <= end and start.year == end.year)
+    html = fetch_public_html(PROGRAMME, max_redirects=0)
+    seeds = sorted(index_links(html, year=start.year))
+    scope.require(args.offset < len(seeds))
+    pages, held, refused = {}, False, 0
+    for target in seeds[args.offset:args.offset+args.limit]:
+        try:
+            page = fetch_public_html(target, max_redirects=0)
+            related_links(page, name=index_links(html,year=start.year)[target],
+                          url=target,start=start,end=end)
+        except OfficialHTTPStatusError:
+            held = True
+            break
+        except (OSError,ValueError,TypeError,UnicodeError):
+            refused += 1
+            continue
+        pages[target] = page
+    result = audit(html,pages,row["lineup"],start=start,end=end)
+    result.pop("leads")
+    result.update(serviceHeld=held,profilesRefused=refused)
+    print(json.dumps(result,sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
