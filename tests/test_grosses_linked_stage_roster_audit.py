@@ -120,5 +120,24 @@ class LiveStageAuditTests(unittest.TestCase):
         self.assertEqual(report["seedProfilesRead"],1)
 
 
+    def test_transport_refusals_classified_without_raw_text(self):
+        for exc, reason in ((ValueError("Compressed HTML not allowed"), "content_encoding_refused"),
+                            (ValueError("Forbidden or excessive redirect"), "redirect_refused"),
+                            (ValueError("private token example"), "transport_validation_refused"),
+                            (TimeoutError("secret URL"), "timeout")):
+            report = self.run_live({audit.PROGRAMME:exc})
+            self.assertEqual(report["status"],"index_fetch_refused")
+            self.assertEqual(report["indexTransportReason"],reason)
+            self.assertNotIn("private token",str(report))
+            self.assertNotIn("secret URL",str(report))
+
+    def test_size_error_is_distinct_without_increasing_limit(self):
+        class OfficialHTMLSizeError(ValueError):
+            pass
+        report=self.run_live({audit.PROGRAMME:OfficialHTMLSizeError("large")})
+        self.assertEqual(report["indexTransportReason"],"html_size_limit")
+        self.assertEqual(report["profilesAttempted"],0)
+
+
 if __name__ == "__main__":
     unittest.main()
