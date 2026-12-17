@@ -208,3 +208,79 @@ class QualifiedHandoffIntegrationTests(unittest.TestCase):
         self.assertEqual(result["admittedArtists"],0)
         self.assertTrue(result["reservationWritten"])
         self.assertFalse(result["eventPublicationAllowed"])
+
+
+class FestivalReciprocalNominationTests(unittest.TestCase):
+    def setUp(self):
+        from test_music_targeted_admission_plan import entry, festival_catalogue, historical_catalogue
+        self.state = QualifiedHandoffTests().admitted_state()
+        self.single = handoff.memories.single.empty()
+        self.day = S.day_for(NOW)
+        self.pair = {"wikidataId":"Q98766",
+                     "musicbrainzId":"12345678-1234-4234-8234-123456789abe"}
+        self.name = "Festival Example Band"
+        self.names = {"schema":handoff.targeted.NAME_SCHEMA,
+                      "publicationAllowed":False,"approvalsProposed":0,
+                      "entries":{"one":entry(self.name, self.pair["wikidataId"],
+                                    [self.pair["musicbrainzId"]], [],
+                                    checkedAt=self.day.isoformat())}}
+        self.discovery = {"research":{"wikidataCandidates":{}}}
+        self.festivals = festival_catalogue(self.name)
+        self.archive = historical_catalogue(self.name)
+
+    def nominations(self, state=None, festivals=None, archive=None):
+        return handoff.nominated_hints(self.discovery, None, self.names, self.single,
+                   self.state if state is None else state, festivals, archive, today=self.day)
+
+    def test_future_and_historical_only_pairs_use_existing_scheduler(self):
+        for festivals, archive, key in ((self.festivals,None,"festivalNomination"),
+                                        (None,self.archive,"historicalNomination")):
+            before = copy.deepcopy((self.state,self.names,self.discovery))
+            rows = self.nominations(festivals=festivals,archive=archive)
+            self.assertEqual(len(rows),1)
+            self.assertTrue(rows[0][key])
+            self.assertEqual(rows[0]["blockedDates"],0)
+            self.assertEqual(set(rows[0]),set(self.pair)|{"blockedDates",
+                             "festivalNomination","historicalNomination"})
+            selected, qualified = handoff.choose(rows,handoff.store.empty(),self.state,now=NOW)
+            self.assertFalse(qualified)
+            _, ticket = S.reserve(self.state,selected,now=NOW)
+            self.assertEqual(ticket["key"],S.pair_key(*self.pair.values()))
+            self.assertEqual((self.state,self.names,self.discovery),before)
+
+    def test_nomination_cannot_bootstrap_or_replace_genre_evidence(self):
+        self.assertEqual(self.nominations(state=S.empty(),archive=self.archive),[])
+        rows = self.nominations(archive=self.archive)
+        self.assertEqual(handoff.choose(rows,handoff.store.empty(),S.empty(),now=NOW),([],False))
+
+    def test_conflicting_discovery_identifier_or_name_blocks_nomination(self):
+        q,m = self.pair.values()
+        rows = self.discovery["research"]["wikidataCandidates"]
+        rows["Q98767"] = {"musicbrainzIdHints":[m],"labels":["Other"]}
+        self.assertEqual(self.nominations(archive=self.archive),[])
+        rows["Q98767"] = {"musicbrainzIdHints":[],"labels":[self.name.upper()]}
+        self.assertEqual(self.nominations(archive=self.archive),[])
+        rows.clear()
+        rows[q] = {"musicbrainzIdHints":[m],"identifierConflict":True}
+        self.assertEqual(self.nominations(archive=self.archive),[])
+
+    def test_future_then_history_and_real_concert_first_with_cooldown(self):
+        future = self.nominations(festivals=self.festivals)[0]
+        historical = dict(OTHER,blockedDates=0,historicalNomination=True)
+        blocker = {"wikidataId":"Q98768",
+                   "musicbrainzId":"12345678-1234-4234-8234-123456789abf",
+                   "blockedDates":2}
+        rows = [historical,future,blocker]
+        empty = handoff.store.empty()
+        for row in (blocker,future,historical):
+            selected,_ = handoff.choose(rows,empty,self.state,now=NOW)
+            self.assertEqual(selected,[row])
+            self.state["attempts"][S.pair_key(row["wikidataId"],row["musicbrainzId"])] = {
+                "status":"unconfirmed","retryAt":NOW+1}
+
+    def test_stale_name_and_revoked_identifier_remain_excluded(self):
+        self.state["admissions"]["revokedWikidataIds"] = [self.pair["wikidataId"]]
+        self.assertEqual(self.nominations(archive=self.archive),[])
+        self.state["admissions"]["revokedWikidataIds"] = []
+        self.names["entries"]["one"]["checkedAt"] = (self.day-handoff.dt.timedelta(days=31)).isoformat()
+        self.assertEqual(self.nominations(archive=self.archive),[])

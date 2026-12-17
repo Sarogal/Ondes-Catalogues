@@ -14,6 +14,7 @@ from scripts import music_pilot_memory_bootstrap as memories
 from scripts import music_publisher_registry_git as git_store
 from scripts import music_international_admission_scheduler as scheduler
 from scripts import music_blocker_priorities as priority
+from scripts import music_targeted_admission_plan as targeted
 
 
 def current_hints(history, discovery, single, *, today, intake=None):
@@ -24,6 +25,53 @@ def current_hints(history, discovery, single, *, today, intake=None):
             for row in matches.hints(history, discovery, today=today)
             if memories.single.identity("wikidata", row["wikidataId"]) not in bound
             and memories.single.identity("musicbrainz", row["musicbrainzId"]) not in bound]
+
+
+def nominated_hints(discovery, intake, names, single, state, festivals, archive, *, today):
+    """Bounded name-research nominations; never qualify or bootstrap a pair."""
+    if names is None or not state["admissions"]["artists"]:
+        return []
+    if intake is None:
+        intake = {"schema": "grossesondes.concert.intake.v1", "items": {}}
+    report = targeted.plan(intake, names, single, state["admissions"],
+                           festivals, archive, today=today, route="reciprocal")
+    candidates = discovery["research"]["wikidataCandidates"]
+    result = []
+    for row in report["candidates"]:
+        q, m = row["wikidataIdHint"], row["musicbrainzIdHint"]
+        label = scope.folded(row["artistNameHint"])
+        # Conflicts in discovery, even rows excluded from current matches,
+        # must not be bypassed by the independent name-research lane.
+        if any(other != q and (m in value["musicbrainzIdHints"]
+                   or label in {scope.folded(n) for n in value.get("labels", [])})
+               for other, value in candidates.items()):
+            continue
+        if q in candidates:
+            value = candidates[q]
+            if (value["musicbrainzIdHints"] != [m] or any(value[flag] for flag in (
+                    "identifierConflict", "externalNameAmbiguous",
+                    "localNameAmbiguous", "identityReviewRequired"))):
+                continue
+        result.append({"wikidataId": q, "musicbrainzId": m,
+                       "blockedDates": row["distinctBlockedDates"],
+                       "festivalNomination": row["festivalNomination"],
+                       "historicalNomination": row["historicalNomination"]})
+    return result
+
+
+def combined_hints(history, discovery, single, state, *, today, intake=None,
+                   names=None, festivals=None, archive=None):
+    existing = current_hints(history, discovery, single, today=today, intake=intake)
+    nominations = nominated_hints(discovery, intake, names, single, state,
+                                  festivals, archive, today=today)
+    # Merge only exact ID pairs; conflicting pairs remain visible to choose.
+    rows = {(r["wikidataId"], r["musicbrainzId"]): r for r in existing}
+    for r in nominations:
+        key = (r["wikidataId"], r["musicbrainzId"])
+        old = rows.get(key, {})
+        rows[key] = r if not old else dict(
+            r, blockedDates=max(old["blockedDates"], r["blockedDates"]))
+    return list(rows.values())
 
 
 def qualified_keys(envelope, *, today):
@@ -62,13 +110,20 @@ def choose(hints, envelope, state, *, now):
               and len(m_links[row["musicbrainzId"]])==1]
     for row in unique:
         count = row.get("blockedDates", 0)
-        scope.require(type(count) is int and 0 <= count <= 100_000)
+        scope.require(type(count) is int and 0 <= count <= 100_000
+                      and all(type(row.get(k, False)) is bool for k in (
+                          "festivalNomination", "historicalNomination")))
     if state["admissions"]["artists"]:
         targeted = [row for row in unique if row.get("blockedDates",0)>0]
         _, ticket = scheduler.reserve(state,targeted,now=now)
         if ticket is not None:
             # Preserve the exact qualified flag for the selected pair.
             return targeted,ticket["key"] in keys
+        for field in ("festivalNomination", "historicalNomination"):
+            nominated = [row for row in unique if row.get(field, False)]
+            _, ticket = scheduler.reserve(state, nominated, now=now)
+            if ticket is not None:
+                return nominated, ticket["key"] in keys
     proven = [row for row in unique
               if scheduler.pair_key(row["wikidataId"],row["musicbrainzId"]) in keys]
     # The logo hint affects order ONLY within already-qualified, current,
@@ -92,7 +147,7 @@ def choose(hints, envelope, state, *, now):
     return [],False
 
 
-def committed(repo, base, state, *, now):
+def committed(repo, base, state, *, now, public=None, public_base=None):
     """Only trusted, committed inputs; used again after acquiring the lease."""
     envelope,_ = store.load(repo,base)
     if not envelope["reports"] and not state["admissions"]["artists"]:
@@ -103,7 +158,13 @@ def committed(repo, base, state, *, now):
         return git_store.decode(raw)
     single,_ = memories.single_load(repo,base)
     raw = match.committed_bytes(repo,base,match.INTAKE_REGISTRY)
-    hints = current_hints(read(match.TARGET),read(match.SOURCE),single,
-                          today=scheduler.day_for(now),
-                          intake=git_store.decode(raw) if raw is not None else None)
+    scope.require((public is None) == (public_base is None))
+    hints = combined_hints(read(match.TARGET), read(match.SOURCE), single, state,
+                           today=scheduler.day_for(now),
+                           intake=git_store.decode(raw) if raw is not None else None,
+                           names=read(match.NAME_RESEARCH) if public is not None else None,
+                           festivals=targeted.committed_festivals(public, public_base)
+                           if public is not None else None,
+                           archive=targeted.committed_archive(public, public_base)
+                           if public is not None else None)
     return choose(hints,envelope,state,now=now)
