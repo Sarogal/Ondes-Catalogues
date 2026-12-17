@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-17T01:06:37+01:00",
+  "updated_at": "2026-12-17T02:46:53+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -33089,6 +33089,66 @@
       "geo_precision": "venue",
       "lat": 43.599299,
       "lng": 1.409646
+    },
+    {
+      "id": "openagenda-41747603-2027-01-09",
+      "title": "BB Bouquine",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2027-01-09",
+      "date_end": "2027-01-09",
+      "time": "10:30",
+      "city": "Bordeaux",
+      "department": "Gironde",
+      "region": "Nouvelle-Aquitaine",
+      "venue": "Bibliothèque Jardin public",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/41747603_bb-bouquine-6378764",
+      "source_label": "Bibliothèques de Bordeaux — Licence Ouverte 2.0 — données mises à jour le 14/11/2026",
+      "verified_at": "2026-12-17",
+      "geo_verified_at": "2026-12-17",
+      "geo_precision": "venue",
+      "lat": 44.847662,
+      "lng": -0.579532
+    },
+    {
+      "id": "openagenda-41747603-2027-05-15",
+      "title": "BB Bouquine",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2027-05-15",
+      "date_end": "2027-05-15",
+      "time": "10:30",
+      "city": "Bordeaux",
+      "department": "Gironde",
+      "region": "Nouvelle-Aquitaine",
+      "venue": "Bibliothèque Jardin public",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/41747603_bb-bouquine-6378764",
+      "source_label": "Bibliothèques de Bordeaux — Licence Ouverte 2.0 — données mises à jour le 14/11/2026",
+      "verified_at": "2026-12-17",
+      "geo_verified_at": "2026-12-17",
+      "geo_precision": "venue",
+      "lat": 44.847662,
+      "lng": -0.579532
+    },
+    {
+      "id": "openagenda-49111854-2027-01-20",
+      "title": "Polisson, mes premiers pas au musée",
+      "category": "eveil-musical",
+      "category_label": "Éveil musical",
+      "date_start": "2027-01-20",
+      "date_end": "2027-01-20",
+      "time": "10:30",
+      "city": "Bordeaux",
+      "department": "Gironde",
+      "region": "Nouvelle-Aquitaine",
+      "venue": "Musée d'Aquitaine",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/49111854_polisson-mes-premiers-pas-au-musee-4875134",
+      "source_label": "Musée d'Aquitaine — Licence Ouverte 2.0 — données mises à jour le 14/12/2026",
+      "verified_at": "2026-12-17",
+      "geo_verified_at": "2026-12-17",
+      "geo_precision": "venue",
+      "lat": 44.835619,
+      "lng": -0.574691
     }
   ]
 }

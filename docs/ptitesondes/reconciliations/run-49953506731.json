@@ -1,0 +1,39 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-17",
+  "slot": 0,
+  "source_series_checked": 30,
+  "total_source_series": 283,
+  "before_count": 1616,
+  "after_count": 1619,
+  "source_summary": {
+    "official_new_session_admitted": 2,
+    "official_unchanged": 28
+  },
+  "catalogue_before_sha256": "589be78d87ce9e83bf74363c6b096fba31200ce2c681a0bfbadb91ab378960fa",
+  "catalogue_after_sha256": "19b900fb4bc393b5cacc74e82390092592b631f778764aae9630352c39728a5f",
+  "operations": [
+    {
+      "id": "openagenda-41747603-2027-01-09",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/41747603_bb-bouquine-6378764",
+      "new_event_sha256": "e60ce0e29f109db8ea16bde5ad1b1915c672977ff87c7a7281392262b3e76cae"
+    },
+    {
+      "id": "openagenda-41747603-2027-05-15",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/41747603_bb-bouquine-6378764",
+      "new_event_sha256": "13b5dbe8f166332738ddd1eaa51af1067aa7fdef05e07c0e3e6c00c3127bf0c5"
+    },
+    {
+      "id": "openagenda-49111854-2027-01-20",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/49111854_polisson-mes-premiers-pas-au-musee-4875134",
+      "new_event_sha256": "cbed414c0c8297b32c31d28df9224c04c2f8a26452e0e05363c6a2d48468562a"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}
