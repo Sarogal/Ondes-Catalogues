@@ -26,16 +26,16 @@ def entry(name, qid, links=(), genres=("Q38848",), **updates):
                      "genreAuthenticated": False, "eventPublicationAllowed": False}}, **updates)
 
 
-def run(leads, entries, *, ss=None, rs=None, limit=24):
+def run(leads, entries, *, ss=None, rs=None, limit=24, festivals=None):
     intake = {"schema": "grossesondes.concert.intake.v1",
               "items": {str(i): v for i, v in enumerate(leads)}}
     memory = {"schema": planner.NAME_SCHEMA, "publicationAllowed": False,
               "approvalsProposed": 0, "entries": {str(i): v for i, v in enumerate(entries)}}
     ss = single.empty() if ss is None else ss
     rs = international.empty() if rs is None else rs
-    before = copy.deepcopy((intake, memory, ss, rs))
-    result = planner.plan(intake, memory, ss, rs, today=DAY, limit=limit)
-    assert (intake, memory, ss, rs) == before
+    before = copy.deepcopy((intake, memory, ss, rs, festivals))
+    result = planner.plan(intake, memory, ss, rs, festivals, today=DAY, limit=limit)
+    assert (intake, memory, ss, rs, festivals) == before
     return result
 
 
@@ -106,3 +106,54 @@ class TargetedAdmissionPlanTests(unittest.TestCase):
         self.assertEqual(run([record],[entry("Example Band","Q1")])["candidates"],[])
         record["candidate"]["officialArtistNames"] = ["Other Band"]
         self.assertEqual(run([record],[entry("Example Band","Q1")])["candidates"],[])
+
+
+def festival_catalogue(*names):
+    return {"schema":1,"festivals":[{"slug":"festival-2027","status":"Confirmé",
+            "startDate":"2027-06-17","endDate":"2027-06-20","lineup":list(names)}]}
+
+
+class FestivalTargetedAdmissionPlanTests(unittest.TestCase):
+    def test_festival_names_nominate_without_fake_blocked_dates(self):
+        report = run([], [entry("Example Band","Q1")],
+                     festivals=festival_catalogue("Example Band"))
+        self.assertEqual(report["eligibleCandidates"],1)
+        row=report["candidates"][0]
+        self.assertEqual(row["distinctBlockedDates"],0)
+        self.assertIsNone(row["earliestBlockedDate"])
+        self.assertTrue(row["festivalNomination"])
+        self.assertEqual(row["earliestFestivalDate"],"2027-06-17")
+        self.assertFalse(report["admissionAllowed"])
+
+    def test_concert_blocker_priority_preserved(self):
+        report=run([lead("Concert Band")],
+                   [entry("Festival Band","Q1"),entry("Concert Band","Q2")],
+                   festivals=festival_catalogue("Festival Band","Concert Band"))
+        self.assertEqual([x["artistNameHint"] for x in report["candidates"]],
+                         ["Concert Band","Festival Band"])
+        self.assertEqual(report["candidates"][0]["distinctBlockedDates"],1)
+
+    def test_invalid_festival_nominations_do_not_override_scope_or_revocations(self):
+        cat=festival_catalogue("Ambiguous","Ambíguous","TBA","No Genre",
+                               "Revoked","Linked","Past Band","Cancelled Band")
+        cat["festivals"][0]["lineup"].remove("Past Band")
+        cat["festivals"][0]["lineup"].remove("Cancelled Band")
+        cat["festivals"] += [dict(cat["festivals"][0],slug="past",
+                                  startDate="2020-06-17",endDate="2020-06-20",
+                                  lineup=["Past Band"]),
+                             dict(cat["festivals"][0],slug="cancelled",cancelled=True,
+                                  lineup=["Cancelled Band"])]
+        ss=single.empty()
+        ss["revoked"]=["wikidata:Q4"]
+        rows=[entry("Ambiguous","Q1"),entry("TBA","Q2"),
+              entry("No Genre","Q3",genres=()),entry("Revoked","Q4"),
+              entry("Linked","Q5",[MB]),entry("Past Band","Q6"),
+              entry("Cancelled Band","Q7")]
+        report=run([],rows,ss=ss,festivals=cat)
+        self.assertEqual([r["route"] for r in report["candidates"]],["reciprocal"])
+        self.assertEqual(report["candidates"][0]["artistNameHint"],"Linked")
+
+    def test_missing_projection_or_stale_name_never_selected(self):
+        rows=[entry("One","Q1",directoryReviewHints=None),
+              entry("Two","Q2",checkedAt="2026-10-01")]
+        self.assertEqual(run([],rows,festivals=festival_catalogue("One","Two"))["candidates"],[])

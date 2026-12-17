@@ -65,7 +65,53 @@ def blocked_dates(intake, today):
     return dates
 
 
-def plan(intake, memory, single_state, international_state, *, today, limit=MAX_LIMIT, route=None):
+def festival_dates(catalogue, today):
+    """Festival nominations only, never concert blockers or genre proofs."""
+    dates, spellings = defaultdict(set), defaultdict(set)
+    if catalogue is None:
+        return dates
+    scope.require(isinstance(catalogue, dict) and catalogue.get("schema") == 1
+                  and isinstance(catalogue.get("festivals"), list)
+                  and len(catalogue["festivals"]) <= 5000)
+    seen = set()
+    for row in catalogue["festivals"]:
+        scope.require(isinstance(row, dict) and isinstance(row.get("slug"), str)
+                      and bool(row["slug"]) and row["slug"] not in seen)
+        seen.add(row["slug"])
+        if row.get("status") not in ("Confirmé", "Annoncé") or row.get("cancelled") is True:
+            continue
+        try:
+            start, end = (dt.date.fromisoformat(row[k]) for k in ("startDate", "endDate"))
+        except (ValueError, KeyError, TypeError):
+            continue
+        if start > end or end < today:
+            continue
+        names = row.get("lineup")
+        if names is None:
+            continue
+        scope.require(isinstance(names, list) and len(names) <= 1000)
+        for name in names:
+            key, folded = scope.exact(name), scope.folded(name)
+            if not key or not folded or folded in {"tba", "tbc", "special guest",
+                "very special guest", "a venir", "surprise", "artistes a venir",
+                "premiere partie", "support act", "opening act", "a confirmer"}:
+                continue
+            spellings[folded].add(key)
+            dates[key].add(max(start, today))
+    return {key: value for key, value in dates.items()
+            if len(spellings[scope.folded(key)]) == 1}
+
+
+def committed_festivals(repo, base):
+    """Read the exact public commit, never a working-tree or intake copy."""
+    from scripts import music_publisher_registry_git as storage
+    oid = storage.blob_at(repo, base, storage.FESTIVALS_PATH)
+    # Older fixture or repository without a Festivals catalogue: no nominations.
+    return None if oid is None else storage.read_blob(repo, oid)
+
+
+def plan(intake, memory, single_state, international_state, festivals=None, *,
+         today, limit=MAX_LIMIT, route=None):
     """Prioritize distinct future blocked dates, not duplicate observations.
 
     A linked directory identity must take the reciprocal route. Missing or
@@ -93,6 +139,7 @@ def plan(intake, memory, single_state, international_state, *, today, limit=MAX_
         elif source == "musicbrainz":
             unavailable_m.add(identifier)
     dates = blocked_dates(intake, today)
+    festival = festival_dates(festivals, today)
     candidates = []
     name_counts, q_counts, m_counts = Counter(), Counter(), Counter()
     for entry in memory["entries"].values():
@@ -118,7 +165,7 @@ def plan(intake, memory, single_state, international_state, *, today, limit=MAX_
         mbid = links[0] if links else None
         if mbid:
             m_counts[mbid] += 1
-        if key not in dates or not folded or folded in known_names:
+        if (key not in dates and key not in festival) or not folded or folded in known_names:
             continue
         try:
             observed = dt.date.fromisoformat(entry["checkedAt"])
@@ -133,8 +180,10 @@ def plan(intake, memory, single_state, international_state, *, today, limit=MAX_
         candidates.append({"artistNameHint": name, "wikidataIdHint": qid,
                            "musicbrainzIdHint": mbid,
                            "route": "reciprocal" if mbid else "wikidata_only",
-                           "distinctBlockedDates": len(dates[key]),
-                           "earliestBlockedDate": min(dates[key]).isoformat()})
+                           "distinctBlockedDates": len(dates.get(key, ())),
+                           "earliestBlockedDate": min(dates[key]).isoformat() if key in dates else None,
+                           "festivalNomination": key in festival,
+                           "earliestFestivalDate": min(festival[key]).isoformat() if key in festival else None})
     eligible = [row for row in candidates
                 if name_counts[scope.folded(row["artistNameHint"])] == 1
                 and q_counts[row["wikidataIdHint"]] == 1
@@ -143,7 +192,8 @@ def plan(intake, memory, single_state, international_state, *, today, limit=MAX_
                 if (route is None or row["route"] == route)
                 and (row["route"] != "wikidata_only" or not attempts.held(
                     retry_rows, row["wikidataIdHint"], today=today))]
-    eligible.sort(key=lambda r: (-r["distinctBlockedDates"], r["earliestBlockedDate"],
+    eligible.sort(key=lambda r: (-r["distinctBlockedDates"],
+                                 r["earliestBlockedDate"] or r["earliestFestivalDate"],
                                  scope.exact(r["artistNameHint"]), r["wikidataIdHint"]))
     return {"eligibleCandidates": len(eligible), "candidates": eligible[:limit],
             "networkQualificationAllowed": False, "admissionAllowed": False,

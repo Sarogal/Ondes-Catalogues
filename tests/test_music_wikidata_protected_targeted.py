@@ -72,3 +72,32 @@ class ProtectedTargetedTests(unittest.TestCase):
         self.assertEqual(result, {"status": "service_held"})
         self.assertEqual(delay, 7200)
         self.assertEqual(transcript["rows"], [])
+
+
+    def test_festival_only_candidate_uses_fresh_source_and_parent_replay(self):
+        from test_music_targeted_admission_plan import festival_catalogue
+        args=inputs()
+        args[0]["items"].clear()
+        args=(*args,festival_catalogue("Example Band"))
+        request,calls=directory(fresh())
+        transcript=adapter.collect(args,today=DAY,request=request)
+        selected=target(args)
+        self.assertTrue(selected["festivalNomination"])
+        self.assertEqual(selected["distinctBlockedDates"],0)
+        result,delay=adapter.replay(args,transcript,today=DAY,target=selected,now=NOW)
+        self.assertEqual(result["status"],"admission_proposed")
+        self.assertEqual(delay,0)
+        self.assertEqual(len(calls),3)
+        self.assertFalse(result["eventPublicationAllowed"])
+
+    def test_festival_membership_never_substitutes_for_individual_genre(self):
+        from test_music_targeted_admission_plan import festival_catalogue
+        args=inputs()
+        args[0]["items"].clear()
+        args=(*args,festival_catalogue("Example Band"))
+        raw=fresh()
+        raw["claims"].pop("P136")
+        transcript=adapter.collect(args,today=DAY,request=directory(raw)[0])
+        result,_=adapter.replay(args,transcript,today=DAY,target=target(args),now=NOW)
+        self.assertEqual(result["status"],"evidence_unconfirmed")
+        self.assertEqual(result["registry"],args[2])

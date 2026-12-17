@@ -45,3 +45,14 @@ class TargetedAutonomousSelectionTests(unittest.TestCase):
                     {"targetedOutcome":"private"}):
             with self.assertRaises(ValueError):
                 production.validate(self.report(**bad))
+
+
+    def test_festival_only_target_uses_existing_slot_not_new_lane(self):
+        from test_music_targeted_admission_plan import festival_catalogue
+        registry,names,single,reciprocal=inputs()
+        registry["items"].clear()
+        names["dueNames"]=0
+        at=int(dt.datetime.combine(DAY,dt.time(0),tzinfo=dt.timezone.utc).timestamp())
+        self.assertIsNone(preview.name_action(registry,names,single,reciprocal,now=at))
+        self.assertEqual(preview.name_action(registry,names,single,reciprocal,now=at,
+                         festivals=festival_catalogue("Example Band")),"targeted")
