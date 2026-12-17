@@ -103,7 +103,7 @@ class CorroborationTests(unittest.TestCase):
 
     def test_esqui_riot_undated_is_never_assigned_dates(self):
         report = build_report(LEADS, state(), {"festivals": []}, TODAY)
-        row = report["dossiers"][-1]
+        row = next(r for r in report["dossiers"] if r["id"] == "esqui-riot-2027")
         self.assertEqual(row["candidate_status"], "DISCOVERED")
         self.assertIsNone(row["field_provenance"]["start_date"]["value_hint"])
         self.assertEqual(row["field_provenance"]["start_date"]["sources"], [])
