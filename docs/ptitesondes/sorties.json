@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-17T16:02:38+01:00",
+  "updated_at": "2026-12-17T17:34:00+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -33861,6 +33861,66 @@
       "lng": 3.926486,
       "age_min": 3,
       "age_label": "Dès 3 ans"
+    },
+    {
+      "id": "openagenda-10694919-2026-12-27",
+      "title": "La Fée des Comptines Chante Noël - Théâtre de La Boussole, Paris",
+      "category": "eveil-musical",
+      "category_label": "Éveil musical",
+      "date_start": "2026-12-27",
+      "date_end": "2026-12-27",
+      "time": "11:00",
+      "city": "PARIS",
+      "department": "Paris",
+      "region": "Île-de-France",
+      "venue": "THEATRE LA BOUSSOLE petite salle",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/10694919_la-fee-des-comptines-chante-noel-theatre-de-la-boussole-paris",
+      "source_label": "Fnac Spectacles — Licence Ouverte 2.0 — données mises à jour le 11/12/2026",
+      "verified_at": "2026-12-17",
+      "geo_verified_at": "2026-12-17",
+      "geo_precision": "venue",
+      "lat": 48.880221,
+      "lng": 2.352988
+    },
+    {
+      "id": "openagenda-16115460-2026-12-27",
+      "title": "Les Comptines de Capucine - Comédie de Paris",
+      "category": "eveil-musical",
+      "category_label": "Éveil musical",
+      "date_start": "2026-12-27",
+      "date_end": "2026-12-27",
+      "time": "11:00",
+      "city": "PARIS",
+      "department": "Paris",
+      "region": "Île-de-France",
+      "venue": "Comédie de Paris",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/16115460_les-comptines-de-capucine-comedie-de-paris",
+      "source_label": "Fnac Spectacles — Licence Ouverte 2.0 — données mises à jour le 11/12/2026",
+      "verified_at": "2026-12-17",
+      "geo_verified_at": "2026-12-17",
+      "geo_precision": "venue",
+      "lat": 48.883059,
+      "lng": 2.333398
+    },
+    {
+      "id": "openagenda-24953282-2027-02-14",
+      "title": "Comptines Pour L'Éveil Musical",
+      "category": "eveil-musical",
+      "category_label": "Éveil musical",
+      "date_start": "2027-02-14",
+      "date_end": "2027-02-14",
+      "time": "10:30",
+      "city": "LILLE",
+      "department": "Nord",
+      "region": "Hauts-de-France",
+      "venue": "Théâtre la Comédie de Lille",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/24953282_comptines-pour-leveil-musical-5905682",
+      "source_label": "Fnac Spectacles — Licence Ouverte 2.0 — données mises à jour le 11/12/2026",
+      "verified_at": "2026-12-17",
+      "geo_verified_at": "2026-12-17",
+      "geo_precision": "venue",
+      "lat": 50.628896,
+      "lng": 3.0578
     }
   ]
 }
