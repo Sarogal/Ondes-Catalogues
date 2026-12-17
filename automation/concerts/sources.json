@@ -1,6 +1,6 @@
 {
   "schema": "grossesondes.concert.sourcelist.v1",
-  "updated_at": "2026-12-14",
+  "updated_at": "2026-12-17",
   "use": "Découverte uniquement. Toute publication exige une confirmation indépendante.",
   "venues": [
     {
@@ -1147,6 +1147,45 @@
       "maxDetailPagesPerRun": 3,
       "adapterStatus": "Agenda officiel de billetterie du lieu, collecte générique bornée ; aucune autorité de publication.",
       "note": "Ville : https://www.mairie-ris-orangis.fr/au_quotidien/culture/le-plan/ ; adresse municipale 1 avenue Louis-Aragon, divergence rue/avenue dans Acceslibre. Géocodage BAN/OSM indépendant requis avant tout nouveau point ; pas de coordonnées ni de concert ajouté ici."
+    },
+    {
+      "id": "official-20261217-machine-moulin-rouge-paris",
+      "name": "La Machine du Moulin Rouge",
+      "city": "Paris",
+      "department": "75",
+      "priority": "P2",
+      "url": "https://www.lamachinedumoulinrouge.com/agenda/?typevt=concert",
+      "kind": "official_venue_agenda_candidate",
+      "status": "source_to_probe",
+      "publish_automatically": false,
+      "verifiedOn": "2026-12-17",
+      "note": "Agenda officiel filtré concerts. Fiche nominative de confrontation : https://www.lamachinedumoulinrouge.com/evenement/spite-emmure-distant-mauled/ . Ne pas confondre Central avec une nouvelle salle ni reprendre les coordonnées indicatives existantes comme preuve physique."
+    },
+    {
+      "id": "official-20261217-bal-chavaux-montreuil",
+      "name": "Bal Chavaux",
+      "city": "Montreuil",
+      "department": "93",
+      "priority": "P2",
+      "url": "https://balchavaux.fr/agenda",
+      "kind": "official_venue_agenda_candidate",
+      "status": "source_to_probe",
+      "publish_automatically": false,
+      "verifiedOn": "2026-12-17",
+      "note": "Fiche officielle de confrontation : https://balchavaux.fr/agenda/frozen-soul-darkest-hour-denial-life-dethroned . Lieu déclaré à Montreuil : https://balchavaux.fr/infos-pratiques ; ne pas assimiler à Paris ni à une autre salle de La Marbrerie. Géométrie indépendante à vérifier."
+    },
+    {
+      "id": "official-20261217-bataclan-paris",
+      "name": "Le Bataclan",
+      "city": "Paris",
+      "department": "75",
+      "priority": "P2",
+      "url": "https://www.bataclan.fr/programmation/",
+      "kind": "official_venue_agenda_candidate",
+      "status": "source_to_probe",
+      "publish_automatically": false,
+      "verifiedOn": "2026-12-17",
+      "note": "Agenda officiel. Fiche de confrontation : https://www.bataclan.fr/en/event/ministry-die-krupps_2027-04-12/ . Les variantes de langue et anciens chemins de concerts reportés nécessitent une réconciliation. Aucun genre ni horaire musical inféré."
     }
   ]
 }
