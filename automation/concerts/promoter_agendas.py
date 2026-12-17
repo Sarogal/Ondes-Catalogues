@@ -185,7 +185,7 @@ UNKNOWN_BILL_LABELS = frozenset({
 def explicit_labels(text):
     if (not isinstance(text, str) or not 1 <= len(text) <= 350
             or SENSITIVE.search(text)
-            or re.search(r"\b(?:feat\.?|ft\.|featuring|special guests?)\b", text, re.I)):
+            or re.search(r"\b(?:feat|ft|featuring|special guests?)\b", text, re.I)):
         return None
     labels = [x.strip() for x in text.split(" + ")]
     keys = [key(x) for x in labels]
