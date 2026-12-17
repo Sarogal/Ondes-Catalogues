@@ -1,0 +1,30 @@
+name: Grosses Ondes — diagnostic historique MediaWiki en lecture seule
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/music-hellfest-archive-probe.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: music-hellfest-archive-probe
+  cancel-in-progress: false
+
+jobs:
+  archive-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate offline guards
+        run: python -m unittest tests.test_music_hellfest_archive_probe tests.test_music_hellfest_table_preview
+      - name: One public API request, count-only review
+        run: python -m scripts.music_hellfest_archive_probe
