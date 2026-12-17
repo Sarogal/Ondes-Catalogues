@@ -11,6 +11,7 @@ on:
       # execute with private credentials. Do not trigger on test-only changes.
       - 'automation/concerts/discover.py'
       - 'automation/concerts/organizer_feedback_cycle.py'
+      - 'automation/concerts/promoter_research_handoff.py'
       - 'automation/concerts/promoter_agenda_probe.py'
       - 'automation/concerts/promoter_agendas.py'
       - 'automation/concerts/official_ics_probe.py'
@@ -527,6 +528,23 @@ jobs:
             echo "Revue quotidienne privée producteurs et ICS ; aucune approbation automatique."
           fi
 
+      - name: Préparer les pistes de recherche producteurs sans modifier le registre
+        if: steps.access.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          dest="$RUNNER_TEMP/concerts-research-registry.json"
+          if ! python public/automation/concerts/promoter_research_handoff.py \
+              --registry confidential/automation/concerts/intake/registry.json \
+              --state confidential/automation/concerts/intake/organizer-feedback-review.json \
+              --output "$dest" \
+              > "$RUNNER_TEMP/concerts-private-logs/promoter-handoff.log" 2>&1; then
+            rm -f "$dest"
+            cp confidential/automation/concerts/intake/registry.json "$dest"
+            echo "::warning::Pistes producteurs non transmises ; recherche habituelle conservée."
+          fi
+
       - name: Former la file ouverte des artistes et des salles (recherche privée)
         if: steps.access.outputs.ready == 'true'
         shell: bash
@@ -540,7 +558,7 @@ jobs:
           SCAN_SLOT=$((10#$UTC_HOUR / 8))
           if ! python public/automation/concerts/open_world_frontier.py \
               --catalogue public/docs/grossesondes/concerts.json \
-              --registry confidential/automation/concerts/intake/registry.json \
+              --registry "$RUNNER_TEMP/concerts-research-registry.json" \
               --day "$(TZ=Europe/Paris date +%F)" \
               --scan-slot "$SCAN_SLOT" \
               --out confidential/automation/concerts/intake/open-world-frontier.json \
@@ -556,7 +574,7 @@ jobs:
         run: |
           set -euo pipefail
           if ! python public/automation/concerts/open_world_musicbrainz.py \
-              --registry confidential/automation/concerts/intake/registry.json \
+              --registry "$RUNNER_TEMP/concerts-research-registry.json" \
               --out confidential/automation/concerts/intake/musicbrainz-research.json \
               > "$RUNNER_TEMP/concerts-private-logs/musicbrainz-research.log" 2>&1; then
             echo "::warning::Recherche MusicBrainz indisponible ; aucune confiance accordée."
@@ -568,7 +586,7 @@ jobs:
         run: |
           set -euo pipefail
           if ! python public/automation/concerts/open_world_wikidata.py \
-              --registry confidential/automation/concerts/intake/registry.json \
+              --registry "$RUNNER_TEMP/concerts-research-registry.json" \
               --out confidential/automation/concerts/intake/wikidata-research.json \
               > "$RUNNER_TEMP/concerts-private-logs/wikidata-research.log" 2>&1; then
             echo "::warning::Recherche Wikidata indisponible ; aucune confiance accordée."
@@ -696,8 +714,21 @@ jobs:
           # La mémoire reste privée et ne peut PAS signer une approbation.
           UTC_HOUR="$(date -u +%H)"
           SCAN_SLOT=$((10#$UTC_HOUR / 8))
-          if ! python public/automation/concerts/open_world_artist_genre.py \
+          # Rebuild after the intervening open-world archive, so recent real
+          # registry entries are not lost. Research overlay never reaches a verifier.
+          umask 077
+          dest="$RUNNER_TEMP/concerts-genre-research-registry.json"
+          if ! python public/automation/concerts/promoter_research_handoff.py \
               --registry confidential/automation/concerts/intake/registry.json \
+              --state confidential/automation/concerts/intake/organizer-feedback-review.json \
+              --output "$dest" \
+              > "$RUNNER_TEMP/concerts-private-logs/promoter-genre-handoff.log" 2>&1; then
+            rm -f "$dest"
+            cp confidential/automation/concerts/intake/registry.json "$dest"
+            echo "::warning::Pistes producteurs non transmises aux genres ; registre réel conservé."
+          fi
+          if ! python public/automation/concerts/open_world_artist_genre.py \
+              --registry "$dest" \
               --out confidential/automation/concerts/intake/artist-genre-open-world.json \
               --musicbrainz confidential/automation/concerts/intake/musicbrainz-research.json \
               --wikidata confidential/automation/concerts/intake/wikidata-research.json \
