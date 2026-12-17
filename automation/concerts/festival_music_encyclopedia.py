@@ -99,7 +99,65 @@ def history_for(fid, old, today):
     return first, last, set(labels), {x for x in slugs + current if slug_ok(x)}
 
 
-def build(encyclopedia, festivals, today, *, wikidata=None, prior=None):
+def archive_observations(archive, today):
+    """Dated archive nominations, never evidence of actual performance."""
+    if archive is None:
+        return
+    if (not isinstance(archive, dict) or archive.get("schema") != 2
+            or not isinstance(archive.get("knownFestivals"), list)
+            or len(archive["knownFestivals"]) > 5000):
+        raise ValueError("Invalid festival archive")
+    seen = set()
+    for festival in archive["knownFestivals"]:
+        if not isinstance(festival, dict):
+            raise ValueError("Invalid archived festival")
+        slug = festival.get("slug")
+        start, end = date(festival.get("startDate")), date(festival.get("endDate"))
+        source = website(festival.get("source"))
+        lineup = festival.get("lineup")
+        if (not slug_ok(slug) or not start or not end
+                or not start <= end < today.isoformat() or not source
+                or festival.get("cancelled") is True
+                or festival.get("status") in {"Annulé", "Annulée", "Cancelled"}
+                or not isinstance(lineup, list)):
+            continue
+        if len(lineup) > 1000:
+            raise ValueError("Oversized archived lineup")
+        edition = (slug, start, end)
+        if edition in seen:
+            raise ValueError("Duplicate archived edition")
+        seen.add(edition)
+        for label in lineup:
+            key = name_key(label)
+            if not key or key in {"tba", "tbc", "special guest", "very special guest",
+                                  "à venir", "a venir", "surprise", "artistes à venir",
+                                  "première partie", "premiere partie", "support act",
+                                  "opening act", "à confirmer", "a confirmer"}:
+                continue
+            yield label, {"slug": slug, "startDate": start, "endDate": end,
+                          "source": source, "performanceVerified": False}
+
+
+def prior_archive_rows(old, today):
+    """Only keep bounded, dated, review-only provenance from prior memory."""
+    rows = old.get("archiveObservations", []) if isinstance(old, dict) else []
+    if not isinstance(rows, list) or len(rows) > 5000:
+        raise ValueError("Invalid prior archive observations")
+    result = {}
+    for row in rows:
+        if (not isinstance(row, dict)
+                or set(row) != {"slug", "startDate", "endDate", "source", "performanceVerified"}
+                or not slug_ok(row["slug"])
+                or not date(row["startDate"]) or not date(row["endDate"])
+                or not row["startDate"] <= row["endDate"] < today.isoformat()
+                or not website(row["source"])
+                or row["performanceVerified"] is not False):
+            raise ValueError("Invalid archived observation")
+        result[(row["slug"], row["startDate"], row["endDate"], row["source"])] = dict(row)
+    return result
+
+
+def build(encyclopedia, festivals, today, *, wikidata=None, prior=None, archive=None):
     if (type(today) is not dt.date or not isinstance(encyclopedia, dict)
             or encyclopedia.get("schema") != ENCYCLOPEDIA
             or encyclopedia.get("publicationAllowed") is not False
@@ -161,9 +219,31 @@ def build(encyclopedia, festivals, today, *, wikidata=None, prior=None):
                       "festivalSlugs": set(), "historicalFestivalSlugs": slugs, "firstSeen": first,
                       "lastSeen": last, "archived": True,
                       "publicationAllowed": False}
+    # Keep historical observations separate from current festivalSlugs.
+    # An archived listing is not proof that the artist actually played.
+    provenance = {fid: prior_archive_rows(names_before.get(fid), today) for fid in names}
+    for label, observation in archive_observations(archive, today):
+        fid = stable_name_key(label)
+        if fid not in names:
+            names[fid] = {"festivalNameId": fid, "observedNames": set(),
+                          "festivalSlugs": set(), "historicalFestivalSlugs": set(),
+                          "firstSeen": today.isoformat(), "lastSeen": today.isoformat(),
+                          "archived": True, "publicationAllowed": False}
+            provenance[fid] = {}
+        row = names[fid]
+        row["observedNames"].add(label.strip())
+        row["historicalFestivalSlugs"].add(observation["slug"])
+        row["lastSeen"] = today.isoformat()
+        identity = tuple(observation[k] for k in ("slug", "startDate", "endDate", "source"))
+        provenance[fid][identity] = observation
     if len(names) > MAX_NAMES:
         raise ValueError("Too many historical names")
     for fid, row in names.items():
+        observations = provenance[fid]
+        if len(observations) > 5000:
+            raise ValueError("Too many observations for one name")
+        if observations:
+            row["archiveObservations"] = [observations[k] for k in sorted(observations)]
         row["observedNames"] = sorted(row["observedNames"])
         row["festivalSlugs"] = sorted(row["festivalSlugs"])
         row["historicalFestivalSlugs"] = sorted(row["historicalFestivalSlugs"])
@@ -258,6 +338,7 @@ def build(encyclopedia, festivals, today, *, wikidata=None, prior=None):
             "wikidataCandidates": dict(sorted(candidates.items())),
             "counts": {"currentFestivalNames": sum(not row["archived"] for row in names.values()),
                        "archivedFestivalNames": sum(row["archived"] for row in names.values()),
+                       "festivalNamesWithDatedArchiveObservations": sum(bool(row.get("archiveObservations")) for row in names.values()),
                        "festivalNamesWithConcertNameMatch": sum(bool(row["possibleConcertArtistIds"]) and
                                                              not row["archived"] for row in names.values()),
                        "wikidataCandidateEntities": len(candidates),
@@ -276,6 +357,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--encyclopedia", required=True, type=Path)
     parser.add_argument("--festivals", required=True, type=Path)
+    parser.add_argument("--archive", type=Path)
     parser.add_argument("--wikidata-batch", type=Path)
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
@@ -284,7 +366,7 @@ def main():
     previous = read(args.out) if args.out.exists() else None
     report = build(read(args.encyclopedia), read(args.festivals),
                    dt.datetime.now(ZoneInfo("Europe/Paris")).date(), wikidata=read(args.wikidata_batch) if args.wikidata_batch else None,
-                   prior=previous)
+                   prior=previous, archive=read(args.archive) if args.archive else None)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=args.out.parent, delete=False) as handle:
         temp = Path(handle.name)

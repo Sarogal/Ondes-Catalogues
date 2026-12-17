@@ -218,6 +218,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--encyclopedia", required=True, type=Path)
     parser.add_argument("--festivals", required=True, type=Path)
+    parser.add_argument("--archive", type=Path)
     parser.add_argument("--state", required=True, type=Path)
     parser.add_argument("--limit", type=int, default=MAX_PAGE_ARTISTS)
     parser.add_argument("--offline", action="store_true", help="Refresh local seeds only; no network request")
@@ -228,8 +229,11 @@ def main():
     import wikidata_music_pages as wd
     try:
         previous = read_json(args.state) if args.state.exists() else None
+        archive = read_json(args.archive) if args.archive else None
+        def build(*values, **kwargs):
+            return seed.build(*values, archive=archive, **kwargs)
         result = step(read_json(args.encyclopedia), read_json(args.festivals),
-                      dt.datetime.now(dt.timezone.utc), prior=previous, build=seed.build,
+                      dt.datetime.now(dt.timezone.utc), prior=previous, build=build,
                       collect=wd.make_page, held_error=wd.ServiceHeld,
                       page_error=wd.PageError, limit=args.limit,
                       clock=lambda: dt.datetime.now(dt.timezone.utc),
