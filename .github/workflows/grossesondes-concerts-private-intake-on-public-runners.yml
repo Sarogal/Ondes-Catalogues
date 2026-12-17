@@ -746,10 +746,10 @@ jobs:
           if [[ "$MUSIC_WIKIDATA_ENABLED" = 'enabled' && "$MUSIC_COMMON_MODE" != 'manual-pilot' && "$MUSIC_COMMON_MODE" != 'autonomous' ]]; then
             network_args=()
           fi
-          if ! timeout 75s python public/automation/concerts/wikidata_music_cycle.py \
+          if ! PYTHONPATH="$PWD/public${PYTHONPATH:+:$PYTHONPATH}" timeout 75s python public/automation/concerts/wikidata_music_cycle.py \
               --encyclopedia confidential/automation/concerts/intake/artist-encyclopedia.json \
               --festivals public/docs/grossesondes/festivals.json \
-              --archive public/docs/grossesondes/festival-history.json \
+              --committed-archive-repo public \
               --state confidential/automation/concerts/intake/music-encyclopedia-research.json \
               --limit 100 "${network_args[@]}" \
               > "$RUNNER_TEMP/concerts-private-logs/music-encyclopedia-cycle.log" 2>&1; then

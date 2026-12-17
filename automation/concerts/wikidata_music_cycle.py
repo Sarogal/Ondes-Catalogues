@@ -214,11 +214,29 @@ def write_state(path, state):
             temp.unlink(missing_ok=True)
 
 
+def committed_seed_archive(repo):
+    """Read the same committed archive as the targeted qualification lanes.
+
+    The trusted intake workflow supplies its checkout of public main.
+    No publication authority is conferred and no working-tree JSON is read.
+    """
+    from scripts import music_publisher_registry_git as storage
+    from scripts.music_targeted_admission_plan import committed_archive
+    base = storage.git(repo, "rev-parse", "--verify", "HEAD").decode("ascii").strip()
+    archive = committed_archive(repo, base)
+    if not isinstance(archive, dict) or archive.get("schema") != 2:
+        raise ValueError("Missing committed seed archive")
+    return archive
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--encyclopedia", required=True, type=Path)
     parser.add_argument("--festivals", required=True, type=Path)
-    parser.add_argument("--archive", type=Path)
+    archive_source = parser.add_mutually_exclusive_group()
+    archive_source.add_argument("--archive", type=Path)
+    archive_source.add_argument("--committed-archive-repo", type=Path,
+                                help="Use all reviewed archives from the checkout HEAD")
     parser.add_argument("--state", required=True, type=Path)
     parser.add_argument("--limit", type=int, default=MAX_PAGE_ARTISTS)
     parser.add_argument("--offline", action="store_true", help="Refresh local seeds only; no network request")
@@ -229,7 +247,9 @@ def main():
     import wikidata_music_pages as wd
     try:
         previous = read_json(args.state) if args.state.exists() else None
-        archive = read_json(args.archive) if args.archive else None
+        archive = (committed_seed_archive(args.committed_archive_repo)
+                   if args.committed_archive_repo else
+                   read_json(args.archive) if args.archive else None)
         def build(*values, **kwargs):
             return seed.build(*values, archive=archive, **kwargs)
         result = step(read_json(args.encyclopedia), read_json(args.festivals),
