@@ -1,0 +1,27 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-17",
+  "slot": 2,
+  "source_series_checked": 30,
+  "total_source_series": 298,
+  "before_count": 1657,
+  "after_count": 1658,
+  "source_summary": {
+    "official_new_session_admitted": 1,
+    "official_new_session_held": 2,
+    "official_unavailable": 1,
+    "official_unchanged": 28
+  },
+  "catalogue_before_sha256": "e58024ae3b7e4cadbc65763d82a934ef0acd6a38761ae31f9126392c43f35b6c",
+  "catalogue_after_sha256": "a258c7ca194fbc6ef9c4f271d712af425db2511b1a6cf230528b2ac7a6eaa83b",
+  "operations": [
+    {
+      "id": "openagenda-7630050-2027-06-19",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/mediatheque-alphonse-daudet/events/7630050_bebes-lecteurs-6671051",
+      "new_event_sha256": "1f42367b2c8e04ff47f6113fcee6413de212d94db8fca90f1abf0f7575f37b40"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}

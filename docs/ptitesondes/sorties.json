@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-17T17:34:00+01:00",
+  "updated_at": "2026-12-17T18:53:31+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -33921,6 +33921,26 @@
       "geo_precision": "venue",
       "lat": 50.628896,
       "lng": 3.0578
+    },
+    {
+      "id": "openagenda-7630050-2027-06-19",
+      "title": "Bébés lecteurs",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2027-06-19",
+      "date_end": "2027-06-19",
+      "time": "10:30",
+      "city": "Alès",
+      "department": "Gard",
+      "region": "Occitanie",
+      "venue": "Médiathèque Alphonse Daudet - Espace Maison des contes",
+      "source_url": "https://openagenda.com/mediatheque-alphonse-daudet/events/7630050_bebes-lecteurs-6671051",
+      "source_label": "Médiathèque Alphonse Daudet — Licence Ouverte 2.0 — données mises à jour le 01/09/2026",
+      "verified_at": "2026-12-17",
+      "geo_verified_at": "2026-12-17",
+      "geo_precision": "venue",
+      "lat": 44.123987,
+      "lng": 4.083278
     }
   ]
 }
