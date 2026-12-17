@@ -33,7 +33,7 @@ def bill_hints(title):
     if not isinstance(title, str) or not 1 <= len(title) <= 350:
         return None
     if (promoter.SENSITIVE.search(title)
-            or re.search(r"\b(?:feat\.?|ft\.|featuring|special guests?)\b", title, re.I)):
+            or re.search(r"\b(?:feat|ft|featuring|special guests?)\b", title, re.I)):
         return None
     labels = title.split(" + ")
     if not 2 <= len(labels) <= MAX_NAMES:
