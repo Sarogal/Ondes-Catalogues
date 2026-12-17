@@ -42,7 +42,8 @@ def inputs(public, public_base, private, private_base):
         scope.require(raw is not None)
         return git_store.decode(raw)
     return (read(match.INTAKE_REGISTRY), read(match.NAME_RESEARCH), single, reciprocal,
-            planner.committed_festivals(public, public_base))
+            planner.committed_festivals(public, public_base),
+            planner.committed_archive(public, public_base))
 
 
 def collect(args, *, today, request):
