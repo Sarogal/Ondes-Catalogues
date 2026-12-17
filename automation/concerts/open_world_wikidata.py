@@ -31,6 +31,7 @@ from scripts import music_wikidata_name_review_hints as review_hints
 from scripts import music_targeted_review_attempts as review_attempts
 from scripts import music_logo_backfill as logo_backfill
 from scripts import concert_artist_scope_contract as scope
+from automation.concerts.festival_music_encyclopedia import archive_observations
 
 SCHEMA = "grossesondes.concert.wikidata-research.v1"
 BASE = "https://www.wikidata.org/w/api.php"
@@ -234,8 +235,27 @@ def festival_tasks(catalogue, today, concert_names):
             if len(variants[scope.folded(task[2])]) == 1}
 
 
+def historical_tasks(archive, today, existing_names):
+    """Nominate historical names; most recently documented edition breaks ties."""
+    tasks, variants = {}, {}
+    for key, task in existing_names.items():
+        folded = scope.folded(task[2])
+        if folded:
+            variants.setdefault(folded, set()).add(key)
+    for name, row in archive_observations(archive, today):
+        key, folded = mb.exact(name), scope.folded(name)
+        if not key or not folded:
+            continue
+        variants.setdefault(folded, set()).add(key)
+        task = (3, -dt.date.fromisoformat(row["endDate"]).toordinal(), name)
+        if key not in existing_names and (key not in tasks or task < tasks[key]):
+            tasks[key] = task
+    return {key: task for key, task in tasks.items()
+            if len(variants[scope.folded(task[2])]) == 1}
+
+
 def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
-          max_seconds=MAX_REVIEW_SECONDS, clock=None, festivals=None):
+          max_seconds=MAX_REVIEW_SECONDS, clock=None, festivals=None, archive=None):
     if (type(limit) is not int or not 1 <= limit <= MAX_NAMES
             or type(max_seconds) is not int or not 1 <= max_seconds <= MAX_REVIEW_SECONDS):
         raise ValueError("Invalid directory budget")
@@ -277,6 +297,8 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
                                genre_blocked_dates=genre_blocked_dates)
     festival_names = festival_tasks(festivals, today, names) if festivals is not None else {}
     names.update(festival_names)
+    historical_names = historical_tasks(archive, today, names) if archive is not None else {}
+    names.update(historical_names)
     due = []
     migration_keys = set()
     for key, (priority, day, name) in names.items():
@@ -295,8 +317,10 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
                          and entry.get("checkedAt", "") <= attempt["attemptedOn"])
         # Migrate old hypotheses once, even if recently reviewed before the
         # projection existed. Do not retry future-dated or malformed entries.
-        migration_due = legacy_blocked and 0 <= age < 99999
-        if migration_due:
+        legacy_festival = (hypothesis and (key in festival_names or key in historical_names)
+                           and "directoryReviewHints" not in entry)
+        migration_due = (legacy_blocked or legacy_festival) and 0 <= age < 99999
+        if legacy_blocked and migration_due:
             migration_keys.add(key)
         if needs_refresh or migration_due or age >= (30 if hypothesis else 7):
             due.append((-age, priority, day, key, name))
@@ -316,13 +340,25 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
         if row[3] == cursor:
             ordered = ordered[i + 1:] + ordered[:i + 1]
             break
-    if festival_names:
-        # Keep at least three quarters of every full batch for Concerts.
-        # Rotate within the existing cursor order and avoid extra API calls.
+    if festival_names or historical_names:
+        # Historical and upcoming festivals share the existing quarter.
+        # When both queues are populated, reserve one third for history.
+        # Unused festival slots may serve the other festival queue.
         festival_budget = limit // 4
-        festival_due = [row for row in ordered if row[3] in festival_names]
-        concert_due = [row for row in ordered if row[3] not in festival_names]
-        ordered = concert_due[:1] + festival_due[:festival_budget] + concert_due[1:]
+        future_due = [row for row in ordered if row[3] in festival_names]
+        historical_due = [row for row in ordered if row[3] in historical_names]
+        concert_due = [row for row in ordered if row[3] not in festival_names
+                       and row[3] not in historical_names]
+        historical_budget = min(len(historical_due), festival_budget // 3)
+        future_selected = future_due[:festival_budget-historical_budget]
+        historical_selected = historical_due[:festival_budget-len(future_selected)]
+        # Alternate within the bounded festival share to prevent deferral by
+        # the soft time limit from always penalizing historical names.
+        chosen = []
+        for i in range(max(len(future_selected), len(historical_selected))):
+            chosen.extend(future_selected[i:i+1])
+            chosen.extend(historical_selected[i:i+1])
+        ordered = concert_due[:1] + chosen + concert_due[1:]
     counters, checked, failure, retry = Counter(), 0, None, None
     if not held and ordered:
         request = request if request is not None else Client()
@@ -386,12 +422,14 @@ def main():
     p.add_argument("--registry", required=True, type=Path)
     p.add_argument("--out", required=True, type=Path)
     p.add_argument("--festivals", type=Path)
+    p.add_argument("--archive", type=Path)
     args = p.parse_args()
     today = dt.datetime.now(ZoneInfo("Europe/Paris")).date()
     result = build(json.loads(args.registry.read_text("utf-8")), today,
                    prior=json.loads(args.out.read_text("utf-8"))
                    if args.out.exists() else None,
-                   festivals=json.loads(args.festivals.read_text("utf-8")) if args.festivals else None)
+                   festivals=json.loads(args.festivals.read_text("utf-8")) if args.festivals else None,
+                   archive=json.loads(args.archive.read_text("utf-8")) if args.archive else None)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     tmp = args.out.with_suffix(".tmp")
     tmp.write_text(json.dumps(result, ensure_ascii=False, indent=2,
