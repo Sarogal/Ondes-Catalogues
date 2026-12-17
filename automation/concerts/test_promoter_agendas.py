@@ -80,3 +80,61 @@ class PromoterAgendaTests(unittest.TestCase):
         self.assertEqual(result["headlinerOnlyHints"], ["partial"])
         self.assertEqual(result["cityConflictHints"], ["conflict"])
         self.assertEqual(result["privateReviewHints"], [{"status":"pending_review","bucket":"genre_unknown","cityDiffers":False}])
+
+
+    def test_explicit_dated_paragraph_recovers_support_names_beneath_single_title(self):
+        row = p.read_index(index(card(title="Example", date="17/03/2027",
+                                     place="Rock School Test - Paris")), TODAY)["rows"][0]
+        html = detail(title="Example", venue="ROCK SCHOOL TEST").replace(
+            "Metal bio", "<p>Example&nbsp;+ Support A + Support B en concert le "
+            "mercredi 17 mars 2027 à la Rockschool Test</p><p>Example est un groupe de metal.</p>")
+        r = p.review_detail(html, row)
+        self.assertEqual(r["issues"], [])
+        self.assertEqual(r["explicitDescriptionBillHints"], ["Example", "Support A", "Support B"])
+        self.assertFalse(r["fullBillVerified"])
+        self.assertFalse(r["publicationAllowed"])
+
+    def test_explicit_single_name_requires_separate_musical_act_description(self):
+        row = p.read_index(index(card(title="Example")), TODAY)["rows"][0]
+        html = detail(title="Example").replace("Metal bio",
+            "<p>Example en concert le mercredi 17 mars 2027 à Petit Bain</p>")
+        self.assertNotIn("explicitDescriptionBillHints", p.review_detail(html, row))
+        html = html.replace("</p>", "</p><p>Example est un groupe de rock.</p>", 1)
+        self.assertEqual(p.review_detail(html, row)["explicitDescriptionBillHints"], ["Example"])
+
+    def test_description_date_weekday_venue_and_bill_conflicts_hold(self):
+        row = p.read_index(index(card(title="Example")), TODAY)["rows"][0]
+        body = "Example + Other en concert le mercredi 17 mars 2027 à Petit Bain"
+        for altered, reason in (
+                (body.replace("mercredi", "jeudi"), "DESCRIPTION_BILL_DATE_DIFFERENT"),
+                (body.replace("17 mars", "18 mars"), "DESCRIPTION_BILL_DATE_DIFFERENT"),
+                (body.replace("Petit Bain", "Autre Salle"), "DESCRIPTION_BILL_PLACE_DIFFERENT"),
+                (body.replace("Example + Other", "Unrelated + Other"), "DESCRIPTION_BILL_DIFFERENT"),
+                (body.replace("Other", "TBA"), "DESCRIPTION_BILL_AMBIGUOUS")):
+            with self.subTest(altered=altered):
+                html = detail(title="Example").replace("Metal bio", "<p>"+altered+"</p>")
+                r = p.review_detail(html, row)
+                self.assertIn(reason, r["issues"])
+                self.assertNotIn("explicitDescriptionBillHints", r)
+
+    def test_biography_and_hidden_paragraph_never_supply_extra_artist_names(self):
+        row = p.read_index(index(card(title="Example")), TODAY)["rows"][0]
+        html = detail(title="Example").replace("Metal bio",
+            "<p>Other est un groupe de rock.</p>"
+            "<p hidden>Example + Other en concert le mercredi 17 mars 2027 à Petit Bain</p>")
+        self.assertNotIn("explicitDescriptionBillHints", p.review_detail(html, row))
+
+    def test_multiartist_heading_must_match_explicit_paragraph_in_full(self):
+        row = p.read_index(index(card(title="Example + Support")), TODAY)["rows"][0]
+        html = detail().replace("Metal bio",
+            "<p>Example + Support + Other en concert le mercredi 17 mars 2027 à Petit Bain</p>")
+        r = p.review_detail(html, row)
+        self.assertIn("DESCRIPTION_BILL_DIFFERENT", r["issues"])
+        self.assertNotIn("explicitDescriptionBillHints", r)
+
+    def test_multiple_announcement_paragraphs_not_merged(self):
+        row = p.read_index(index(card(title="Example")), TODAY)["rows"][0]
+        html = detail(title="Example").replace("Metal bio",
+            "<p>Example + Other en concert le mercredi 17 mars 2027 à Petit Bain</p>"
+            "<p>Example + Another en concert le mercredi 17 mars 2027 à Petit Bain</p>")
+        self.assertEqual(p.review_detail(html, row)["issues"], ["DESCRIPTION_BILL_AMBIGUOUS"])
