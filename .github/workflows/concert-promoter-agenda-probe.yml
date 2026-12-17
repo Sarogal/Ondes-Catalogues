@@ -1,0 +1,36 @@
+name: Grosses Ondes — diagnostic agenda producteur
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/concert-promoter-agenda-probe.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: concert-promoter-agenda-probe
+  cancel-in-progress: false
+
+jobs:
+  promoter-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate offline guards
+        run: python -m unittest discover -s automation/concerts -p test_promoter_agendas.py
+      - name: Read public agenda and compare to public catalogue
+        run: python automation/concerts/promoter_agenda_probe.py --catalogue docs/grossesondes/concerts.json --detail-limit 4 --output "$RUNNER_TEMP/promoter-review.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: promoter-agenda-public-review
+          path: ${{ runner.temp }}/promoter-review.json
+          retention-days: 7
+          if-no-files-found: error
