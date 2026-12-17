@@ -8,6 +8,7 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import re
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -78,24 +79,72 @@ def response_snapshot(body, decade="2000s"):
     return raw, revision
 
 
+class EditionTables(preview.Tables):
+    """Associate tables with exact visible top-level edition headings only."""
+
+    def __init__(self):
+        super().__init__()
+        self.heading = None
+        self.year = None
+        self.table_years = []
+
+    def handle_starttag(self, tag, attrs):
+        if self.table is None:
+            if tag == "h2":
+                if self.heading is not None:
+                    raise ValueError("Nested edition heading")
+                self.year = None
+                self.heading = {"parts": [], "held": preview.uncertain_markup(dict(attrs))}
+            elif self.heading is not None:
+                if tag == "table":
+                    raise ValueError("Table inside edition heading")
+                if (preview.uncertain_markup(dict(attrs))
+                        or tag in {"s", "strike", "del", "sup", "script", "style",
+                                   "template", "iframe", "noscript"}):
+                    self.heading["held"] = True
+            if tag == "table":
+                self.table_years.append(self.year)
+        super().handle_starttag(tag, attrs)
+
+    def handle_data(self, data):
+        if self.heading is not None:
+            self.heading["parts"].append(data)
+        super().handle_data(data)
+
+    def handle_endtag(self, tag):
+        if tag == "h2" and self.heading is not None:
+            label = " ".join("".join(self.heading["parts"]).split())
+            match = re.fullmatch(r"édition\s+(201[0-9])", label, re.I)
+            self.year = int(match.group(1)) if match and not self.heading["held"] else None
+            self.heading = None
+        super().handle_endtag(tag)
+
+
 def inventory(body, today, decade="2000s"):
     _, editions = decade_config(decade)
     raw, revision = response_snapshot(body, decade)
-    parser = preview.Tables()
+    parser = EditionTables() if decade == "2010s" else preview.Tables()
     parser.feed(raw.decode("utf-8"))
     parser.close()
     if parser.table is not None or len(parser.tables) > 200:
         raise ValueError("Incomplete or oversized table structure")
+    contextual = decade == "2010s"
+    if contextual and (parser.heading is not None or len(parser.table_years) != len(parser.tables)):
+        raise ValueError("Incomplete edition context")
     source = "https://fr.wikipedia.org/w/index.php?oldid=" + str(revision)
     matched, unknown, ambiguous = [], 0, 0
+    unresolved, resolved_by_heading = [], 0
     for index, table in enumerate(parser.tables):
         candidates = []
         header = table[0] if table else []
         # Prefilter the finite header dates before invoking the full parser.
-        # At most one eligible calendar year per recognized day sequence.
+        # Calendar dates alone can match multiple editions.
         labels = [c["text"] for c in header if preview.DAY.fullmatch(c["text"])]
         if not labels:
             unknown += 1
+            if contextual:
+                unresolved.append({"table": index, "headingYear": parser.table_years[index],
+                                   "candidateYears": [], "reason": "unrecognized_header"})
             continue
         for start, end in editions:
             first, last = dt.date.fromisoformat(start), dt.date.fromisoformat(end)
@@ -120,17 +169,38 @@ def inventory(body, today, decade="2000s"):
                 candidates.append({"table": index, "year": int(start[:4]),
                                    "layout": layout, "names": len(row["lineup"]),
                                    "held": row["heldCellsOrRows"]})
-        if len(candidates) == 1:
+        if contextual:
+            year = parser.table_years[index]
+            calendar_years = sorted({row["year"] for row in candidates})
+            eligible = [row for row in candidates if row["year"] == year]
+            if len(eligible) == 1:
+                matched.append(eligible[0])
+                resolved_by_heading += int(len(calendar_years) > 1)
+            else:
+                if len(eligible) > 1 or (year is None and candidates):
+                    ambiguous += 1
+                else:
+                    unknown += 1
+                reason = ("missing_edition_heading" if year is None
+                          else "ambiguous_layout" if len(eligible) > 1
+                          else "heading_calendar_conflict" if candidates
+                          else "unsupported_table")
+                unresolved.append({"table": index, "headingYear": year,
+                                   "candidateYears": calendar_years, "reason": reason})
+        elif len(candidates) == 1:
             matched.append(candidates[0])
         elif candidates:
             ambiguous += 1
         else:
             unknown += 1
-    return {"schema": "grossesondes.music.historical-api-probe.v1",
+    result = {"schema": "grossesondes.music.historical-api-probe.v1",
             "source": source, "htmlSha256": hashlib.sha256(raw).hexdigest(),
             "tables": len(parser.tables), "matched": matched,
             "unknownTables": unknown, "ambiguousTables": ambiguous,
             "publicationAllowed": False, "approvalsProposed": 0}
+    if contextual:
+        result.update(resolvedByHeading=resolved_by_heading, unresolved=unresolved)
+    return result
 
 
 def main():
