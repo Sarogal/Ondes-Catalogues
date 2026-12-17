@@ -1,6 +1,6 @@
 """One-request public MediaWiki diagnostic, with no registry or artist output.
 
-Only the explicitly allowlisted French 2000s and 2010s articles are permitted. The Action API returns parsed HTML
+Only the explicitly allowlisted French 2000s, 2010s and 2020s articles are permitted. The Action API returns parsed HTML
 and its revision in one response. A success is structural evidence, not proof
 of performances or authorization to import an edition. No automatic retries.
 """
@@ -33,6 +33,13 @@ EDITIONS_2010S = (
     ("2016-06-17", "2016-06-19"), ("2017-06-16", "2017-06-18"),
     ("2018-06-22", "2018-06-24"), ("2019-06-21", "2019-06-23"),
 )
+TITLE_2020S = "Programmations du Hellfest dans les années 2020"
+# Two disjoint weekends in 2022; cancelled years and future editions excluded.
+EDITIONS_2020S = (
+    ("2022-06-17", "2022-06-19"), ("2022-06-23", "2022-06-26"),
+    ("2023-06-15", "2023-06-18"), ("2024-06-27", "2024-06-30"),
+    ("2025-06-19", "2025-06-22"), ("2026-06-18", "2026-06-21"),
+)
 LAYOUTS = ("shared_time_artist", "time_artist", "artist_only")
 
 
@@ -41,6 +48,8 @@ def decade_config(decade):
         return TITLE, EDITIONS
     if decade == "2010s":
         return TITLE_2010S, EDITIONS_2010S
+    if decade == "2020s":
+        return TITLE_2020S, EDITIONS_2020S
     raise ValueError("Unsupported archive decade")
 
 
@@ -82,8 +91,9 @@ def response_snapshot(body, decade="2000s"):
 class EditionTables(preview.Tables):
     """Associate tables with exact visible top-level edition headings only."""
 
-    def __init__(self):
+    def __init__(self, decade="2010s"):
         super().__init__()
+        self.decade = decade
         self.heading = None
         self.year = None
         self.table_years = []
@@ -114,7 +124,9 @@ class EditionTables(preview.Tables):
     def handle_endtag(self, tag):
         if tag == "h2" and self.heading is not None:
             label = " ".join("".join(self.heading["parts"]).split())
-            match = re.fullmatch(r"édition\s+(201[0-9])", label, re.I)
+            pattern = (r"édition\s+(201[0-9])" if self.decade == "2010s"
+                       else r"édition\s+(202[2-6])")
+            match = re.fullmatch(pattern, label, re.I)
             self.year = int(match.group(1)) if match and not self.heading["held"] else None
             self.heading = None
         super().handle_endtag(tag)
@@ -123,12 +135,12 @@ class EditionTables(preview.Tables):
 def inventory(body, today, decade="2000s"):
     _, editions = decade_config(decade)
     raw, revision = response_snapshot(body, decade)
-    parser = EditionTables() if decade == "2010s" else preview.Tables()
+    parser = EditionTables(decade) if decade != "2000s" else preview.Tables()
     parser.feed(raw.decode("utf-8"))
     parser.close()
     if parser.table is not None or len(parser.tables) > 200:
         raise ValueError("Incomplete or oversized table structure")
-    contextual = decade == "2010s"
+    contextual = decade != "2000s"
     if contextual and (parser.heading is not None or len(parser.table_years) != len(parser.tables)):
         raise ValueError("Incomplete edition context")
     source = "https://fr.wikipedia.org/w/index.php?oldid=" + str(revision)
@@ -169,6 +181,8 @@ def inventory(body, today, decade="2000s"):
                 candidates.append({"table": index, "year": int(start[:4]),
                                    "layout": layout, "names": len(row["lineup"]),
                                    "held": row["heldCellsOrRows"]})
+                if decade == "2020s":
+                    candidates[-1].update(startDate=start, endDate=end)
         if contextual:
             year = parser.table_years[index]
             calendar_years = sorted({row["year"] for row in candidates})
@@ -205,7 +219,7 @@ def inventory(body, today, decade="2000s"):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--decade", choices=("2000s", "2010s"), default="2000s")
+    parser.add_argument("--decade", choices=("2000s", "2010s", "2020s"), default="2000s")
     args = parser.parse_args()
     req = Request(request_url(args.decade), headers={"User-Agent": USER_AGENT,
                                           "Accept": "application/json"})
