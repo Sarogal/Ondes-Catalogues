@@ -28,7 +28,7 @@ PLACEHOLDERS = {"very special guest", "special guest", "tba", "tbc", "à venir"}
 
 
 def parse(html):
-    scope.require(isinstance(html, str) and 0 < len(html) <= MAX_HTML)
+    scope.require(isinstance(html, str) and 0 < len(html.encode('utf-8')) <= MAX_HTML)
     p = Parser()
     p.feed(html)
     p.close()
@@ -161,8 +161,52 @@ def select_seeds(seeds, *, limit, offset=0, seed_name=None):
     return ordered[offset:offset+limit]
 
 
+class BrowserAuditHold(ValueError):
+    def __init__(self, status_code=None):
+        self.status_code = status_code
+        super().__init__("browser_http_hold")
+
+
+class BrowserAuditRefused(ValueError):
+    REASONS = frozenset({"unsafe_origin", "navigation_failed", "unsafe_destination",
+                        "invalid_bounded_dom", "dom_input_over_limit",
+                        "dom_compaction_insufficient", "browser_error"})
+
+    def __init__(self, reason):
+        self.reason = reason if reason in self.REASONS else "browser_error"
+        super().__init__(self.reason)
+
+
+def browser_fetcher(renderer, browser_error):
+    """Reuse the existing pinned, sandboxed browser. No HTTP fallback.
+
+    Only the reviewed Hellfest programme or a profile observed by the reader
+    can reach the renderer; the latter also validates DNS and origin.
+    """
+    def fetch(url, *, max_redirects):
+        scope.require((url == PROGRAMME and max_redirects == 1) or
+                      (profile_url(url) == url and max_redirects == 0))
+        try:
+            html = renderer(url)
+        except browser_error as exc:
+            if exc.reason == "http_429":
+                raise BrowserAuditHold(429) from None
+            if exc.reason == "http_rejected":
+                raise BrowserAuditHold() from None
+            raise BrowserAuditRefused(exc.reason) from None
+        except Exception:
+            # Browser exceptions may contain remote URLs or document content.
+            raise BrowserAuditRefused("browser_error") from None
+        scope.require(isinstance(html, str) and
+                      0 < len(html.encode("utf-8")) <= MAX_HTML)
+        return html
+    return fetch
+
+
 def transport_reason(exc):
     """Fixed categories from the pinned transport; never emit exception text."""
+    if isinstance(exc, BrowserAuditRefused):
+        return exc.reason
     if type(exc).__name__ == "OfficialHTMLSizeError":
         return "html_size_limit"
     if isinstance(exc, TimeoutError):
@@ -272,14 +316,23 @@ def main():
     parser.add_argument("--limit", type=int, default=3)
     parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--seed-name")
+    parser.add_argument("--transport", choices=("https", "browser"), default="https")
     args = parser.parse_args()
     rows = json.loads((ROOT / "docs/grossesondes/festivals.json").read_text(
         encoding="utf-8"))["festivals"]
     matches = [r for r in rows if r.get("slug") == "hellfest"]
     scope.require(len(matches) == 1)
-    result = live_audit(matches[0], today=dt.date.today(), fetch=fetch_public_html,
-                        http_error=OfficialHTTPStatusError, limit=args.limit,
+    if args.transport == "browser":
+        scope.require(args.limit == 1)
+        from scripts.grossesondes_official_browser_probe import rendered_html, BrowserEvidenceError
+        fetch = browser_fetcher(rendered_html, BrowserEvidenceError)
+        http_error = BrowserAuditHold
+    else:
+        fetch, http_error = fetch_public_html, OfficialHTTPStatusError
+    result = live_audit(matches[0], today=dt.date.today(), fetch=fetch,
+                        http_error=http_error, limit=args.limit,
                         offset=args.offset, seed_name=args.seed_name)
+    result["transport"] = args.transport
     print(json.dumps(result, sort_keys=True))
     return 0 if result["status"] == "observations_ready" else 1
 

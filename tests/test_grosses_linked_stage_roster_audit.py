@@ -139,5 +139,67 @@ class LiveStageAuditTests(unittest.TestCase):
         self.assertEqual(report["profilesAttempted"],0)
 
 
+class BrowserStageAuditTests(unittest.TestCase):
+    class BrowserError(ValueError):
+        def __init__(self,reason):
+            self.reason=reason
+
+    def test_browser_reads_only_index_and_observed_seed(self):
+        calls=[]
+        def render(url):
+            calls.append(url)
+            return {audit.PROGRAMME:INDEX,URL:PAGE}[url]
+        row={"officialSite":"https://hellfest.fr/","status":"Confirmé",
+             "startDate":START.isoformat(),"endDate":END.isoformat(),
+             "lineup":["BILLY TALENT","THE INTERRUPTERS"]}
+        report=audit.live_audit(row,today=dt.date(2026,12,17),
+                  fetch=audit.browser_fetcher(render,self.BrowserError),
+                  http_error=audit.BrowserAuditHold,limit=1,seed_name="Billy Talent")
+        self.assertEqual(calls,[audit.PROGRAMME,URL])
+        self.assertEqual(report["status"],"observations_ready")
+        self.assertEqual(report["newNameHints"],1)
+        self.assertFalse(report["publicationAllowed"])
+
+    def test_browser_refuses_untrusted_url_and_multibyte_oversize(self):
+        calls=[]
+        def render(url):
+            calls.append(url)
+            return "é"*(audit.MAX_HTML//2+1)
+        fetch=audit.browser_fetcher(render,self.BrowserError)
+        for url in ("https://other.example/artiste/band",
+                    "https://hellfest.fr/infos", "https://hellfest.fr/artiste/band?x=1"):
+            with self.assertRaises(ValueError):
+                fetch(url,max_redirects=0)
+        self.assertEqual(calls,[])
+        with self.assertRaises(ValueError):
+            fetch(audit.PROGRAMME,max_redirects=1)
+        self.assertEqual(calls,[audit.PROGRAMME])
+
+    def test_browser_rate_limit_never_falls_back(self):
+        calls=[]
+        def render(url):
+            calls.append(url)
+            raise self.BrowserError("http_429")
+        row={"officialSite":"https://hellfest.fr/","status":"Confirmé",
+             "startDate":START.isoformat(),"endDate":END.isoformat(),
+             "lineup":[]}
+        report=audit.live_audit(row,today=dt.date(2026,12,17),
+                  fetch=audit.browser_fetcher(render,self.BrowserError),
+                  http_error=audit.BrowserAuditHold,limit=1)
+        self.assertEqual(report["status"],"service_held")
+        self.assertEqual(report["httpStatus"],429)
+        self.assertEqual(calls,[audit.PROGRAMME])
+
+    def test_browser_diagnostics_are_bounded(self):
+        for reason in ("dom_compaction_insufficient","private remote details"):
+            def render(url):
+                raise self.BrowserError(reason)
+            fetch=audit.browser_fetcher(render,self.BrowserError)
+            with self.assertRaises(audit.BrowserAuditRefused) as exc:
+                fetch(audit.PROGRAMME,max_redirects=1)
+            self.assertEqual(audit.transport_reason(exc.exception),
+                             reason if reason=="dom_compaction_insufficient" else "browser_error")
+
+
 if __name__ == "__main__":
     unittest.main()
