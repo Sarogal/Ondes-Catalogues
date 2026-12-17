@@ -15,6 +15,7 @@ import tempfile
 
 from scripts import concert_artist_scope_contract as scope
 from scripts import music_publisher_registry_git as git_store
+from scripts import music_targeted_admission_plan as targeted
 from scripts import musicbrainz_match_storage as match
 from scripts import music_wikidata_hold_audit as audit
 from scripts import music_wikidata_remote_lease as remote
@@ -95,9 +96,9 @@ def execute(receipt, public_repo, public_base, *, clock):
     scope.require(0 < festival_size <= match.MAX_BYTES)
     festivals = git_store.git(public_repo, "cat-file", "blob", festival_oid)
     scope.require(len(festivals) == festival_size)
-    archive_oid = git_store.blob_at(public_repo, public_base, git_store.FESTIVAL_HISTORY_PATH)
-    scope.require(archive_oid is not None)
-    archive = git_store.encode(git_store.read_blob(public_repo, archive_oid))
+    history = targeted.committed_archive(public_repo, public_base)
+    scope.require(history is not None)
+    archive = git_store.encode(history)
     with tempfile.TemporaryDirectory(prefix="music-discovery-") as folder:
         root = Path(folder)
         for name, raw in (("state.json", previous), ("encyclopedia.json", encyclopedia),
