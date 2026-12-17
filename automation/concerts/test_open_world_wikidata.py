@@ -257,5 +257,55 @@ class WikidataResearchTests(unittest.TestCase):
             wd.build(registry(), DAY, prior=prior, clock=lambda: now)
 
 
+class FestivalNameBudgetTests(unittest.TestCase):
+    def catalogue(self, lineup):
+        day = (DAY+dt.timedelta(days=10)).isoformat()
+        return {"schema":1,"festivals":[{"slug":"festival","status":"Confirmé",
+                "startDate":day,"endDate":day,"lineup":lineup}]}
+
+    def test_existing_budget_and_concert_priority(self):
+        reg=registry()
+        reg["items"]["lead"]["candidate"]["officialArtistNames"]=[
+            f"Concert {i:02}" for i in range(40)]
+        names=[f"Festival {i:02}" for i in range(40)]
+        calls=[]
+        def empty(params):
+            calls.append(params["search"])
+            return {"search":[]}
+        result=wd.build(reg,DAY,festivals=self.catalogue(names),request=empty)
+        self.assertEqual(len(calls),24)
+        self.assertEqual(sum(n.startswith("Festival") for n in calls),6)
+        self.assertEqual(sum(n.startswith("Concert") for n in calls),18)
+        self.assertFalse(result["publicationAllowed"])
+        self.assertTrue(all(not row["identityVerified"] for row in result["entries"].values()))
+
+    def test_deduplication_cancelled_past_and_folded_collision(self):
+        cat=self.catalogue(["New Band","New Band","Bänd","Band","TBA","Existing"])
+        cat["festivals"] += [dict(cat["festivals"][0],slug="past",
+                                  startDate="2020-01-01",endDate="2020-01-01",
+                                  lineup=["Past Band"]),
+                             dict(cat["festivals"][0],slug="cancelled",status="Annulé",
+                                  lineup=["Cancelled Band"])]
+        self.assertEqual(set(wd.festival_tasks(cat,DAY,{"existing":(0,0,"Existing")})),
+                         {"new band"})
+
+    def test_cached_and_service_hold_reused(self):
+        reg={"schema":"grossesondes.concert.intake.v1","items":{}}
+        cat=self.catalogue(["Festival A","Festival B"])
+        first=wd.build(reg,DAY,festivals=cat,request=lambda p:{"search":[]})
+        self.assertEqual(first["namesChecked"],2)
+        second=wd.build(reg,DAY,festivals=cat,prior=first,
+                        request=lambda p:self.fail("cached"))
+        self.assertEqual(second["namesChecked"],0)
+        def unavailable(p):
+            raise HTTPError("https://example.org",429,"limited",{"Retry-After":"7200"},None)
+        held=wd.build(reg,DAY,festivals=cat,request=unavailable,clock=lambda:1796280000)
+        self.assertEqual(held["namesChecked"],1)
+        again=wd.build(reg,DAY,festivals=cat,prior=held,clock=lambda:1796280001,
+                       request=lambda p:self.fail("early request"))
+        self.assertEqual(again["namesChecked"],0)
+        self.assertEqual(again["serviceNotBefore"],held["serviceNotBefore"])
+
+
 if __name__ == "__main__":
     unittest.main()
