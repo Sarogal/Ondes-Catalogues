@@ -203,3 +203,75 @@ class HistoricalTargetedAdmissionPlanTests(unittest.TestCase):
         report=run([],rows,ss=ss,archive=archive)
         self.assertEqual([(x["artistNameHint"],x["route"]) for x in report["candidates"]],
                          [("Linked","reciprocal")])
+
+
+class HistoricalMusicSupplementTests(unittest.TestCase):
+    def supplement(self):
+        return {"schema":"grossesondes.music.historical-editions.v1",
+                "publicationAllowed":False,"approvalsProposed":0,"editions":[{
+                    "slug":"hellfest","startDate":"2024-06-27","endDate":"2024-06-30",
+                    "source":"https://example.org/programme-2024",
+                    "corroboratingSource":"https://example.net/programme-2024",
+                    "lineup":["Historical Band"],"coverage":"partial",
+                    "performanceVerified":False}]}
+
+    def test_supplement_is_review_only_and_preserves_base(self):
+        base=historical_catalogue("Baseline Band")
+        extra=self.supplement()
+        before=copy.deepcopy((base,extra))
+        merged=planner.merge_archives(base,extra)
+        self.assertEqual(len(merged["knownFestivals"]),2)
+        report=run([], [entry("Historical Band","Q1"),entry("Baseline Band","Q2")],
+                   archive=merged)
+        self.assertEqual(report["eligibleCandidates"],2)
+        self.assertTrue(all(x["historicalNomination"] and x["distinctBlockedDates"]==0
+                            for x in report["candidates"]))
+        self.assertFalse(report["admissionAllowed"])
+        self.assertFalse(report["eventPublicationAllowed"])
+        self.assertEqual((base,extra),before)
+
+    def test_missing_supplement_preserves_legacy_bytes(self):
+        base=historical_catalogue("Baseline Band")
+        self.assertEqual(planner.merge_archives(base,None),base)
+        self.assertIsNone(planner.merge_archives(None,None))
+        with self.assertRaises(ValueError):
+            planner.merge_archives(None,self.supplement())
+
+    def test_duplicates_and_authority_are_refused(self):
+        base=historical_catalogue("Baseline Band")
+        for field,value in (("performanceVerified",True),("coverage","unknown"),
+                            ("corroboratingSource","https://example.org/programme-2024"),
+                            ("lineup",["Band","BAND"]),("startDate","2024-07-01")):
+            extra=self.supplement()
+            extra["editions"][0][field]=value
+            with self.assertRaises(ValueError):
+                planner.merge_archives(base,extra)
+        extra=self.supplement()
+        extra["editions"].append(dict(extra["editions"][0]))
+        with self.assertRaises(ValueError):
+            planner.merge_archives(base,extra)
+        extra=self.supplement()
+        extra["publicationAllowed"]=True
+        with self.assertRaises(ValueError):
+            planner.merge_archives(base,extra)
+
+    def test_future_supplement_never_creates_a_nomination(self):
+        extra=self.supplement()
+        extra["editions"][0].update(startDate="2027-06-17",endDate="2027-06-20")
+        merged=planner.merge_archives(historical_catalogue(),extra)
+        self.assertEqual(run([], [entry("Historical Band","Q1")],
+                            archive=merged)["candidates"],[])
+
+    def test_committed_hellfest_seed_is_partial_and_dated(self):
+        import json
+        from pathlib import Path
+        from scripts import music_publisher_registry_git as storage
+        root=Path(__file__).resolve().parents[1]
+        base=json.loads((root/storage.FESTIVAL_HISTORY_PATH).read_text(encoding="utf-8"))
+        extra=json.loads((root/storage.MUSIC_HISTORY_PATH).read_text(encoding="utf-8"))
+        merged=planner.merge_archives(base,extra)
+        self.assertEqual(len(merged["knownFestivals"]),len(base["knownFestivals"])+3)
+        self.assertEqual({r["startDate"][:4] for r in extra["editions"]},
+                         {"2023","2024","2025"})
+        self.assertTrue(all(r["coverage"]=="partial" for r in extra["editions"]))
+        self.assertEqual(sum(len(r["lineup"]) for r in extra["editions"]),38)
