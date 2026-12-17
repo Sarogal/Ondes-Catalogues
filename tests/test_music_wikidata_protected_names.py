@@ -96,12 +96,18 @@ class ProtectedNamesTests(unittest.TestCase):
         self.addCleanup(public.doCleanups)
         public.git("remote", "set-url", "origin",
                    "https://github.com/Sarogal/Ondes-Catalogues.git")
+        festivals = public.repo / names.git_store.FESTIVALS_PATH
+        festivals.parent.mkdir(parents=True, exist_ok=True)
+        festivals.write_bytes(names.git_store.encode({"schema":1,"festivals":[]}))
+        public.base = public.commit()
         original = names.remote.remote_head
         def head(repo):
             return public.base if repo == public.repo else original(repo)
         def fake_process(argv, *, cwd, output, timeout, env):
             self.assertEqual(timeout, 180)
             self.assertEqual(set(env), {"PATH", "HOME", "LC_ALL", "PYTHONDONTWRITEBYTECODE"})
+            festival_path = Path(argv[argv.index("--festivals")+1])
+            self.assertEqual(festival_path.read_bytes(), festivals.read_bytes())
             path = Path(argv[argv.index("--out")+1])
             self.assertNotEqual(path, private / names.match.NAME_RESEARCH)
             self.assertEqual(path.read_bytes(), names.git_store.encode(prior()))
