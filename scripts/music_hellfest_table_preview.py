@@ -41,10 +41,12 @@ class Tables(HTMLParser):
         elif self.row is not None and tag in ("td", "th"):
             if self.cell is not None:
                 raise ValueError("Unclosed table cell")
-            self.cell = {"tag": tag, "text": [], "ambiguous": False,
+            self.cell = {"tag": tag, "text": [], "ambiguous": "line-through" in attrs.get("style", "").lower(),
                          "span": attrs.get("colspan", "1"),
                          "rowspan": attrs.get("rowspan", "1")}
         elif self.cell is not None:
+            if "line-through" in attrs.get("style", "").lower():
+                self.cell["ambiguous"] = True
             if tag in {"s", "strike", "del", "sup"}:
                 self.skip += 1
             if tag in {"br", "ul", "ol", "li", "p", "div"} and not self.skip:
