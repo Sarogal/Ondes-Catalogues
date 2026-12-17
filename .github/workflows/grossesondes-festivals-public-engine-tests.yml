@@ -71,6 +71,15 @@ jobs:
                                official_home_candidate=home, date_phrase=phrase,
                                start_date=start, end_date=end, city_hint='Ville fictive',
                                region_hint=region, genre_hint='metal rock'))
+          # Exercise the full allowed configuration, including the precise
+          # reviewed organizer-ticket route; no private data is loaded.
+          source, home = ALLOWED['draigfest-2027']
+          rows.append(dict(id='draigfest-2027', name='DraigFest',
+                           source_url=source, official_home_candidate=home,
+                           date_phrase='samedi 29 mai 2027',
+                           start_date='2027-05-29', end_date='2027-05-29',
+                           city_hint='La Roche-Maurice', region_hint='Bretagne',
+                           genre_hint='metal rock'))
           out = Path('festival-automation/curated_future_leads.json')
           out.write_text(json.dumps({'schema': SCHEMA, 'leads': rows}, ensure_ascii=False),
                          encoding='utf-8')
