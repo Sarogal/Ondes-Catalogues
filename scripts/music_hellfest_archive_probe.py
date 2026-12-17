@@ -67,10 +67,29 @@ def inventory(body, today):
         raise ValueError("Incomplete or oversized table structure")
     source = "https://fr.wikipedia.org/w/index.php?oldid=" + str(revision)
     matched, unknown, ambiguous = [], 0, 0
-    for index in range(len(parser.tables)):
+    for index, table in enumerate(parser.tables):
         candidates = []
+        header = table[0] if table else []
+        # Prefilter the finite header dates before invoking the full parser.
+        # At most one eligible calendar year per recognized day sequence.
+        labels = [c["text"] for c in header if preview.DAY.fullmatch(c["text"])]
+        if not labels:
+            unknown += 1
+            continue
         for start, end in EDITIONS:
+            first, last = dt.date.fromisoformat(start), dt.date.fromisoformat(end)
+            valid_days = {(first + dt.timedelta(days=i)).strftime("%d/%m")
+                          for i in range((last-first).days + 1)}
+            header_days = {"/".join(part.zfill(2) for part in label.split()[-1].split("/"))
+                           for label in labels}
+            if not header_days <= valid_days:
+                continue
             for layout in LAYOUTS:
+                width = 2 if layout == "time_artist" else 1
+                offset = 1 if layout == "shared_time_artist" else 0
+                if (len(header) != len(labels) + offset
+                        or any(c["span"] != str(width) for c in header[offset:])):
+                    continue
                 try:
                     row = preview.extract(raw, tables=[index], layout=layout,
                                           start=start, end=end, revision=source,
