@@ -1,0 +1,78 @@
+{
+  "schema": "grossesondes.music.historical-editions.v1",
+  "publicationAllowed": false,
+  "approvalsProposed": 0,
+  "editions": [
+    {
+      "slug": "hellfest",
+      "startDate": "2023-06-15",
+      "endDate": "2023-06-18",
+      "source": "https://hardforce.com/actu/41067/hellfest-open-air-festival-annonce-programmation-edition-2023",
+      "corroboratingSource": "https://www.metalorgie.com/news/165488-le-hellfest-2023-a-devoile-son-affiche-sont",
+      "lineup": [
+        "Kiss",
+        "Mötley Crüe",
+        "Iron Maiden",
+        "Slipknot",
+        "Hollywood Vampires",
+        "Def Leppard",
+        "Porcupine Tree",
+        "Pantera",
+        "Parkway Drive",
+        "Sum 41",
+        "Within Temptation",
+        "Tenacious D",
+        "Alter Bridge",
+        "Architects",
+        "Amon Amarth",
+        "Powerwolf",
+        "Incubus",
+        "Testament",
+        "Meshuggah",
+        "The Hu"
+      ],
+      "coverage": "partial",
+      "performanceVerified": false
+    },
+    {
+      "slug": "hellfest",
+      "startDate": "2024-06-27",
+      "endDate": "2024-06-30",
+      "source": "https://www.hardrockmag.fr/hellfest-2024-running-order-devoiles-et-nouveaux-groupes-annonces/",
+      "corroboratingSource": "https://www.leparisien.fr/culture-loisirs/musique/hellfest/hellfest-2024-decouvrez-les-horaires-de-passage-des-artistes-jour-par-jour-26-06-2024-AVJO4HYWEVG3XPMYO3STHM64H4.php",
+      "lineup": [
+        "Asinhell",
+        "Avenged Sevenfold",
+        "Metallica",
+        "Foo Fighters"
+      ],
+      "coverage": "partial",
+      "performanceVerified": false
+    },
+    {
+      "slug": "hellfest",
+      "startDate": "2025-06-19",
+      "endDate": "2025-06-22",
+      "source": "https://www.soundofviolence.net/actu/news/45391/la_programmation_du_hellfest_2025_annoncee.html",
+      "corroboratingSource": "https://www.metalorgie.com/festival/hellfest/archives/2025",
+      "lineup": [
+        "Muse",
+        "Linkin Park",
+        "Scorpions",
+        "Korn",
+        "Judas Priest",
+        "Within Temptation",
+        "Skindred",
+        "Russian Circles",
+        "Eagles of Death Metal",
+        "Turnstile",
+        "Deafheaven",
+        "Chat Pile",
+        "Soft Play",
+        "Crows"
+      ],
+      "coverage": "partial",
+      "performanceVerified": false
+    }
+  ]
+}
