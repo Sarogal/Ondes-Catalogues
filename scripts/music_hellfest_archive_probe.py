@@ -1,9 +1,10 @@
 """One-request public MediaWiki diagnostic, with no registry or artist output.
 
-Only the French 2000s article is permitted. The Action API returns parsed HTML
+Only the explicitly allowlisted French 2000s and 2010s articles are permitted. The Action API returns parsed HTML
 and its revision in one response. A success is structural evidence, not proof
 of performances or authorization to import an edition. No automatic retries.
 """
+import argparse
 import datetime as dt
 import hashlib
 import json
@@ -22,7 +23,24 @@ EDITIONS = (
     ("2008-06-20", "2008-06-22"),
     ("2009-06-19", "2009-06-21"),
 )
+TITLE_2010S = "Programmations du Hellfest dans les années 2010"
+# Main festival dates, not pre-parties or satellite events.
+EDITIONS_2010S = (
+    ("2010-06-18", "2010-06-20"), ("2011-06-17", "2011-06-19"),
+    ("2012-06-15", "2012-06-17"), ("2013-06-21", "2013-06-23"),
+    ("2014-06-20", "2014-06-22"), ("2015-06-19", "2015-06-21"),
+    ("2016-06-17", "2016-06-19"), ("2017-06-16", "2017-06-18"),
+    ("2018-06-22", "2018-06-24"), ("2019-06-21", "2019-06-23"),
+)
 LAYOUTS = ("shared_time_artist", "time_artist", "artist_only")
+
+
+def decade_config(decade):
+    if decade == "2000s":
+        return TITLE, EDITIONS
+    if decade == "2010s":
+        return TITLE_2010S, EDITIONS_2010S
+    raise ValueError("Unsupported archive decade")
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -30,21 +48,23 @@ class NoRedirect(HTTPRedirectHandler):
         raise ValueError("Unexpected API redirect")
 
 
-def request_url():
+def request_url(decade="2000s"):
+    title, _ = decade_config(decade)
     return API + "?" + urlencode({
-        "action": "parse", "page": TITLE, "prop": "text|revid",
+        "action": "parse", "page": title, "prop": "text|revid",
         "format": "json", "formatversion": "2", "maxlag": "5",
     })
 
 
-def response_snapshot(body):
+def response_snapshot(body, decade="2000s"):
+    title, _ = decade_config(decade)
     if not isinstance(body, bytes) or not 0 < len(body) <= MAX_RESPONSE:
         raise ValueError("Invalid API response size")
     data = json.loads(body)
     if not isinstance(data, dict) or "error" in data or "errors" in data:
         raise ValueError("API error or invalid response")
     record = data.get("parse")
-    if not isinstance(record, dict) or record.get("title") != TITLE:
+    if not isinstance(record, dict) or record.get("title") != title:
         raise ValueError("Unexpected article title")
     revision = record.get("revid")
     if type(revision) is not int or not 1 <= revision < 10**15:
@@ -58,8 +78,9 @@ def response_snapshot(body):
     return raw, revision
 
 
-def inventory(body, today):
-    raw, revision = response_snapshot(body)
+def inventory(body, today, decade="2000s"):
+    _, editions = decade_config(decade)
+    raw, revision = response_snapshot(body, decade)
     parser = preview.Tables()
     parser.feed(raw.decode("utf-8"))
     parser.close()
@@ -76,7 +97,7 @@ def inventory(body, today):
         if not labels:
             unknown += 1
             continue
-        for start, end in EDITIONS:
+        for start, end in editions:
             first, last = dt.date.fromisoformat(start), dt.date.fromisoformat(end)
             valid_days = {(first + dt.timedelta(days=i)).strftime("%d/%m")
                           for i in range((last-first).days + 1)}
@@ -113,14 +134,17 @@ def inventory(body, today):
 
 
 def main():
-    req = Request(request_url(), headers={"User-Agent": USER_AGENT,
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--decade", choices=("2000s", "2010s"), default="2000s")
+    args = parser.parse_args()
+    req = Request(request_url(args.decade), headers={"User-Agent": USER_AGENT,
                                           "Accept": "application/json"})
     try:
         with build_opener(NoRedirect()).open(req, timeout=20) as response:
             if response.headers.get_content_type() != "application/json":
                 raise ValueError("Unexpected content type")
             body = response.read(MAX_RESPONSE + 1)
-        result = inventory(body, dt.date.today())
+        result = inventory(body, dt.date.today(), args.decade)
     except (OSError, ValueError, UnicodeError, RecursionError):
         # Do not log untrusted remote strings, URLs or content.
         raise SystemExit("MediaWiki probe unavailable or structurally inconclusive; no retry")
