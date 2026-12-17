@@ -52,6 +52,7 @@ SOURCES = (
      "independence_verified": False},
 )
 PRIMARY_PUBLISHERS = {
+    "draigfest-2027": "draig-production",
     "mozhell-open-air-2027": "mozhell-prod",
     "festibarock-in-2027": "festibarock-organizer",
     "la-sainte-rock-festival-2027": "la-sainte-organizers",
