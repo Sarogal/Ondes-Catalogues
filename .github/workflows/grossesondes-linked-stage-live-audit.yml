@@ -15,7 +15,7 @@ jobs:
   audit:
     if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -25,5 +25,35 @@ jobs:
           python-version: '3.12'
       - name: Validate the bounded reader offline
         run: python -m unittest discover -s tests -p test_grosses_linked_stage_roster_audit.py -v
+      - name: Installer Chromium isolé sans secrets
+        run: |
+          python -m pip install --disable-pip-version-check 'playwright==1.56.0'
+          python -m playwright install --with-deps chromium
+      - name: Autoriser uniquement le binaire Chromium à utiliser son sandbox AppArmor
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Never disable AppArmor globally. Apply one exact executable profile
+          # before running any untrusted website scripts.
+          CHROME_BIN="$(find "$HOME/.cache/ms-playwright" -type f -path '*/chromium_headless_shell-*/chrome-linux/headless_shell' -print -quit)"
+          test -n "$CHROME_BIN" && test -x "$CHROME_BIN"
+          printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile grossesondes-chromium %s flags=(unconfined) {\n  userns,\n}\n' "$CHROME_BIN" > "$RUNNER_TEMP/grossesondes-chromium.apparmor"
+          sudo install -m 0644 "$RUNNER_TEMP/grossesondes-chromium.apparmor" /etc/apparmor.d/grossesondes-chromium
+          sudo apparmor_parser -r /etc/apparmor.d/grossesondes-chromium
+      - name: Vérifier localement le sandbox Chromium avant toute page externe
+        run: |
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              browser = p.chromium.launch(headless=True, chromium_sandbox=True)
+              try:
+                  context = browser.new_context(
+                      accept_downloads=False, service_workers='block')
+                  page = context.new_page()
+                  page.set_content('<main>Grosses Ondes browser smoke</main>')
+                  assert 'Grosses Ondes browser smoke' in page.content()
+              finally:
+                  browser.close()
+          PY
       - name: Inspect one current programme and at most one known artist profile
-        run: python scripts/grossesondes_linked_stage_roster_audit.py --limit 1 --seed-name "Billy Talent"
+        run: python scripts/grossesondes_linked_stage_roster_audit.py --transport browser --limit 1 --seed-name "Billy Talent"
