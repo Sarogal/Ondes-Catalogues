@@ -1221,6 +1221,11 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         **identity, "sourceUrl": link,
                     }) is not None
                 ]
+            # The reviewed Drupal profile uses actual /agenda/<slug> event links.
+            # Do not let menu/filter/archive URLs occupy its existing detail slots.
+            import drupal_session_detail_review
+            if drupal_session_detail_review.source_matches(source):
+                links = [link for link in links if drupal_session_detail_review.detail_url(link)]
             # Prune only a successfully read index; other sources keep history.
             active = {detail_key(link) for link in links}
             recent = [key for key in recent if key in active]
@@ -2916,6 +2921,16 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         collected[mapado_candidate["candidateId"]] = mapado_candidate
                         html_bill_detected += 1
                         count += 1
+                # Read only pages already obtained by the ordinary scanner.
+                # A scoped Drupal detail is a discovery lead, not a verifier.
+                drupal_candidate = drupal_session_detail_review.candidate(body, url, source, day)
+                if drupal_candidate and not any(
+                        r.get("sourcePage") == url or r.get("sourceUrl") == url
+                        for r in collected.values()):
+                    mark_match(drupal_candidate, known)
+                    collected[drupal_candidate["candidateId"]] = drupal_candidate
+                    html_bill_detected += 1
+                    count += 1
                 import generic_visible_bill
                 html_candidate = generic_visible_bill.extract_candidate(
                     body, url, source, day, known)
