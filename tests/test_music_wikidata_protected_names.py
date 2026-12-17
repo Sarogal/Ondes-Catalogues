@@ -99,6 +99,8 @@ class ProtectedNamesTests(unittest.TestCase):
         festivals = public.repo / names.git_store.FESTIVALS_PATH
         festivals.parent.mkdir(parents=True, exist_ok=True)
         festivals.write_bytes(names.git_store.encode({"schema":1,"festivals":[]}))
+        archive = public.repo / names.git_store.FESTIVAL_HISTORY_PATH
+        archive.write_bytes(names.git_store.encode({"schema":2,"knownFestivals":[]}))
         public.base = public.commit()
         original = names.remote.remote_head
         def head(repo):
@@ -108,6 +110,8 @@ class ProtectedNamesTests(unittest.TestCase):
             self.assertEqual(set(env), {"PATH", "HOME", "LC_ALL", "PYTHONDONTWRITEBYTECODE"})
             festival_path = Path(argv[argv.index("--festivals")+1])
             self.assertEqual(festival_path.read_bytes(), festivals.read_bytes())
+            archive_path = Path(argv[argv.index("--archive")+1])
+            self.assertEqual(archive_path.read_bytes(), archive.read_bytes())
             path = Path(argv[argv.index("--out")+1])
             self.assertNotEqual(path, private / names.match.NAME_RESEARCH)
             self.assertEqual(path.read_bytes(), names.git_store.encode(prior()))
