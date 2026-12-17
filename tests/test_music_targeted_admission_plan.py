@@ -178,11 +178,19 @@ class HistoricalTargetedAdmissionPlanTests(unittest.TestCase):
         self.assertFalse(report["admissionAllowed"])
 
     def test_concert_and_future_festival_remain_prioritary(self):
+        rows=[entry("Historical","Q1"),entry("Future","Q2"),entry("Concert Band","Q3")]
+        report=run([lead("Concert Band")],rows,festivals=festival_catalogue("Future"),
+                   archive=historical_catalogue("Historical"))
+        self.assertEqual([x["artistNameHint"] for x in report["candidates"]],
+                         ["Concert Band","Future","Historical"])
+        self.assertEqual(report["candidates"][0]["distinctBlockedDates"],1)
+
+    def test_generic_concert_label_never_counts_as_blocker(self):
         rows=[entry("Historical","Q1"),entry("Future","Q2"),entry("Concert","Q3")]
         report=run([lead("Concert")],rows,festivals=festival_catalogue("Future"),
                    archive=historical_catalogue("Historical"))
         self.assertEqual([x["artistNameHint"] for x in report["candidates"]],
-                         ["Concert","Future","Historical"])
+                         ["Future","Historical"])
 
     def test_archive_collision_revocation_and_missing_genre_are_held(self):
         ss=single.empty()
