@@ -168,6 +168,80 @@ def clean_title(title):
     return re.sub(r"^\[(?:CHANGEMENT DE DATE|ANNUL[EÉ]|REPORT[EÉ])\]\s*", "", title, flags=re.I)
 
 
+# Explicit event-local prose, not names guessed from bios, a poster or an URL.
+FRENCH_WEEKDAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+FRENCH_MONTHS = ("janvier", "fevrier", "mars", "avril", "mai", "juin",
+                 "juillet", "aout", "septembre", "octobre", "novembre", "decembre")
+DATED_BILL = re.compile(
+    r"^(.{2,350}?)\s+en concert le\s+([a-zéû]+)\s+(\d{1,2})\s+"
+    r"([a-zéû]+)\s+(20\d{2})\s+à\s+(.{2,160})$", re.I)
+UNKNOWN_BILL_LABELS = frozenset({
+    "tba", "guest", "guests", "special guest", "special guests", "support",
+    "support act", "opening act", "premiere partie", "a confirmer",
+    "artiste inconnu", "concert", "festival",
+})
+
+
+def explicit_labels(text):
+    if (not isinstance(text, str) or not 1 <= len(text) <= 350
+            or SENSITIVE.search(text)
+            or re.search(r"\b(?:feat\.?|ft\.|featuring|special guests?)\b", text, re.I)):
+        return None
+    labels = [x.strip() for x in text.split(" + ")]
+    keys = [key(x) for x in labels]
+    if (not 1 <= len(labels) <= 12 or len(set(keys)) != len(keys)
+            or any(not 2 <= len(x) <= 160 for x in labels)
+            or any(len(k) < 2 or k in UNKNOWN_BILL_LABELS for k in keys)
+            or any("+" in x or "[" in x or "]" in x or re.search(r"\s[/&]\s", x)
+                   for x in labels)):
+        return None
+    return labels
+
+
+def description_bill(paragraphs, title, day, venue):
+    """Review-only names in a bounded, explicit dated concert announcement.
+
+    The exact detail date, weekday and named venue must match. A singleton
+    heading may be the first member of a longer bill; this is never evidence
+    that the announced list is exhaustive. A standalone artist biography
+    or a ticket URL is not an announcement.
+    """
+    announcements = [m for p in paragraphs
+                     if (m := DATED_BILL.fullmatch(p.rstrip(".!").strip()))]
+    if not announcements:
+        return None, None
+    if len(announcements) != 1:
+        return None, "DESCRIPTION_BILL_AMBIGUOUS"
+    m = announcements[0]
+    try:
+        actual = dt.date.fromisoformat(day)
+        date_ok = (key(m[2]) == FRENCH_WEEKDAYS[actual.weekday()]
+                   and int(m[3]) == actual.day
+                   and key(m[4]) == FRENCH_MONTHS[actual.month-1]
+                   and int(m[5]) == actual.year)
+    except (ValueError, TypeError):
+        return None, "DESCRIPTION_BILL_DATE_DIFFERENT"
+    if not date_ok:
+        return None, "DESCRIPTION_BILL_DATE_DIFFERENT"
+    if (not venue_key(venue)
+            or venue_key(m[6]).replace(" ", "") != venue_key(venue).replace(" ", "")):
+        return None, "DESCRIPTION_BILL_PLACE_DIFFERENT"
+    labels, heading = explicit_labels(m[1]), explicit_labels(title)
+    if not labels or not heading:
+        return None, "DESCRIPTION_BILL_AMBIGUOUS"
+    if (list(map(key, labels)) != list(map(key, heading))
+            and not (len(heading) == 1 and len(labels) > 1 and key(heading[0]) == key(labels[0]))):
+        return None, "DESCRIPTION_BILL_DIFFERENT"
+    if len(labels) == 1:
+        # A dated singleton phrase may still describe a theatrical show.
+        # Require a separate direct self-description of a musical act.
+        name = re.escape(key(labels[0]))
+        if not any(re.match(name + r" est (?:un groupe|une formation|un artiste|une artiste|un duo|un trio)\b", key(p))
+                   for p in paragraphs):
+            return None, None
+    return labels, None
+
+
 def review_detail(html, index_row):
     """The detail must match date, venue, city and entire printed title.
     Preserve disagreements for review, never infer missing support acts.
@@ -200,10 +274,19 @@ def review_detail(html, index_row):
         issues.append("INDEX_DETAIL_PLACE_DIFFERENT")
     if index_row["sensitiveNotice"] or SENSITIVE.search(title):
         issues.append("SENSITIVE_DATE_OR_STATUS_REVIEW")
-    return {"sourceUrl": index_row["sourceUrl"], "title": title, "date": day,
+    paragraphs = [n.text() for n in desc[0].nodes() if n.tag == "p"] if desc else []
+    name_hints, issue = description_bill(paragraphs, title, day, venue)
+    if issue:
+        issues.append(issue)
+    result = {"sourceUrl": index_row["sourceUrl"], "title": title, "date": day,
             "venueHint": venue, "cityHint": city, "issues": issues,
             "descriptionPresent": bool(desc and desc[0].text()),
             "genreToConfirm": True, "publicationAllowed": False}
+    if name_hints and not issues:
+        result.update(explicitDescriptionBillHints=name_hints,
+                      descriptionBillScope="dated_event_paragraph_research_only",
+                      fullBillVerified=False)
+    return result
 
 
 def coverage(inventory, catalogue, registry=None):
