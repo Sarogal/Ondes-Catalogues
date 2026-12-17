@@ -51,7 +51,7 @@ class CorroborationTests(unittest.TestCase):
         d = build_report(LEADS, s, {"festivals": []}, TODAY,
                          sources=(src,))
         self.assertEqual(d["schema"], SCHEMA)
-        self.assertEqual(d["total"], 5)
+        self.assertEqual(d["total"], len(LEADS))
         self.assertFalse(d["safe_to_publish"])
         self.assertEqual(d["publication_authorized_count"], 0)
         self.assertEqual(d["independently_corroborated_count"], 0)
