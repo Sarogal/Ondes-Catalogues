@@ -30,6 +30,7 @@ if str(ROOT) not in sys.path:
 from scripts import music_wikidata_name_review_hints as review_hints
 from scripts import music_targeted_review_attempts as review_attempts
 from scripts import music_logo_backfill as logo_backfill
+from scripts import concert_artist_scope_contract as scope
 
 SCHEMA = "grossesondes.concert.wikidata-research.v1"
 BASE = "https://www.wikidata.org/w/api.php"
@@ -188,8 +189,53 @@ def research(name, request):
             "directoryReviewHints": review_hints.project(entity, qid=qid, name=name)}
 
 
+def festival_tasks(catalogue, today, concert_names):
+    """Public signed lineup names only, never synthetic Concerts records."""
+    scope.require(type(today) is dt.date and isinstance(catalogue, dict)
+                  and catalogue.get("schema") == 1
+                  and isinstance(catalogue.get("festivals"), list)
+                  and len(catalogue["festivals"]) <= 5000)
+    tasks, variants = {}, {}
+    for key in concert_names:
+        folded = scope.folded(key)
+        if folded:
+            variants.setdefault(folded, set()).add(key)
+    placeholders = {"tba", "tbc", "special guest", "very special guest",
+                    "a venir", "à venir", "surprise", "artistes a venir",
+                    "premiere partie", "support act", "opening act"}
+    seen = set()
+    for row in catalogue["festivals"]:
+        scope.require(isinstance(row, dict) and isinstance(row.get("slug"), str)
+                      and row["slug"] not in seen)
+        seen.add(row["slug"])
+        if row.get("status") not in ("Confirmé", "Annoncé"):
+            continue
+        try:
+            start, end = (dt.date.fromisoformat(row[k]) for k in ("startDate", "endDate"))
+        except (ValueError, KeyError, TypeError):
+            continue
+        if start > end or end < today:
+            continue
+        lineup = row.get("lineup")
+        if lineup is None:
+            continue
+        scope.require(isinstance(lineup, list) and len(lineup) <= 1000)
+        for name in lineup:
+            exact = scope.exact(name)
+            folded = scope.folded(name)
+            if not exact or not folded or exact in placeholders or folded in placeholders:
+                continue
+            key = mb.exact(name)
+            variants.setdefault(folded, set()).add(key)
+            task = (2, max(start, today).toordinal(), name)
+            if key not in concert_names and (key not in tasks or task < tasks[key]):
+                tasks[key] = task
+    return {key: task for key, task in tasks.items()
+            if len(variants[scope.folded(task[2])]) == 1}
+
+
 def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
-          max_seconds=MAX_REVIEW_SECONDS, clock=None):
+          max_seconds=MAX_REVIEW_SECONDS, clock=None, festivals=None):
     if (type(limit) is not int or not 1 <= limit <= MAX_NAMES
             or type(max_seconds) is not int or not 1 <= max_seconds <= MAX_REVIEW_SECONDS):
         raise ValueError("Invalid directory budget")
@@ -229,6 +275,8 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
     future_dates, genre_blocked_dates = {}, {}
     names = mb.candidate_tasks(registry, today, future_dates=future_dates,
                                genre_blocked_dates=genre_blocked_dates)
+    festival_names = festival_tasks(festivals, today, names) if festivals is not None else {}
+    names.update(festival_names)
     due = []
     migration_keys = set()
     for key, (priority, day, name) in names.items():
@@ -268,6 +316,13 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
         if row[3] == cursor:
             ordered = ordered[i + 1:] + ordered[:i + 1]
             break
+    if festival_names:
+        # Keep at least three quarters of every full batch for Concerts.
+        # Rotate within the existing cursor order and avoid extra API calls.
+        festival_budget = limit // 4
+        festival_due = [row for row in ordered if row[3] in festival_names]
+        concert_due = [row for row in ordered if row[3] not in festival_names]
+        ordered = concert_due[:1] + festival_due[:festival_budget] + concert_due[1:]
     counters, checked, failure, retry = Counter(), 0, None, None
     if not held and ordered:
         request = request if request is not None else Client()
@@ -330,11 +385,13 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--registry", required=True, type=Path)
     p.add_argument("--out", required=True, type=Path)
+    p.add_argument("--festivals", type=Path)
     args = p.parse_args()
     today = dt.datetime.now(ZoneInfo("Europe/Paris")).date()
     result = build(json.loads(args.registry.read_text("utf-8")), today,
                    prior=json.loads(args.out.read_text("utf-8"))
-                   if args.out.exists() else None)
+                   if args.out.exists() else None,
+                   festivals=json.loads(args.festivals.read_text("utf-8")) if args.festivals else None)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     tmp = args.out.with_suffix(".tmp")
     tmp.write_text(json.dumps(result, ensure_ascii=False, indent=2,

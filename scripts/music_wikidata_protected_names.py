@@ -96,13 +96,18 @@ def execute(receipt, public_repo, public_base, *, clock):
     registry = match.committed_bytes(private_repo, base, match.INTAKE_REGISTRY)
     scope.require(previous is not None and registry is not None)
     scope.require(git_store.decode(registry)["schema"] == "grossesondes.concert.intake.v1")
+    festival_oid = git_store.blob_at(public_repo, public_base, git_store.FESTIVALS_PATH)
+    scope.require(festival_oid is not None)
+    festivals = git_store.encode(git_store.read_blob(public_repo, festival_oid))
+    scope.require(remote.remote_head(public_repo) == public_base)
     with tempfile.TemporaryDirectory(prefix="music-name-") as folder:
         root = Path(folder)
         (root / "registry.json").write_bytes(registry)
         (root / "names.json").write_bytes(previous)
+        (root / "festivals.json").write_bytes(festivals)
         script = public_repo / "automation/concerts/open_world_wikidata.py"
         argv = [sys.executable, str(script), "--registry", str(root / "registry.json"),
-                "--out", str(root / "names.json")]
+                "--out", str(root / "names.json"), "--festivals", str(root / "festivals.json")]
         env = {"PATH": os.defpath, "HOME": str(root), "LC_ALL": "C.UTF-8",
                "PYTHONDONTWRITEBYTECODE": "1"}
         def read_result():
