@@ -53,7 +53,9 @@ def calendar(body):
     if not lines or lines[0].upper() != "BEGIN:VCALENDAR" or lines[-1].upper() != "END:VCALENDAR":
         raise ValueError("Incomplete calendar")
     stack, meta, events, current = [], {}, [], None
-    for line in lines:
+    for index, line in enumerate(lines):
+        if index > 0 and not stack:
+            raise ValueError("Multiple calendars or trailing content")
         if len(line) > 160_000:
             raise ValueError("Oversized property")
         if line.upper().startswith("BEGIN:"):
@@ -200,7 +202,8 @@ def review(body, feed_url, today, local_zone=LOCAL):
             end = clock(row.get("DTEND"), calendar_zone, local_zone)
             if start is None:
                 raise ValueError("Missing start")
-            if end and ((start["time"] is None) != (end["time"] is None)
+            if end and (bool(start.get("utc")) != bool(end.get("utc"))
+                        or (start["time"] is None) != (end["time"] is None)
                         or (start.get("utc") and end.get("utc") and end["utc"] <= start["utc"])
                         or (not start.get("utc") and not end.get("utc")
                             and (end["date"], end["time"] or "") <= (start["date"], start["time"] or ""))):
