@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - '.github/workflows/music-hellfest-archive-probe-2010s.yml'
+      - 'scripts/music_hellfest_archive_probe.py'
+      - 'tests/test_music_hellfest_archive_probe_2010s.py'
   workflow_dispatch:
 
 permissions:
