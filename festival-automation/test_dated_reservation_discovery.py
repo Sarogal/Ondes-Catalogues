@@ -27,6 +27,8 @@ class DatedReservationDiscoveryTests(unittest.TestCase):
 
     def test_exact_current_date_and_numbered_seller_event_path(self):
         self.assertEqual(self.links(HOME), [VENDOR])
+        self.assertEqual(self.links(HOME.replace("Click ici", "Clique ici")), [VENDOR])
+        self.assertEqual(self.links(HOME.replace("Click ici", "Clique ici").replace("11 septembre", "12 septembre")), [])
         for bad in (
             HOME.replace("11 septembre", "12 septembre"),
             HOME.replace("septembre 2027", "septembre 2026"),
