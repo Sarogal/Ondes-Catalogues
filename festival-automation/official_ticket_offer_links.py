@@ -224,6 +224,7 @@ def visible_dated_reservation_links(html, organizer_url, edition, permitted_url)
         found = set()
         for raw, label, _ in a.anchors:
             if normalize(label) not in ("click ici pour reserver", "cliquez ici pour reserver",
+                                        "clique ici pour reserver",
                                         "reserver", "reserver vos billets", "reserver votre billet"):
                 continue
             if (not isinstance(raw, str) or not 0 < len(raw) <= 500
