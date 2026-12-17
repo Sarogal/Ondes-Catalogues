@@ -36,16 +36,15 @@ class EditorialReviewTests(unittest.TestCase):
         pending = state({first["id"]: observed(first)})
         result = build_dossiers(LEADS, pending, {"festivals": []}, DAY)
         self.assertEqual(result["schema"], SCHEMA)
-        self.assertEqual(result["total"], 5)
+        self.assertEqual(result["total"], len(LEADS))
         self.assertEqual(result["source_seen_count"], 1)
-        self.assertEqual(result["dated_hint_count"], 4)
+        self.assertEqual(result["dated_hint_count"], sum(x["start_date"] is not None for x in LEADS))
         self.assertFalse(result["safe_to_publish"])
         self.assertEqual(result["publication_authorized_count"], 0)
         self.assertEqual(
             [r["candidate_status"] for r in result["dossiers"]],
-            ["PRIMARY_RECHECK_PENDING", "PRIMARY_RECHECK_PENDING",
-             "PRIMARY_RECHECK_PENDING", "PRIMARY_SEEN_ONCE",
-             "PRIMARY_RECHECK_PENDING"])
+            ["PRIMARY_SEEN_ONCE" if x["id"] == first["id"] else
+             "PRIMARY_RECHECK_PENDING" for x in LEADS])
         for row in result["dossiers"]:
             self.assertFalse(row["publication_authorized"])
             self.assertTrue(row["editorial_review_required"])
@@ -61,7 +60,7 @@ class EditorialReviewTests(unittest.TestCase):
                 self.assertNotIn(forbidden, row)
 
     def test_undated_esquiriot_never_gets_public_dates(self):
-        lead = LEADS[-1]
+        lead = next(x for x in LEADS if x["id"] == "esqui-riot-2027")
         review = build_dossiers([lead], state({lead["id"]: observed(lead)}),
                                 {"festivals": []}, DAY)
         row = review["dossiers"][0]
@@ -141,7 +140,7 @@ class EditorialReviewTests(unittest.TestCase):
     def test_private_candidate_rows_use_only_source_dates_and_safe_nulls(self):
         first = LEADS[0]
         second = LEADS[3]
-        undated = LEADS[-1]
+        undated = next(x for x in LEADS if x["id"] == "esqui-riot-2027")
         dossier = build_dossiers(
             [first, second, undated],
             state({first["id"]: observed(first),

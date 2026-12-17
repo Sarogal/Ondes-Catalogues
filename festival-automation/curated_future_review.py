@@ -11,11 +11,11 @@ from pathlib import Path
 import re
 from zoneinfo import ZoneInfo
 
-from curated_future_lead_watch import load_leads, published_duplicate, PRIVATE_STATUS
+from curated_future_lead_watch import load_leads, published_duplicate, PRIVATE_STATUS, MAX_LEADS
 from official_watch import get_json, PAGES, GIT
 
 SCHEMA = "grossesondes.curated-future-editorial-review.v1"
-MAX_ROWS = 5
+MAX_ROWS = MAX_LEADS
 MAX_PRIMARY_AGE_DAYS = 7
 MISSING_EDITORIAL_CHECKS = [
     "independent_date_corroboration",

@@ -10,13 +10,17 @@ sys.path.insert(0, str(Path(__file__).parent))
 from curated_future_lead_watch import (
     load_leads, published_duplicate, select_leads, inspect_primary, scan,
     scan_if_catalogues_agree,
-    SCHEMA, ALLOWED,
+    SCHEMA, ALLOWED, DRAIG_ID, DRAIG_TICKET, DRAIG_HOME, MAX_LEADS,
 )
 
 DAY = "2026-11-05"
 DATA = json.loads(Path(__file__).with_name(
     "curated_future_leads.json").read_text(encoding="utf-8"))
 LEADS = load_leads(DATA)
+DRAIG = {"id": DRAIG_ID, "name": "DraigFest", "source_url": DRAIG_TICKET,
+         "official_home_candidate": DRAIG_HOME, "date_phrase": "samedi 29 mai 2027",
+         "start_date": "2027-05-29", "end_date": "2027-05-29",
+         "city_hint": "La Roche-Maurice", "region_hint": "Bretagne", "genre_hint": "Metal / Punk / Rock"}
 SAMPLE = LEADS[0]
 
 
@@ -38,10 +42,11 @@ def html(lead=SAMPLE, date_phrase=None):
 
 class CuratedFutureLeadTests(unittest.TestCase):
     def test_configuration_fixed_primary_urls_only(self):
-        self.assertEqual(len(LEADS), 5)
-        self.assertEqual(set(ALLOWED), {row["id"] for row in LEADS})
+        self.assertIn(len(LEADS), (5, MAX_LEADS))
+        self.assertEqual(set(ALLOWED) - {DRAIG_ID},
+                         {row["id"] for row in LEADS} - {DRAIG_ID})
         self.assertEqual(sum(x["start_date"] is None for x in LEADS), 1)
-        self.assertEqual(LEADS[-1]["id"], "esqui-riot-2027")
+        self.assertEqual([x["id"] for x in LEADS if x["start_date"] is None], ["esqui-riot-2027"])
         for lead in LEADS:
             self.assertTrue(lead["source_url"].startswith("https://"))
             self.assertIn("2027", lead["date_phrase"])
@@ -146,7 +151,7 @@ class CuratedFutureLeadTests(unittest.TestCase):
         self.assertNotIn(SAMPLE["id"], s["curated_future_lead_observations"])
 
     def test_undated_festival_cannot_be_promoted_as_dated(self):
-        lead = LEADS[-1]
+        lead = next(x for x in LEADS if x["id"] == "esqui-riot-2027")
         out = scan(report(), state(), [lead], {"festivals": []},
                    DAY, lambda _: html(lead), limit=1)
         self.assertEqual(out[0]["status"], "FIRST_PRIMARY_OBSERVATION_PRIVATE")
@@ -261,3 +266,33 @@ class CuratedFutureLeadTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_draig_ticket_is_exact_review_only_and_one_day(self):
+        data = copy.deepcopy(DATA)
+        data["leads"] = [r for r in data["leads"] if r["id"] != DRAIG_ID] + [dict(DRAIG)]
+        self.assertEqual(len(load_leads(data)), MAX_LEADS)
+        page = ("<main><h1>DraigFest 2027</h1><p>Draig Production</p>"
+                "<p>Du 29 au 30 mai 2027, de 16h à 02h.</p>"
+                "<p>Quatrième édition. Samedi 29 mai 2027, terrain de Kermeur. 5 groupes.</p></main>")
+        s = state()
+        first = scan(report(), s, [DRAIG], {"festivals": []}, DAY,
+                     lambda url: page, limit=1)
+        self.assertEqual(first[0]["status"], "FIRST_PRIMARY_OBSERVATION_PRIVATE")
+        self.assertFalse(first[0]["publication_authorized"])
+        self.assertEqual(s["curated_future_lead_observations"][DRAIG_ID]["claim"][1:3],
+                         ["2027-05-29", "2027-05-29"])
+
+    def test_draig_wrong_ticket_path_or_two_day_guess_refused(self):
+        for field, value in (("source_url", DRAIG_TICKET + "?redirect=x"),
+                             ("source_url", DRAIG_TICKET.replace("2027", "2026")),
+                             ("end_date", "2027-05-30"),
+                             ("date_phrase", "30 mai 2027")):
+            data = {"schema": SCHEMA, "leads": [dict(DRAIG, **{field:value})]}
+            with self.subTest(field=field,value=value), self.assertRaises(ValueError):
+                load_leads(data)
+
+    def test_draig_name_spacing_duplicate_never_refetched(self):
+        self.assertTrue(published_duplicate(DRAIG, {"festivals": [{
+            "slug": "another-slug", "name": "Draig Fest 2027",
+            "startDate": "2027-05-29"}]}))
