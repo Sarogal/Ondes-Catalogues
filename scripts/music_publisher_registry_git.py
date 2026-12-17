@@ -18,6 +18,7 @@ CATALOGUE_PATH = "docs/grossesondes/concerts.json"
 FESTIVALS_PATH = "docs/grossesondes/festivals.json"
 FESTIVAL_HISTORY_PATH = "docs/grossesondes/festival-history.json"
 MUSIC_HISTORY_PATH = "reviews/grossesondes-music-historical-editions.json"
+LICENSED_HELLFEST_PATH = "reviews/grossesondes-music-hellfest-2006-2009-cc-by-sa.json"
 SCHEMA = "grossesondes.music.publisher-admission-storage.v1"
 MAX_BYTES = 64_000_000
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -62,7 +63,7 @@ def pinned_main(repo, expected):
 
 
 def blob_at(repo, commit, path):
-    scope.require(SHA.fullmatch(commit) and path in (STATE_PATH, CATALOGUE_PATH, FESTIVALS_PATH, FESTIVAL_HISTORY_PATH, MUSIC_HISTORY_PATH))
+    scope.require(SHA.fullmatch(commit) and path in (STATE_PATH, CATALOGUE_PATH, FESTIVALS_PATH, FESTIVAL_HISTORY_PATH, MUSIC_HISTORY_PATH, LICENSED_HELLFEST_PATH))
     row = git(repo, "ls-tree", "-z", commit, "--", path)
     if not row:
         return None
