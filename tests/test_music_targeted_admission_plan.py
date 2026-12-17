@@ -270,11 +270,13 @@ class HistoricalMusicSupplementTests(unittest.TestCase):
         base=json.loads((root/storage.FESTIVAL_HISTORY_PATH).read_text(encoding="utf-8"))
         extra=json.loads((root/storage.MUSIC_HISTORY_PATH).read_text(encoding="utf-8"))
         merged=planner.merge_archives(base,extra)
-        self.assertEqual(len(merged["knownFestivals"]),len(base["knownFestivals"])+3)
+        self.assertEqual(len(merged["knownFestivals"]),len(base["knownFestivals"])+7)
         self.assertEqual({r["startDate"][:4] for r in extra["editions"]},
-                         {"2023","2024","2025"})
+                         {"2006","2007","2008","2009","2023","2024","2025"})
         self.assertTrue(all(r["coverage"]=="partial" for r in extra["editions"]))
-        self.assertEqual(sum(len(r["lineup"]) for r in extra["editions"]),38)
+        self.assertEqual(sum(len(r["lineup"]) for r in extra["editions"]),98)
+        self.assertEqual(len({planner.name_key(n) for r in extra["editions"]
+                              for n in r["lineup"]}),96)
 
     def test_committed_archive_reads_both_inputs_at_same_pinned_ref(self):
         from unittest.mock import patch, call
