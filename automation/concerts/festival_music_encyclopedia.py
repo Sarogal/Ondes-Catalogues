@@ -138,6 +138,16 @@ def archive_observations(archive, today):
                           "source": source, "performanceVerified": False}
 
 
+    # The licensed archive is an independent nomination stream. It may
+    # describe an edition already present in the ordinary archive, but
+    # must not overwrite that edition's source or attribute its names to
+    # the Wikipedia revision. The original source rows remain untouched.
+    if "licensedHistoricalReview" in archive:
+        from automation.concerts.licensed_hellfest_nominations import nominations
+        licensed = nominations(archive["licensedHistoricalReview"])
+        yield from archive_observations({"schema": 2, "knownFestivals": licensed}, today)
+
+
 def prior_archive_rows(old, today):
     """Only keep bounded, dated, review-only provenance from prior memory."""
     rows = old.get("archiveObservations", []) if isinstance(old, dict) else []
