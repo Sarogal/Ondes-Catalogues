@@ -2796,6 +2796,11 @@
       "id": "forever-nu-2027",
       "name": "Forever Nu! 2027",
       "aliases": []
+    },
+    {
+      "id": "the-5-rosies-tribute-to-ac-dc-back-in-black-tour",
+      "name": "The 5 Rosies - Tribute to AC/DC Back In Black Tour",
+      "aliases": []
     }
   ],
   "venues": [
@@ -4046,6 +4051,19 @@
       "longitude": -1.5576057,
       "geoPrecision": "named-site-point",
       "id": "go-site-20d42a4589804e77f9af"
+    },
+    {
+      "name": "L'Embarcadère",
+      "city": "BOULOGNE SUR MER",
+      "address": "Quai Thurot",
+      "postalCode": "62200",
+      "department": "62",
+      "region": "Hauts-de-France",
+      "geoSource": "https://www.openstreetmap.org/way/1115975308",
+      "latitude": 50.72557358888889,
+      "longitude": 1.5972932777777777,
+      "geoPrecision": "named-site-area",
+      "id": "go-site-0e2dd9a47a5a3a289de7"
     }
   ],
   "events": [
@@ -17427,6 +17445,35 @@
       "time": "19:30",
       "timeMeaning": "début du concert",
       "organizer": "Le Ferrailleur",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-17",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-17",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20271110-boulogne-sur-mer-the-5-rosies-tribute-to-ac-dc-back-in-black-tour",
+      "title": "The 5 Rosies - Tribute to AC/DC Back In Black Tour",
+      "date": "2027-11-10",
+      "artistIds": [
+        "the-5-rosies-tribute-to-ac-dc-back-in-black-tour"
+      ],
+      "venueId": "go-site-0e2dd9a47a5a3a289de7",
+      "genres": [
+        "hard rock"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://openagenda.com/fnac-spectacles/events/the-5-rosies-tribute-to-acdc-back-in-black-tour-6156662",
+      "sourceType": "organisateur",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "L'Embarcadère",
       "ticketUrl": null,
       "lastVerified": "2026-12-17",
       "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
