@@ -65,6 +65,56 @@ def validate(state, today):
     return state
 
 
+def retain_detail_history(previous, fresh):
+    """Keep distinct last attempts and last successful detail reads for active cards.
+
+    A changed card invalidates its old evidence; removal is not cancellation.
+    No historical success is presented as a fresh read or used as a URL authority.
+    """
+    day = fresh["asOf"]
+    signatures = fresh["indexSignatures"]
+    active = {r["sourceUrl"]: r for r in fresh["rows"]}
+    if (set(signatures) != set(active)
+            or any(promoter.index_signature(r) != signatures[url]
+                   for url, r in active.items())):
+        raise ValueError("Invalid producer index signatures")
+    old = previous.get("detailHistory", {}) if previous else {}
+    if not isinstance(old, dict) or len(old) > 300:
+        raise ValueError("Invalid detail history")
+    history = {}
+    for url, sig in signatures.items():
+        prior = old.get(url)
+        if isinstance(prior, dict) and prior.get("indexSignature") == sig:
+            history[url] = dict(prior)
+    for detail in fresh.get("detailReviews", []):
+        url = detail["sourceUrl"]
+        if url not in active or fresh["detailAttempts"].get(url) != day:
+            raise ValueError("Detail read outside current programme")
+        entry = dict(history.get(url, {}), indexSignature=signatures[url],
+                     lastAttemptOn=day, lastAttemptStatus="held")
+        if detail.get("result") in ("DETAIL_HELD", "ROBOTS_HELD"):
+            entry["lastAttemptStatus"] = detail["result"].lower()
+        elif (detail.get("publicationAllowed") is False
+              and detail.get("genreToConfirm") is True
+              and isinstance(detail.get("issues"), list)):
+            entry.update(lastAttemptStatus="read", lastReadOn=day,
+                         lastRead=detail)
+        else:
+            raise ValueError("Unrecognised detail result")
+        history[url] = entry
+    fresh = dict(fresh, detailHistory=history)
+    fresh["detailCoverage"] = {
+        "activeCards": len(active),
+        "attemptedCards": len(history),
+        "readCards": sum("lastRead" in h for h in history.values()),
+        "lastAttemptHeldCards": sum(h["lastAttemptStatus"] != "read"
+                                    for h in history.values()),
+        "lastReadWithIssues": sum(bool(h.get("lastRead", {}).get("issues"))
+                                  for h in history.values()),
+    }
+    return fresh
+
+
 def calendar_snapshot(catalogue, today, fetch=discover.download,
                       robots=discover.robots_allow):
     cache = {}
@@ -95,7 +145,9 @@ def cycle(state, catalogue, registry, today, *, producer_read=promoter.run,
         try:
             if kind == "producer":
                 fresh = producer_read(catalogue, today=today, registry=registry,
-                                      detail_limit=4, prior_attempts=(old or {}).get("detailAttempts"))
+                                      detail_limit=4, prior_attempts=(old or {}).get("detailAttempts"),
+                                      prior_signatures=(old or {}).get("indexSignatures"))
+                fresh = retain_detail_history(old, fresh)
             else:
                 fresh = calendar_read(catalogue, today)
                 row["changeNotices"] = ics.compare(old, fresh) if old else []
