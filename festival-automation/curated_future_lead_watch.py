@@ -1,4 +1,4 @@
-"""Bounded rechecks of five editorially curated future-festival announcements.
+"""Bounded rechecks of editorially curated future-festival announcements.
 
 All records and page observations remain on the private intake branch.
 A repeated primary-site claim is not independent verification and never
@@ -18,10 +18,14 @@ from source_qualification import normalized
 
 SCHEMA = "grossesondes.curated-future-leads.v1"
 MAX_CHECKS = 2
-MAX_LEADS = 5
+MAX_LEADS = 6
+DRAIG_ID = "draigfest-2027"
+DRAIG_TICKET = "https://www.helloasso.com/associations/draig-production/evenements/draigfest-2027"
+DRAIG_HOME = "https://draigfest.com/"
 # Both the exact hostname AND path have been reviewed. Private state and
 # scraped HTML never supply destinations to the HTTP client.
 ALLOWED = {
+    DRAIG_ID: (DRAIG_TICKET, DRAIG_HOME),
     "mozhell-open-air-2027":
         ("https://www.mozhell.fr/fr/le-mozhell-est-de-retour-pour-une-nouvelle-edition-en-2027",
          "https://www.mozhell.fr/fr/"),
@@ -75,6 +79,15 @@ def load_leads(data):
             if not (begin.year == finish.year == 2027
                     and begin <= finish and (finish - begin).days <= 7):
                 raise ValueError("edition datee incoherente")
+        # An organizer-specific ticket URL is not a general ticket-platform
+        # trust grant. A one-day festival ending after midnight stays one day.
+        if key == DRAIG_ID and (
+                row["name"] != "DraigFest"
+                or row["date_phrase"] != "samedi 29 mai 2027"
+                or (start, end) != ("2027-05-29", "2027-05-29")
+                or row["city_hint"] != "La Roche-Maurice"
+                or row["region_hint"] != "Bretagne"):
+            raise ValueError("piste DraigFest non conforme")
         result.append(dict(row))
     return result
 
@@ -93,7 +106,8 @@ def published_duplicate(lead, published):
         if not isinstance(first, str) or not first.startswith("2027-"):
             continue
         title = re.sub(r"\s+2027$", "", normalized(row.get("name", "")))
-        if title == expected:
+        if title == expected or (lead["id"] == DRAIG_ID and
+                                 title in {"draigfest", "draig fest"}):
             return True
         if (row.get("officialSite") == lead["official_home_candidate"]
                 and title and expected in title):
