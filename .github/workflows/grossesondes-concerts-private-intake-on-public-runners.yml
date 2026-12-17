@@ -10,6 +10,11 @@ on:
       # qualification or independent review CODE changes on main. PRs never
       # execute with private credentials. Do not trigger on test-only changes.
       - 'automation/concerts/discover.py'
+      - 'automation/concerts/organizer_feedback_cycle.py'
+      - 'automation/concerts/promoter_agenda_probe.py'
+      - 'automation/concerts/promoter_agendas.py'
+      - 'automation/concerts/official_ics_probe.py'
+      - 'automation/concerts/official_ics_review.py'
       - 'automation/concerts/open_world_frontier.py'
       - 'automation/concerts/open_world_site_research.py'
       - 'automation/concerts/feeds.py'
@@ -504,6 +509,23 @@ jobs:
               exit 1
             fi
           done
+
+      # Daily source review in the existing trusted workflow. No public artifacts,
+      # no registry additions, no publisher authority and no extra schedule.
+      - name: Confronter les agendas producteurs et ICS au registre privé
+        if: steps.access.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! python public/automation/concerts/organizer_feedback_cycle.py \
+              --catalogue public/docs/grossesondes/concerts.json \
+              --registry confidential/automation/concerts/intake/registry.json \
+              --state confidential/automation/concerts/intake/organizer-feedback-review.json \
+              > "$RUNNER_TEMP/concerts-private-logs/organizer-feedback.log" 2>&1; then
+            echo "::warning::Revue producteurs et ICS indisponible ; aucune autorité de publication."
+          else
+            echo "Revue quotidienne privée producteurs et ICS ; aucune approbation automatique."
+          fi
 
       - name: Former la file ouverte des artistes et des salles (recherche privée)
         if: steps.access.outputs.ready == 'true'
@@ -1416,6 +1438,9 @@ jobs:
           git add --sparse -- automation/concerts/intake/registry.json automation/concerts/intake/official-review.json automation/concerts/intake/approval-preflight.json automation/concerts/intake/published-watch.json
           if [ -f automation/concerts/intake/osm-venue-discovery-history.json ]; then
             git add --sparse -- automation/concerts/intake/osm-venue-discovery-history.json
+          fi
+          if [ -f automation/concerts/intake/organizer-feedback-review.json ]; then
+            git add --sparse -- automation/concerts/intake/organizer-feedback-review.json
           fi
           if [ -f automation/concerts/intake/generic-detail-history.json ]; then
             git add --sparse -- automation/concerts/intake/generic-detail-history.json
