@@ -1,0 +1,38 @@
+name: Grosses Ondes — export licencié Hellfest 2010–2019 pour revue
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/music-hellfest-archive-export-2010s.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: music-hellfest-archive-probe
+  cancel-in-progress: false
+
+jobs:
+  export-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate offline guards
+        run: python -m unittest tests.test_music_hellfest_review_cross_decades tests.test_music_hellfest_archive_review_2010s tests.test_licensed_hellfest_nominations
+      - name: One pinned API request, attributed review export
+        run: python -m scripts.music_hellfest_archive_review_2010s --fetch --output "$RUNNER_TEMP/hellfest-2010-2019-cc-by-sa-review.json"
+      - name: Compare public licensed reviews, counts only
+        run: python -m scripts.music_hellfest_review_cross_decades --earlier reviews/grossesondes-music-hellfest-2006-2009-cc-by-sa.json --later "$RUNNER_TEMP/hellfest-2010-2019-cc-by-sa-review.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hellfest-2010-2019-cc-by-sa-review
+          path: ${{ runner.temp }}/hellfest-2010-2019-cc-by-sa-review.json
+          if-no-files-found: error
+          retention-days: 7
