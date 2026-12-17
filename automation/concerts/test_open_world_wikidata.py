@@ -310,5 +310,62 @@ class FestivalNameBudgetTests(unittest.TestCase):
         self.assertEqual(again["serviceNotBefore"],held["serviceNotBefore"])
 
 
+class HistoricalNameBudgetTests(unittest.TestCase):
+    def archive(self, names):
+        return {"schema":2,"knownFestivals":[{"slug":"archive","startDate":"2024-06-01",
+                "endDate":"2024-06-02","source":"https://festival.example.org/2024",
+                "lineup":names}]}
+
+    def test_existing_festival_quarter_shared_with_history(self):
+        reg=registry()
+        reg["items"]["lead"]["candidate"]["officialArtistNames"]=[
+            f"Concert {i:02}" for i in range(40)]
+        future=FestivalNameBudgetTests().catalogue([f"Future {i:02}" for i in range(40)])
+        old=self.archive([f"History {i:02}" for i in range(40)])
+        calls=[]
+        def empty(params):
+            calls.append(params["search"])
+            return {"search":[]}
+        result=wd.build(reg,DAY,festivals=future,archive=old,request=empty)
+        self.assertEqual(result["namesChecked"],24)
+        self.assertEqual(len(calls),48)
+        self.assertEqual(sum(n.startswith("Concert") for n in set(calls)),18)
+        self.assertEqual(sum(n.startswith("Future") for n in set(calls)),4)
+        self.assertEqual(sum(n.startswith("History") for n in set(calls)),2)
+        self.assertFalse(result["publicationAllowed"])
+
+    def test_archive_only_uses_at_most_existing_quarter(self):
+        reg={"schema":"grossesondes.concert.intake.v1","items":{}}
+        result=wd.build(reg,DAY,archive=self.archive([f"History {i}" for i in range(20)]),
+                        request=lambda p:{"search":[]})
+        self.assertEqual(result["namesChecked"],6)
+        self.assertEqual(result["dueNames"],20)
+        self.assertEqual(len(result["entries"]),6)
+
+    def test_history_deduplication_and_collision_with_live_names(self):
+        old=self.archive(["Existing","Bänd","Band","Arc","New","New","TBA"])
+        existing={"existing":(0,0,"Existing"),"arc":(2,0,"Arc")}
+        self.assertEqual(set(wd.historical_tasks(old,DAY,existing)),{"new"})
+
+    def test_legacy_festival_hypothesis_refresh_once_without_shortening_hold(self):
+        reg={"schema":"grossesondes.concert.intake.v1","items":{}}
+        old=self.archive(["History Band"])
+        prior={"schema":wd.SCHEMA,"publicationAllowed":False,"approvalsProposed":0,
+               "entries":{"history band":{"status":"hypothesis","qid":"Q123",
+                          "artistName":"History Band","checkedAt":DAY.isoformat(),
+                          "identityVerified":False,"publicationAllowed":False}}}
+        refreshed=wd.build(reg,DAY,prior=prior,archive=old,request=lambda p:{"search":[]})
+        self.assertEqual(refreshed["namesChecked"],1)
+        self.assertEqual(wd.build(reg,DAY,prior=refreshed,archive=old,
+                         request=lambda p:self.fail("cached"))["namesChecked"],0)
+        def unavailable(p):
+            raise HTTPError("https://example.org",429,"limited",{"Retry-After":"7200"},None)
+        held=wd.build(reg,DAY,archive=old,request=unavailable,clock=lambda:1796280000)
+        again=wd.build(reg,DAY,prior=held,archive=old,clock=lambda:1796280001,
+                       request=lambda p:self.fail("early request"))
+        self.assertEqual(again["namesChecked"],0)
+        self.assertEqual(again["serviceNotBefore"],held["serviceNotBefore"])
+
+
 if __name__ == "__main__":
     unittest.main()
