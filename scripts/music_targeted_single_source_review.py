@@ -21,7 +21,7 @@ if CONCERTS not in sys.path:
 import open_world_wikidata as directory
 
 
-def review(intake, memory, single_state, international_state, festivals=None, *, today,
+def review(intake, memory, single_state, international_state, festivals=None, archive=None, *, today,
            request, genre_attested):
     """Review at most one first-ranked target, with fresh name resolution.
 
@@ -31,7 +31,7 @@ def review(intake, memory, single_state, international_state, festivals=None, *,
     Service errors propagate to the protected caller; never retry here.
     """
     scope.require(callable(request) and callable(genre_attested))
-    plan = planner.plan(intake, memory, single_state, international_state, festivals,
+    plan = planner.plan(intake, memory, single_state, international_state, festivals, archive,
                         today=today, limit=1, route="wikidata_only")
 
     def result(status, state=None, *, failed_qid=None):
@@ -42,7 +42,7 @@ def review(intake, memory, single_state, international_state, festivals=None, *,
                 "persistencePerformed": False}
 
     if not plan["candidates"]:
-        linked = planner.plan(intake, memory, single_state, international_state, festivals,
+        linked = planner.plan(intake, memory, single_state, international_state, festivals, archive,
                               today=today, limit=1, route="reciprocal")
         return result("reciprocal_required" if linked["candidates"] else "not_due")
     target = plan["candidates"][0]

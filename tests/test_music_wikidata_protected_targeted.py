@@ -101,3 +101,25 @@ class ProtectedTargetedTests(unittest.TestCase):
         result,_=adapter.replay(args,transcript,today=DAY,target=target(args),now=NOW)
         self.assertEqual(result["status"],"evidence_unconfirmed")
         self.assertEqual(result["registry"],args[2])
+
+
+    def test_historical_only_admission_requires_fresh_individual_proof(self):
+        from test_music_targeted_admission_plan import historical_catalogue
+        args=inputs()
+        args[0]["items"].clear()
+        args=(*args,None,historical_catalogue("Example Band"))
+        selected=target(args)
+        self.assertTrue(selected["historicalNomination"])
+        for has_genre in (True,False):
+            raw=fresh()
+            if not has_genre:
+                raw["claims"].pop("P136")
+            request,calls=directory(raw)
+            transcript=adapter.collect(args,today=DAY,request=request)
+            result,delay=adapter.replay(args,transcript,today=DAY,target=selected,now=NOW)
+            self.assertEqual(result["status"],"admission_proposed" if has_genre else "evidence_unconfirmed")
+            self.assertEqual(len(calls),3)
+            self.assertFalse(result["eventPublicationAllowed"])
+            self.assertEqual(delay,0)
+            if not has_genre:
+                self.assertEqual(result["registry"],args[2])
