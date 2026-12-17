@@ -1,0 +1,61 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-17",
+  "slot": 2,
+  "source_series_checked": 30,
+  "total_source_series": 297,
+  "before_count": 1648,
+  "after_count": 1654,
+  "source_summary": {
+    "official_new_session_admitted": 2,
+    "official_new_session_held": 2,
+    "official_unchanged": 28
+  },
+  "catalogue_before_sha256": "d3789a4bf8550633c91924f5e86a6bf5342f179b3e133f1717f6f6b0383a60ca",
+  "catalogue_after_sha256": "9d9547f7a711488503c3bebd537069a068dfad23a25d7de94142723943901f90",
+  "operations": [
+    {
+      "id": "openagenda-24180646-2027-02-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/theatre-de-letoile/events/24180646_le-retour-de-peter-pan",
+      "new_event_sha256": "319dec7f2d9c174b9414b775d674109f0568461e032eae44b43021eefbcee15a"
+    },
+    {
+      "id": "openagenda-24180646-2027-02-19",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/theatre-de-letoile/events/24180646_le-retour-de-peter-pan",
+      "new_event_sha256": "b27926dd392937c76fd9b887f2c5cf0d1f32d9a8f12d8b7930904f6d88e01f2e"
+    },
+    {
+      "id": "openagenda-30554336-2026-12-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/theatre-de-letoile/events/30554336_hercule-le-destin-dun-heros",
+      "new_event_sha256": "a3f335826898ec24388bb18273c88fd62b733c846aa24440a5e6fa87c261c67b"
+    },
+    {
+      "id": "openagenda-30554336-2026-12-26",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/theatre-de-letoile/events/30554336_hercule-le-destin-dun-heros",
+      "new_event_sha256": "db2d4608aa069991b13147c3d71c63bcba16168f386c7b27b7a1ad1caab8f681"
+    },
+    {
+      "id": "openagenda-30554336-2026-12-28",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/theatre-de-letoile/events/30554336_hercule-le-destin-dun-heros",
+      "new_event_sha256": "7bbd2af77d1bf0e150b984b3cbb3867870ec319c200cd3a402993fefd7f46950"
+    },
+    {
+      "id": "openagenda-30554336-2026-12-29",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/theatre-de-letoile/events/30554336_hercule-le-destin-dun-heros",
+      "new_event_sha256": "7f10dcfa6adc5d87bebc7cdc85208135203badad1aec99367ff5903775722174"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}
