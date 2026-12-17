@@ -84,6 +84,8 @@ class ProtectedDiscoveryTests(unittest.TestCase):
         festivals = public.repo / discovery.git_store.FESTIVALS_PATH
         festivals.parent.mkdir(parents=True, exist_ok=True)
         festivals.write_text("{}", encoding="utf-8")
+        archive = public.repo / discovery.git_store.FESTIVAL_HISTORY_PATH
+        archive.write_bytes(discovery.git_store.encode({"schema":2,"knownFestivals":[]}))
         public.base = public.commit()
         original = discovery.remote.remote_head
 
@@ -94,6 +96,8 @@ class ProtectedDiscoveryTests(unittest.TestCase):
             self.assertEqual(timeout, 75)
             self.assertEqual(cwd, public.repo)
             self.assertEqual(set(env), {"PATH", "HOME", "LC_ALL", "PYTHONDONTWRITEBYTECODE"})
+            archive_arg=Path(argv[argv.index("--archive")+1])
+            self.assertEqual(archive_arg.read_bytes(),archive.read_bytes())
             state = Path(argv[argv.index("--state")+1])
             self.assertNotEqual(state, private / discovery.match.SOURCE)
             self.assertEqual(json.loads(state.read_bytes()), prior())
