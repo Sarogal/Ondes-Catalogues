@@ -74,6 +74,20 @@ class FestivalLineupDiscoveryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             plan(festival("a", ["One"]), festival("a", ["Two"]))
 
+    def test_reviewed_policy_is_observation_only(self):
+        from test_music_festival_trust_policy import fixture
+        policy = fixture()
+        entry = policy["editions"][2]
+        row = dict(entry, status="Confirmé", lineup=["Unknown Band"])
+        result = discovery.plan({"schema": 1, "festivals": [row]},
+                                build(), today=TODAY, policy=policy)
+        candidate = result["observations"][0]
+        self.assertEqual(candidate["status"], "unknown")
+        self.assertEqual(candidate["observations"][0]["festivalScopePolicy"],
+                         "specialized_scope_candidate")
+        self.assertFalse(candidate["admissionAllowed"])
+        self.assertTrue(candidate["requiresIndependentMusicalScope"])
+
     def test_inputs_not_mutated(self):
         row = festival("one", ["Local Band"])
         original = copy.deepcopy(row)
