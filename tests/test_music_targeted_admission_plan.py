@@ -283,12 +283,13 @@ class HistoricalMusicSupplementTests(unittest.TestCase):
         from scripts import music_publisher_registry_git as storage
         base=historical_catalogue("Baseline Band")
         extra=self.supplement()
-        with patch.object(storage,"blob_at",side_effect=["base-blob","extra-blob",None]) as blob, \
+        with patch.object(storage,"blob_at",side_effect=["base-blob","extra-blob",None,None]) as blob, \
              patch.object(storage,"read_blob",side_effect=[base,extra]) as read:
             merged=planner.committed_archive("repo","pinned-main")
         self.assertEqual(blob.call_args_list,[
             call("repo","pinned-main",storage.FESTIVAL_HISTORY_PATH),
             call("repo","pinned-main",storage.MUSIC_HISTORY_PATH),
-            call("repo","pinned-main",storage.LICENSED_HELLFEST_PATH)])
+            call("repo","pinned-main",storage.LICENSED_HELLFEST_PATH),
+            call("repo","pinned-main",storage.LICENSED_HELLFEST_2010S_PATH)])
         self.assertEqual(read.call_args_list,[call("repo","base-blob"),call("repo","extra-blob")])
         self.assertEqual(merged,planner.merge_archives(base,extra))
