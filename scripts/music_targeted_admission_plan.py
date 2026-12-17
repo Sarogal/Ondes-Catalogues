@@ -157,14 +157,24 @@ def committed_archive(repo, base):
     supplemental = storage.blob_at(repo, base, storage.MUSIC_HISTORY_PATH)
     merged = merge_archives(baseline, None if supplemental is None else storage.read_blob(repo, supplemental))
     licensed_oid = storage.blob_at(repo, base, storage.LICENSED_HELLFEST_PATH)
-    if licensed_oid is None:
+    later_oid = storage.blob_at(repo, base, storage.LICENSED_HELLFEST_2010S_PATH)
+    if licensed_oid is None and later_oid is None:
         return merged
-    from automation.concerts.licensed_hellfest_nominations import nominations
-    licensed = storage.read_blob(repo, licensed_oid)
-    nominations(licensed)  # fail closed before any consumer receives it
     scope.require(isinstance(merged, dict) and merged.get("schema") == 2
-                  and "licensedHistoricalReview" not in merged)
-    return dict(merged, licensedHistoricalReview=licensed)
+                  and "licensedHistoricalReview" not in merged
+                  and "licensedHistoricalReview2010s" not in merged)
+    result = dict(merged)
+    if licensed_oid is not None:
+        from automation.concerts.licensed_hellfest_nominations import nominations
+        licensed = storage.read_blob(repo, licensed_oid)
+        nominations(licensed)  # fail closed before any consumer receives it
+        result["licensedHistoricalReview"] = licensed
+    if later_oid is not None:
+        from automation.concerts.licensed_hellfest_2010s_nominations import review_artifact
+        licensed = storage.read_blob(repo, later_oid)
+        review_artifact(licensed)
+        result["licensedHistoricalReview2010s"] = licensed
+    return result
 
 
 def historical_dates(archive, today, current_names):
