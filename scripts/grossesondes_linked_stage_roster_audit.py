@@ -6,6 +6,7 @@ it never proves an identity, genre, performance or publication authority.
 The caller supplies independently obtained HTML, under existing HTTPS rules.
 """
 import datetime as dt
+import http.client
 from pathlib import Path
 import sys
 
@@ -160,6 +161,34 @@ def select_seeds(seeds, *, limit, offset=0, seed_name=None):
     return ordered[offset:offset+limit]
 
 
+def transport_reason(exc):
+    """Fixed categories from the pinned transport; never emit exception text."""
+    if type(exc).__name__ == "OfficialHTMLSizeError":
+        return "html_size_limit"
+    if isinstance(exc, TimeoutError):
+        return "timeout"
+    if isinstance(exc, (OSError, http.client.HTTPException)):
+        return "network_or_http_protocol"
+    if isinstance(exc, UnicodeError):
+        return "encoding_error"
+    return {
+        "Forbidden or excessive redirect": "redirect_refused",
+        "Redirect left original HTTPS host": "redirect_host_refused",
+        "Compressed HTML not allowed": "content_encoding_refused",
+        "Non-HTML response": "mime_refused",
+        "Unbounded HTML body": "body_limit",
+        "Invalid bounded HTML body": "body_limit",
+        "Invalid bounded HTML body type": "body_invalid",
+        "Unknown HTML encoding": "charset_refused",
+        "Non-global or IPv4-embedded DNS address": "dns_address_refused",
+        "DNS answer absent or excessive": "dns_answers_refused",
+        "Unexpected DNS socket family": "dns_family_refused",
+        "IPv4-mapped address forbidden": "dns_address_refused",
+        "Untrusted candidate URL": "url_refused",
+        "Source excluded by Ondes editorial collection policy": "source_policy_refused",
+    }.get(str(exc), "transport_validation_refused")
+
+
 def live_audit(row, *, today, fetch, http_error, limit=3, offset=0, seed_name=None):
     """Single bounded live batch; never retry a service hold or write state."""
     scope.require(row["officialSite"] == "https://hellfest.fr/"
@@ -173,14 +202,20 @@ def live_audit(row, *, today, fetch, http_error, limit=3, offset=0, seed_name=No
               "status": "index_unverified", "indexProfiles": 0,
               "seedProfilesRead": 0, "relatedProfiles": 0, "newNameHints": 0,
               "profilesAttempted": 0, "profilesRefused": 0, "serviceHeld": False,
+              "indexTransportReason": None, "profileTransportReasons": {},
+              "httpStatus": None,
               "publicationAllowed": False, "eventPublicationAllowed": False}
     try:
         # Same-host redirects only, as enforced by the existing pinned transport.
         html = fetch(PROGRAMME, max_redirects=1)
-    except http_error:
-        return dict(report, status="service_held", serviceHeld=True)
-    except (OSError, TimeoutError, ValueError, UnicodeError):
-        return dict(report, status="index_fetch_refused")
+    except http_error as exc:
+        status = getattr(exc, "status_code", None)
+        return dict(report, status="service_held", serviceHeld=True,
+                    indexTransportReason="http_status",
+                    httpStatus=status if type(status) is int and 100 <= status <= 599 else None)
+    except (OSError, TimeoutError, ValueError, UnicodeError, http.client.HTTPException) as exc:
+        return dict(report, status="index_fetch_refused",
+                    indexTransportReason=transport_reason(exc))
     try:
         seeds = index_links(html, year=start.year)
     except (ValueError, TypeError, RecursionError):
@@ -195,10 +230,19 @@ def live_audit(row, *, today, fetch, http_error, limit=3, offset=0, seed_name=No
         report["profilesAttempted"] += 1
         try:
             page = fetch(target, max_redirects=0)
-        except (http_error, OSError, TimeoutError):
+        except (http_error, OSError, TimeoutError, http.client.HTTPException) as exc:
             report["serviceHeld"] = True
+            status = getattr(exc, "status_code", None)
+            if isinstance(exc, http_error):
+                reason = "http_status"
+                report["httpStatus"] = status if type(status) is int and 100 <= status <= 599 else None
+            else:
+                reason = transport_reason(exc)
+            report["profileTransportReasons"][reason] = report["profileTransportReasons"].get(reason, 0) + 1
             break
-        except (ValueError, UnicodeError):
+        except (ValueError, UnicodeError) as exc:
+            reason = transport_reason(exc)
+            report["profileTransportReasons"][reason] = report["profileTransportReasons"].get(reason, 0) + 1
             report["profilesRefused"] += 1
             continue
         try:
