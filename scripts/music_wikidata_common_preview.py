@@ -121,8 +121,12 @@ def run(public_repo, public_base, private_repo, private_base, *, now, archive_sh
     scope.require(type(due) is int and due >= 0)
     # This is previous-cycle name readiness, not a guarantee of work today.
     day = store.pilot.scheduler.day_for(now)
+    festivals = targeted.committed_festivals(public, public_base)
+    archive = targeted.committed_archive(public, public_base)
     pairs, qualified_bootstrap = handoff.choose(
-        reciprocal_hints(history, discovery, single, today=day, intake=registry), batch_state, reciprocal, now=now)
+        handoff.combined_hints(history, discovery, single, reciprocal, today=day,
+                               intake=registry, names=names, festivals=festivals,
+                               archive=archive), batch_state, reciprocal, now=now)
     _, reciprocal_ticket = store.pilot.scheduler.reserve(reciprocal, pairs, now=now)
     expected = memory["report"]["sourceSha256"]
     _, ticket = store.pilot.reserve(batch_state["pilot"], memory, discovery, reciprocal,
@@ -132,8 +136,6 @@ def run(public_repo, public_base, private_repo, private_base, *, now, archive_sh
     authenticated = archive_sha is not None
     scope.require(not authenticated or dump.SHA.fullmatch(archive_sha))
     matches = authenticated and archive_sha == expected
-    festivals = targeted.committed_festivals(public, public_base)
-    archive = targeted.committed_archive(public, public_base)
     action = name_action(registry, names, single, reciprocal["admissions"], now=now,
                          festivals=festivals, archive=archive)
     # Previous committed directory metrics are scheduling hints, not proof
