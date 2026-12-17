@@ -15,12 +15,12 @@ REG = {"schema": "grossesondes.concert.intake.v1", "items": {}}
 EMPTY = {"schema": c.SCHEMA, "publicationAllowed": False, "approvalsProposed": 0, "sources": {}}
 
 
-def producer(cat, *, today, registry, detail_limit, prior_attempts):
+def producer(cat, *, today, registry, detail_limit, prior_attempts, prior_signatures):
     assert registry is REG and detail_limit == 4
     return {"schema": "grossesondes.concert.promoter-agenda-review.v1",
             "source": p.promoter.BASE, "asOf": today.isoformat(), "rows": [],
             "publicationAllowed": False, "approvalsProposed": 0,
-            "detailAttempts": {p.promoter.BASE+"test/": today.isoformat()}}
+            "detailAttempts": {}, "indexSignatures": {}, "detailReviews": []}
 
 
 def calendar(cat, today, empty=False):
@@ -91,3 +91,60 @@ class PrivateFeedbackCycleTests(unittest.TestCase):
         self.assertEqual(calls,[base,urls[1]])
         self.assertNotIn(base+"unlinked/",r["detailAttempts"])
         self.assertEqual(r["detailAttempts"][urls[1]],DAY.isoformat())
+
+
+    def test_accumulated_details_preserve_date_and_invalidate_changed_card(self):
+        from test_promoter_agendas import index, card, detail
+        base = p.promoter.BASE
+        urls = [base+"a/", base+"b/"]
+        def read(day, *, changed=False, prior=None, fail=None):
+            cards = [card(title="Changed + Support" if changed and i == 0 else "Example + Support",
+                          url=u) for i, u in enumerate(urls)]
+            listing = index(*cards)
+            def fetch(url):
+                if url == base:
+                    return listing, url
+                if url == fail:
+                    raise OSError("unavailable")
+                return detail(title="Changed + Support" if changed and url == urls[0]
+                              else "Example + Support"), url
+            snapshot = p.run(CAT, today=day, detail_limit=1,
+                             prior_attempts=(prior or {}).get("detailAttempts"),
+                             prior_signatures=(prior or {}).get("indexSignatures"),
+                             fetch=fetch, robots=lambda *_: True, sleep=lambda *_: None)
+            return c.retain_detail_history(prior, snapshot)
+        first = read(DAY)
+        second = read(DAY+dt.timedelta(days=1), prior=first)
+        self.assertEqual(second["detailCoverage"]["readCards"], 2)
+        self.assertEqual(second["detailHistory"][urls[0]]["lastReadOn"], DAY.isoformat())
+        self.assertEqual(second["detailHistory"][urls[1]]["lastReadOn"], "2026-12-18")
+        third = read(DAY+dt.timedelta(days=2), prior=second, changed=True, fail=urls[0])
+        self.assertEqual(third["detailCoverage"]["readCards"], 1)
+        self.assertEqual(third["detailHistory"][urls[0]]["lastAttemptStatus"], "detail_held")
+        self.assertNotIn("lastRead", third["detailHistory"][urls[0]])
+        self.assertEqual(third["detailHistory"][urls[1]]["lastReadOn"], "2026-12-18")
+
+    def test_transient_detail_failure_keeps_previous_success_as_history(self):
+        from test_promoter_agendas import index, card, detail
+        url = p.promoter.BASE+"a/"
+        listing = index(card(url=url))
+        def run(day, prior, fail):
+            def fetch(u):
+                if u == p.promoter.BASE:
+                    return listing, u
+                if fail:
+                    raise OSError("temporary")
+                return detail(), u
+            snapshot = p.run(CAT,today=day,detail_limit=1,
+                             prior_attempts=(prior or {}).get("detailAttempts"),
+                             prior_signatures=(prior or {}).get("indexSignatures"),
+                             fetch=fetch,robots=lambda *_:True,sleep=lambda *_:None)
+            return c.retain_detail_history(prior,snapshot)
+        first=run(DAY,None,False)
+        second=run(DAY+dt.timedelta(days=1),first,True)
+        entry=second["detailHistory"][url]
+        self.assertEqual(entry["lastReadOn"],DAY.isoformat())
+        self.assertEqual(entry["lastAttemptOn"],"2026-12-18")
+        self.assertEqual(entry["lastAttemptStatus"],"detail_held")
+        self.assertEqual(second["detailCoverage"]["lastAttemptHeldCards"],1)
+        self.assertEqual(second["detailCoverage"]["readCards"],1)
