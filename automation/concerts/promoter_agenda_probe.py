@@ -2,6 +2,7 @@
 import argparse
 import datetime as dt
 import json
+import hashlib
 from pathlib import Path
 import time
 from zoneinfo import ZoneInfo
@@ -10,7 +11,16 @@ import discover
 import promoter_agendas as promoter
 
 
+def index_signature(row):
+    """Fingerprint only the visible card, not changing catalogue-match hints."""
+    fields = [row[k] for k in ("sourceUrl", "title", "date", "venueHint",
+                               "cityHint", "sensitiveNotice")]
+    return hashlib.sha256(json.dumps(fields, ensure_ascii=False,
+                                     separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
 def run(catalogue, *, today, registry=None, detail_limit=0, prior_attempts=None,
+        prior_signatures=None,
         fetch=discover.download, robots=discover.robots_allow, sleep=time.sleep):
     if type(detail_limit) is not int or not 0 <= detail_limit <= 4:
         raise ValueError("Detail budget must be 0..4")
@@ -23,11 +33,14 @@ def run(catalogue, *, today, registry=None, detail_limit=0, prior_attempts=None,
     report = promoter.coverage(promoter.read_index(html, today), catalogue, registry)
     # Fresh links only. Old attempt dates control scheduling, not evidence.
     # Unchecked/oldest cards precede the same-day editorial tie-break.
-    active = {r["sourceUrl"] for r in report["rows"]}
+    signatures = {r["sourceUrl"]: index_signature(r) for r in report["rows"]}
+    active = set(signatures)
     attempts = {}
     if isinstance(prior_attempts, dict):
         for url, raw in prior_attempts.items():
-            if url not in active or not isinstance(raw, str):
+            if (url not in active or not isinstance(raw, str)
+                    or (prior_signatures is not None and
+                        prior_signatures.get(url) != signatures[url])):
                 continue
             try:
                 checked = dt.date.fromisoformat(raw)
@@ -56,7 +69,7 @@ def run(catalogue, *, today, registry=None, detail_limit=0, prior_attempts=None,
             details.append({"sourceUrl": url, "result": "DETAIL_HELD"})
     return dict(report, schema="grossesondes.concert.promoter-agenda-review.v1",
                 source=promoter.BASE, asOf=today.isoformat(), detailReviews=details,
-                detailAttempts=attempts,
+                detailAttempts=attempts, indexSignatures=signatures,
                 approvalsProposed=0, publicationAllowed=False)
 
 
