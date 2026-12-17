@@ -1,0 +1,158 @@
+name: Grosses Ondes — collecte graphique privée, pilote manuel
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Prévisualiser ou autoriser une seule acquisition privée
+        type: choice
+        options: [preview, execute-one-private-asset]
+        default: preview
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: grossesondes-concerts-public-private-intake
+  queue: max
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: >-
+      github.repository == 'Sarogal/Ondes-Catalogues' &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' &&
+      (inputs.confirmation == 'preview' ||
+      (inputs.confirmation == 'execute-one-private-asset' &&
+      vars.GROSSES_ONDES_MUSIC_VISUAL_PRIVATE_USE_ENABLED == 'enabled' &&
+      github.run_attempt == 1))
+    concurrency:
+      group: ondes-cloud-publication
+      queue: max
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: false
+          path: publisher
+      - name: Install dependencies before accessing private state
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil fonts-dejavu-core librsvg2-bin
+      - name: Test visual collection offline
+        working-directory: publisher
+        run: |
+          /usr/bin/python3 -m unittest discover -s automation/concerts -p 'test_music_visual_collection*.py' -v
+      - uses: actions/checkout@v4
+        with:
+          repository: Sarogal/GrossesOndes
+          ref: main
+          path: confidential
+          token: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /automation/concerts/intake/artist-encyclopedia.json
+            /automation/concerts/intake/artist-genre-evidence.json
+            /automation/concerts/intake/wikidata-research.json
+            /automation/concerts/intake/musicbrainz-batch-pilot.json
+            /automation/concerts/intake/music-logo-collection-gate.json
+            /automation/concerts/intake/music-logo-asset-*.json
+      - name: Run bounded controller in preview
+        if: inputs.confirmation == 'preview'
+        working-directory: publisher
+        env:
+          PRIVATE_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
+          PRIVATE_USE: ${{ vars.GROSSES_ONDES_MUSIC_VISUAL_PRIVATE_USE_ENABLED }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$PRIVATE_TOKEN"
+          test "$(git -C ../confidential remote get-url origin)" = 'https://github.com/Sarogal/GrossesOndes'
+          header="$(printf 'x-access-token:%s' "$PRIVATE_TOKEN" | base64 -w0)"
+          echo "::add-mask::$header"
+          unset PRIVATE_TOKEN
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0='http.https://github.com/Sarogal/GrossesOndes.extraheader'
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $header"
+          unset header
+          export GIT_TERMINAL_PROMPT=0
+          export PYTHONPATH="$PWD"
+          args=()
+          if [[ "$PRIVATE_USE" = enabled ]]; then args+=(--authorized); fi
+          if ! /usr/bin/python3 automation/concerts/music_visual_collection_controller.py \
+            --public . --public-base "$(git rev-parse HEAD)" \
+            --private ../confidential --private-base "$(git -C ../confidential rev-parse HEAD)" \
+            --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" \
+            --mode preview "${args[@]}" > "$RUNNER_TEMP/visual-result.json" 2>"$RUNNER_TEMP/visual-error.log"; then
+            echo "::error::Prévisualisation refusée ; aucune écriture."
+            exit 1
+          fi
+      - name: Execute exactly one authorized private acquisition
+        if: inputs.confirmation == 'execute-one-private-asset'
+        working-directory: publisher
+        env:
+          PRIVATE_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_WRITE_TOKEN }}
+          PRIVATE_USE: ${{ vars.GROSSES_ONDES_MUSIC_VISUAL_PRIVATE_USE_ENABLED }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$PRIVATE_USE" = enabled
+          test "$CONFIRMATION" = execute-one-private-asset
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test -n "$PRIVATE_TOKEN"
+          test "$(git -C ../confidential remote get-url origin)" = 'https://github.com/Sarogal/GrossesOndes'
+          header="$(printf 'x-access-token:%s' "$PRIVATE_TOKEN" | base64 -w0)"
+          echo "::add-mask::$header"
+          unset PRIVATE_TOKEN
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0='http.https://github.com/Sarogal/GrossesOndes.extraheader'
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $header"
+          unset header
+          export GIT_TERMINAL_PROMPT=0
+          export PYTHONPATH="$PWD"
+          git -C ../confidential config user.name 'github-actions[bot]'
+          git -C ../confidential config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if ! /usr/bin/python3 automation/concerts/music_visual_collection_controller.py \
+            --public . --public-base "$(git rev-parse HEAD)" \
+            --private ../confidential --private-base "$(git -C ../confidential rev-parse HEAD)" \
+            --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" \
+            --mode execute --authorized > "$RUNNER_TEMP/visual-result.json" 2>"$RUNNER_TEMP/visual-error.log"; then
+            echo "::error::Collecte interrompue ; vérifier la réservation persistante avant une nouvelle exécution."
+            exit 1
+          fi
+      - name: Publish only aggregate results
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/visual-result.json" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, sys
+          r = json.load(open(sys.argv[1]))
+          assert r["publicationAllowed"] is False and r["eventPublicationAllowed"] is False
+          assert r["status"] in ("not_due","reservation_held","would_recover","recovered",
+                                 "stale_encyclopedia","would_acquire","stored","held","unsupported")
+          assert type(r["stored"]) is int and r["stored"] in (0,1)
+          assert type(r["reservationWritten"]) is bool
+          print("status:", r["status"])
+          print("stored:", r["stored"])
+          print("reservationWritten:", r["reservationWritten"])
+          for key in ("eligibleArtistReferences","observations","distinctReferences",
+                      "storedOriginalsIntegrityChecked","artistsWithStoredOriginals",
+                      "missingReferences","unsupportedReferences","restrictedReferences",
+                      "conflictingReferences","invalidStoredReferences","authorizationRequired",
+                      "readyReferences","cooldownReferences"):
+              if key in r:
+                  assert type(r[key]) is int and r[key] >= 0
+                  print(key+":",r[key])
+          PY
+      - name: Cleanup private diagnostics
+        if: always()
+        run: rm -f "$RUNNER_TEMP/visual-result.json" "$RUNNER_TEMP/visual-error.log"

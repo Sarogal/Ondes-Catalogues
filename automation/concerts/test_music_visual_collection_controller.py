@@ -1,5 +1,8 @@
 """Real local bare remotes, private atomic acquisition, no external traffic."""
 import datetime as dt
+import os
+import subprocess
+import sys
 from pathlib import Path
 import tempfile
 import unittest
@@ -19,6 +22,19 @@ from scripts import music_international_publisher_pilot as publisher
 from scripts import music_publisher_registry_git as git_store
 
 NOW=int(dt.datetime.combine(DAY,dt.time(12),dt.timezone.utc).timestamp())
+
+
+class WorkerStartupTests(unittest.TestCase):
+    def test_isolated_process_imports_without_pythonpath(self):
+        with tempfile.TemporaryDirectory() as folder:
+            result = subprocess.run([sys.executable, str(Path(controller.__file__).resolve()),
+                                     '--help'], cwd=folder, env={'PATH': os.defpath,
+                                     'HOME': folder, 'LC_ALL': 'C.UTF-8',
+                                     'PYTHONDONTWRITEBYTECODE': '1', 'GIT_CONFIG_NOSYSTEM': '1'},
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                    timeout=20, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors='replace'))
+        self.assertIn(b'--public-base', result.stdout)
 
 
 class ControllerTests(unittest.TestCase):
