@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import sys
 from urllib.parse import urlsplit
+from urllib.error import HTTPError, URLError
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "automation" / "concerts"))
@@ -57,8 +58,24 @@ def run(catalogue, *, fetch=discover.download, robots=discover.robots_allow):
                       artistNameHints=len(review.get("announcedArtistNameHints", [])),
                       announcedCountHint=review.get("announcedCountHint"))
         return result
-    except (OSError, ValueError, UnicodeError, RecursionError):
+    except HTTPError as error:
+        # Never retry, bypass a denied request, or expose response contents.
+        result["failureKind"] = "HTTP_STATUS"
+        result["httpStatus"] = error.code
+        error.close()
         return result
+    except TimeoutError:
+        return dict(result, failureKind="TIMEOUT")
+    except URLError as error:
+        kind = "TIMEOUT" if isinstance(error.reason, TimeoutError) else "TRANSPORT"
+        return dict(result, failureKind=kind)
+    except UnicodeError:
+        return dict(result, failureKind="ENCODING")
+    except ValueError as error:
+        kind = "SIZE_LIMIT" if str(error) == "Document trop volumineux" else "REJECTED_RESPONSE"
+        return dict(result, failureKind=kind)
+    except (OSError, RecursionError):
+        return dict(result, failureKind="TRANSPORT_OR_PARSER")
 
 
 if __name__ == "__main__":
