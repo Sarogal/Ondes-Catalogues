@@ -275,3 +275,17 @@ class HistoricalMusicSupplementTests(unittest.TestCase):
                          {"2023","2024","2025"})
         self.assertTrue(all(r["coverage"]=="partial" for r in extra["editions"]))
         self.assertEqual(sum(len(r["lineup"]) for r in extra["editions"]),38)
+
+    def test_committed_archive_reads_both_inputs_at_same_pinned_ref(self):
+        from unittest.mock import patch, call
+        from scripts import music_publisher_registry_git as storage
+        base=historical_catalogue("Baseline Band")
+        extra=self.supplement()
+        with patch.object(storage,"blob_at",side_effect=["base-blob","extra-blob"]) as blob, \
+             patch.object(storage,"read_blob",side_effect=[base,extra]) as read:
+            merged=planner.committed_archive("repo","pinned-main")
+        self.assertEqual(blob.call_args_list,[
+            call("repo","pinned-main",storage.FESTIVAL_HISTORY_PATH),
+            call("repo","pinned-main",storage.MUSIC_HISTORY_PATH)])
+        self.assertEqual(read.call_args_list,[call("repo","base-blob"),call("repo","extra-blob")])
+        self.assertEqual(merged,planner.merge_archives(base,extra))
