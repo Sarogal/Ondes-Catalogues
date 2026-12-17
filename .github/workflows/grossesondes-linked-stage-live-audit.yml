@@ -1,0 +1,29 @@
+name: Grosses Ondes — audit réel des profils liés (lecture seule)
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/grossesondes-linked-stage-live-audit.yml'
+      - 'scripts/grossesondes_linked_stage_roster_audit.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: grossesondes-linked-stage-live-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Validate the bounded reader offline
+        run: python -m unittest discover -s tests -p test_grosses_linked_stage_roster_audit.py -v
+      - name: Inspect one current programme and at most one known artist profile
+        run: python scripts/grossesondes_linked_stage_roster_audit.py --limit 1 --seed-name "Billy Talent"
