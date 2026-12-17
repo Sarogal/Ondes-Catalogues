@@ -105,11 +105,11 @@ def execute(receipt, public_repo, public_base, hints, *, clock, scheduled=False)
         scope.require(old["reservation"] is None)
         now = clock()
         selected = hints
-        if scheduled and not old["admissions"]["artists"]:
+        if scheduled:
             scope.require(remote.remote_head(receipt._repo) == receipt._base)
             selected, qualified = handoff.committed(receipt._repo,receipt._base,old,now=now,
                                                      public=repo,public_base=public_base)
-            if not qualified:
+            if not old["admissions"]["artists"] and not qualified:
                 return {"status": "pilot_not_qualified", "eventPublicationAllowed": False}, 0
             # No substitution of another pair if the plan changed.
             if selected != hints:
