@@ -8,6 +8,7 @@ import datetime as dt
 from collections import Counter, defaultdict
 
 from automation.concerts import open_world_frontier as frontier
+from automation.concerts.festival_music_encyclopedia import archive_observations
 
 from scripts import concert_artist_scope_contract as scope
 from scripts import music_international_admission_contract as contract
@@ -110,7 +111,30 @@ def committed_festivals(repo, base):
     return None if oid is None else storage.read_blob(repo, oid)
 
 
-def plan(intake, memory, single_state, international_state, festivals=None, *,
+def committed_archive(repo, base):
+    from scripts import music_publisher_registry_git as storage
+    oid = storage.blob_at(repo, base, storage.FESTIVAL_HISTORY_PATH)
+    return None if oid is None else storage.read_blob(repo, oid)
+
+
+def historical_dates(archive, today, current_names):
+    """Past dated nominations, never future dates or proof of performance."""
+    dates, spellings = defaultdict(set), defaultdict(set)
+    for name in current_names:
+        folded = scope.folded(name)
+        if folded:
+            spellings[folded].add(name)
+    for label, row in archive_observations(archive, today):
+        key, folded = scope.exact(label), scope.folded(label)
+        if not key or not folded:
+            continue
+        spellings[folded].add(key)
+        dates[key].add(dt.date.fromisoformat(row["endDate"]))
+    return {key: value for key, value in dates.items()
+            if len(spellings[scope.folded(key)]) == 1}
+
+
+def plan(intake, memory, single_state, international_state, festivals=None, archive=None, *,
          today, limit=MAX_LIMIT, route=None):
     """Prioritize distinct future blocked dates, not duplicate observations.
 
@@ -140,6 +164,7 @@ def plan(intake, memory, single_state, international_state, festivals=None, *,
             unavailable_m.add(identifier)
     dates = blocked_dates(intake, today)
     festival = festival_dates(festivals, today)
+    historical = historical_dates(archive, today, set(dates) | set(festival))
     candidates = []
     name_counts, q_counts, m_counts = Counter(), Counter(), Counter()
     for entry in memory["entries"].values():
@@ -165,7 +190,7 @@ def plan(intake, memory, single_state, international_state, festivals=None, *,
         mbid = links[0] if links else None
         if mbid:
             m_counts[mbid] += 1
-        if (key not in dates and key not in festival) or not folded or folded in known_names:
+        if (key not in dates and key not in festival and key not in historical) or not folded or folded in known_names:
             continue
         try:
             observed = dt.date.fromisoformat(entry["checkedAt"])
@@ -183,7 +208,9 @@ def plan(intake, memory, single_state, international_state, festivals=None, *,
                            "distinctBlockedDates": len(dates.get(key, ())),
                            "earliestBlockedDate": min(dates[key]).isoformat() if key in dates else None,
                            "festivalNomination": key in festival,
-                           "earliestFestivalDate": min(festival[key]).isoformat() if key in festival else None})
+                           "earliestFestivalDate": min(festival[key]).isoformat() if key in festival else None,
+                           "historicalNomination": key in historical,
+                           "latestHistoricalDate": max(historical[key]).isoformat() if key in historical else None})
     eligible = [row for row in candidates
                 if name_counts[scope.folded(row["artistNameHint"])] == 1
                 and q_counts[row["wikidataIdHint"]] == 1
@@ -193,7 +220,10 @@ def plan(intake, memory, single_state, international_state, festivals=None, *,
                 and (row["route"] != "wikidata_only" or not attempts.held(
                     retry_rows, row["wikidataIdHint"], today=today))]
     eligible.sort(key=lambda r: (-r["distinctBlockedDates"],
-                                 r["earliestBlockedDate"] or r["earliestFestivalDate"],
+                                 r["earliestFestivalDate"] is None if not r["distinctBlockedDates"] else False,
+                                 r["earliestBlockedDate"] or r["earliestFestivalDate"] or "",
+                                 -dt.date.fromisoformat(r["latestHistoricalDate"]).toordinal()
+                                 if r["latestHistoricalDate"] else 0,
                                  scope.exact(r["artistNameHint"]), r["wikidataIdHint"]))
     return {"eligibleCandidates": len(eligible), "candidates": eligible[:limit],
             "networkQualificationAllowed": False, "admissionAllowed": False,
