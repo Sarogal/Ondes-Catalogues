@@ -68,7 +68,8 @@ def run(public_repo, public_base, private_repo, private_base, *, clock, mode="pr
         if plan["status"] != "would_select" or plan["lane"] != "reciprocal_admission":
             return "other_lane" if plan["lane"] is not None else "not_due",None,plan
         state = adapter.publisher.load(public,public_base)
-        pairs, qualified = preview.handoff.committed(private,private_base,state,now=at)
+        pairs, qualified = preview.handoff.committed(private,private_base,state,now=at,
+                                                     public=public,public_base=public_base)
         if not state["admissions"]["artists"] and not qualified:
             return "pilot_not_qualified",None,plan
         _, ticket = scheduler.reserve(state,pairs,now=at)
