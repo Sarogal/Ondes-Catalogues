@@ -156,3 +156,62 @@ class GoBridgeTests(unittest.TestCase):
         self.assertEqual(result["festivalCandidates"],1)
         self.festivals["festivals"].append({**OLD,"slug":"other"})
         self.assertEqual(self.simulate(FESTIVAL)["festivalEditionAmbiguous"],1)
+
+
+    def test_existing_dated_edition_without_location_is_not_a_new_festival(self):
+        old=self.festivals["festivals"][0]
+        old.update(city=None,lineup=None)
+        result=self.simulate(FESTIVAL)
+        self.assertEqual(result["status"],"simulated")
+        self.assertEqual(result["festivalExistingEditionHint"],1)
+        self.assertEqual(result["festivalIncompleteLocationHint"],1)
+        self.assertEqual(result["festivalNoEditionMatch"],0)
+        self.assertEqual(result["festivalLineupChangeReview"],1)
+        self.assertEqual(result["festivalArtistLookups"],2)
+        old["startDate"]="2027-06-02"
+        result=self.simulate(FESTIVAL)
+        self.assertEqual(result["festivalIncompleteEditionReview"],1)
+        from scripts import ondes_mail_fixture_feedback as feedback
+        self.assertEqual(feedback.classify("festivals",result),"identity_review")
+        self.assertEqual(result["festivalDateConflict"],1)
+        self.assertEqual(result["festivalExistingEditionHint"],0)
+
+    def test_explicit_same_year_undated_edition_can_be_completed_not_duplicated(self):
+        old=self.festivals["festivals"][0]
+        old.update(startDate=None,endDate=None,lineup=[])
+        result=self.simulate(FESTIVAL)
+        self.assertEqual(result["festivalExistingEditionHint"],1)
+        self.assertEqual(result["festivalMissingDateHint"],1)
+        self.assertEqual(result["festivalMissingEndDateHint"],1)
+        self.assertEqual(result["festivalDateConflict"],0)
+        old.update(name="Festival fictif",slug="fixture")
+        result=self.simulate(FESTIVAL)
+        self.assertEqual(result["festivalUndatedFamilyReview"],1)
+        from scripts import ondes_mail_fixture_feedback as feedback
+        self.assertEqual(feedback.classify("festivals",result),"identity_review")
+        self.assertEqual(result["festivalNoEditionMatch"],0)
+
+    def test_known_other_city_is_conflict_not_an_automatic_new_edition(self):
+        self.festivals["festivals"][0]["city"]="Autre commune"
+        result=self.simulate(FESTIVAL)
+        self.assertEqual(result["festivalLocationConflict"],1)
+        from scripts import ondes_mail_fixture_feedback as feedback
+        self.assertEqual(feedback.classify("festivals",result),"identity_review")
+        self.assertEqual(result["festivalExistingEditionHint"],0)
+        self.assertEqual(result["festivalNoEditionMatch"],0)
+        self.festivals["festivals"].append({**OLD,"slug":"other"})
+        self.assertEqual(self.simulate(FESTIVAL)["festivalEditionAmbiguous"],1)
+
+    def test_festival_music_research_even_when_edition_absent_or_bill_unknown(self):
+        self.festivals["festivals"]=[]
+        text=FESTIVAL.replace("Fixture Alpha + Fixture Beta","Local Band + Unknown Support")
+        result=self.simulate(text)
+        self.assertEqual(result["festivalNoEditionMatch"],1)
+        self.assertEqual(result["festivalArtistLookups"],2)
+        self.assertEqual(result["concertArtistLookups"],0)
+        self.assertEqual(result["artistStatuses"]["accepted_identity_candidate"],1)
+        self.assertEqual(result["artistStatuses"]["unknown"],1)
+        no_bill=self.simulate(FESTIVAL.replace("Programmation : Fixture Alpha + Fixture Beta\n",""))
+        self.assertEqual(no_bill["status"],"simulated")
+        self.assertEqual(no_bill["festivalCandidates"],1)
+        self.assertEqual(no_bill["festivalArtistLookups"],0)
