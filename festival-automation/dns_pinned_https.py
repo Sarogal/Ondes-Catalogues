@@ -18,7 +18,7 @@ from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "automation" / "common"))
-from ondes_robots_policy import excluded_source
+from ondes_robots_policy import excluded_source, retired_source
 
 MAX_HTML = 650_000
 MAX_URL = 1500
@@ -68,7 +68,7 @@ def safe_public_url(value):
             return None
         except ValueError:
             pass
-        return value
+        return None if retired_source(value) else value
     except (ValueError, TypeError, UnicodeError):
         return None
 
