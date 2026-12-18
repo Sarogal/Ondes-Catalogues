@@ -98,7 +98,7 @@ def diagnostic(app,row,ctx,today):
         elif row["kind"]=="concert":
             go.concert_report(row,*ctx[:3],metrics)
         elif row["kind"]=="festival":
-            go.festival_report(row,ctx[3],metrics)
+            go.festival_report(row,ctx[3],ctx[0],metrics)
         else:
             raise gate.Held("wrong_application")
     else:
