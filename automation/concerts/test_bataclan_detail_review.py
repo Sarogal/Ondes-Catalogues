@@ -19,11 +19,12 @@ RAW = {"@context": "https://schema.org", "@type": "Event",
        "eventStatus": p.STATUS,
        "location": {"name": "Bataclan", "address": {
            "addressLocality": "Paris", "addressCountry": "FR", "postalCode": "75011"}}}
-HEADER = ('<main class="modal_content"><div class="flex flex-col-reverse">'
-          '<div class="o-h6 sm:o-h5">Lundi 12 avril 2027</div>'
-          '<div class="mb-6 sm:mb-20 relative a-landing"><div class="sm:flex">'
+HEADER = ('<main><div class="container"><div class="mb-6 sm:mb-20 relative a-landing">'
+          '<div class="flex flex-col-reverse space-y-2 sm:space-y-10 space-y-reverse sm:space-y-reverse">'
+          '<div class="sm:flex justify-between items-center sm:space-x-8"><div class="sm:flex">'
           '<h1 class="o-h5 sm:o-h2 uppercase">ALPHA</h1>'
           '<ul class="sm:ml-6 mt-3 space-y-2 leading-none"><li>+ BETA</li></ul>'
+          '</div></div><div class="o-h6 sm:o-h5">12 avril 2027 - 19h00</div>'
           '</div></div></div><aside>OTHER GROUP</aside></main>')
 
 
@@ -55,6 +56,11 @@ class BataclanReviewTests(unittest.TestCase):
         self.assertIsNone(p.enrich(dict(record, structuredPerformerProof="typed"),
                                    HEADER, URL, SOURCE, raw, TODAY))
 
+    def test_real_date_suffix_and_nbsp_are_accepted(self):
+        self.assertEqual(p.visible_bill(HEADER.replace("+ BETA", "+&nbsp;BETA"),
+                                        URL, SOURCE, RAW, TODAY),
+                         ("2027-04-12", ["ALPHA", "BETA"]))
+
     def test_multiple_and_single_visible_artists(self):
         multiple = HEADER.replace("<li>+ BETA</li>", "<li>+ BETA</li><li>+ GAMMA</li>")
         self.assertEqual(p.visible_bill(multiple, URL, SOURCE,
@@ -66,8 +72,8 @@ class BataclanReviewTests(unittest.TestCase):
 
     def test_conflicts_and_unresolved_names_not_enriched(self):
         for html in (HEADER.replace("12 avril", "13 avril"),
-                     HEADER.replace("Lundi", "Mardi"),
-                     HEADER.replace("2027</div>", "2028</div>"),
+                     HEADER.replace("12 avril", "Mardi 12 avril"),
+                     HEADER.replace("2027 -", "2028 -"),
                      HEADER.replace("+ BETA", "+ TBA"),
                      HEADER.replace("+ BETA", "BETA"),
                      HEADER.replace("<li>+ BETA", "<li hidden>+ BETA"),
