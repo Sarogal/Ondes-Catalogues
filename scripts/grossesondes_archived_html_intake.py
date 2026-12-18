@@ -173,6 +173,38 @@ def national_archived_priority(folder, archive, today):
     return frozenset(trusted)
 
 
+def private_fetch_reason(exc):
+    """Only bounded transport classes and validated HTTP codes leave memory."""
+    import socket
+    import ssl
+    from dns_pinned_https import OfficialHTMLSizeError, OfficialHTTPStatusError
+
+    if isinstance(exc, OfficialHTTPStatusError):
+        code = exc.status_code
+        if type(code) is int and 100 <= code <= 599:
+            return f"official_http_{code}"
+    if isinstance(exc, OfficialHTMLSizeError):
+        return "official_html_size_rejected"
+    for cause in (exc, exc.__cause__):
+        if isinstance(cause, TimeoutError):
+            return "official_fetch_timeout"
+        if isinstance(cause, socket.gaierror):
+            return "official_dns_failed"
+        if isinstance(cause, ssl.SSLError):
+            return "official_tls_failed"
+    if type(exc) is ValueError and len(exc.args) == 1 and isinstance(exc.args[0], str):
+        return {
+            "Forbidden or excessive redirect": "official_redirect_rejected",
+            "Redirect left original HTTPS host": "official_redirect_origin_rejected",
+            "Redirect budget exhausted": "official_redirect_rejected",
+            "Compressed HTML not allowed": "official_encoding_rejected",
+            "Non-HTML response": "official_content_type_rejected",
+            "Source excluded by Ondes editorial collection policy": "official_source_excluded",
+            "Untrusted candidate URL": "official_url_rejected",
+        }.get(exc.args[0], "official_page_fetch_failed")
+    return "official_page_fetch_failed"
+
+
 def private_date_rejection_reason(html, parent, year):
     """Safe bounded enum, not raw content or untrusted exception text."""
     if not isinstance(html, str) or not 0 < len(html) <= 1_400_000:
@@ -657,8 +689,8 @@ def run(folder, calendar, history, today, fetcher=official_text,
         try:
             html = (alternate_fetcher(source["proofUrl"]) if alternate
                     else fetcher(source["proofUrl"], registered=True, raw=True))
-        except (OSError, ValueError, TypeError, UnicodeError):
-            record(slug, "official_page_fetch_failed")
+        except (OSError, ValueError, TypeError, UnicodeError) as exc:
+            record(slug, private_fetch_reason(exc))
             continue
         try:
             proposed = candidate(parent, source, html, today)
