@@ -1150,6 +1150,7 @@ jobs:
           SCAN_SLOT=$((10#$UTC_HOUR / 8))
           if ! python public/automation/concerts/published_lineup_audit.py \
               --catalogue public/docs/grossesondes/concerts.json \
+              --discovery "$RUNNER_TEMP/concerts-discovery/candidates.json" \
               --output confidential/automation/concerts/intake/published-lineup-audit.json \
               --slot "$SCAN_SLOT" --max 6 \
               > "$RUNNER_TEMP/concerts-private-logs/published-lineup-audit.log" 2>&1; then

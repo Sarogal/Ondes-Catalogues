@@ -7,8 +7,9 @@ READ-ONLY diagnostic: never writes catalogues, artists, private approvals or
 a source trust manifest. A missing support band is a named-research lead,
 not authority to patch a public show without separate publisher validation.
 
-One unique visible <main>, exact date/venue near one H1, individually named
-performer in the bill. No roster or venue allowlist, no band-count cap.
+Generic pages: one unique visible <main>, exact date/venue near one H1.
+A reviewed alternative format can verify an already-bound individual URL
+from its own event header and artist sections. No band-count cap in the generic reader.
 """
 from __future__ import annotations
 
@@ -24,6 +25,7 @@ from zoneinfo import ZoneInfo
 
 import source_admission_intake as intake
 import source_evidence_probe as probe
+import machine_moulin_rouge_review as machine
 
 SCHEMA = "grossesondes.concert.published-lineup-completeness.v1"
 MONTHS = {
@@ -149,31 +151,39 @@ def _extra_supports(parts, first_index, main_names):
 def bill_from_page(html, event, venue, artists):
     if not isinstance(html, str) or not 100 <= len(html) <= probe.MAX_BYTES:
         raise ValueError("First-party HTML unreadable")
-    parser = _FirstPartyMain()
-    parser.feed(html)
-    parser.close()
-    if parser.main_count != 1 or len(parser.headings) != 1:
-        raise ValueError("No unique event H1 in exactly one main")
-    first = parser.heading_index
-    heading = " ".join(parser.headings[0])
-    names = _headline_names(heading)
-    before = max(0, first - 25)
-    near = " ".join(parser.parts[before:first + 25])
-    dates = _date_matches(near)
-    if (not isinstance(event.get("date"), str)
-            or len(dates) != 1
-            or next(iter(dates)).isoformat() != event["date"]):
-        raise ValueError("Exact event date absent or contradictory")
-    if (not isinstance(venue, dict)
-            or normal(venue.get("name")) not in normal(near)):
-        raise ValueError("Exact published physical venue missing from official event header")
+    if machine.published_detail_url(event):
+        if not machine.published_venue_matches(venue):
+            raise ValueError("Exact published Machine venue identity absent")
+        detail = machine.published_detail(html, event)
+        if not detail or detail["date"] != event.get("date"):
+            raise ValueError("Official Machine event date or named artist sections differ")
+        names = detail["visibleBillNames"]
+    else:
+        parser = _FirstPartyMain()
+        parser.feed(html)
+        parser.close()
+        if parser.main_count != 1 or len(parser.headings) != 1:
+            raise ValueError("No unique event H1 in exactly one main")
+        first = parser.heading_index
+        heading = " ".join(parser.headings[0])
+        names = _headline_names(heading)
+        before = max(0, first - 25)
+        near = " ".join(parser.parts[before:first + 25])
+        dates = _date_matches(near)
+        if (not isinstance(event.get("date"), str)
+                or len(dates) != 1
+                or next(iter(dates)).isoformat() != event["date"]):
+            raise ValueError("Exact event date absent or contradictory")
+        if (not isinstance(venue, dict)
+                or normal(venue.get("name")) not in normal(near)):
+            raise ValueError("Exact published physical venue missing from official event header")
+        names = _extra_supports(parser.parts, first, names)
     published_names = []
     for aid in event.get("artistIds", []):
         artist = artists.get(aid)
         if not isinstance(artist, dict) or not isinstance(artist.get("name"), str):
             raise ValueError("Published artist identity missing")
         published_names.append(artist["name"])
-    names = _extra_supports(parser.parts, first, names)
     published_identities = {
         normal(alias)
         for aid in event["artistIds"]
@@ -212,7 +222,7 @@ def select(events, today, slot, limit):
             for i in range(low, high)], len(candidates)
 
 
-def build(catalogue, today, *, slot=0, limit=6, fetch=probe.safe_fetch):
+def build(catalogue, today, *, slot=0, limit=6, fetch=probe.safe_fetch, discovery=None):
     if (not isinstance(catalogue, dict)
             or catalogue.get("schemaVersion") != 1
             or not isinstance(catalogue.get("events"), list)
@@ -257,6 +267,8 @@ def build(catalogue, today, *, slot=0, limit=6, fetch=probe.safe_fetch):
         "stateCounts": dict(sorted(counts.items())),
         "correctionAuthorized": False, "publicationAllowed": False,
         "checks": checks,
+        # Separate from checks: builder continues to require the signed old URL.
+        "sourceRecoveryHints": machine.source_recovery_hints(catalogue, discovery, today),
     }
 
 
@@ -264,12 +276,19 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--catalogue", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--discovery", type=Path, help="Same-cycle private discovery; URL research only")
     parser.add_argument("--slot", type=int, choices=(0, 1, 2), default=0)
     parser.add_argument("--max", type=int, default=6)
     args = parser.parse_args()
     day = dt.datetime.now(ZoneInfo("Europe/Paris")).date()
+    discovery = None
+    if args.discovery:
+        try:
+            discovery = json.loads(args.discovery.read_text(encoding="utf-8"))
+        except (OSError, ValueError, UnicodeError):
+            pass  # The existing lineup audit does not depend on source recovery.
     result = build(json.loads(args.catalogue.read_text(encoding="utf-8")),
-                   day, slot=args.slot, limit=args.max)
+                   day, slot=args.slot, limit=args.max, discovery=discovery)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(
         result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

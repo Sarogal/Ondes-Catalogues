@@ -36,6 +36,7 @@ import cave_poetes_adapter
 import cave_poetes_official_recheck
 import rocher_palmer_adapter
 import generic_music_event
+import machine_moulin_rouge_review as machine
 import official_rss_jsonld_bridge as structured_bridge
 
 CLOUD = "https://sarogal.github.io/Ondes-Catalogues/grossesondes/concerts.json"
@@ -49,6 +50,8 @@ ENGLISH_DATE = re.compile(
 # The URL itself is an exact existing public source, NOT user-provided input.
 # The venue / host pairing must also be known; generic pages are excluded.
 SOURCES = {
+    machine.VENUE_ID: ("www.lamachinedumoulinrouge.com", re.compile(
+        r"/evenement/[a-z0-9]+(?:-[a-z0-9]+)*/"), "machine"),
     "le-rex-toulouse": ("www.lerextoulouse.com", re.compile(
         r"/fr/programmation/[a-z0-9-]+/?", re.I), "rex"),
     "le-ferrailleur-nantes": ("www.leferrailleur.fr", re.compile(
@@ -257,6 +260,8 @@ def source_kind(event):
             return None
         if kind == "cave" and cave_poetes_adapter.url_ok(url) != url:
             return None
+    if kind == "machine" and machine.published_detail_url(event) != url:
+        return None
     if kind == "blacklab" and blacklab_adapter.official_slug(url) is None:
         return None
     if kind == "rocher" and event.get("id") != "go-c-20261107-cenon-gwendoline":
@@ -926,6 +931,19 @@ def inspect(event, page, artists):
     try:
         if kind == "generic_structured":
             return inspect_generic_structured(event, page, artists)
+        if kind == "machine":
+            detail = machine.published_detail(page, event)
+            if detail is None:
+                raise ValueError("Machine event header or artist sections not corroborated")
+            if detail["date"] != event["date"]:
+                return {"status": "date_review", "observedDate": detail["date"],
+                        "reason": "Date officielle différente ; contrôle indépendant nécessaire"}
+            names = [norm(artists.get(i, "")) for i in event["artistIds"]]
+            observed = [norm(n) for n in detail["visibleBillNames"]]
+            if not names or not all(names) or set(names) != set(observed):
+                return {"status": "lineup_review", "observedDate": detail["date"],
+                        "reason": "Plateau nominatif différent ; contrôle indépendant nécessaire"}
+            return {"status": "matched", "observedDate": detail["date"]}
         if kind == "rocher":
             return rocher_inspect(event,page,artists)
         if kind == "bonjour":

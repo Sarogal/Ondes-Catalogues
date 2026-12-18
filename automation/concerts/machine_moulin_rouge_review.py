@@ -1,7 +1,8 @@
 """Read the registered La Machine du Moulin Rouge concert cards and details.
 
-Discovery only: the initial index already exposes dated concert cards. The usual
-three detail probes may corroborate a bill, never create publication authority.
+The initial index already exposes dated concert cards. The usual three detail
+probes may corroborate a bill. Existing signed individual URLs may also be
+re-read by the independent published-lineup audit; no new authority is granted.
 No network reads, genre inference, coordinates, or performance time inference.
 """
 import datetime as dt
@@ -209,3 +210,147 @@ def reconcile(index_row, detail_row):
     if all(index_row.get(k) == detail_row.get(k) for k in identity):
         return detail_row
     return {**index_row, "visibleBillConflict": True}
+
+
+# Published surveillance is restricted to the existing public venue identity
+# and a canonical individual first-party page. The earlier discovery profile
+# remains review-only and is not a publisher approval.
+VENUE_ID = "la-machine-du-moulin-rouge-paris"
+_PROFILE = {"id": SOURCE_ID, "url": AGENDA, "name": "La Machine du Moulin Rouge",
+            "city": "Paris", "department": "75", "publish_automatically": False}
+
+
+def published_venue_matches(venue):
+    return (isinstance(venue, dict) and venue.get("id") == VENUE_ID
+            and all(venue.get(k) == _PROFILE[k] for k in ("name", "city", "department")))
+
+
+def published_detail_url(event):
+    if not isinstance(event, dict) or event.get("venueId") != VENUE_ID:
+        return None
+    url = event.get("officialUrl")
+    canonical = detail_url(url)
+    return canonical if canonical and canonical == url else None
+
+
+def published_detail(html, event):
+    """Fresh observation of the ORIGINAL bound detail only, not a URL transfer."""
+    url = published_detail_url(event)
+    if not url:
+        return None
+    # A moved date earlier than the published one remains reportable.
+    return detail_candidate(html, url, _PROFILE, dt.date(2000, 1, 1))
+
+
+def _known_aliases(event, artists):
+    ids = event.get("artistIds")
+    if (not isinstance(ids, list) or not ids or any(not isinstance(i, str) for i in ids)
+            or len(ids) != len(set(ids))):
+        return None
+    groups = []
+    for aid in ids:
+        artist = artists.get(aid)
+        if not isinstance(artist, dict) or not isinstance(artist.get("name"), str):
+            return None
+        aliases = artist.get("aliases") or []
+        if not isinstance(aliases, list):
+            return None
+        names = {visible.key(n) for n in [artist["name"], *aliases]
+                 if isinstance(n, str) and visible.key(n)}
+        if not names or any(names & previous for previous in groups):
+            return None
+        groups.append(names)
+    return groups
+
+
+def _recovery_row(row):
+    if (not isinstance(row, dict) or row.get("source") != LABEL
+            or row.get("sourcePage") != AGENDA
+            or row.get("publicationAllowed") is not False
+            or row.get("reviewRequired") is not True
+            or row.get("visibleBillConflict") is True
+            or any(row.get(k) != _PROFILE[k] for k in ("city", "department"))
+            or row.get("venue") != _PROFILE["name"]):
+        return None
+    url = row.get("sourceUrl")
+    if not url or detail_url(url) != url or row.get("eventDetailUrl") != url:
+        return None
+    try:
+        names, support = bill_names(row["name"])
+    except (ValueError, KeyError, TypeError):
+        return None
+    if (names != row.get("visibleBillNames")
+            or " + ".join(names) != row.get("leadArtist")
+            or support != row.get("unannouncedSupportLabel")):
+        return None
+    if (row.get("visibleBillEvidenceScope") not in {
+            "machine_event_artist_sections_review_only", "machine_index_title_review_only"}
+            or type(row.get("officialDetailFound")) is not bool):
+        return None
+    return url, names
+
+
+def source_recovery_hints(catalogue, discovery, today):
+    """Reconcile legacy URLs against already-fetched SAME-DAY discovery only.
+
+    This cannot change an approved URL or feed an additive lineup proposal.
+    A non-unique match is not a source correction. No network request occurs.
+    """
+    from collections import Counter
+    from zoneinfo import ZoneInfo
+    if (not isinstance(discovery, dict)
+            or discovery.get("schema") != "grossesondes.concert.discovery.v1"
+            or discovery.get("publicationAllowed") is not False
+            or discovery.get("automaticPublication") is not False
+            or not isinstance(discovery.get("candidates"), list)
+            or type(today) is not dt.date):
+        return []
+    try:
+        stamp = dt.datetime.fromisoformat(discovery["generatedAt"].replace("Z", "+00:00"))
+        if stamp.tzinfo is None or stamp.astimezone(ZoneInfo("Europe/Paris")).date() != today:
+            return []
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return []
+    if not any(published_venue_matches(v) for v in catalogue["venues"]):
+        return []
+    artists = {a["id"]: a for a in catalogue["artists"]}
+    events = catalogue["events"]
+    attached = {published_detail_url(e) for e in events}
+    rows_by_day = {}
+    for row in discovery["candidates"]:
+        parsed = _recovery_row(row)
+        if parsed and isinstance(row.get("date"), str):
+            rows_by_day.setdefault(row["date"], []).append((parsed, row))
+    hints = []
+    for event in events:
+        if (event.get("venueId") != VENUE_ID or event.get("status") != "confirmed"
+                or not isinstance(event.get("date"), str)
+                or event["date"] < today.isoformat() or published_detail_url(event)):
+            continue
+        old_url = event.get("officialUrl")
+        if not isinstance(old_url, str) or not old_url.startswith("https://"):
+            continue
+        groups = _known_aliases(event, artists)
+        if not groups:
+            continue
+        matches = []
+        for (url, names), row in rows_by_day.get(event["date"], []):
+            keys = {visible.key(n) for n in names}
+            if all(len(keys & aliases) == 1 for aliases in groups):
+                matches.append((url, names, row))
+        if len(matches) != 1:
+            continue
+        url, names, row = matches[0]
+        if url in attached or old_url == url:
+            continue
+        hints.append({
+            "eventId": event["id"], "date": event["date"], "venueId": VENUE_ID,
+            "oldOfficialUrl": old_url, "candidateOfficialUrl": url,
+            "observedNamedArtists": names,
+            "detailPreviouslyCorroborated": row["officialDetailFound"],
+            "state": "individual_source_recovery_review_only",
+            "correctionAuthorized": False, "publicationAllowed": False,
+        })
+    # Never point two existing public identities at the same candidate page.
+    counts = Counter(h["candidateOfficialUrl"] for h in hints)
+    return [h for h in hints if counts[h["candidateOfficialUrl"]] == 1]
