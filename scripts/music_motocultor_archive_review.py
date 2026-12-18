@@ -30,11 +30,25 @@ ATTRIBUTION = "Contributeurs de Wikipédia en français (historique de la révis
 ATTRIBUTION_URL = "https://fr.wikipedia.org/w/index.php?title=Liste_des_programmations_du_Motocultor_Festival&action=history"
 
 
+class ReviewHeld(ValueError):
+    """Controlled error, containing no source labels or raw response."""
+    def __init__(self, reason, report=None):
+        super().__init__(reason)
+        self.reason = reason
+        self.report = report
+
+
 def build_review(body, today):
-    raw = probe.response_snapshot(body)
+    try:
+        raw = probe.response_snapshot(body)
+    except (ValueError, UnicodeError, RecursionError) as exc:
+        raise ReviewHeld("snapshot_rejected") from exc
+    try:
+        result = probe.diagnostic(body, today)
+    except (ValueError, UnicodeError, RecursionError) as exc:
+        raise ReviewHeld("structure_rejected", {"observedHtmlSha256": hashlib.sha256(raw).hexdigest()}) from exc
     if hashlib.sha256(raw).hexdigest() != HTML_SHA256:
-        raise ValueError("Pinned HTML fingerprint changed")
-    result = probe.diagnostic(body, today)
+        raise ReviewHeld("html_fingerprint_changed", result)
     # Diagnostic already rejects uncertain list structure and date prefixes.
     # Reuse its parser on the same fingerprinted bytes; no second network read.
     parser = probe.EditionLists()
@@ -52,7 +66,7 @@ def build_review(body, today):
             or result["distinctTokensAcrossEditions"] != EXPECTED_DISTINCT
             or set(tokens) != set(EXPECTED)
             or [row["year"] for row in result["editions"]] != sorted(EXPECTED)):
-        raise ValueError("Pinned edition inventory changed")
+        raise ReviewHeld("edition_inventory_changed", result)
     editions = []
     for row in result["editions"]:
         year = row["year"]
@@ -64,7 +78,7 @@ def build_review(body, today):
                 or row["paragraphsWithCancellationTerms"]
                 or len(labels) != sum(days)
                 or len({name_key(n) for n in labels}) != distinct):
-            raise ValueError("Pinned nominal inventory changed")
+            raise ReviewHeld("nominal_inventory_changed", result)
         # No guesses: even potentially ambiguous tokens remain verbatim in
         # this review artifact, not in a trusted admission or production file.
         editions.append({
@@ -127,8 +141,12 @@ def main():
         if args.output:
             write_review(args.output, review)
         print(json.dumps(counts(review), sort_keys=True))
-    except (OSError, ValueError, UnicodeError, RecursionError, KeyError):
+    except ReviewHeld as exc:
+        print(json.dumps({"heldReason": exc.reason, "diagnostic": exc.report,
+                          "publicationAllowed": False, "approvalsProposed": 0}, sort_keys=True))
         raise SystemExit("Pinned Motocultor review held; no retry or import")
+    except (OSError, ValueError, UnicodeError, RecursionError, KeyError):
+        raise SystemExit("Pinned Motocultor review held (read or output error); no retry or import")
 
 
 if __name__ == "__main__":

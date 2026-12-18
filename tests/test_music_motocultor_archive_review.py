@@ -23,8 +23,11 @@ class MotocultorReviewTests(unittest.TestCase):
             return review.build_review(body, TODAY)
 
     def test_exact_pinned_guard_rejects_unreviewed_bytes(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(review.ReviewHeld) as held:
             review.build_review(response(), TODAY)
+        self.assertEqual(held.exception.reason, "html_fingerprint_changed")
+        self.assertNotIn("Example", json.dumps(held.exception.report))
+        self.assertFalse(held.exception.report["publicationAllowed"])
 
     def test_fingerprint_alone_cannot_bypass_inventory(self):
         body = response()
