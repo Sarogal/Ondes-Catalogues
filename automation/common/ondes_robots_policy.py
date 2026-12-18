@@ -17,7 +17,10 @@ MAX_RECORDS = 8192
 MAX_RULE = 2048
 MAX_INTERVAL_SECONDS = 86_400
 MAX_INLINE_WAIT_SECONDS = 10
-EXCLUDED_DOMAINS = frozenset({"sueurdemetal.com"})
+# A retired domain is no longer an authorized organizer endpoint; publication
+# also removes its links, unlike a source merely excluded from crawling.
+RETIRED_DOMAINS = frozenset({"kiosqnrock.fr"})
+EXCLUDED_DOMAINS = frozenset({"sueurdemetal.com"}) | RETIRED_DOMAINS
 UNRESERVED = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
 TOKEN = re.compile(r"[A-Za-z0-9_-]{1,128}")
 FIELD = re.compile(r"([A-Za-z][A-Za-z0-9_-]*)\s*:\s*(.*)")
@@ -38,10 +41,44 @@ def origin(url):
         return None
 
 
-def excluded_source(url):
+def _matches_domain(url, domains):
     o = origin(url)
     return o is not None and any(o[1] == d or o[1].endswith("." + d)
-                                 for d in EXCLUDED_DOMAINS)
+                                 for d in domains)
+
+
+def excluded_source(url):
+    return _matches_domain(url, EXCLUDED_DOMAINS)
+
+
+def retired_source(url):
+    """Match the retired host or an actual subdomain, never a lookalike."""
+    return isinstance(url, str) and _matches_domain(url, RETIRED_DOMAINS)
+
+
+def retire_catalogue_links(document):
+    """Remove retired URL values, preserving event identity and other evidence.
+
+    No replacement URL is inferred; a scalar retired link becomes null and
+    a list of links loses only those retired entries. This operates on a copy
+    after the Publisher's ordinary proof validation, not on the archive.
+    """
+    def clean(value):
+        if retired_source(value):
+            return None
+        if isinstance(value, dict):
+            return {k: clean(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [clean(v) for v in value if not retired_source(v)]
+        return value
+
+    out = clean(document)
+    changes = []
+    for before, after in zip(document["festivals"], out["festivals"]):
+        fields = sorted(k for k in before if before[k] != after[k])
+        if fields:
+            changes.append({"slug": before["slug"], "fields": fields})
+    return out, changes
 
 
 def normalize_path(value):
