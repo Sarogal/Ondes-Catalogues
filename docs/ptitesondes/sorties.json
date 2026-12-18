@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-18T14:54:42+01:00",
+  "updated_at": "2026-12-18T15:52:27+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -34465,6 +34465,66 @@
       "geo_precision": "venue",
       "lat": 43.524116,
       "lng": 5.433872
+    },
+    {
+      "id": "openagenda-34050873-2027-01-31",
+      "title": "Bébé Concert - Beethoven",
+      "category": "concert",
+      "category_label": "Concert",
+      "date_start": "2027-01-31",
+      "date_end": "2027-01-31",
+      "time": "11:00",
+      "city": "PARIS",
+      "department": "Paris",
+      "region": "Île-de-France",
+      "venue": "SALLE GAVEAU",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/34050873_bebe-concert-beethoven",
+      "source_label": "Fnac Spectacles — Licence Ouverte 2.0 — données mises à jour le 11/12/2026",
+      "verified_at": "2026-12-18",
+      "geo_verified_at": "2026-12-18",
+      "geo_precision": "venue",
+      "lat": 48.873418,
+      "lng": 2.314023
+    },
+    {
+      "id": "openagenda-13888178-2027-01-18",
+      "title": "Les Tout Petits Concerts",
+      "category": "concert",
+      "category_label": "Concert",
+      "date_start": "2027-01-18",
+      "date_end": "2027-01-18",
+      "time": "18:30",
+      "city": "Roubaix",
+      "department": "Nord",
+      "region": "Hauts-de-France",
+      "venue": "Conservatoire à Rayonnement Départemental de Roubaix",
+      "source_url": "https://openagenda.com/hello-lille-destination/events/13888178_les-tout-petits-concerts-2796752",
+      "source_label": "Conservatoire de Roubaix — Licence Ouverte 2.0 — données mises à jour le 26/10/2026",
+      "verified_at": "2026-12-18",
+      "geo_verified_at": "2026-12-18",
+      "geo_precision": "venue",
+      "lat": 50.683695,
+      "lng": 3.162866
+    },
+    {
+      "id": "openagenda-38029457-2027-05-22",
+      "title": "Amadeus En Ciné-Concert",
+      "category": "cine-concert",
+      "category_label": "Ciné-concert",
+      "date_start": "2027-05-22",
+      "date_end": "2027-05-22",
+      "time": "20:00",
+      "city": "PARIS",
+      "department": "Paris",
+      "region": "Île-de-France",
+      "venue": "Palais des Congrès",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/38029457_amadeus-en-cine-concert",
+      "source_label": "Fnac Spectacles — Licence Ouverte 2.0 — données mises à jour le 11/12/2026",
+      "verified_at": "2026-12-18",
+      "geo_verified_at": "2026-12-18",
+      "geo_precision": "venue",
+      "lat": 48.882256,
+      "lng": 2.28197
     }
   ]
 }
