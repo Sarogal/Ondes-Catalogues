@@ -31,7 +31,7 @@ class CommittedArchiveSeedTests(unittest.TestCase):
                    {"schema": 2, "knownFestivals": []})
         for path in (storage.MUSIC_HISTORY_PATH, storage.LICENSED_HELLFEST_PATH,
                      storage.LICENSED_HELLFEST_2010S_PATH, storage.LICENSED_HELLFEST_2020S_PATH,
-                     storage.LICENSED_MOTOCULTOR_PATH):
+                     storage.LICENSED_MOTOCULTOR_PATH, storage.LICENSED_MOTOCULTOR_ANNUAL_PATH):
             destination = self.repo / path
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / path, destination)
@@ -69,6 +69,7 @@ class CommittedArchiveSeedTests(unittest.TestCase):
         self.write(self.repo / storage.LICENSED_HELLFEST_2010S_PATH, {})
         self.write(self.repo / storage.LICENSED_HELLFEST_2020S_PATH, {})
         self.write(self.repo / storage.LICENSED_MOTOCULTOR_PATH, {})
+        self.write(self.repo / storage.LICENSED_MOTOCULTOR_ANNUAL_PATH, {})
         result = self.run_cycle("--committed-archive-repo", str(self.repo))
         self.assertEqual(result.returncode, 0, result.stderr.decode())
         updated = json.loads(self.state.read_bytes())
@@ -85,6 +86,11 @@ class CommittedArchiveSeedTests(unittest.TestCase):
         self.assertIn("https://fr.wikipedia.org/w/index.php?oldid=239388857",
                       {r["source"] for r in moto})
         self.assertTrue(all(r["performanceVerified"] is False for r in moto))
+        eye = names[stable_name_key("Eyehategod")]["archiveObservations"]
+        moto_dates = {r["startDate"] for r in eye if r["source"] == "https://fr.wikipedia.org/w/index.php?oldid=239388857"}
+        self.assertIn("2019-08-15", moto_dates)
+        self.assertNotIn("2013-08-16", moto_dates)
+        self.assertTrue(all(r["performanceVerified"] is False for r in eye))
         for key in ("pages", "nextGenreIndex", "notBefore", "successfulPages", "lastAttempt"):
             self.assertEqual(updated[key], original[key])
         self.assertFalse(updated["publicationAllowed"])
@@ -119,6 +125,17 @@ class CommittedArchiveSeedTests(unittest.TestCase):
         self.write(self.repo / storage.LICENSED_MOTOCULTOR_PATH, {})
         self.git("add", ".")
         self.git("commit", "-qm", "Invalid Motocultor archive")
+        held = self.run_cycle("--committed-archive-repo", str(self.repo))
+        self.assertNotEqual(held.returncode, 0)
+        self.assertEqual(self.state.read_bytes(), before)
+
+    def test_invalid_motocultor_annual_artifact_preserves_checkpoint(self):
+        initial = self.run_cycle("--committed-archive-repo", str(self.repo))
+        self.assertEqual(initial.returncode, 0, initial.stderr.decode())
+        before = self.state.read_bytes()
+        self.write(self.repo / storage.LICENSED_MOTOCULTOR_ANNUAL_PATH, {})
+        self.git("add", ".")
+        self.git("commit", "-qm", "Invalid annual Motocultor archive")
         held = self.run_cycle("--committed-archive-repo", str(self.repo))
         self.assertNotEqual(held.returncode, 0)
         self.assertEqual(self.state.read_bytes(), before)
