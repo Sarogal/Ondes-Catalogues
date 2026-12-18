@@ -12,6 +12,7 @@ on:
       - 'automation/concerts/discover.py'
       - 'automation/concerts/organizer_feedback_cycle.py'
       - 'automation/concerts/promoter_research_handoff.py'
+      - 'automation/concerts/promoter_candidate_discovery.py'
       - 'automation/concerts/promoter_agenda_probe.py'
       - 'automation/concerts/promoter_agendas.py'
       - 'automation/concerts/official_ics_probe.py'
@@ -526,6 +527,23 @@ jobs:
             echo "::warning::Revue producteurs et ICS indisponible ; aucune autorité de publication."
           else
             echo "Revue quotidienne privée producteurs et ICS ; aucune approbation automatique."
+          fi
+
+      - name: Archiver les concerts producteurs concordants en revue privée
+        if: steps.access.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Reuse the already read official index/details. No network here,
+          # no venue authority or genre, and no new publication contract.
+          if ! python public/automation/concerts/promoter_candidate_discovery.py \
+              --catalogue public/docs/grossesondes/concerts.json \
+              --registry confidential/automation/concerts/intake/registry.json \
+              --state confidential/automation/concerts/intake/organizer-feedback-review.json \
+              > "$RUNNER_TEMP/concerts-private-logs/producer-archive.log" 2>&1; then
+            echo "::warning::Archivage producteurs indisponible ; registre antérieur conservé."
+          else
+            echo "Pistes producteurs archivées pour corroboration indépendante ; aucune approbation."
           fi
 
       - name: Préparer les pistes de recherche producteurs sans modifier le registre
