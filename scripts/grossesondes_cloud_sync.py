@@ -355,6 +355,20 @@ def _certified_new_commune_delta(old, new, *, allow_direct=False):
     return True
 
 
+def _valid_direct_ticket_note_delta(old, new):
+    # The source and date must be the same signed direct ticket route.
+    # This authorizes only the deterministic reconciliation of the stale
+    # one-headliner note after a freshly validated additive bill.
+    from grossesondes_signed_daily_ticket_roster import (
+        direct_single_day_ticket_url, direct_ticket_note)
+    if not direct_single_day_ticket_url(old, new.get("lastVerified", "")):
+        return False
+    names = new.get("lineup")
+    return (isinstance(names, list)
+            and new.get("notes") == direct_ticket_note(old, names)
+            and new["notes"] != old.get("notes"))
+
+
 def _verified_official_update_delta(old, new):
     """Authorize ONLY a Publisher-revalidated additive lineup or sale price."""
     if not isinstance(old, dict) or not isinstance(new, dict):
@@ -460,7 +474,8 @@ def _verified_official_update_delta(old, new):
                 and not ("venue" in changed and new["notes"] == municipal_venue_note(
                     dict(new, notes=old["notes"])))
                 and not ("lineup" in changed and new["notes"] == municipal_lineup_note(
-                    dict(new, notes=old["notes"])))):
+                    dict(new, notes=old["notes"])))
+                and not ("lineup" in changed and _valid_direct_ticket_note_delta(old, new))):
             return False
     if COMMUNE_UPDATE_FIELDS & changed and not shared_geo:
         # Verify the certified marker IN ISOLATION so a price/roster update
