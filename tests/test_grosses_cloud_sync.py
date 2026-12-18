@@ -111,6 +111,33 @@ class CloudSyncTests(unittest.TestCase):
         self.assertFalse(second["changed"])
         self.assertEqual(after, out)
 
+
+    def test_retired_public_domain_is_removed_by_signed_publisher_and_not_restored(self):
+        from copy import deepcopy
+        c,h,p=fixtures()
+        p["updates"], p["additions"] = [], []
+        row=c["festivals"][-1]
+        row.update(officialSite="https://kiosqnrock.fr/",
+                   source="https://www.tourisme-gers.com/festival/",
+                   lineup=["Fixture Band"], price="Gratuit")
+        snapshot={"festivals.json":c,"festival-history.json":h}
+        before=deepcopy(snapshot)
+        today="2026-12-18"
+        out,report=build_candidate(snapshot,snapshot,p,{},today,trusted_published=True)
+        self.assertTrue(report["changed"])
+        self.assertEqual(report["retired_public_links"],
+                         [{"slug":row["slug"],"fields":["officialSite"]}])
+        self.assertEqual(out["generatedAt"],today)
+        expected=deepcopy(c["festivals"])
+        expected[-1]["officialSite"]=None
+        self.assertEqual(out["festivals"],expected)
+        self.assertEqual(snapshot,before)
+        live={"festivals.json":out,"festival-history.json":h}
+        second,report2=build_candidate(snapshot,live,p,{},"2026-12-19",trusted_published=True)
+        self.assertFalse(report2["changed"])
+        self.assertEqual(report2["retired_public_links"],[])
+        self.assertEqual(second,out)
+
     def test_original_snapshot_hash_matches(self):
         c,h,p=fixtures()
         raws={

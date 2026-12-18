@@ -25,6 +25,7 @@ _AUTOMATION_DIR = str(Path(__file__).resolve().parents[1] / "festival-automation
 if _AUTOMATION_DIR not in sys.path:
     sys.path.insert(0, _AUTOMATION_DIR)
 from dns_pinned_https import fetch_public_html
+from ondes_robots_policy import retire_catalogue_links
 
 from grossesondes_preview import (
     ROOT, CAL_URL, HIS_URL, load_patch, require, index
@@ -827,6 +828,18 @@ def build_candidate(snapshot, published, patch, official_sources, today, trusted
         report["source_proofs"].extend(item["source"] for item in admin_report["accepted"])
         report["administrative_metadata"] = admin_report
         changed = changed or bool(admin_report["accepted"])
+    # Editorial withdrawal is a distinct, removal-only authorization.
+    # Run after every independent proof guard; never infer a replacement
+    # source or rewrite the immutable historical reference. The normal
+    # Publisher commits the result and its exact published-head digest.
+    retired_links = []
+    if trusted_published:
+        target, retired_links = retire_catalogue_links(target)
+        if retired_links:
+            target["generatedAt"] = today
+            report["accepted_updates"].extend(retired_links)
+            changed = True
+    report["retired_public_links"] = retired_links
     report["candidate_total"] = len(target["festivals"])
     report["future_map_coverage"] = future_map_coverage(target, today)
     if not changed:

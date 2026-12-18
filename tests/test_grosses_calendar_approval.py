@@ -14,6 +14,7 @@ from grossesondes_calendar_approval import (
 )
 from grossesondes_cloud_sync import build_candidate, verify_published_head
 from grossesondes_preview import CAL_URL, HIS_URL
+from ondes_robots_policy import retire_catalogue_links
 
 
 def calendars():
@@ -87,8 +88,12 @@ class TrustedPublishedCalendarTests(unittest.TestCase):
             {"festivals.json": current, "festival-history.json": public_history},
             safe_patch(), {}, current["generatedAt"], trusted_published=True
         )
-        self.assertEqual(result, current)
-        self.assertFalse(report["changed"])
+        # A reviewed domain withdrawal is the only permitted change here.
+        # Once the signed publisher has applied it, this is a strict no-op.
+        expected, retired = retire_catalogue_links(current)
+        self.assertEqual(result, expected)
+        self.assertEqual(report["changed"], bool(retired))
+        self.assertEqual(report["retired_public_links"], retired)
         self.assertEqual(report["trusted_calendar_base"],
                          "publication_precedente_signee")
 
