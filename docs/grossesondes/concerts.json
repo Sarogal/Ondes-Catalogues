@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "edition": "v0.6+cloud — vérifications officielles",
   "mode": "preview-public-unlisted",
-  "updatedAt": "2026-12-17",
+  "updatedAt": "2026-12-18",
   "source": "Catalogue v0.5 intégral + nouvelles dates sourcées des agendas officiels des salles, Ticketmaster en couche discovery future",
   "artists": [
     {
@@ -2800,6 +2800,11 @@
     {
       "id": "the-5-rosies-tribute-to-ac-dc-back-in-black-tour",
       "name": "The 5 Rosies - Tribute to AC/DC Back In Black Tour",
+      "aliases": []
+    },
+    {
+      "id": "nord-noir",
+      "name": "Nord//Noir",
       "aliases": []
     }
   ],
@@ -17482,6 +17487,36 @@
       "history": [
         {
           "date": "2026-12-17",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270421-roubaix-nord-noir",
+      "title": "Nord//Noir + DeserTGirlz",
+      "date": "2027-04-21",
+      "artistIds": [
+        "nord-noir",
+        "desertgirlz"
+      ],
+      "venueId": "la-cave-aux-poetes-roubaix",
+      "genres": [
+        "Punk"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://caveauxpoetes.com/evenement/nord-noir-deserttgirlz/",
+      "sourceType": "salle",
+      "time": "20:00",
+      "timeMeaning": "début du concert",
+      "organizer": "La Cave aux Poètes",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-18",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-18",
           "change": "Ajout après revue des preuves officielles"
         }
       ]
