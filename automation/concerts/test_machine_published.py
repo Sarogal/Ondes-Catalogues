@@ -127,11 +127,111 @@ class MachinePublishedTests(unittest.TestCase):
             calls.append(url)
             raise ValueError("generic ticket listing")
         report = audit.build(cat, TODAY, slot=2, fetch=fetch, discovery=discovery(discovered()))
-        self.assertEqual(calls, [OLD_URL])
+        self.assertEqual(calls, [URL])
         self.assertEqual(len(report["sourceRecoveryHints"]), 1)
-        self.assertEqual(report["checks"][0]["state"], "held_unverifiable_official_bill")
+        self.assertEqual(report["checks"], [])
+        self.assertEqual(report["sourceRecoveryEvidence"][0]["state"], "held_unverifiable_recovered_source")
         self.assertEqual(builder.build(cat, report, TODAY, fetch=fetch)["proposals"], [])
-        self.assertEqual(calls, [OLD_URL])
+        self.assertEqual(calls, [URL])
+
+    def test_fresh_recovery_binds_original_bill_without_authority(self):
+        import published_lineup_audit as audit
+        from automation.concerts import published_lineup_patch_builder as builder
+        legacy = dict(EVENT, officialUrl=OLD_URL, sourceType="billetterie")
+        cat = catalogue([legacy])
+        prior = copy.deepcopy(cat)
+        calls = []
+        def fetch(url, cache):
+            calls.append(url)
+            return PAGE
+        report = audit.build(cat, TODAY, slot=2, limit=1, fetch=fetch,
+                             discovery=discovery(discovered()))
+        self.assertEqual(calls, [URL])
+        evidence = report["sourceRecoveryEvidence"][0]
+        self.assertEqual(evidence["state"], "recovered_source_corroborated_review_only")
+        self.assertEqual(evidence["originalArtistIds"], ["the-ocean"])
+        self.assertEqual(evidence["officialNamedArtists"], ["THE OCEAN", "A.A. WILLIAMS"])
+        self.assertTrue(evidence["detailRechecked"])
+        self.assertTrue(evidence["originalApprovalRequired"])
+        self.assertFalse(evidence["correctionAuthorized"])
+        self.assertFalse(evidence["publicationAllowed"])
+        self.assertEqual(evidence["oldOfficialUrl"], OLD_URL)
+        self.assertEqual(evidence["candidateOfficialUrl"], URL)
+        self.assertEqual(report["checks"], [])
+        self.assertEqual(builder.build(cat, report, TODAY, fetch=fetch)["proposals"], [])
+        self.assertEqual(calls, [URL])
+        self.assertEqual(cat, prior)
+
+    def test_recovery_rejects_changed_date_venue_or_original_bill(self):
+        import published_lineup_audit as audit
+        legacy = dict(EVENT, officialUrl=OLD_URL, sourceType="billetterie")
+        cat = catalogue([legacy])
+        for page in (
+                PAGE.replace("2027-01-29", "2027-01-30").replace("Ven 29/01", "Sam 30/01"),
+                PAGE.replace("<span>Central</span>", "<span>Other</span>"),
+                PAGE.replace("THE OCEAN", "OTHER BAND"),
+                PAGE.replace("<span>A.A. WILLIAMS</span>", "<span>OTHER</span>")):
+            with self.subTest(page=page[:90]):
+                report = audit.build(cat, TODAY, slot=2, limit=1,
+                                     fetch=lambda u, c: page,
+                                     discovery=discovery(discovered()))
+                evidence = report["sourceRecoveryEvidence"][0]
+                self.assertEqual(evidence["state"], "held_unverifiable_recovered_source")
+                self.assertFalse(evidence["detailRechecked"])
+
+    def test_recovery_never_reuses_url_attached_to_another_venue(self):
+        legacy = dict(EVENT, officialUrl=OLD_URL, sourceType="billetterie")
+        other = dict(EVENT, id="other-event", venueId="other-venue")
+        cat = catalogue([legacy, other])
+        self.assertEqual(machine.source_recovery_hints(cat, discovery(discovered()), TODAY), [])
+
+    def test_recovery_respects_budget_beyond_normal_selection(self):
+        import published_lineup_audit as audit
+        legacy = dict(EVENT, officialUrl=OLD_URL, sourceType="billetterie")
+        normal_events = [
+            dict(EVENT, id="other-" + str(i), date=f"2027-02-{i:02d}",
+                 officialUrl=f"https://example.org/event/{i}", venueId="other")
+            for i in range(1, 21)]
+        cat = catalogue([legacy, *normal_events])
+        # Multiple ordinary concerts fill the slot. The recovery uses at
+        # most one bounded probe and cannot turn the recovered URL into a
+        # regular lineup check.
+        for slot in (0, 1, 2):
+            calls = []
+            def fetch(url, cache):
+                calls.append(url)
+                return PAGE
+            report = audit.build(cat, TODAY, slot=slot, limit=2,
+                                 fetch=fetch, discovery=discovery(discovered()))
+            self.assertLessEqual(len(calls), 2)
+            self.assertEqual(report["sourceRecoveryProbes"], 1)
+            self.assertIn(URL, calls)
+            self.assertNotIn(URL, [c["officialUrl"] for c in report["checks"]])
+            self.assertEqual(report["examinedConcerts"] + report["sourceRecoveryProbes"], len(calls))
+
+    def test_multiple_legacy_sources_rotate_across_slots(self):
+        import published_lineup_audit as audit
+        url2 = URL.replace("the-ocean", "beta")
+        legacy = dict(EVENT, officialUrl=OLD_URL, sourceType="billetterie")
+        second = dict(legacy, id="second-event", date="2027-01-30",
+                      artistIds=["beta"], title="Beta")
+        cat = catalogue([legacy, second])
+        cat["artists"].append({"id": "beta", "name": "Beta", "aliases": []})
+        second_index = index(card(url2, title="BETA")).replace(
+            "2027-01-24", "2027-01-30").replace("Dim 24/01", "Sam 30/01")
+        second_row = machine.index_candidates(second_index, machine.AGENDA, SOURCE, TODAY)[0]
+        second_page = detail("BETA", ("BETA",)).replace(
+            "2027-01-24", "2027-01-30").replace("Dim 24/01", "Sam 30/01")
+        found = set()
+        for slot in (0, 1, 2):
+            report = audit.build(cat, TODAY, slot=slot, limit=2,
+                                 fetch=lambda u, c: second_page if u == url2 else PAGE,
+                                 discovery=discovery(discovered(), second_row))
+            self.assertEqual(len(report["sourceRecoveryEvidence"]), 1)
+            evidence = report["sourceRecoveryEvidence"][0]
+            self.assertTrue(evidence["detailRechecked"])
+            found.add(evidence["candidateOfficialUrl"])
+        self.assertEqual(found, {URL, url2})
 
 if __name__ == "__main__":
     unittest.main()
