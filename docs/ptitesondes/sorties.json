@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-18T11:52:08+01:00",
+  "updated_at": "2026-12-18T12:18:29+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -34425,6 +34425,26 @@
       "geo_precision": "venue",
       "lat": 48.839606,
       "lng": 2.323429
+    },
+    {
+      "id": "openagenda-53374311-2026-12-19",
+      "title": "Les Fééries de Noël",
+      "category": "concert",
+      "category_label": "Concert",
+      "date_start": "2026-12-19",
+      "date_end": "2026-12-19",
+      "time": "16:00",
+      "city": "Miniac-Morvan",
+      "department": "Ille-et-Vilaine",
+      "region": "Bretagne",
+      "venue": "Place de l'église",
+      "source_url": "https://openagenda.com/miniac-morvan/events/53374311_les-feeries-de-noel-1092291",
+      "source_label": "Miniac-Morvan — Licence Ouverte 2.0 — données mises à jour le 16/11/2026",
+      "verified_at": "2026-12-18",
+      "geo_verified_at": "2026-12-18",
+      "geo_precision": "venue",
+      "lat": 48.514427,
+      "lng": -1.899191
     }
   ]
 }
