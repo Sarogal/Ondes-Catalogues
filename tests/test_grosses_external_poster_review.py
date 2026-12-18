@@ -408,3 +408,73 @@ class ExternalRasterTests(unittest.TestCase):
         self.assertEqual(report["rows"][0]["candidate_origins"], ["LINK_CONTEXT_ONLY"])
         self.assertEqual(report["rows"][0]["claim_types"], [])
         self.assertFalse(report["publication_authorized"])
+
+
+    def test_generic_poster_on_unique_current_edition_title_is_research_only(self):
+        from grossesondes_external_poster_review import current_edition_link, page
+        root = ('<main><h1>Festival Exemple 2027</h1>'
+                '<p>Festival Exemple du 13 au 15 août 2027</p>'
+                '<a href="/news/">News</a><a href="/programme/">Programme</a>'
+                '<a href="/le-fest/edition-2027">Édition 2027</a>'
+                '<a href="/le-fest/edition-2026">Édition 2026</a></main>')
+        link = SITE + "le-fest/edition-2027"
+        poster = "https://cdn.public.fr/public/affiche-insta-facebook-standard.png"
+        edition = ('<html><head><title>Édition 2027 / Le Fest | Festival Exemple</title></head>'
+                   '<body><main><img src="' + poster + '"></main></body></html>')
+        self.assertEqual(current_edition_link(SITE, page(root), ROW), link)
+        self.assertEqual(candidates(edition, SITE, ROW), [])
+        self.assertEqual(candidates(edition, SITE, ROW, contextual_review=True), [poster])
+        fetch = Mock(side_effect=lambda u: root if u == SITE else edition if u == link
+                     else "<main><h1>News</h1></main>")
+        read = Mock(return_value=("image/png", b"fixture"))
+        from unittest.mock import patch
+        with patch("grossesondes_external_poster_review.poster_review_claims",
+                   return_value={"status": "review_only", "diagnostics": {},
+                                 "claims": {"venue": "Fixture venue"}}):
+            report = scan(CAT, "2026-11-28", tick=1, fetch=fetch, read=read,
+                          recognize=Mock(return_value=[]))
+        self.assertLessEqual(fetch.call_count, 3)
+        read.assert_called_once_with(poster)
+        self.assertEqual(report["rows"][0]["candidate_origins"], ["LINK_CONTEXT_ONLY"])
+        self.assertEqual(report["rows"][0]["claim_types"], [])
+        self.assertFalse(report["publication_authorized"])
+        self.assertNotIn(poster, str(report))
+
+    def test_contextual_poster_rejects_wrong_brand_year_hidden_unsafe_or_ambiguous(self):
+        from grossesondes_external_poster_review import current_edition_link, page
+        poster = "https://cdn.public.fr/public/affiche-insta-facebook-standard.png"
+        edition = ('<html><head><title>Édition 2027 / Le Fest | Festival Exemple</title></head>'
+                   '<body><main><img src="' + poster + '"></main></body></html>')
+        for wrong in (edition.replace("Festival Exemple", "Autre Festival"),
+                      edition.replace("Édition 2027", "Édition 2026"),
+                      edition.replace("</main>", "<p>Festival annulé</p></main>"),
+                      edition.replace("<img", "<img hidden"),
+                      edition.replace("affiche-insta", "sponsor-affiche"),
+                      edition.replace("affiche-insta", "affiche-2026"),
+                      edition.replace("cdn.public.fr", "127.0.0.1"),
+                      edition.replace(".png", ".svg")):
+            with self.subTest(wrong=wrong):
+                self.assertEqual(candidates(wrong, SITE, ROW, contextual_review=True), [])
+        for links in (
+                '<a href="/edition-2027">Édition 2026</a>',
+                '<a href="/edition-2026">Édition 2027</a>',
+                '<a href="https://other.example/edition-2027">Édition 2027</a>',
+                '<a href="/2026/edition-2027">Édition 2027</a>',
+                '<a href="/edition-2027?u=other">Édition 2027</a>',
+                '<a href="/edition-2027">Édition 2027</a><a href="/other/edition-2027">Édition 2027</a>',
+        ):
+            self.assertIsNone(current_edition_link(SITE, page("<main>"+links+"</main>"), ROW))
+
+    def test_competing_contextual_posters_remain_unread(self):
+        root = ('<main><h1>Festival Exemple 2027</h1>'
+                '<p>Festival Exemple du 13 au 15 août 2027</p>'
+                '<a href="/edition-2027">Édition 2027</a></main>')
+        edition = ('<title>Édition 2027 | Festival Exemple</title><main>'
+                   '<img src="https://cdn.public.fr/affiche-a.png">'
+                   '<img src="https://cdn.public.fr/affiche-b.png"></main>')
+        read = Mock()
+        report = scan(CAT, "2026-11-28", tick=1, fetch=lambda u: root if u == SITE else edition,
+                      read=read, recognize=Mock(return_value=[]))
+        read.assert_not_called()
+        self.assertEqual(report["rows"][0]["outcome"], "AMBIGUOUS")
+        self.assertFalse(report["publication_authorized"])
