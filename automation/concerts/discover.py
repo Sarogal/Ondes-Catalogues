@@ -1226,6 +1226,12 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
             import drupal_session_detail_review
             if drupal_session_detail_review.source_matches(source):
                 links = [link for link in links if drupal_session_detail_review.detail_url(link)]
+            # Keep the existing three probes, but use them on actual Bataclan
+            # detail pages rather than menu and filtered programming links.
+            import bataclan_detail_review
+            bataclan_source = bataclan_detail_review.source_matches(source)
+            if bataclan_source:
+                links = bataclan_detail_review.detail_links(links)
             # Prune only a successfully read index; other sources keep history.
             active = {detail_key(link) for link in links}
             recent = [key for key in recent if key in active]
@@ -2907,9 +2913,20 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                               "antipode_official_detail_review",
                               "bonjour_minuit_official_detail_review",
                               "echonova_official_detail_review") else pages):
-                for event in read_ld(body):
+                # A scoped, visible event header can complete a title-only
+                # lead, but never replace typed performer evidence or create
+                # an independent proof. Preserve legacy discovery on mismatch.
+                events = (list(read_ld(body)) if bataclan_source
+                          and bataclan_detail_review.detail_url(url) else read_ld(body))
+                for event in events:
                     candidate = venue_candidate(event, source, url, known, day.isoformat())
                     if candidate:
+                        if isinstance(events, list) and len(events) == 1:
+                            enriched = bataclan_detail_review.enrich(
+                                candidate, body, url, source, event, day)
+                            if enriched is not None:
+                                candidate = mark_match(enriched, known)
+                                html_bill_detected += 1
                         collected[candidate["candidateId"]] = candidate
                         count += 1
                 if source.get("detailProfile") == mapado_adapter.PROFILE:
