@@ -13,7 +13,7 @@ import promoter_agendas as visible
 SOURCE_ID = "official-20261217-bataclan-paris"
 AGENDA = "https://www.bataclan.fr/programmation/"
 DETAIL = re.compile(r"/evenement/[a-z0-9]+(?:-[a-z0-9]+)*_20\d{2}-\d{2}-\d{2}/?")
-DATE = re.compile(r"(?:(\w+)\s+)?(\d{1,2})\s+(\w+)(?:\s+(20\d{2}))?")
+DATE = re.compile(r"(?:(\w+)\s+)?(\d{1,2})\s+(\w+)(?:\s+(20\d{2}))?(?:\s+\d{1,2}h\d{2})?")
 STATUS = "https://schema.org/EventScheduled"
 
 
@@ -95,7 +95,7 @@ def visible_bill(html, url, source, raw, today):
         if date < today:
             return None
         root = visible.tree(html)
-        main = unique(root.nodes(), lambda n: n.tag == "main" and n.has("modal_content"))
+        main = unique(root.nodes(), lambda n: n.tag == "main")
         hero = unique(main.nodes(), lambda n: n.tag == "div" and n.has("a-landing")
                       and any(c.tag == "h1" for c in n.nodes()))
         title = unique(hero.nodes(), lambda n: n.tag == "h1" and n.has("uppercase"))
@@ -128,7 +128,7 @@ def visible_bill(html, url, source, raw, today):
             return None
         # The printed date is outside the title group, in the same event
         # header. URL suffixes are intentionally NOT used as date evidence.
-        date_node = unique(main.nodes(), lambda n: n.tag == "div"
+        date_node = unique(hero.nodes(), lambda n: n.tag == "div"
                            and n.has("o-h6") and n.has("sm:o-h5")
                            and DATE.fullmatch(visible.key(n.text())) is not None)
         if not printed_date_matches(date_node.text(), date):
