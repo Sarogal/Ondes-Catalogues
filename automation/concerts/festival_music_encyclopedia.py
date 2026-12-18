@@ -162,6 +162,11 @@ def archive_observations(archive, today):
         licensed, _ = review_artifact(archive["licensedMotocultorReview"])
         yield from archive_observations({"schema": 2, "knownFestivals": licensed}, today)
 
+    if "licensedMotocultorAnnualReview" in archive:
+        from automation.concerts.licensed_motocultor_annual_nominations import review_artifact
+        licensed, _ = review_artifact(archive["licensedMotocultorAnnualReview"])
+        yield from archive_observations({"schema": 2, "knownFestivals": licensed}, today)
+
 
 def prior_archive_rows(old, today):
     """Only keep bounded, dated, review-only provenance from prior memory."""
