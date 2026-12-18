@@ -150,6 +150,10 @@ def archive_observations(archive, today):
         from automation.concerts.licensed_hellfest_2010s_nominations import review_artifact
         licensed, _ = review_artifact(archive["licensedHistoricalReview2010s"])
         yield from archive_observations({"schema": 2, "knownFestivals": licensed}, today)
+    if "licensedHistoricalReview2020s" in archive:
+        from automation.concerts.licensed_hellfest_2020s_nominations import review_artifact
+        licensed, _ = review_artifact(archive["licensedHistoricalReview2020s"])
+        yield from archive_observations({"schema": 2, "knownFestivals": licensed}, today)
 
 
 def prior_archive_rows(old, today):
