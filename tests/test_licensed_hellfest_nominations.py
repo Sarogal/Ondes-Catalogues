@@ -69,7 +69,7 @@ class LicensedHistoricalNominationsTests(unittest.TestCase):
 
     def test_pinned_committed_archive_reads_exact_licensed_path(self):
         old = baseline()
-        with patch.object(storage, "blob_at", side_effect=["old", None, "licensed", None, None]) as blob, \
+        with patch.object(storage, "blob_at", side_effect=["old", None, "licensed", None, None, None]) as blob, \
                 patch.object(storage, "read_blob", side_effect=[old, REVIEW]) as read:
             merged = planner.committed_archive("repo", "pinned-main")
         self.assertEqual(blob.call_args_list, [
@@ -77,7 +77,8 @@ class LicensedHistoricalNominationsTests(unittest.TestCase):
             call("repo", "pinned-main", storage.MUSIC_HISTORY_PATH),
             call("repo", "pinned-main", storage.LICENSED_HELLFEST_PATH),
             call("repo", "pinned-main", storage.LICENSED_HELLFEST_2010S_PATH),
-            call("repo", "pinned-main", storage.LICENSED_HELLFEST_2020S_PATH)])
+            call("repo", "pinned-main", storage.LICENSED_HELLFEST_2020S_PATH),
+            call("repo", "pinned-main", storage.LICENSED_MOTOCULTOR_PATH)])
         self.assertEqual(read.call_args_list, [call("repo", "old"), call("repo", "licensed")])
         self.assertEqual(merged["knownFestivals"], old["knownFestivals"])
         self.assertEqual(merged["licensedHistoricalReview"], REVIEW)

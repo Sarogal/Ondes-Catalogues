@@ -111,6 +111,8 @@ def archive_observations(archive, today):
     for festival in archive["knownFestivals"]:
         if not isinstance(festival, dict):
             raise ValueError("Invalid archived festival")
+        if festival.get("schema") == "grossesondes.music.historical-list-preview.v1":
+            raise ValueError("Raw documentary preview must pass its editorial gate")
         slug = festival.get("slug")
         start, end = date(festival.get("startDate")), date(festival.get("endDate"))
         source = website(festival.get("source"))
@@ -153,6 +155,11 @@ def archive_observations(archive, today):
     if "licensedHistoricalReview2020s" in archive:
         from automation.concerts.licensed_hellfest_2020s_nominations import review_artifact
         licensed, _ = review_artifact(archive["licensedHistoricalReview2020s"])
+        yield from archive_observations({"schema": 2, "knownFestivals": licensed}, today)
+
+    if "licensedMotocultorReview" in archive:
+        from automation.concerts.licensed_motocultor_nominations import review_artifact
+        licensed, _ = review_artifact(archive["licensedMotocultorReview"])
         yield from archive_observations({"schema": 2, "knownFestivals": licensed}, today)
 
 

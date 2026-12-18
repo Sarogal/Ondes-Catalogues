@@ -77,7 +77,7 @@ class Licensed2010sTests(unittest.TestCase):
 
     def test_both_artifacts_read_at_same_commit(self):
         base = {"schema": 2, "knownFestivals": []}
-        with patch.object(storage, "blob_at", side_effect=["base", None, "early", "later", None]) as blob, \
+        with patch.object(storage, "blob_at", side_effect=["base", None, "early", "later", None, None]) as blob, \
                 patch.object(storage, "read_blob", side_effect=[base, EARLY, REVIEW]) as read:
             merged = planner.committed_archive("repo", "pinned-main")
         self.assertEqual(blob.call_args_list, [
@@ -85,7 +85,8 @@ class Licensed2010sTests(unittest.TestCase):
             call("repo", "pinned-main", storage.MUSIC_HISTORY_PATH),
             call("repo", "pinned-main", storage.LICENSED_HELLFEST_PATH),
             call("repo", "pinned-main", storage.LICENSED_HELLFEST_2010S_PATH),
-            call("repo", "pinned-main", storage.LICENSED_HELLFEST_2020S_PATH)])
+            call("repo", "pinned-main", storage.LICENSED_HELLFEST_2020S_PATH),
+            call("repo", "pinned-main", storage.LICENSED_MOTOCULTOR_PATH)])
         self.assertEqual(read.call_args_list, [
             call("repo", "base"), call("repo", "early"), call("repo", "later")])
         self.assertEqual(merged["licensedHistoricalReview"], EARLY)

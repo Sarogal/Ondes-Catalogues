@@ -159,12 +159,14 @@ def committed_archive(repo, base):
     licensed_oid = storage.blob_at(repo, base, storage.LICENSED_HELLFEST_PATH)
     later_oid = storage.blob_at(repo, base, storage.LICENSED_HELLFEST_2010S_PATH)
     newest_oid = storage.blob_at(repo, base, storage.LICENSED_HELLFEST_2020S_PATH)
-    if licensed_oid is None and later_oid is None and newest_oid is None:
+    motocultor_oid = storage.blob_at(repo, base, storage.LICENSED_MOTOCULTOR_PATH)
+    if all(oid is None for oid in (licensed_oid, later_oid, newest_oid, motocultor_oid)):
         return merged
     scope.require(isinstance(merged, dict) and merged.get("schema") == 2
                   and "licensedHistoricalReview" not in merged
                   and "licensedHistoricalReview2010s" not in merged
-                  and "licensedHistoricalReview2020s" not in merged)
+                  and "licensedHistoricalReview2020s" not in merged
+                  and "licensedMotocultorReview" not in merged)
     result = dict(merged)
     if licensed_oid is not None:
         from automation.concerts.licensed_hellfest_nominations import nominations
@@ -181,6 +183,11 @@ def committed_archive(repo, base):
         licensed = storage.read_blob(repo, newest_oid)
         review_artifact(licensed)
         result["licensedHistoricalReview2020s"] = licensed
+    if motocultor_oid is not None:
+        from automation.concerts.licensed_motocultor_nominations import review_artifact
+        licensed = storage.read_blob(repo, motocultor_oid)
+        review_artifact(licensed)
+        result["licensedMotocultorReview"] = licensed
     return result
 
 
