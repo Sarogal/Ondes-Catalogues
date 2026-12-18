@@ -127,6 +127,16 @@ def overlay(registry, state, today):
     result = dict(registry, items=dict(registry["items"]))
     for candidate in nominations(state, today):
         cid = candidate["candidateId"]
+        # The durable producer channel and this research-only overlay
+        # can coexist. Do not double-weight the same observed bill or place.
+        archived = result["items"].get(cid.replace(
+            "producer-research:", "producer-observation:", 1), {})
+        prior = archived.get("candidate") or {}
+        if (prior.get("source") == "promoter_official_base_review"
+                and prior.get("sourceUrl") == candidate["sourceHint"]
+                and all(prior.get(k) == candidate.get(k) for k in (
+                    "date", "name", "leadArtist", "venue", "city", "detailReadOn"))):
+            continue
         if cid in result["items"]:
             raise ValueError("Research key collides with real intake")
         # No observation counters, no officialArtistNames, no sourceUrl.
