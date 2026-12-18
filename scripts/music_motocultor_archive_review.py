@@ -24,6 +24,7 @@ EXPECTED = {
 }
 EXPECTED_DISTINCT = 319
 SCHEMA = "grossesondes.music.historical-batch-review.v1"
+QUARANTINE_SCHEMA = "grossesondes.music.motocultor-quarantine-review.v1"
 LICENSE = "CC-BY-SA-4.0"
 LICENSE_URL = "https://creativecommons.org/licenses/by-sa/4.0/"
 ATTRIBUTION = "Contributeurs de Wikipédia en français (historique de la révision)"
@@ -38,7 +39,7 @@ class ReviewHeld(ValueError):
         self.report = report
 
 
-def build_review(body, today):
+def build_review(body, today, *, quarantine_render=False):
     try:
         raw = probe.response_snapshot(body)
     except (ValueError, UnicodeError, RecursionError) as exc:
@@ -47,7 +48,8 @@ def build_review(body, today):
         result = probe.diagnostic(body, today)
     except (ValueError, UnicodeError, RecursionError) as exc:
         raise ReviewHeld("structure_rejected", {"observedHtmlSha256": hashlib.sha256(raw).hexdigest()}) from exc
-    if hashlib.sha256(raw).hexdigest() != HTML_SHA256:
+    observed = hashlib.sha256(raw).hexdigest()
+    if observed != HTML_SHA256 and not quarantine_render:
         raise ReviewHeld("html_fingerprint_changed", result)
     # Diagnostic already rejects uncertain list structure and date prefixes.
     # Reuse its parser on the same fingerprinted bytes; no second network read.
@@ -62,7 +64,7 @@ def build_review(body, today):
             days.append(re.split(r",\s+", value) if year == 2023 else re.split(r"\s+/\s+", value))
         tokens[year] = [label for day in days for label in day]
         actual_daily[year] = [len(day) for day in days]
-    if (result["htmlSha256"] != HTML_SHA256 or result["source"] != probe.SOURCE
+    if (result["htmlSha256"] != observed or result["source"] != probe.SOURCE
             or result["distinctTokensAcrossEditions"] != EXPECTED_DISTINCT
             or set(tokens) != set(EXPECTED)
             or [row["year"] for row in result["editions"]] != sorted(EXPECTED)):
@@ -85,7 +87,7 @@ def build_review(body, today):
             "schema": "grossesondes.music.historical-list-preview.v1",
             "slug": "motocultor-festival",
             "startDate": row["startDate"], "endDate": row["endDate"],
-            "source": probe.SOURCE, "sourceSha256": HTML_SHA256,
+            "source": probe.SOURCE, "sourceSha256": observed,
             "sourceLicense": LICENSE, "licenseUrl": LICENSE_URL,
             "attribution": ATTRIBUTION, "attributionUrl": ATTRIBUTION_URL,
             "changes": "Extraction des listes quotidiennes, séparation des libellés, sans authentification",
@@ -94,8 +96,16 @@ def build_review(body, today):
             "performanceVerified": False, "requiresEditorialReview": True,
             "publicationAllowed": False, "approvalsProposed": 0,
         })
+    nominal = [{"startDate": r["startDate"], "endDate": r["endDate"],
+                "dailyTokenCounts": r["dailyTokenCounts"], "lineup": r["lineup"]}
+               for r in editions]
+    nominal_sha = hashlib.sha256(json.dumps(nominal, ensure_ascii=False, sort_keys=True,
+                                             separators=(",", ":")).encode("utf-8")).hexdigest()
     return {
-        "schema": SCHEMA, "source": probe.SOURCE, "sourceSha256": HTML_SHA256,
+        "schema": QUARANTINE_SCHEMA if quarantine_render else SCHEMA,
+        "source": probe.SOURCE, "sourceSha256": observed,
+        "referenceHtmlSha256": HTML_SHA256, "renderFingerprintMatched": observed == HTML_SHA256,
+        "nominalSha256": nominal_sha, "quarantineRender": quarantine_render,
         "editions": editions, "requiresEditorialReview": True,
         "publicationAllowed": False, "approvalsProposed": 0,
     }
@@ -105,6 +115,9 @@ def counts(review):
     return {
         "schema": "grossesondes.music.motocultor-archive-review-counts.v1",
         "source": review["source"], "sourceSha256": review["sourceSha256"],
+        "referenceHtmlSha256": review["referenceHtmlSha256"],
+        "renderFingerprintMatched": review["renderFingerprintMatched"],
+        "nominalSha256": review["nominalSha256"], "quarantineRender": review["quarantineRender"],
         "observations": sum(len(r["lineup"]) for r in review["editions"]),
         "distinctNames": len({name_key(n) for r in review["editions"] for n in r["lineup"]}),
         "possibleEditorialHolds": sum(r["possibleEditorialHolds"] for r in review["editions"]),
@@ -125,6 +138,8 @@ def main():
     source.add_argument("--response", type=Path)
     source.add_argument("--fetch", action="store_true")
     parser.add_argument("--output", type=Path, help="Explicit new review-only JSON")
+    parser.add_argument("--quarantine-render", action="store_true",
+                        help="Explicit review-only quarantine for a different HTML rendering; never import")
     args = parser.parse_args()
     try:
         if args.fetch:
@@ -137,7 +152,7 @@ def main():
         else:
             with args.response.open("rb") as stream:
                 body = stream.read(probe.MAX_BYTES + 1)
-        review = build_review(body, dt.date.today())
+        review = build_review(body, dt.date.today(), quarantine_render=args.quarantine_render)
         if args.output:
             write_review(args.output, review)
         print(json.dumps(counts(review), sort_keys=True))

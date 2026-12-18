@@ -26,8 +26,8 @@ jobs:
           python-version: '3.12'
       - name: Validate offline guards
         run: python -m unittest tests.test_music_motocultor_archive_probe tests.test_music_motocultor_archive_review -v
-      - name: One pinned API request, attributed review export
-        run: python -m scripts.music_motocultor_archive_review --fetch --output "$RUNNER_TEMP/motocultor-2023-2025-cc-by-sa-review.json"
+      - name: One pinned API request, attributed quarantine export
+        run: python -m scripts.music_motocultor_archive_review --fetch --quarantine-render --output "$RUNNER_TEMP/motocultor-2023-2025-cc-by-sa-review.json"
       - uses: actions/upload-artifact@v4
         with:
           name: motocultor-2023-2025-cc-by-sa-review

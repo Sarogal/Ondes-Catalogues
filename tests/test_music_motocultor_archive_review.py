@@ -82,3 +82,29 @@ class MotocultorReviewTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 review.write_review(a, {"changed": True})
             self.assertEqual(a.read_bytes(), b.read_bytes())
+
+    def test_quarantine_keeps_nominal_hash_stable_across_renderings(self):
+        original = response()
+        changed_render = response(fixture().replace("Example Alpha", "<b>Example Alpha</b>", 1))
+        changed_token = response(fixture().replace("Example Alpha", "Example Other"))
+        # Counts must remain exactly the separately reviewed fixture inventory.
+        expected = {r["year"]: (r["dailyTokenCounts"], r["distinctTokens"],
+                                r["possibleEditorialHolds"]) for r in probe.diagnostic(original, TODAY)["editions"]}
+        with patch.object(review, "EXPECTED", expected), patch.object(review, "EXPECTED_DISTINCT", 4):
+            a = review.build_review(original, TODAY, quarantine_render=True)
+            b = review.build_review(changed_render, TODAY, quarantine_render=True)
+            c = review.build_review(changed_token, TODAY, quarantine_render=True)
+        self.assertNotEqual(a["sourceSha256"], b["sourceSha256"])
+        self.assertEqual(a["nominalSha256"], b["nominalSha256"])
+        self.assertNotEqual(a["nominalSha256"], c["nominalSha256"])
+        self.assertEqual(a["schema"], review.QUARANTINE_SCHEMA)
+        self.assertTrue(a["quarantineRender"])
+        self.assertFalse(a["renderFingerprintMatched"])
+        self.assertFalse(a["publicationAllowed"])
+        self.assertEqual(a["approvalsProposed"], 0)
+
+    def test_quarantine_does_not_weaken_inventory_or_revision(self):
+        with self.assertRaises(ValueError):
+            review.build_review(response(), TODAY, quarantine_render=True)
+        with self.assertRaises(ValueError):
+            review.build_review(response(revid=1), TODAY, quarantine_render=True)
