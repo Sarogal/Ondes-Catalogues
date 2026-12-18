@@ -44,7 +44,10 @@ from grossesondes_official_html_edition import (
     fold as official_date_fold, visible_official_edition,
 )
 from grossesondes_visible_artist_cards import read_artist_cards
-from grossesondes_signed_daily_ticket_roster import signed_daily_ticket_url, signed_daily_ticket_roster
+from grossesondes_signed_daily_ticket_roster import (
+    signed_daily_ticket_url, signed_daily_ticket_roster,
+    direct_single_day_ticket_url, direct_single_day_ticket_update,
+)
 from grossesondes_counted_biography_roster import counted_biography_roster
 
 MAX_LINKS = 5
@@ -3804,13 +3807,43 @@ def apply_independently_verified_updates(
     # Share the existing one-vendor budget. No extra network budget.
     if not calendar_lane and not partial_lane and type(tick) is int and tick % 2 == 0:
         direct = signed_direct_ticket_targets(published, today)
-        if direct:
-            site, row = direct[(tick // 2) % len(direct)]
+        # Reuse the same single-vendor slot for signed partial one-day bills.
+        # Rotate both lanes together; no extra fetch or relaxed source trust.
+        direct_partial = [(url, r) for r in published["festivals"]
+                          if (url := direct_single_day_ticket_url(r, today))]
+        tagged = [(u, r, False) for u, r in direct] + [
+            (u, r, True) for u, r in direct_partial]
+        tagged.sort(key=lambda item: (item[1]["startDate"], item[0], item[1]["slug"]))
+        if tagged:
+            site, row, partial = tagged[(tick // 2) % len(tagged)]
             ticket_roster_review_budget -= 1
             report["rechecked_pages"] += 1
             verdict, expected, cards = "DIRECT_TICKET_FETCH_FAILED", 0, 0
+            changed_fields = []
             try:
-                verdict, expected, cards = review_signed_direct_ticket(fetch(site), row, today)
+                html = fetch(site)
+                if partial:
+                    updates = direct_single_day_ticket_update(html, row, today, good_artist)
+                    pos = positions.get(row["slug"])
+                    if updates and pos is not None:
+                        current = result["festivals"][pos]
+                        # Never overwrite concurrent validated changes in a
+                        # different lane; only update still-matching fields.
+                        if all(current.get(k) == row.get(k) for k in updates):
+                            result["festivals"][pos] = {**current, **updates}
+                            result["generatedAt"] = today
+                            changed_fields = sorted(updates)
+                            report["accepted"].append(row["slug"])
+                            report["accepted_changes"].append(
+                                {"slug": row["slug"], "fields": changed_fields,
+                                 "artists_added": len(updates.get("lineup", row["lineup"])) - len(row["lineup"])})
+                            verdict = "DIRECT_TICKET_FIELDS_RECHECKED"
+                        else:
+                            verdict = "DIRECT_TICKET_CONFLICT"
+                    else:
+                        verdict = "DIRECT_TICKET_NO_VERIFIED_CHANGE"
+                else:
+                    verdict, expected, cards = review_signed_direct_ticket(html, row, today)
             except OfficialHTTPStatusError as exc:
                 if exc.status_code == 429:
                     verdict = "DIRECT_TICKET_RATE_LIMITED"
@@ -3818,7 +3851,8 @@ def apply_independently_verified_updates(
                 pass
             report["signed_direct_ticket_review"].append({
                 "slug": row["slug"], "expected": expected, "cards": cards,
-                "outcome": verdict, "publication_authorized": False})
+                "outcome": verdict, "publication_authorized": False,
+                **({"verified_fields": changed_fields} if partial else {})})
     report["sitemap_checks"] = []
     poster_rate_limited_hosts = set()
 
