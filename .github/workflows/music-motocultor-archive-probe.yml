@@ -1,0 +1,32 @@
+name: Grosses Ondes — diagnostic historique Motocultor 2023–2025
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/music-motocultor-archive-probe.yml'
+      - 'scripts/music_motocultor_archive_probe.py'
+      - 'tests/test_music_motocultor_archive_probe.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: music-motocultor-archive-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate offline guards
+        run: python -m unittest tests.test_music_motocultor_archive_probe -v
+      - name: One pinned API request (counts only)
+        run: python -m scripts.music_motocultor_archive_probe --fetch
