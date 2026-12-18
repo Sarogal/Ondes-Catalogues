@@ -1232,6 +1232,16 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
             bataclan_source = bataclan_detail_review.source_matches(source)
             if bataclan_source:
                 links = bataclan_detail_review.detail_links(links)
+            # The registered Machine concert index exposes complete civil
+            # dates and named titles. Reuse its once-fetched HTML; the normal
+            # three detail probes still rotate and respect robots/cadence.
+            import machine_moulin_rouge_review
+            machine_source = machine_moulin_rouge_review.source_matches(source)
+            machine_rows = []
+            if machine_source:
+                machine_rows = machine_moulin_rouge_review.index_candidates(
+                    first, final, source, day)
+                links = machine_moulin_rouge_review.detail_links(links)
             # Prune only a successfully read index; other sources keep history.
             active = {detail_key(link) for link in links}
             recent = [key for key in recent if key in active]
@@ -2956,6 +2966,33 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                     collected[html_candidate["candidateId"]] = html_candidate
                     html_bill_detected += 1
                     count += 1
+            if machine_source:
+                machine_by_url = {row["sourceUrl"]: row for row in machine_rows}
+                for body, url in pages[1:]:
+                    detail = machine_moulin_rouge_review.detail_candidate(
+                        body, url, source, day)
+                    if detail is not None:
+                        key = detail["sourceUrl"]
+                        machine_by_url[key] = machine_moulin_rouge_review.reconcile(
+                            machine_by_url.get(key), detail)
+                # If a future layout also exposes a valid structured lead,
+                # retain the existing route rather than creating duplicate IDs.
+                existing_urls = {
+                    machine_moulin_rouge_review.detail_url(row.get(field))
+                    for row in collected.values() for field in ("sourceUrl", "sourcePage")
+                }
+                detailed = 0
+                for url, row in machine_by_url.items():
+                    if url in existing_urls:
+                        continue
+                    mark_match(row, known)
+                    collected[row["candidateId"]] = row
+                    count += 1
+                    if row["officialDetailFound"]:
+                        html_bill_detected += 1
+                        detailed += 1
+                info["machineIndexLeads"] = len(machine_rows)
+                info["machineDetailLeads"] = detailed
             # Flux officiels déclarés dans le HTML : un maximum de deux liens de chaque type.
             # Jamais de publication : chaque événement ICS et chaque actualité RSS sont des pistes.
             feed_stats = {"ics": 0, "rss": 0, "feedErrors": []}
