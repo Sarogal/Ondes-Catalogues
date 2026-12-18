@@ -3,7 +3,8 @@
 The initial index already exposes dated concert cards. The usual three detail
 probes may corroborate a bill. Existing signed individual URLs may also be
 re-read by the independent published-lineup audit; no new authority is granted.
-No network reads, genre inference, coordinates, or performance time inference.
+Discovery readers do not fetch. Recovery uses only the caller's bounded fetch.
+No genre inference, coordinates, or performance time inference.
 """
 import datetime as dt
 import hashlib
@@ -315,7 +316,7 @@ def source_recovery_hints(catalogue, discovery, today):
         return []
     artists = {a["id"]: a for a in catalogue["artists"]}
     events = catalogue["events"]
-    attached = {published_detail_url(e) for e in events}
+    attached = {e.get("officialUrl") for e in events if isinstance(e.get("officialUrl"), str)}
     rows_by_day = {}
     for row in discovery["candidates"]:
         parsed = _recovery_row(row)
@@ -354,3 +355,64 @@ def source_recovery_hints(catalogue, discovery, today):
     # Never point two existing public identities at the same candidate page.
     counts = Counter(h["candidateOfficialUrl"] for h in hints)
     return [h for h in hints if counts[h["candidateOfficialUrl"]] == 1]
+
+
+def recheck_source_recovery(catalogue, hint, today, *, fetch, cache):
+    """Corroborate a recovered individual URL, without transferring authority.
+
+    Only the same original published identities must remain present. New names
+    may be observed, but neither a lineup nor a source correction is approved.
+    The existing bounded fetch supplies its normal robots and origin checks.
+    """
+    result = {
+        "eventId": hint["eventId"], "date": hint["date"],
+        "venueId": hint["venueId"], "oldOfficialUrl": hint["oldOfficialUrl"],
+        "candidateOfficialUrl": hint["candidateOfficialUrl"],
+        "recheckedAt": today.isoformat(),
+        "state": "held_unverifiable_recovered_source",
+        "originalApprovalRequired": True,
+        "correctionAuthorized": False, "publicationAllowed": False,
+        "detailRechecked": False, "originalArtistIds": [], "officialNamedArtists": [],
+    }
+    try:
+        # The hint is produced inside the same audit from today's discovery.
+        # Independently bind it again to the existing public event and venue.
+        matches = [e for e in catalogue["events"] if e.get("id") == hint["eventId"]]
+        venues = [v for v in catalogue["venues"] if v.get("id") == VENUE_ID]
+        if len(matches) != 1 or len(venues) != 1 or not published_venue_matches(venues[0]):
+            return result
+        event = matches[0]
+        if (hint.get("state") != "individual_source_recovery_review_only"
+                or hint.get("correctionAuthorized") is not False
+                or hint.get("publicationAllowed") is not False
+                or event.get("status") != "confirmed"
+                or event.get("venueId") != hint["venueId"] or hint["venueId"] != VENUE_ID
+                or event.get("date") != hint["date"] or event["date"] < today.isoformat()
+                or event.get("officialUrl") != hint["oldOfficialUrl"]
+                or published_detail_url(event)):
+            return result
+        url = hint["candidateOfficialUrl"]
+        if (not url or detail_url(url) != url or url == event["officialUrl"]
+                or any(e.get("officialUrl") == url for e in catalogue["events"])):
+            return result
+        artists = {a["id"]: a for a in catalogue["artists"]}
+        aliases = _known_aliases(event, artists)
+        if not aliases:
+            return result
+        # The recovered URL is read directly, never followed from arbitrary
+        # HTML links. A failed or contradictory fresh page has no effect.
+        row = detail_candidate(fetch(url, cache), url, _PROFILE, today)
+        if not row or row.get("date") != event["date"]:
+            return result
+        names = row["visibleBillNames"]
+        keys = {visible.key(n) for n in names}
+        if not all(len(keys & group) == 1 for group in aliases):
+            return result
+        result.update(
+            state="recovered_source_corroborated_review_only",
+            detailRechecked=True, originalArtistIds=list(event["artistIds"]),
+            officialNamedArtists=names,
+        )
+    except (ValueError, TypeError, OSError, TimeoutError, KeyError, IndexError, RecursionError):
+        pass
+    return result
