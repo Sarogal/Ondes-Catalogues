@@ -3,7 +3,8 @@ from pathlib import Path
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "automation" / "common"))
-from ondes_robots_policy import parse_policy, excluded_source, MAX_BYTES, MAX_RULE
+from ondes_robots_policy import (parse_policy, excluded_source, retired_source,
+                                retire_catalogue_links, MAX_BYTES, MAX_RULE)
 
 ROOT = "https://festival-exemple.fr/"
 AGENT = "GrossesOndesConcertWatch/0.1 (discovery only)"
@@ -117,6 +118,51 @@ class CommonRobotsPolicyTests(unittest.TestCase):
                        clock=lambda: 0, sleeper=no_sleep)
         self.assertEqual(p.before_fetch(AGENT, ROOT)["outcome"], "ROBOTS_DELAY_DEFERRED")
         self.assertEqual(p.before_fetch(AGENT, ROOT + "private")["outcome"], "ROBOTS_DISALLOWED")
+
+
+
+    def test_retired_source_blocks_real_subdomains_but_not_lookalikes(self):
+        for url in ("https://kiosqnrock.fr/", "https://www.kiosqnrock.fr/",
+                    "http://agenda.kiosqnrock.fr/2027", "https://KIOSQNROCK.FR./"):
+            self.assertTrue(retired_source(url))
+            self.assertTrue(excluded_source(url))
+            self.assertEqual(parse_policy(url, 404, b"").verdict(AGENT, url)["allowed"], False)
+        for url in ("https://kiosqnrock.fr.example.org/", "https://notkiosqnrock.fr/",
+                    "https://sueurdemetal.com/", "https://www.tourisme-gers.com/"):
+            self.assertFalse(retired_source(url))
+        self.assertTrue(excluded_source("https://sueurdemetal.com/"))
+
+    def test_retired_link_removal_is_idempotent_and_preserves_other_evidence(self):
+        from copy import deepcopy
+        source = "https://www.tourisme-gers.com/fete-manifestation/festival-kiosqnrock/"
+        row = {"slug": "fixture", "name": "Fixture", "startDate": "2027-08-05",
+               "endDate": "2027-08-07", "lat": 43.5, "lon": 0.4,
+               "officialSite": "https://kiosqnrock.fr/", "source": source,
+               "auditSources": [source, "http://www.kiosqnrock.fr/old"],
+               "lineup": ["Band A"], "price": "Gratuit", "status": "Confirmé"}
+        original = {"schema": 1, "festivals": [row, {"slug": "other",
+                    "officialSite": "https://kiosqnrock.fr.example.org/"}]}
+        before = deepcopy(original)
+        result, changes = retire_catalogue_links(original)
+        self.assertEqual(original, before)
+        expected = deepcopy(before)
+        expected["festivals"][0]["officialSite"] = None
+        expected["festivals"][0]["auditSources"] = [source]
+        self.assertEqual(result, expected)
+        self.assertEqual(changes, [{"slug": "fixture", "fields": ["auditSources", "officialSite"]}])
+        self.assertEqual(retire_catalogue_links(result), (result, []))
+
+    def test_retired_source_is_rejected_before_dns(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "festival-automation"))
+        from dns_pinned_https import safe_public_url, resolve_global_ips
+        from unittest.mock import Mock
+        resolver = Mock()
+        self.assertIsNone(safe_public_url("https://www.kiosqnrock.fr/"))
+        self.assertEqual(safe_public_url("https://www.tourisme-gers.com/"),
+                         "https://www.tourisme-gers.com/")
+        with self.assertRaises(ValueError):
+            resolve_global_ips("kiosqnrock.fr", resolver=resolver)
+        resolver.assert_not_called()
 
 
 if __name__ == "__main__":
