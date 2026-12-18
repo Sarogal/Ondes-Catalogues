@@ -35,7 +35,12 @@ class DailyFestivalTests(unittest.TestCase):
     def report(self,row,old=fixtures.OLD):
         snapshot=copy.deepcopy(old)
         result=bridge.empty_report()
-        bridge.festival_report(row,[snapshot],result)
+        index=bridge.common.NameIndex(fixtures.CAT,
+            fixtures.historical.advance(fixtures.historical.empty(),fixtures.CAT,
+                                        genre_attested=fixtures.genre),
+            fixtures.single.empty(),fixtures.international.empty(),
+            genre_attested=fixtures.genre,today=fixtures.TODAY)
+        bridge.festival_report(row,[snapshot],index,result)
         self.assertEqual(snapshot,old)
         self.assertNotIn("Fixture Gamma",repr(result))
         return result
