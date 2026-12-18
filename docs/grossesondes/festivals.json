@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-17",
+  "generatedAt": "2026-12-18",
   "festivals": [
     {
       "slug": "ex-tenebris-lux-2026",
@@ -4385,7 +4385,7 @@
       "department": "13",
       "region": "Provence-Alpes-Côte d’Azur",
       "styles": "Metal",
-      "bands": 11,
+      "bands": 14,
       "days": "2",
       "capacity": null,
       "price": "75 € Early Bird / 85 € normal / 80 € réduit",
@@ -4394,7 +4394,7 @@
       "social": null,
       "status": "Confirmé",
       "source": "https://www.6mic-aix.fr/evenements/head-bang-fest-jour-1-2/",
-      "lastVerified": "2026-12-16",
+      "lastVerified": "2026-12-18",
       "notes": "7 premiers noms annoncés, programmation en cours. Le nombre total de groupes n’est pas encore connu. Tarif pass 2 jours Early Bird 75 €, régulier 85 €.",
       "lat": 43.536,
       "lon": 5.3879,
@@ -4410,7 +4410,10 @@
         "Alcest",
         "Coilguns",
         "Agriculture",
-        "Armor & Murmur"
+        "Armor & Murmur",
+        "Novelists",
+        "Moonball",
+        "Alta Rossa"
       ],
       "venue": "6MIC, 160 rue Pascal Duverger, Aix-en-Provence",
       "sourceConfidence": "salle officielle",
@@ -5435,7 +5438,7 @@
       "sourceConfidence": "Billetterie de l’édition 2027 liée depuis le site officiel du festival ; organisateur dans ses mentions légales",
       "ticketAvailability": {
         "source": "https://www.motocultor-festival.com/",
-        "verifiedAt": "2026-12-17",
+        "verifiedAt": "2026-12-18",
         "scope": "per_category_only",
         "categories": [
           {
@@ -7067,6 +7070,30 @@
         "officialSite": "https://www.zone51.net/evenements/rock-your-brain-fest-2027/",
         "markerMeaning": "centre_indicatif_de_commune"
       }
+    },
+    {
+      "lon": null,
+      "verificationStatus": "Provenance et édition revérifiées indépendamment",
+      "status": "Annoncé",
+      "officialSite": "https://artrock.org/",
+      "notes": "Lien vers le site du festival retrouvé dans un annuaire public puis dates et genre revérifiés directement sur le site officiel. Lieu exact, artistes et coordonnées à confirmer.",
+      "venue": null,
+      "department": null,
+      "startDate": "2027-05-14",
+      "lineup": [],
+      "price": null,
+      "city": null,
+      "slug": "festival-art-rock-2027",
+      "endDate": "2027-05-16",
+      "showOnMap": false,
+      "sourceConfidence": "Annuaire public (lien vérifié) + site officiel (dates)",
+      "source": "https://artrock.org/",
+      "lat": null,
+      "name": "Festival Art Rock 2027",
+      "bands": 0,
+      "dateRangeIsContinuous": false,
+      "region": null,
+      "lastVerified": "2026-12-18"
     }
   ]
 }
