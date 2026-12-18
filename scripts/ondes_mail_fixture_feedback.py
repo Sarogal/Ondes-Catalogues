@@ -61,6 +61,11 @@ def classify(route,metrics):
             return "past"
         if (metrics["festivalEditionAmbiguous"] or metrics["festivalDateConflict"]
                 or metrics["festivalLineupChangeReview"] or metrics["festivalPartialLineupHeld"]
+                or any(metrics.get(k,0) for k in ("festivalIncompleteLocationHint",
+                    "festivalLocationConflict","festivalMissingDateHint",
+                    "festivalMissingEndDateHint","festivalIncompleteEditionReview",
+                    "festivalUndatedFamilyReview"))
+                or metrics.get("artistStatuses",{}).get("ambiguous",0)
                 or metrics.get("festivalDailyNewDateReview",0) or metrics.get("festivalDailyConflict",0)
                 or metrics.get("festivalDailyAdditionsReview",0) or metrics.get("festivalDailyPartialHint",0)):
             return "identity_review"
