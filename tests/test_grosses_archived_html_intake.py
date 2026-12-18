@@ -230,6 +230,29 @@ class ArchivedHtmlIntakeTests(unittest.TestCase):
         self.assertNotIn("www.festival666.com", data)
         self.assertNotIn("13 - 14 - 15", data)
 
+    def test_bounded_fetch_diagnostics_never_persist_body_or_urls(self):
+        from dns_pinned_https import OfficialHTMLSizeError, OfficialHTTPStatusError
+        import socket
+        import ssl
+        wrapped = OSError("private")
+        wrapped.__cause__ = TimeoutError("private")
+        for exc, reason in [
+                (OfficialHTTPStatusError(403), "official_http_403"),
+                (OfficialHTTPStatusError(429), "official_http_429"),
+                (OfficialHTMLSizeError("private"), "official_html_size_rejected"),
+                (wrapped, "official_fetch_timeout"),
+                (socket.gaierror("private"), "official_dns_failed"),
+                (ssl.SSLError("private"), "official_tls_failed"),
+                (ValueError("Redirect left original HTTPS host"), "official_redirect_origin_rejected"),
+                (ValueError("403 private"), "official_page_fetch_failed")]:
+            self.assertEqual(engine.private_fetch_reason(exc), reason)
+        def fetch(url, **kwargs):
+            raise OfficialHTTPStatusError(403)
+        engine.run(self.folder, self.calendar, self.history, self.day1, fetch)
+        data = json.loads((self.folder / "source-watch-state.json").read_text())
+        record = data["archived_html_proof_last_result_private"]["festival-666"]
+        self.assertEqual(record, {"checked_on": self.day1.isoformat(), "result": "official_http_403"})
+
     def test_private_coverage_records_failed_attempt_but_not_success(self):
         error_url = engine.PINNED_ARCHIVED_HTML_SOURCES["festival-666"]["proofUrl"]
         def fetch(url, **kwargs):
