@@ -235,6 +235,23 @@ def build(catalogue, today, *, slot=0, limit=6, fetch=probe.safe_fetch, discover
     artist_by_id = {a["id"]: a for a in catalogue["artists"]
                     if isinstance(a, dict) and isinstance(a.get("id"), str)}
     checks, counts, cache = [], Counter(), {}
+    recovery_hints = machine.source_recovery_hints(catalogue, discovery, today)
+    recovery_evidence = []
+    # At most one recovery per slot, paid from the existing nationwide
+    # audit limit. If this event was selected, replace its old generic URL
+    # fetch; otherwise reserve one of the slots (never the only normal slot
+    # when limit=1). Rotate among hints, not just the first legacy event.
+    if recovery_hints:
+        ordered = sorted(recovery_hints, key=lambda h: (h["date"], h["eventId"]))
+        hint = ordered[(today.toordinal() * 3 + slot) % len(ordered)]
+        already_chosen = any(e.get("id") == hint["eventId"] for e in chosen)
+        if already_chosen or len(chosen) < limit or limit > 1:
+            if already_chosen:
+                chosen = [e for e in chosen if e.get("id") != hint["eventId"]]
+            elif len(chosen) == limit:
+                chosen = chosen[:-1]
+            recovery_evidence.append(machine.recheck_source_recovery(
+                catalogue, hint, today, fetch=fetch, cache=cache))
     for event in chosen:
         result = {
             "eventId": event.get("id"), "date": event.get("date"),
@@ -268,7 +285,9 @@ def build(catalogue, today, *, slot=0, limit=6, fetch=probe.safe_fetch, discover
         "correctionAuthorized": False, "publicationAllowed": False,
         "checks": checks,
         # Separate from checks: builder continues to require the signed old URL.
-        "sourceRecoveryHints": machine.source_recovery_hints(catalogue, discovery, today),
+        "sourceRecoveryHints": recovery_hints,
+        "sourceRecoveryEvidence": recovery_evidence,
+        "sourceRecoveryProbes": len(recovery_evidence),
     }
 
 
