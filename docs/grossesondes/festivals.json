@@ -7072,7 +7072,7 @@
       }
     },
     {
-      "lon": null,
+      "lon": -2.7657,
       "verificationStatus": "Provenance et édition revérifiées indépendamment",
       "status": "Annoncé",
       "officialSite": "https://artrock.org/",
@@ -7082,18 +7082,32 @@
       "startDate": "2027-05-14",
       "lineup": [],
       "price": null,
-      "city": null,
+      "city": "Saint-Brieuc",
       "slug": "festival-art-rock-2027",
       "endDate": "2027-05-16",
-      "showOnMap": false,
+      "showOnMap": true,
       "sourceConfidence": "Annuaire public (lien vérifié) + site officiel (dates)",
       "source": "https://artrock.org/",
-      "lat": null,
+      "lat": 48.5108,
       "name": "Festival Art Rock 2027",
       "bands": 0,
       "dateRangeIsContinuous": false,
       "region": null,
-      "lastVerified": "2026-12-18"
+      "lastVerified": "2026-12-18",
+      "geoCity": "Saint-Brieuc",
+      "geoPrecision": "commune",
+      "geoInsee": "22278",
+      "geoSource": "https://geo.api.gouv.fr/communes?nom=Saint-Brieuc&fields=nom%2Ccode%2CcodeDepartement%2Cdepartement%2Ccentre&format=geojson&geometry=centre&zone=metro%2Cdrom%2Ccom",
+      "geoVerification": {
+        "proofMode": "current-edition-commune-direct-official.v1",
+        "firstObserved": "2026-12-18",
+        "verifiedAt": "2026-12-18",
+        "officialSite": "https://artrock.org/",
+        "markerMeaning": "centre_indicatif_de_commune"
+      },
+      "auditSources": [
+        "https://artrock.org/"
+      ]
     }
   ]
 }
