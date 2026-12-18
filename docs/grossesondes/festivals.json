@@ -6512,7 +6512,7 @@
       "price": "Tarifs annoncés — Pass 2 jours : 95 € (+ frais de location)",
       "startDate": "2027-07-30",
       "lon": 2.1711,
-      "bands": 6,
+      "bands": 7,
       "region": "Occitanie",
       "lineup": [
         "The Casualties",
@@ -6520,7 +6520,8 @@
         "Get The Shot",
         "Ten 56",
         "Aurore",
-        "Enhancer"
+        "Enhancer",
+        "Ratsalad"
       ],
       "endDate": "2027-07-31",
       "status": "Annoncé",
@@ -6533,7 +6534,7 @@
       "name": "Xtreme Fest 2027",
       "dateRangeIsContinuous": true,
       "showOnMap": true,
-      "lastVerified": "2026-12-17",
+      "lastVerified": "2026-12-18",
       "slug": "xtreme-fest-2027",
       "lat": 44.0029,
       "days": "2",
@@ -6547,7 +6548,8 @@
         "https://xtremefest.fr/ten56/",
         "https://xtremefest.fr/billetterie/",
         "https://xtremefest.fr/aurore/",
-        "https://xtremefest.fr/enhancer/"
+        "https://xtremefest.fr/enhancer/",
+        "https://xtremefest.fr/ratsalad/"
       ],
       "geoCity": "Le Garric",
       "geoPrecision": "commune",
@@ -7078,7 +7080,7 @@
       "officialSite": "https://artrock.org/",
       "notes": "Lien vers le site du festival retrouvé dans un annuaire public puis dates et genre revérifiés directement sur le site officiel. Lieu exact, artistes et coordonnées à confirmer.",
       "venue": null,
-      "department": null,
+      "department": "22",
       "startDate": "2027-05-14",
       "lineup": [],
       "price": null,
@@ -7092,7 +7094,7 @@
       "name": "Festival Art Rock 2027",
       "bands": 0,
       "dateRangeIsContinuous": false,
-      "region": null,
+      "region": "Bretagne",
       "lastVerified": "2026-12-18",
       "geoCity": "Saint-Brieuc",
       "geoPrecision": "commune",
