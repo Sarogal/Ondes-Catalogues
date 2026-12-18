@@ -1,0 +1,36 @@
+name: Grosses Ondes — export licencié Motocultor 2023–2025 pour revue
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/music-motocultor-archive-export.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: music-motocultor-archive-probe
+  cancel-in-progress: false
+
+jobs:
+  export-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate offline guards
+        run: python -m unittest tests.test_music_motocultor_archive_probe tests.test_music_motocultor_archive_review -v
+      - name: One pinned API request, attributed review export
+        run: python -m scripts.music_motocultor_archive_review --fetch --output "$RUNNER_TEMP/motocultor-2023-2025-cc-by-sa-review.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: motocultor-2023-2025-cc-by-sa-review
+          path: ${{ runner.temp }}/motocultor-2023-2025-cc-by-sa-review.json
+          if-no-files-found: error
+          retention-days: 7
