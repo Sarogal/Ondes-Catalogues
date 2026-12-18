@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-18T12:18:29+01:00",
+  "updated_at": "2026-12-18T14:54:42+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -34445,6 +34445,26 @@
       "geo_precision": "venue",
       "lat": 48.514427,
       "lng": -1.899191
+    },
+    {
+      "id": "openagenda-4692471-2027-02-03",
+      "title": "BLANDINE LEHOUT",
+      "category": "eveil-musical",
+      "category_label": "Éveil musical",
+      "date_start": "2027-02-03",
+      "date_end": "2027-02-03",
+      "time": "20:30",
+      "city": "AIX-EN-PROVENCE",
+      "department": "Bouches-du-Rhône",
+      "region": "Provence-Alpes-Côte d'Azur",
+      "venue": "PASINO GRAND",
+      "source_url": "https://openagenda.com/seeticket/events/4692471_blandine-lehout-5269818",
+      "source_label": "Seeticket — Licence Ouverte 2.0 — données mises à jour le 16/12/2026",
+      "verified_at": "2026-12-18",
+      "geo_verified_at": "2026-12-18",
+      "geo_precision": "venue",
+      "lat": 43.524116,
+      "lng": 5.433872
     }
   ]
 }
