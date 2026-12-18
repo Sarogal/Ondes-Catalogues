@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-18T08:52:03+01:00",
+  "updated_at": "2026-12-18T11:52:08+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -34385,6 +34385,46 @@
       "geo_precision": "venue",
       "lat": 48.8508,
       "lng": 2.343314
+    },
+    {
+      "id": "openagenda-80734549-2026-12-21",
+      "title": "La Belle au Bois Dormant - Le Spectacle Musical - Théâtre Gaité Rive Gauche, Paris",
+      "category": "spectacle-musical",
+      "category_label": "Spectacle musical",
+      "date_start": "2026-12-21",
+      "date_end": "2026-12-21",
+      "time": "11:00",
+      "city": "PARIS",
+      "department": "Paris",
+      "region": "Île-de-France",
+      "venue": "Théâtre Gaité-Rive Gauche",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "source_label": "Fnac Spectacles — Licence Ouverte 2.0 — données mises à jour le 11/12/2026",
+      "verified_at": "2026-12-18",
+      "geo_verified_at": "2026-12-18",
+      "geo_precision": "venue",
+      "lat": 48.840864,
+      "lng": 2.324208
+    },
+    {
+      "id": "openagenda-84376990-2026-12-21",
+      "title": "Peter Pan, le Spectacle Musical - Bobino, Paris",
+      "category": "spectacle-musical",
+      "category_label": "Spectacle musical",
+      "date_start": "2026-12-21",
+      "date_end": "2026-12-21",
+      "time": "14:00",
+      "city": "PARIS",
+      "department": "Paris",
+      "region": "Île-de-France",
+      "venue": "Bobino",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/84376990_peter-pan-le-spectacle-musical-bobino-paris",
+      "source_label": "Fnac Spectacles — Licence Ouverte 2.0 — données mises à jour le 10/12/2026",
+      "verified_at": "2026-12-18",
+      "geo_verified_at": "2026-12-18",
+      "geo_precision": "venue",
+      "lat": 48.839606,
+      "lng": 2.323429
     }
   ]
 }
