@@ -7110,6 +7110,30 @@
       "auditSources": [
         "https://artrock.org/"
       ]
+    },
+    {
+      "name": "Panic Fest 2027",
+      "notes": "Édition et dates revérifiées directement sur le site officiel du festival. Aucun recoupement extérieur des dates n'est requis. Adresse exacte et GPS à compléter.",
+      "sourceConfidence": "Domaine du festival + annonce officielle revérifiée",
+      "source": "https://www.panicfest.fr/",
+      "region": null,
+      "venue": null,
+      "slug": "panic-fest-2027",
+      "price": null,
+      "showOnMap": false,
+      "officialSite": "https://www.panicfest.fr/",
+      "startDate": "2027-07-23",
+      "city": null,
+      "verificationStatus": "Site et édition officielle revérifiés",
+      "endDate": "2027-07-24",
+      "lon": null,
+      "department": null,
+      "bands": 0,
+      "dateRangeIsContinuous": false,
+      "lastVerified": "2026-12-18",
+      "status": "Annoncé",
+      "lineup": [],
+      "lat": null
     }
   ]
 }
