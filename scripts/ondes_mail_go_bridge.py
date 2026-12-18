@@ -55,18 +55,25 @@ def venue_candidates(row,venues):
     return venue["id"],"knownVenueHint"
 
 
-def concert_report(row,index,venues,events,metrics):
-    metrics["concertCandidates"]+=1
+def artist_research(names,index,metrics,kind):
+    """Reuse the shared index for festivals as well as concerts; no admission."""
     identities=[]
-    for artist in row["artists"]:
+    for artist in names:
         hint=index.lookup(artist)
         require(hint["status"] in STATUSES and hint["eventPublicationAllowed"] is False
                 and hint["requiresIndependentEventIdentity"] is True,"music_index_held")
         metrics["artistLookups"]+=1
+        metrics[kind+"ArtistLookups"]+=1
         metrics["artistStatuses"][hint["status"]]+=1
         key=hint["identityKey"]
         if hint["status"]=="accepted_identity_candidate" and isinstance(key,str) and key.startswith("catalogue:"):
             identities.append(key.removeprefix("catalogue:"))
+    return identities
+
+
+def concert_report(row,index,venues,events,metrics):
+    metrics["concertCandidates"]+=1
+    identities=artist_research(row["artists"],index,metrics,"concert")
     venue,status=venue_candidates(row,venues)
     metrics[status]+=1
     if venue is None:
@@ -122,37 +129,96 @@ def festival_daily_report(row,old,metrics):
             metrics["festivalDailyPartialHint"]+=1
 
 
-def festival_report(row,festivals,metrics):
+def edition_year(row):
+    """Use a real date, or an explicit consistent year in title/slug.
+
+    A future undated family without an explicit year is not a new edition.
+    """
+    raw=row.get("startDate")
+    if raw not in (None,""):
+        try:
+            return dt.date.fromisoformat(raw).year
+        except (ValueError,TypeError):
+            return None
+    years=set()
+    for value,pattern in ((row.get("name"),r" (20[0-9]{2})$"),
+                          (row.get("slug"),r"-(20[0-9]{2})$")):
+        if isinstance(value,str):
+            hit=re.search(pattern,value)
+            if hit:
+                years.add(int(hit.group(1)))
+    return next(iter(years)) if len(years)==1 else None
+
+
+def festival_report(row,festivals,index,metrics):
     metrics["festivalCandidates"]+=1
+    # General and per-day rosters are research, even for an unpublished
+    # edition. Do not count the same exact name twice across daily lists.
+    names={}
+    for name in row.get("artists",[]):
+        names.setdefault(scope.exact(name),name)
+    for daily in row.get("lineupByDate",{}).values():
+        for name in daily:
+            names.setdefault(scope.exact(name),name)
+    artist_research(names.values(),index,metrics,"festival")
+
     year=dt.date.fromisoformat(row["date"]).year
+    expected=festival_name(row["title"],year)
     matches=[]
     historical=False
+    undated=False
     for old in festivals:
-        try:
-            old_year=dt.date.fromisoformat(old["startDate"]).year
-        except (KeyError,ValueError,TypeError):
+        old_year=edition_year(old)
+        old_name=festival_name(old.get("name"),old_year if old_year is not None else year)
+        if not expected or expected!=old_name:
             continue
-        if not (same_exact(row["city"],old.get("city")) and
-                festival_name(row["title"],year) and
-                festival_name(row["title"],year)==festival_name(old.get("name"),old_year)):
-            continue
+        city=same_exact(row["city"],old.get("city"))
+        missing_city=old.get("city") in (None,"")
         if old_year==year:
-            matches.append(old)
-        else:
+            # Missing city is not evidence that the identified edition is
+            # absent. Preserve the unique exact-name/year/date hint; a known
+            # different city or date must instead go to conflict review.
+            matches.append((old,city,missing_city))
+        elif old_year is None and (city or missing_city):
+            undated=True
+        elif city:
             historical=True
     if len(matches)>1:
         metrics["festivalEditionAmbiguous"]+=1
         return
     if not matches:
-        metrics["festivalPriorEditionHint" if historical else "festivalNoEditionMatch"]+=1
+        if undated:
+            metrics["festivalUndatedFamilyReview"]+=1
+        else:
+            metrics["festivalPriorEditionHint" if historical else "festivalNoEditionMatch"]+=1
         return
-    old=matches[0]
+    old,city,missing_city=matches[0]
+    if not city and not missing_city:
+        metrics["festivalLocationConflict"]+=1
+        return
+    start=old.get("startDate")
+    if missing_city:
+        if start != row["date"]:
+            # An absent location and a different/unknown date cannot bind
+            # even a unique title; retain the unresolved edition, no new one.
+            metrics["festivalIncompleteEditionReview"]+=1
+            if start not in (None,""):
+                metrics["festivalDateConflict"]+=1
+            return
+        metrics["festivalIncompleteLocationHint"]+=1
     metrics["festivalExistingEditionHint"]+=1
-    if (row["date"]!=old.get("startDate") or
-            ("endDate" in row and row["endDate"]!=old.get("endDate"))):
+    if start in (None,""):
+        metrics["festivalMissingDateHint"]+=1
+    elif (row["date"]!=start or
+            ("endDate" in row and old.get("endDate") not in (None,"")
+             and row["endDate"]!=old["endDate"])):
         metrics["festivalDateConflict"]+=1
+    if "endDate" in row and old.get("endDate") in (None,""):
+        metrics["festivalMissingEndDateHint"]+=1
     proposed={scope.exact(name) for name in row.get("artists",[])}
-    current=old.get("lineup",[])
+    current=old.get("lineup")
+    if current is None:
+        current=[]
     require(isinstance(current,list) and all(isinstance(n,str) for n in current),
             "catalogue_held")
     existing={scope.exact(name) for name in current}
@@ -169,10 +235,13 @@ def festival_report(row,festivals,metrics):
 
 def empty_report():
     base={k:0 for k in ("concertCandidates","festivalCandidates","artistLookups",
+          "concertArtistLookups","festivalArtistLookups",
           "knownVenueHint","unknownVenue","ambiguousVenue","venueConflict",
           "concertNoSlotMatch","concertExactBillSlotHints","concertSlotReview",
           "festivalEditionAmbiguous","festivalPriorEditionHint","festivalNoEditionMatch",
           "festivalExistingEditionHint","festivalDateConflict","festivalPartialLineupHeld",
+          "festivalIncompleteLocationHint","festivalLocationConflict","festivalMissingDateHint",
+          "festivalMissingEndDateHint","festivalIncompleteEditionReview","festivalUndatedFamilyReview",
           "festivalLineupChangeReview","festivalSameLineupHint","pastCandidates",
           "festivalDailyNewDateReview","festivalDailyConflict","festivalDailyAdditionsReview",
           "festivalDailySameHint","festivalDailyPartialHint")}
@@ -211,7 +280,7 @@ def simulate(raw,db,key,*,now,attestation,verify_attestation,current,history,
             if row["kind"]=="concert":
                 concert_report(row,index,venues,events,metrics)
             elif row["kind"]=="festival":
-                festival_report(row,published_festivals,metrics)
+                festival_report(row,published_festivals,index,metrics)
             else:
                 raise Held("wrong_application")
         # Recheck organizer after read-only research; still no promotion.
