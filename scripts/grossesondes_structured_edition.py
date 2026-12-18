@@ -5,11 +5,12 @@ parent's registered officialSite may be downloaded by the public synchronizer.
 A new edition can be added to the list but gets no map pin, venue, inherited
 bands, price or sessions. The JSON-LD must specify the precise year AND dates.
 """
-from datetime import date
+from datetime import date, timedelta
 import re
 
 from grossesondes_official_html_edition import (
     visible_official_edition, festival_visible_content, explicit_ranges,
+    dominant_visible_range, fold, MONTHS, MONTH_WORD, CANCEL, _FestivalContent,
 )
 
 from grossesondes_structured_roster import (
@@ -45,6 +46,27 @@ ARCHIVED_ALTERNATE_SOURCES = {
         "url": "https://billetterie.leplan.com/en/event/871004-we-metal-fest-2027",
         "role": "official_venue_box_office",
     },
+    ("languederock", 2027): {
+        "archiveName": "Languederock",
+        "archiveSite": "https://languederock.com/",
+        "archiveOrganizer": "Association Rock Enchant",
+        "title": "Languederock",
+        "url": "https://shotgun.live/fr/festivals/languederock-4",
+        "role": "official_organizer_box_office",
+        "number": 4,
+        "organizer": "Rock Enchant",
+    },
+    ("le-bal-des-vauriens", 2027): {
+        "archiveName": "Le Bal des Vauriens",
+        "archiveSite": None,
+        "archiveSource": "https://www.vitry94.fr/evenements/le-bal-des-vauriens/",
+        "archiveOrganizer": "BSC et Los Locos",
+        "title": "Le Bal des Vauriens",
+        "url": "https://www.helloasso.com/associations/bsc-concerts/evenements/le-bal-des-vauriens-7",
+        "role": "official_organizer_box_office",
+        "number": 7,
+        "organizer": "BSC et Los Locos",
+    },
 }
 
 
@@ -62,7 +84,16 @@ def alternate_archived_parent(parent, year):
             or parent.get("name") != route["archiveName"]
             or parent.get("officialSite") != route["archiveSite"]):
         return None
-    return dict(parent, name=route["title"], officialSite=route["url"])
+    result = dict(parent, name=route["title"], officialSite=route["url"])
+    if route["role"] == "official_organizer_box_office":
+        # The exact signed archive identity, including organizer and any
+        # historic institutional source, is required, even if it had no site.
+        if (parent.get("organizer") != route["archiveOrganizer"]
+                or ("archiveSource" in route
+                    and parent.get("source") != route["archiveSource"])):
+            return None
+        result["_reviewedTicketRoute"] = route
+    return result
 
 
 def pinned_parent_identity(parent):
@@ -145,6 +176,142 @@ def no_same_edition_jsonld_contradiction(html, title, start, end):
                 return False
     return True
 
+
+# Direct organizer-operated event pages may display a service window that ends
+# after midnight. Only the exact reviewed event/organizer and an explicit
+# advertised programme interval can turn that into the previous calendar day.
+_FR_WINDOW = re.compile(
+    r"\bdu (?:[a-z]{3,9}\.? )?(?P<d1>\d{1,2}) (?P<m1>" + MONTH_WORD +
+    r") (?P<y1>20[2-4]\d) a (?P<h1>\d{1,2}):(?P<n1>\d{2})"
+    r"\s+au (?:[a-z]{3,9}\.? )?(?P<d2>\d{1,2}) (?P<m2>" + MONTH_WORD +
+    r") (?P<y2>20[2-4]\d) a (?P<h2>\d{1,2}):(?P<n2>\d{2})\b")
+_EN_WINDOW = re.compile(
+    r"\bfrom (?:[a-z]+ )?(?P<m1>" + MONTH_WORD +
+    r") (?P<d1>\d{1,2}),? (?P<y1>20[2-4]\d) at (?P<h1>\d{1,2}):(?P<n1>\d{2}) (?P<a1>am|pm)"
+    r" to (?:[a-z]+ )?(?P<m2>" + MONTH_WORD +
+    r") (?P<d2>\d{1,2}),? (?P<y2>20[2-4]\d) at (?P<h2>\d{1,2}):(?P<n2>\d{2}) (?P<a2>am|pm)\b")
+
+
+def _ticket_window(match, year):
+    try:
+        g = match.groupdict()
+        if int(g["y1"]) != year or int(g["y2"]) != year:
+            return None
+        first = date(year, MONTHS[g["m1"]], int(g["d1"]))
+        last = date(year, MONTHS[g["m2"]], int(g["d2"]))
+        hours = []
+        for i in ("1", "2"):
+            h, m = int(g["h"+i]), int(g["n"+i])
+            ampm = g.get("a"+i)
+            if not 0 <= m <= 59:
+                return None
+            if ampm:
+                if not 1 <= h <= 12:
+                    return None
+                h = h % 12 + (12 if ampm == "pm" else 0)
+            elif not 0 <= h <= 23:
+                return None
+            hours.append(h * 60 + m)
+        if not 0 <= (last-first).days <= 8 or (last == first and hours[1] < hours[0]):
+            return None
+        return first, last, hours[1]
+    except (ValueError, KeyError):
+        return None
+
+
+def reviewed_ticket_dates(html, parent, year):
+    """No private URL, historical venue or guessed date becomes proof."""
+    route = parent.get("_reviewedTicketRoute")
+    if (not isinstance(route, dict) or route.get("role") != "official_organizer_box_office"
+            or parent.get("officialSite") != route["url"]
+            or not isinstance(html, str) or not 0 < len(html) <= 1_400_000):
+        return None
+    try:
+        parser = _FestivalContent()
+        parser.feed(html)
+        parser.close()
+        norm = lambda value: " ".join(re.findall(r"[a-z0-9]+", fold(value)))
+        exact = norm(route["title"] + " " + str(route["number"]))
+        headings = {norm(" ".join(parser.parts[a:b]))
+                    for a, b, level in parser.heading_spans if level == 1}
+        if headings != {exact}:
+            return None
+        text, outside = festival_visible_content(html)
+        # Match the named organizer, not a platform name or an arbitrary link.
+        organizer = re.escape(norm(route["organizer"]))
+        identity = norm(text)
+        if not re.search(r"(?<![a-z0-9])" + organizer + r"(?![a-z0-9])", identity):
+            return None
+        name = re.compile(r"(?<![a-z0-9])" + r"[\W_]+".join(
+            re.escape(x) for x in norm(route["title"]).split()) + r"(?![a-z0-9])")
+        # A conflicting cancellation in the event announcement cannot be ignored.
+        for mention in list(name.finditer(text))[:80]:
+            if CANCEL.search(text[max(0, mention.start()-100):mention.end()+450]):
+                return None
+        windows = list(_FR_WINDOW.finditer(text)) + list(_EN_WINDOW.finditer(text))
+        if len(windows) > 4 or any(
+                not name.search(text[max(0,m.start()-450):m.end()+450])
+                for m in windows):
+            return None
+        periods = {_ticket_window(m, year) for m in windows}
+        if None in periods or len(periods) > 1:
+            return None
+        # Remove ONLY the explicitly labelled timed service window; ordinary
+        # visible dates still have to agree. No date is derived from a title.
+        for m in sorted(windows, key=lambda x:x.start(), reverse=True):
+            text = text[:m.start()] + " " + text[m.end():]
+        ranges = {(a,b) for _,_,a,b in explicit_ranges(text,year)}
+        programme = dominant_visible_range(ranges)
+        if ranges and (programme is None or not any(
+                (a,b) == programme and name.search(text[max(0,i-300):j+420])
+                for i,j,a,b in explicit_ranges(text,year))):
+            return None
+        if periods:
+            first, last, close = next(iter(periods))
+            if programme is None:
+                # A same-day or ordinary late evening service date is exact;
+                # a next-day-small-hours closing alone is not a programme day.
+                if last > first and close < 360:
+                    return None
+                programme = (first,last)
+            elif programme != (first,last):
+                if not (programme[0] == first
+                        and programme[1] + timedelta(days=1) == last
+                        and close < 360):
+                    return None
+        if programme is None or any(
+                (a,b) == programme for section in outside
+                for _,_,a,b in explicit_ranges(section,year)):
+            return None
+        start,end = programme
+        # Structured data for the exact numbered event must also agree (an
+        # explicitly timed overnight closing can agree with the programme).
+        jsonld = JsonLD()
+        jsonld.feed(html)
+        jsonld.close()
+        for document in jsonld.documents[:30]:
+            for event in walk(document):
+                types = event.get("@type", [])
+                if not isinstance(types, list):
+                    types = [types]
+                if not {str(t).rsplit("/",1)[-1].casefold() for t in types}.intersection(ALLOWED_EVENT_TYPES):
+                    continue
+                if norm(event.get("name","")) not in (exact,norm(route["title"]+" "+str(year))):
+                    continue
+                raw = event.get("endDate","")
+                status = str(event.get("eventStatus","")).rsplit("/",1)[-1].casefold()
+                ev_end = iso_day(raw)
+                if (iso_day(event.get("startDate")) != start or status in SENSITIVE_STATUSES
+                        or (ev_end != end and not (
+                            ev_end == end+timedelta(days=1) and periods
+                            and next(iter(periods))[1] == ev_end
+                            and re.match(r"^\d{4}-\d{2}-\d{2}T0[0-5]:", str(raw))))):
+                    return None
+        return start,end
+    except (TypeError, ValueError, UnicodeError, KeyError, OverflowError):
+        return None
+
+
 def validate_structured_edition(proposal, parent, html, today, proof_mode=PROOF_MODE,
                                 allow_skipped_archive_years=False):
     """Return sanitized new row or None; never partially accept."""
@@ -217,7 +384,10 @@ def validate_structured_edition(proposal, parent, html, today, proof_mode=PROOF_
             and not visible_official_edition(html, title, start, end)):
         return None
     if proof_mode == HTML_PROOF_MODE:
-        if (not visible_official_edition(html, title, start, end)
+        if parent.get("_reviewedTicketRoute"):
+            if reviewed_ticket_dates(html, parent, year) != (start, end):
+                return None
+        elif (not visible_official_edition(html, title, start, end)
                 or not no_same_edition_jsonld_contradiction(
                     html, title, start, end)):
             return None
@@ -284,9 +454,7 @@ def validate_archived_structured_edition(proposal, archived, html, today,
     if (type(last_year) is not int or old_start is None or old_end is None
             or verified_today is None
             or not old_start <= old_end < verified_today
-            or old_start.year != last_year or old_end.year != last_year
-            or archived.get("officialSite") is None
-            or not isinstance(archived.get("officialSite"), str)):
+            or old_start.year != last_year or old_end.year != last_year):
         return None
     # An alternate route is available only through the reviewed registry and
     # the original immutable archive. Never use a private URL to select a host.
@@ -299,6 +467,8 @@ def validate_archived_structured_edition(proposal, archived, html, today,
                      and proposal.get("officialSite") == alternate["officialSite"])
     if use_alternate:
         archived = alternate
+    elif not isinstance(archived.get("officialSite"), str):
+        return None
     # Reuse the stricter published-parent validator unchanged, with an
     # internal proof-mode adapter. A forged field or extra key still fails.
     internal_mode = (HTML_PROOF_MODE if proof_mode in (
@@ -307,7 +477,10 @@ def validate_archived_structured_edition(proposal, archived, html, today,
     result = validate_structured_edition(
         adapted, archived, html, today, proof_mode=internal_mode,
         allow_skipped_archive_years=True)
-    if result is not None:
+    if result is not None and archived.get("_reviewedTicketRoute") and use_alternate:
+        result["verificationStatus"] = "Édition vérifiée sur la billetterie officielle de l'organisateur ; lieu et coordonnées à confirmer"
+        result["sourceConfidence"] = "Billetterie officielle de l'organisateur, revérifiée indépendamment"
+    elif result is not None:
         result["verificationStatus"] = (
             ("Édition vérifiée sur une annonce officielle de la salle ; "
              "lieu et coordonnées de la nouvelle édition à confirmer")
@@ -338,3 +511,4 @@ def conflicts_with_existing(proposal, calendar, history):
                      year in re.findall(r"\b20[2-4][0-9]\b", row_name))):
             return True
     return False
+

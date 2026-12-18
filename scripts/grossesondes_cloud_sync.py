@@ -954,8 +954,6 @@ def collect_registered_edition_sources(patch, original, fetcher=official_text,
         if not isinstance(parent, dict):
             continue
         url=parent.get("officialSite")
-        if not isinstance(url,str):
-            continue
         proof_url=url
         alternate = None
         if mode == ARCHIVED_HTML_PROOF_MODE:
@@ -979,6 +977,8 @@ def collect_registered_edition_sources(patch, original, fetcher=official_text,
                     and pinned_first_party(url, pinned["proofUrl"])):
                 # A pre-reviewed fixed first-party page; NEVER from the patch.
                 proof_url=pinned["proofUrl"]
+        if not isinstance(proof_url, str):
+            continue
         browser_mode = mode == ARCHIVED_BROWSER_PROOF_MODE
         # Browser mode is never inferred from raw HTML and cannot be
         # satisfied by a URL, HTML, or marker carried in the private patch.
@@ -1709,3 +1709,4 @@ def main():
 
 if __name__=="__main__":
     main()
+

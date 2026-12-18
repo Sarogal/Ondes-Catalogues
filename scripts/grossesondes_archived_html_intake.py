@@ -34,7 +34,7 @@ from grossesondes_structured_edition import (
     ARCHIVED_BROWSER_PROOF_MODE,
     PRIVATE_CONFIDENCE, PRIVATE_NOTES, PRIVATE_STATUS,
     pinned_parent_identity, validate_archived_structured_edition,
-    conflicts_with_existing, alternate_archived_parent,
+    conflicts_with_existing, alternate_archived_parent, reviewed_ticket_dates,
 )
 from grossesondes_undated_edition import (
     PROOF_MODE as ARCHIVED_UNDATED_PROOF_MODE,
@@ -239,7 +239,9 @@ def generic_rotating_sources(archive, published, occupied, state, today,
             continue
         alternate = alternate_archived_parent(parent, year)
         site = alternate["officialSite"] if alternate is not None else parent.get("officialSite")
-        if not organizer_homepage(site):
+        if not organizer_homepage(site) and not (
+                alternate is not None and alternate.get("_reviewedTicketRoute")
+                and pinned_first_party(site, site)):
             continue
         candidates[slug] = {
             "officialSite": site, "proofUrl": site, "year": year,
@@ -317,6 +319,8 @@ def pinned_first_party(site, proof):
 def official_date(html, parent, year):
     if not isinstance(html, str) or not 0 < len(html) <= 1_400_000:
         return None
+    if parent.get("_reviewedTicketRoute"):
+        return reviewed_ticket_dates(html, parent, year)
     content, _outside = festival_visible_content(html)
     title = str(parent.get("name") or "").strip() + " " + str(year)
     unique = {(first, last) for _a, _b, first, last
@@ -772,3 +776,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
