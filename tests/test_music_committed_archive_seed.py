@@ -30,7 +30,7 @@ class CommittedArchiveSeedTests(unittest.TestCase):
         self.write(self.repo / storage.FESTIVAL_HISTORY_PATH,
                    {"schema": 2, "knownFestivals": []})
         for path in (storage.MUSIC_HISTORY_PATH, storage.LICENSED_HELLFEST_PATH,
-                     storage.LICENSED_HELLFEST_2010S_PATH):
+                     storage.LICENSED_HELLFEST_2010S_PATH, storage.LICENSED_HELLFEST_2020S_PATH):
             destination = self.repo / path
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / path, destination)
@@ -66,15 +66,17 @@ class CommittedArchiveSeedTests(unittest.TestCase):
         self.assertEqual(len(original["research"]["festivalNames"]), 1)
         # Worktree tampering must not substitute for the committed licensed data.
         self.write(self.repo / storage.LICENSED_HELLFEST_2010S_PATH, {})
+        self.write(self.repo / storage.LICENSED_HELLFEST_2020S_PATH, {})
         result = self.run_cycle("--committed-archive-repo", str(self.repo))
         self.assertEqual(result.returncode, 0, result.stderr.decode())
         updated = json.loads(self.state.read_bytes())
         names = updated["research"]["festivalNames"]
-        self.assertGreaterEqual(len(names), 1086)
+        self.assertGreaterEqual(len(names), 1597)
         self.assertIn(stable_name_key("Example Current"), names)
         agnostic = names[stable_name_key("Agnostic Front")]["archiveObservations"]
         self.assertTrue({"https://fr.wikipedia.org/w/index.php?oldid=241631329",
-                         "https://fr.wikipedia.org/w/index.php?oldid=241679087"}
+                         "https://fr.wikipedia.org/w/index.php?oldid=241679087",
+                         "https://fr.wikipedia.org/w/index.php?oldid=242136769"}
                         <= {r["source"] for r in agnostic})
         self.assertTrue(all(r["performanceVerified"] is False for r in agnostic))
         for key in ("pages", "nextGenreIndex", "notBefore", "successfulPages", "lastAttempt"):
@@ -89,6 +91,17 @@ class CommittedArchiveSeedTests(unittest.TestCase):
         self.write(self.repo / storage.LICENSED_HELLFEST_2010S_PATH, {})
         self.git("add", ".")
         self.git("commit", "-qm", "Invalid archive")
+        held = self.run_cycle("--committed-archive-repo", str(self.repo))
+        self.assertNotEqual(held.returncode, 0)
+        self.assertEqual(self.state.read_bytes(), before)
+
+    def test_invalid_newest_artifact_preserves_checkpoint(self):
+        initial = self.run_cycle("--committed-archive-repo", str(self.repo))
+        self.assertEqual(initial.returncode, 0, initial.stderr.decode())
+        before = self.state.read_bytes()
+        self.write(self.repo / storage.LICENSED_HELLFEST_2020S_PATH, {})
+        self.git("add", ".")
+        self.git("commit", "-qm", "Invalid newest archive")
         held = self.run_cycle("--committed-archive-repo", str(self.repo))
         self.assertNotEqual(held.returncode, 0)
         self.assertEqual(self.state.read_bytes(), before)
