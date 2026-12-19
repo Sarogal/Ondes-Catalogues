@@ -151,6 +151,18 @@ class Snapshot:
         return sorted(labels)[:10]
 
 
+    def archive_artist_for_bill(self, raw, *, official_url, today):
+        from scripts import music_archive_performer_scope as archive
+        self.check_heads()
+        profiles = archive.current_profiles(self.public, self.public_base, today)
+        # A known competing identity or retirement needs a separate binding.
+        blocked = {scope.folded(n) for names in self._artists.values() for n in names}
+        for state in (self._single, self._international):
+            blocked.update(scope.folded(row["name"]) for row in state["artists"].values())
+        result = archive.matched(raw, official_url, profiles, blocked)
+        self.check_heads()
+        return result
+
     def read_approvals(self):
         """Read only the fixed approved ledger at the same private revision."""
         self.check_heads()

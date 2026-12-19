@@ -92,3 +92,32 @@ class EncyclopediaEventReplayTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 dynamic.validate(self.signed,self.venues,self.artists,TODAY,
                                 fetch=lambda *_: self.body,music_snapshot=self.snapshot)
+
+    def test_archive_replay_keeps_full_bill_and_empty_genres(self):
+        from scripts import music_archive_performer_scope as archive
+        names = ["Archive Band", "Unknown One", "Unknown Two"]
+        site = "https://archive-band.example.org/"
+        key = archive.editorial.stable_name_key(names[0])
+        profiles = {key: {"facts": {"officialWebsite": {"value": site}}}}
+        ids = [name.lower().replace(" ", "-") for name in names]
+        self.signed["event"].update(title=" + ".join(names), artistIds=ids,
+                                     genres=[], id="go-c-20270305-archive-band")
+        self.signed["newArtists"] = [{"id": i, "name": n} for i,n in zip(ids,names)]
+        self.signed["officialEvidence"][0].update(
+            officialArtistNames=names, encyclopediaGenreSource=dynamic.ARCHIVE_SOURCE)
+        person = {"@type": "MusicGroup", "name": names[0]}
+        self.body = page(EVENT, names=names, genres=False).replace(
+            json.dumps(person), json.dumps(dict(person, url=site)))
+        with patch.object(archive, "current_profiles", return_value=profiles):
+            self.assertTrue(self.verify())
+            for body in (self.body.replace(site, "https://another.example.org/"),
+                         self.body.replace("2027-03-05", "2027-03-06"),
+                         self.body.replace('"addressCountry": "FR"', '"addressCountry": "BE"'),
+                         self.body.replace('"eventStatus": ""', '"eventStatus": "EventCancelled"'),
+                         self.body.replace('"performer":', '"genre": "Jazz", "performer":'),
+                         self.body.replace("Unknown Two", "Other")):
+                with self.assertRaises(ValueError):
+                    self.verify(body=body)
+            profiles.clear()
+            with self.assertRaises(ValueError):
+                self.verify()
