@@ -25,6 +25,17 @@ NOW=int(dt.datetime.combine(DAY,dt.time(12),dt.timezone.utc).timestamp())
 
 
 class WorkerStartupTests(unittest.TestCase):
+    def test_closed_hold_categories_preserve_retry_without_private_data(self):
+        exc = ValueError("private URL")
+        exc.status_code = 429
+        exc.retry_after = 7200
+        self.assertEqual(controller.held_response(exc),
+                         ({"outcome": "held", "retryAfter": 7200, "holdReason": "rate_limited"}, None))
+        exc.status_code = 503
+        self.assertEqual(controller.held_response(exc)[0]["holdReason"], "http_rejected")
+        self.assertEqual(controller.held_response(TimeoutError())[0]["holdReason"], "timeout")
+        self.assertEqual(controller.held_response(OSError())[0]["holdReason"], "network_error")
+
     def test_isolated_process_imports_without_pythonpath(self):
         with tempfile.TemporaryDirectory() as folder:
             result = subprocess.run([sys.executable, str(Path(controller.__file__).resolve()),

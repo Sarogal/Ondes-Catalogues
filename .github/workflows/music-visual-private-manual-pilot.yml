@@ -1,5 +1,7 @@
-name: Grosses Ondes — collecte graphique privée, pilote manuel
+name: Grosses Ondes — collecte graphique privée protégée
 on:
+  schedule:
+    - cron: '23 7,19 * * *'
   workflow_dispatch:
     inputs:
       confirmation:
@@ -19,11 +21,14 @@ jobs:
     if: >-
       github.repository == 'Sarogal/Ondes-Catalogues' &&
       github.ref == 'refs/heads/main' &&
-      github.event_name == 'workflow_dispatch' &&
-      (inputs.confirmation == 'preview' ||
-      (inputs.confirmation == 'execute-one-private-asset' &&
-      vars.GROSSES_ONDES_MUSIC_VISUAL_PRIVATE_USE_ENABLED == 'enabled' &&
-      github.run_attempt == 1))
+      ((github.event_name == 'workflow_dispatch' && inputs.confirmation == 'preview') ||
+      (vars.GROSSES_ONDES_MUSIC_VISUAL_PRIVATE_USE_ENABLED == 'enabled' &&
+      github.run_attempt == 1 &&
+      ((github.event_name == 'workflow_dispatch' && inputs.confirmation == 'execute-one-private-asset') ||
+      (github.event_name == 'schedule' &&
+      vars.GROSSES_ONDES_MUSIC_COMMON_MODE == 'autonomous' &&
+      vars.GROSSES_ONDES_MUSIC_AUTONOMOUS_SCHEDULE_ENABLED == 'enabled' &&
+      vars.GROSSES_ONDES_MUSIC_VISUAL_SCHEDULE_DISABLED != 'enabled'))))
     concurrency:
       group: ondes-cloud-publication
       queue: max
@@ -95,7 +100,7 @@ jobs:
             exit 1
           fi
       - name: Execute exactly one authorized private acquisition
-        if: inputs.confirmation == 'execute-one-private-asset'
+        if: github.event_name == 'schedule' || inputs.confirmation == 'execute-one-private-asset'
         working-directory: publisher
         env:
           PRIVATE_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_WRITE_TOKEN }}
@@ -106,7 +111,12 @@ jobs:
           set -euo pipefail
           umask 077
           test "$PRIVATE_USE" = enabled
-          test "$CONFIRMATION" = execute-one-private-asset
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            test -z "$CONFIRMATION"
+          else
+            test "$GITHUB_EVENT_NAME" = workflow_dispatch
+            test "$CONFIRMATION" = execute-one-private-asset
+          fi
           test "$GITHUB_RUN_ATTEMPT" = 1
           test -n "$PRIVATE_TOKEN"
           test "$(git -C ../confidential remote get-url origin)" = 'https://github.com/Sarogal/GrossesOndes'
@@ -142,6 +152,10 @@ jobs:
           assert type(r["stored"]) is int and r["stored"] in (0,1)
           assert type(r["reservationWritten"]) is bool
           print("status:", r["status"])
+          if "holdReason" in r:
+              assert r["status"] == "held" and r["holdReason"] in (
+                  "rate_limited", "http_rejected", "timeout", "network_error", "unspecified")
+              print("holdReason:", r["holdReason"])
           print("stored:", r["stored"])
           print("reservationWritten:", r["reservationWritten"])
           for key in ("eligibleArtistReferences","observations","distinctReferences",
