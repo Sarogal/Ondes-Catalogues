@@ -41,6 +41,50 @@ class FairGenreReviewSlots(unittest.TestCase):
         self.assertEqual(diagnostics["publicationAllowed"], False)
         return diagnostics
 
+    def test_admissions_share_the_existing_budget_and_never_approve(self):
+        queue = [row("unknown", i) for i in range(40)]
+        for item in queue[-8:]:
+            item[3]["leadArtist"] = "Unknown + Archive Band"
+        refs = [{"source": "festival_name", "reference": "archive-id"}]
+        index = {"schema": "grossesondes.music.common-name-index.v1",
+                 "publicationAllowed": False, "approvalsProposed": 0,
+                 "nameBuckets": {"archive band": refs}}
+        review = {"eventPublicationAllowed": False, "reviewedLinks": {}}
+        audit = {"schema": "grossesondes.music.admission-authority.v1",
+                 "asOf": TODAY.isoformat(), "publicationAllowed": False,
+                 "approvalsProposed": 0, "nameIndex": index, "identityReview": review}
+        profiles = {"schema": "grossesondes.music.active-profiles.v1",
+                    "asOf": TODAY.isoformat(), "publicationAllowed": False,
+                    "eventPublicationAllowed": False, "admissionAudit": audit}
+        doc = {"schema": "grossesondes.concert.artist-encyclopedia.v1",
+               "asOf": TODAY.isoformat(), "publicationAllowed": False,
+               "approvalsProposed": 0, "commonProfiles": profiles,
+               "commonProfilesOutcome": "refreshed"}
+        with mock.patch.object(pipeline, "eligible", return_value=queue), \
+             mock.patch.object(pipeline, "propose", side_effect=ValueError("venue mismatch")):
+            out, report = pipeline.build({}, CATALOGUE, BEFORE, TODAY, limit=12,
+                                         encyclopedia=doc)
+            self.assertEqual(out, BEFORE)
+            self.assertEqual(report["examined"], 12)
+            self.assertEqual(report["admittedNameLeadsEligible"], 8)
+            self.assertEqual(report["admittedNamePriorityExamined"], 3)
+            self.assertEqual(report["admittedNameOutcomes"],
+                             {"venue mismatch": report["admittedNameLeadsExamined"]})
+            _, second = pipeline.build({}, CATALOGUE, BEFORE, TODAY, limit=12,
+                                       prior=report, encyclopedia=doc)
+            self.assertFalse(set(report["recentReviewKeys"]) &
+                             set(second["recentReviewKeys"][-12:]))
+        leads = pipeline._admission_leads
+        self.assertFalse(leads(queue, doc, TODAY + dt.timedelta(days=1)))
+        self.assertFalse(leads(queue, dict(doc, commonProfilesOutcome="held"), TODAY))
+        self.assertFalse(leads(queue, dict(doc, commonProfiles={"nameIndex": index}), TODAY))
+        refs.append({"source": "concert", "reference": "other"})
+        self.assertFalse(leads(queue, doc, TODAY))
+        review["reviewedLinks"]["archive band"] = {"references": list(refs)}
+        self.assertEqual(len(leads(queue, doc, TODAY)), 8)
+        refs.append({"source": "international", "reference": "Q1"})
+        self.assertFalse(leads(queue, doc, TODAY))
+
     def test_individual_genre_hints_prioritize_unseen_without_granting_approval(self):
         queue = [row("unknown", i) for i in range(40)]
         catalogue = {**CATALOGUE, "artists": [

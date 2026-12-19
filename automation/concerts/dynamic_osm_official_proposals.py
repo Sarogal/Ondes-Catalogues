@@ -841,6 +841,52 @@ def _catalogue_genre_research_leads(rows, catalogue):
     return matched
 
 
+def _admission_leads(rows, report, today):
+    """Scheduling only. Never accept a raw navigation index or a candidate assertion."""
+    from automation.concerts.festival_music_encyclopedia import name_key
+    def valid(doc, schema, profiles=False):
+        return (isinstance(doc, dict) and doc.get("schema") == schema
+                and doc.get("publicationAllowed") is False
+                and (doc.get("eventPublicationAllowed") is False if profiles
+                     else doc.get("approvalsProposed") == 0)
+                and doc.get("asOf") == today.isoformat())
+
+    if (not valid(report, "grossesondes.concert.artist-encyclopedia.v1")
+            or report.get("commonProfilesOutcome") != "refreshed"):
+        return set()
+    profiles = report.get("commonProfiles")
+    if not valid(profiles, "grossesondes.music.active-profiles.v1", profiles=True):
+        return set()
+    audit = profiles.get("admissionAudit")
+    if not valid(audit, "grossesondes.music.admission-authority.v1"):
+        return set()
+    index, review = audit.get("nameIndex"), audit.get("identityReview")
+    if (not isinstance(index, dict)
+            or index.get("schema") != "grossesondes.music.common-name-index.v1"
+            or index.get("publicationAllowed") is not False
+            or index.get("approvalsProposed") != 0
+            or not isinstance(index.get("nameBuckets"), dict)
+            or not isinstance(review, dict) or review.get("eventPublicationAllowed") is not False
+            or not isinstance(review.get("reviewedLinks"), dict)):
+        return set()
+
+    def admitted(label):
+        key = name_key(label)
+        refs = index["nameBuckets"].get(key)
+        if (not key or not isinstance(refs, list) or not refs
+                or not all(isinstance(r, dict)
+                           and r.get("source") in ("festival_name", "international", "concert")
+                           and isinstance(r.get("reference"), str) and r["reference"]
+                           for r in refs)):
+            return False
+        link = review["reviewedLinks"].get(key)
+        return len(refs) == 1 or (isinstance(link, dict) and link.get("references") == refs)
+
+    return {_review_key(row) for row in rows
+            if row[3].get("reviewBucket") == "genre_unknown"
+            and any(admitted(n) for n in artist_knowledge._named_bill(row[3]))}
+
+
 def _research_hint_memory(prior, recency):
     # Private scheduling only. Old reports have no record of the hint level
     # used at review time; one bounded migration retry is therefore allowed.
@@ -893,7 +939,7 @@ def _revisit_new_research_hints(window, selected, recency, levels, remembered,
 
 def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
           fetch=verified.safe_fetch, prior=None, max_seconds=MAX_REVIEW_SECONDS,
-          artist_evidence=None):
+          artist_evidence=None, encyclopedia=None):
     require(type(max_seconds) is int and 1 <= max_seconds <= MAX_REVIEW_SECONDS,
             "invalid bounded review time")
     require(type(slot) is int and slot in (0, 1, 2)
@@ -912,9 +958,14 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
     # Reserve at most four existing slots, and only for not-yet-reviewed
     # candidates. Keep lane shares and the extraction/geography retry rules.
     catalogue_leads = _catalogue_genre_research_leads(selected, catalogue) - genre_leads
+    admissions = _admission_leads(selected, encyclopedia, today)
+    catalogue_leads -= admissions
     preferred = sorted(genre_leads - set(recency))
     priority_budget = min(4, limit // 4)
     priority_keys = set(preferred[:priority_budget])
+    # Reuse the same four slots. An admission never authorizes an event.
+    priority_keys.update(sorted(admissions - set(recency) - priority_keys)[
+        :priority_budget - len(priority_keys)])
     # Spend only the unused individual-research quota on weaker historical
     # clues. Keep fresh, unrelated candidates eligible and never grant genre
     # evidence or approval from a previously published event.
@@ -1034,7 +1085,7 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
         geo_stale=geo_stale, recency=recency, focus=focus_due)
     geo_prioritized = prioritized & geo_stale
     hint_levels = {**{key: 1 for key in catalogue_leads},
-                   **{key: 2 for key in genre_leads}}
+                   **{key: 2 for key in genre_leads | admissions}}
     hint_memory = _research_hint_memory(prior, recency)
     window, research_priority, research_due = _revisit_new_research_hints(
         window, selected, recency, hint_levels, hint_memory, priority_keys,
@@ -1050,6 +1101,7 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
     # Disjoint observed cohorts, not causal claims or publication counts.
     retry_outcomes = defaultdict(Counter)
     retry_reason_outcomes = defaultdict(Counter)
+    admission_outcomes = Counter()
     checks = []
     started = time.monotonic()
     examined = []
@@ -1127,6 +1179,8 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
                 geo_memory[key] = fingerprints[key]
         outcome = ("proposed" if check["state"] == "independently_verified_proposal"
                    else "held")
+        if key in admissions:
+            admission_outcomes[check.get("reason", "proposed")] += 1
         retry_outcomes[cohort]["examined"] += 1
         retry_outcomes[cohort][outcome] += 1
         if cohort != "ordinary":
@@ -1187,6 +1241,10 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
         "asOf": today.isoformat(),
         "scanSlot": slot,
         "eligibleQueue": len(selected),
+        "admittedNameLeadsEligible": len(admissions),
+        "admittedNamePriorityExamined": len(research_priority & admissions & checked_set),
+        "admittedNameLeadsExamined": len(admissions & checked_set),
+        "admittedNameOutcomes": dict(sorted(admission_outcomes.items())),
         "individualGenreResearchLeadsEligible": len(genre_leads),
         "individualGenreResearchPriorityExamined": len(research_priority & genre_leads & checked_set),
         "researchHintMemory": {key: hint_memory[key] for key in next_memory[-MAX_REVIEW_MEMORY:]
@@ -1242,13 +1300,21 @@ def main():
             artist_evidence = data(opts.artist_evidence)
         except (OSError, ValueError):
             pass  # Missing research must not interrupt normal review.
+    encyclopedia = None
+    profiles_path = opts.registry.with_name("artist-encyclopedia.json")
+    try:
+        if (profiles_path.is_file() and not profiles_path.is_symlink()
+                and profiles_path.stat().st_size <= 48_000_000):
+            encyclopedia = data(profiles_path)
+    except (OSError, ValueError, RecursionError):
+        pass  # The ordinary review queue remains available.
     proposal, summary = build(
         data(opts.registry), data(opts.catalogue),
         data(opts.candidate),
         dt.datetime.now(ZoneInfo("Europe/Paris")).date(),
         slot=opts.scan_slot, limit=opts.limit, max_seconds=opts.max_seconds,
         prior=data(opts.report) if opts.report.exists() else None,
-        artist_evidence=artist_evidence)
+        artist_evidence=artist_evidence, encyclopedia=encyclopedia)
     opts.output.write_text(json.dumps(
         proposal, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     opts.report.write_text(json.dumps(
