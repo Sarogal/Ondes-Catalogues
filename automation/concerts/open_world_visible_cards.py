@@ -426,6 +426,95 @@ def _split_dated_room_card(html, room, when, address, postal):
     return names, genres
 
 
+class _CreditText(_PresentedBlocks):
+    """Preserve BR-separated credits without mixing hidden or nested copies."""
+    def __init__(self):
+        super().__init__()
+        self.lines = []
+        self.titles = []
+        self.in_title = False
+
+    def handle_starttag(self, tag, attrs):
+        super().handle_starttag(tag, attrs)
+        if self.ignored:
+            return
+        if tag == "title":
+            self.in_title = True
+            self.titles.append([])
+        elif tag in {"p", "br", "li", "div", "section", "article", "hr"}:
+            self.lines.append("\n")
+
+    def handle_endtag(self, tag):
+        if not self.ignored:
+            if tag == "title":
+                self.in_title = False
+            elif tag in {"p", "li", "div", "section", "article"}:
+                self.lines.append("\n")
+        super().handle_endtag(tag)
+
+    def handle_data(self, data):
+        if not self.ignored:
+            if self.in_title:
+                self.titles[-1].append(data)
+            else:
+                self.lines.append(data.replace("\n", " "))
+        super().handle_data(data)
+
+
+def _dated_credit_detail(html, room, city, day):
+    """Heading-free detail. Require agreement of title, presenter and visible bill."""
+    if "□" not in html and "&#" not in html:
+        return None
+    parser = _CreditText()
+    try:
+        parser.feed(html)
+        parser.close()
+    except (ValueError, RecursionError, TypeError):
+        return None
+    if parser.tainted or len(parser.titles) != 1 or parser.in_title or parser.ignored:
+        return None
+    title = " ".join("".join(parser.titles[0]).split())
+    header = re.fullmatch(r"(\d\d\.\d\d\.\d\d)\s+[–—-]\s+Concert\s*:\s*"
+                          r"([^+→|:;]{2,100}?)\s*→\s*(.{2,100})", title, re.I)
+    if (not header or header[1] != day.strftime("%d.%m.%y")
+            or words(header[3]) != words(room) or not _artists(header[2])
+            or re.search(r"\b(?:fest|festival|avec|feat|versus|vs|guest|annule|reporte)\b", words(title))):
+        return None
+    lines = [" ".join(s.split()) for s in "".join(parser.lines).splitlines() if s.strip()]
+    plain = words(" ".join(lines))
+    if (CANCELLED.search(plain) or re.search(
+            r"\b(?:annulation|report|deplace|hors les murs|premiere partie|"
+            r"support act|opening act|changement de salle|festival)\b", plain)
+            or visible._date_in(" ".join(lines)) != day.isoformat()):
+        return None
+    credits = [i for i, line in enumerate(lines) if "□" in line]
+    if (len(credits) != 2 or not credits[0]
+            or sum(bool(re.search(r"présente(?:nt)?\s*:$", line, re.I)) for line in lines) != 1):
+        return None
+    i, j = credits
+    if (j not in (i+1, i+2) or j+2 >= len(lines)
+            or not re.fullmatch(r".{2,160}\s+présente(?:nt)?\s*:", lines[i-1], re.I)
+            or not re.fullmatch(r"□\s*\+\s*guest", lines[j], re.I)
+            or (j == i+2 and not re.fullmatch(
+                r"(?:https?://)?(?:www\.)?[a-z0-9.-]+\.[a-z]{2,12}/?", lines[i+1], re.I))):
+        return None
+    act = re.fullmatch(r"□\s*([^()+]{2,100}?)\s*\(([^()]{2,48})\)", lines[i])
+    if not act or act[1].casefold() != header[2].casefold():
+        return None
+    genre = act[2].strip()
+    if words(genre) not in set(visible.KNOWN_GENRES) | {"death doom"}:
+        return None
+    if [words(v) for v in lines[j+1].lstrip("📍 ").split(",")] != [words(city), words(room)]:
+        return None
+    weekday = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")[day.weekday()]
+    date = words(lines[j+2])
+    if (not re.fullmatch(weekday + r" \d{1,2} [a-z]+ 20\d\d", date)
+            or visible._date_in(date) != day.isoformat()
+            or any(re.match(r"^\s*\+", line) for line in lines)):
+        return None
+    return [act[1]], [genre]
+
+
 def verified_detail(html, room, city, when, *, address=None, postal=None,
                     diagnostics=None):
     """Verify a single first-party HTML event after INDEPENDENT source ownership.
@@ -464,6 +553,10 @@ def verified_detail(html, room, city, when, *, address=None, postal=None,
         if not _footer_location(html, city, address, postal):
             return held("city_or_exact_footer_address_missing")
     headings = [(i, t) for i, (tag, t) in enumerate(blocks) if tag == "h1"]
+    if not headings:
+        credit = _dated_credit_detail(html, room, city, day)
+        if credit is not None:
+            return credit
     if len(headings) != 1:
         return held("single_h1_missing")
     start, title = headings[0]

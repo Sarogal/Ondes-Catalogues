@@ -74,6 +74,81 @@ class SingleOSMOfficialPublisherTests(unittest.TestCase):
         self.addCleanup(lambda: publisher.NEW_REFERENCE_GEO_SOURCES.__setitem__(
             fixture.VENUE_ID, old))
 
+    def test_dated_credit_without_heading_keeps_unnamed_guest_out(self):
+        page = ("<html><head><title>05.03.27 – Concert : Groupe Libre 1 → Le Bikini</title></head>"
+                "<body><p>Tourneur présente :</p><p>□ Groupe Libre 1 (death doom)<br>"
+                "<a href='/band'>www.band.example</a><br>□ + guest</p>"
+                "<p>Ramonville-Saint-Agne, Le Bikini<br>vendredi 05 mars 2027</p></body></html>")
+        before = {"schema": publisher.SCHEMA, "approvals": []}
+        with mock.patch.object(identity.official_source, "official_origin", return_value=URL), \
+             mock.patch.object(pipeline.official_source, "official_origin", return_value=URL):
+            def fetch(url, cache):
+                return page
+            result, report = pipeline.build(registry(bucket="genre_unknown"), BASE, before,
+                                            TODAY, limit=1, fetch=fetch)
+            self.assertEqual(len(result["approvals"]), 1, report)
+            with mock.patch.object(identity, "safe_fetch", side_effect=fetch):
+                merged, stats = publisher.merge(BASE, BASE, result, TODAY)
+            self.assertEqual(stats["newEvents"], 1, stats["held"])
+            self.assertEqual(merged["events"][-1]["artistIds"], fixture.IDS[:1])
+            self.assertEqual(merged["events"][-1]["genres"], ["death doom"])
+            for wrong in (page.replace("05 mars", "06 mars"), page.replace("05.03", "06.03"),
+                          page.replace("vendredi", "samedi"), page.replace("□ + guest", "□ + Act"),
+                          page.replace("□ + guest", "□ Other<br>□ + guest"),
+                          page.replace("death doom", "jazz"), page.replace("1 (death", "2 (death"),
+                          page.replace(", Le Bikini", ", Other"), page.replace("<p>□", "<p hidden>□"),
+                          page.replace("</body>", "<p>Concert annulé</p></body>")):
+                out, _ = pipeline.build(registry(), BASE, before, TODAY,
+                                        limit=1, fetch=lambda *_: wrong)
+                self.assertEqual(out, before, wrong)
+
+    def test_empty_place_with_repeated_dated_support_credit(self):
+        venue = next(v for v in BASE["venues"] if v["id"] == fixture.VENUE_ID)
+        raw = identity.individual_event_nodes(
+            fixture.page(URL, names=fixture.NAMES[:1], genres=False), accept_generic=True)[0]
+        raw["location"] = {}
+        def render(node):
+            return ("<html><body><li>Concert</li><li>Rock</li><h1>Groupe Libre 1</h1>"
+                    "<li>ven. 5 mars 2027</li><p>Artiste</p><p>Groupe Libre 1</p>"
+                    "<p>Première partie</p><p>Groupe Libre 2</p>"
+                    "<p>Groupe Libre 1 donnera un concert au Bikini le 5 mars 2027 "
+                    "avec Groupe Libre 2 en première partie !</p>"
+                    "<footer>" + venue["address"] + ", 31520 Ramonville-Saint-Agne</footer>"
+                    "<script type='application/ld+json'>" + json.dumps(node) + "</script></body></html>")
+        before = {"schema": publisher.SCHEMA, "approvals": []}
+        with mock.patch.object(identity.official_source, "official_origin", return_value=URL), \
+             mock.patch.object(pipeline.official_source, "official_origin", return_value=URL):
+            for node in (raw, dict(raw, performer=None)):
+                page = render(node)
+                def fetch(url, cache):
+                    return page
+                result, report = pipeline.build(registry(bucket="genre_unknown"), BASE, before,
+                                                TODAY, limit=1, fetch=fetch)
+                self.assertEqual(len(result["approvals"]), 1, report)
+                with mock.patch.object(identity, "safe_fetch", side_effect=fetch):
+                    merged, stats = publisher.merge(BASE, BASE, result, TODAY)
+                self.assertEqual(stats["newEvents"], 1, stats["held"])
+                self.assertEqual(merged["events"][-1]["artistIds"], fixture.IDS[:2])
+            # With no structured performer the legacy place fallback used
+            # to accept the room and then recover a conflicting opening act.
+            blank = render(dict(raw, performer=None))
+            for wrong in (blank.replace("avec Groupe Libre 2", "avec Other"),
+                          blank.replace("<p>Groupe Libre 2</p>", "<p>Other</p>"),
+                          blank.replace("<p>Artiste", "<p>Lieu</p><p>Autre salle</p><p>Artiste"),
+                          blank.replace("<footer>", "<footer hidden>"),
+                          blank.replace("31520", "31000")):
+                out, _ = pipeline.build(registry(), BASE, before, TODAY,
+                                        limit=1, fetch=lambda *_: wrong)
+                self.assertEqual(out, before)
+            for bad in (render(raw).replace("avec Groupe Libre 2", "avec Other"),
+                        render(raw).replace("au Bikini", "au Club"),
+                        render(raw).replace("le 5 mars", "le 6 mars"),
+                        render(dict(raw, performer=[{"@type":"MusicGroup", "name":"Other"}])),
+                        render(raw).replace("<p>Artiste", "<p>Concert annulé</p><p>Artiste")):
+                node = identity.individual_event_nodes(bad, accept_generic=True)[0]
+                self.assertIsNone(identity._dated_support_place(
+                    node, [node], bad, URL, "2027-03-05", venue))
+
     def test_exact_first_party_bill_versions_share_one_fresh_review(self):
         from collections import Counter
         reg = registry()
