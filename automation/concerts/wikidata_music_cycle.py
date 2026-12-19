@@ -247,6 +247,7 @@ def main():
     archive_source.add_argument("--archive", type=Path)
     archive_source.add_argument("--committed-archive-repo", type=Path,
                                 help="Use all reviewed archives from the checkout HEAD")
+    parser.add_argument("--festival-watch", type=Path)
     parser.add_argument("--state", required=True, type=Path)
     parser.add_argument("--limit", type=int, default=MAX_PAGE_ARTISTS)
     parser.add_argument("--offline", action="store_true", help="Refresh local seeds only; no network request")
@@ -268,6 +269,10 @@ def main():
                       page_error=wd.PageError, limit=args.limit,
                       clock=lambda: dt.datetime.now(dt.timezone.utc),
                       allow_network=not args.offline)
+        if args.festival_watch and args.festival_watch.is_file():
+            from automation.concerts.festival_live_artists import attach
+            attach(result["research"], read_json(args.festivals), read_json(args.festival_watch),
+                   dt.datetime.now(ZoneInfo("Europe/Paris")).date())
         write_state(args.state, result)
     except (OSError, ValueError, TypeError, KeyError, OverflowError):
         print("Private music cycle held; previous checkpoint preserved.")

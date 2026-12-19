@@ -485,6 +485,9 @@ def run(folder, today, phase="primary", limit=24, download_json=None,
             ticket_links = ticket_link_leads(html, url, permitted_url)
             linked_seen = set()
             for related_slug in inventory[url]["slugs"]:
+                if related_slug in ("hellfest", "motocultor-festival"):
+                    from festival_artist_capture import capture
+                    capture(state, html, url, live[related_slug], date.fromisoformat(today))
                 for lead in linked_edition_leads(
                         html, url, live[related_slug], pages["festivals"], today,
                         permitted_url):
@@ -720,6 +723,9 @@ def run(folder, today, phase="primary", limit=24, download_json=None,
                 or report["ticketProposalWithdrawnCount"]):
             (folder / f"patch-{today}.json").write_text(
                 json.dumps(patch, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if download_page is get_page and download_origin is load_verified_origin and "hellfest" in live:
+        from festival_artist_capture import hellfest_batch
+        hellfest_batch(state, live["hellfest"], date.fromisoformat(today))
     if report["scanned"]:
         # Cron missing? The next successful pass resumes the reserved slice.
         # Never advance the cursor if all official sources were unreachable.

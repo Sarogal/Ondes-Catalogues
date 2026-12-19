@@ -41,7 +41,7 @@ def _source(url, slug):
         return False
     p = urlsplit(url)
     try:
-        return p.hostname in HOSTS[slug] and p.port in (None, 443) and p.path not in ("", "/")
+        return p.hostname in HOSTS[slug] and p.port in (None, 443) and not p.query
     except ValueError:
         return False
 
