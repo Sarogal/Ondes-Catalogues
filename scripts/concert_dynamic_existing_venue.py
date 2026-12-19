@@ -2012,6 +2012,74 @@ def _explicit_single_artist_concert_card(raw, nodes, html, url, when):
     return section[roles[0]+1].strip(), label, section
 
 
+def _dated_support_place(raw, nodes, html, url, when, venue):
+    """Exclusive venue, empty Place, labelled bill and independent sentence.
+
+    Do not infer the support from a biography or overwrite a conflicting
+    structured roster. The visible event sentence must repeat BOTH names,
+    the room, the full day and the opening role in that order.
+    """
+    import official_html_evidence as visible
+    from automation.concerts.open_world_visible_cards import _PresentedBlocks
+    if (raw.get("url") != url or raw.get("location") != {}
+            or any(t in str(raw.get("eventStatus") or "").casefold()
+                   for t in ("cancel", "postpon", "report", "resched", "annul"))):
+        return None
+    visible_bill = canonical_labelled_support_bill(
+        {**raw, "performer": None}, nodes, html, url, when)
+    roster = visible_bill.get("performer")
+    if not roster or len(roster) != 2 or not visible_bill.get("genre"):
+        return None
+    lead, guest = [normal(p["name"]) for p in roster]
+    original = raw.get("performer")
+    if original not in (None, "", []):
+        entries = original if isinstance(original, list) else [original]
+        if (len(entries) not in (1, 2)
+                or any(not isinstance(p, dict)
+                       or p.get("@type") not in ("MusicGroup", "Person")
+                       or normal(p.get("name")) != normal(roster[i]["name"])
+                       for i, p in enumerate(entries))):
+            return None
+        roster = entries + roster[len(entries):]
+    parsed = _PresentedBlocks(allow_decorative_svg=True)
+    try:
+        parsed.feed(html)
+        parsed.close()
+    except (ValueError, RecursionError, TypeError):
+        return None
+    if parsed.tainted:
+        return None
+    room = normal(venue["name"])
+    if room.startswith("le "):
+        room = room[3:]
+    statements = []
+    support_fields = 0
+    for tag, text in parsed.blocks:
+        if normal(text) in visible.END_SECTION:
+            break
+        value = normal(text)
+        if re.search(r"\b(?:hors les murs|autre salle|changement de lieu|deplacee?|"
+                     r"autre lieu|annulation|report|remplacee?)\b", value):
+            return None
+        if value in {"lieu", "salle", "adresse", "location", "venue", "lieu du concert"}:
+            return None
+        if value == "premiere partie":
+            support_fields += 1
+        if tag == "p" and re.search(r"\bconcert (?:a|au|aux|at) ", value):
+            statements.append(text)
+    if support_fields != 1 or len(statements) != 1 or len(statements[0]) > 500:
+        return None
+    sentence = normal(statements[0])
+    pattern = (r"(?:.{1,80} )?\b" + re.escape(lead)
+               + r" (?:.{1,100} )?concert (?:a|au) " + re.escape(room)
+               + r" le \d{1,2} [a-z]+ 20\d\d avec " + re.escape(guest)
+               + r" en premiere partie")
+    if (not re.fullmatch(pattern, sentence) or visible._date_in(sentence) != when
+            or re.search(r"\b(?:ne|ni|pas|sans|not|never|anciennement)\b", sentence)):
+        return None
+    return {**visible_bill, "performer": roster}
+
+
 def complete_visible_official_place(raw, nodes, url, venue, html, when, *,
                                     fetch=None, cache=None):
     """Complete an incomplete Place from the event's OWN visible venue credit.
@@ -2089,6 +2157,14 @@ def complete_visible_official_place(raw, nodes, url, venue, html, when, *,
     # concert card. No footer dependency for this route: the registered
     # venue identity already supplies the independently known postal address.
     if empty_place:
+        support = _dated_support_place(raw, nodes, html, url, when, venue)
+        if support is not None and _footer_location(
+                html, venue["city"], venue["address"], venue["postalCode"]):
+            return {**support, "location": {
+                "@type": "Place", "name": venue["name"], "address": {
+                    "@type": "PostalAddress", "streetAddress": venue["address"],
+                    "postalCode": venue["postalCode"], "addressLocality": venue["city"],
+                    "addressCountry": "FR"}}}
         card = _explicit_single_artist_concert_card(raw, nodes, html, url, when)
         if card is not None:
             artist, label, fields = card
