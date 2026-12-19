@@ -377,6 +377,8 @@ def propose(row, catalogue, today, *, fetch=verified.safe_fetch, music_snapshot=
     }
     if encyclopedia:
         proof["encyclopediaGenreSource"] = encyclopedia
+        if encyclopedia == verified.ARCHIVE_SOURCE:
+            proof["checkedFields"] = list(verified.ARCHIVE_CHECKED)
     if openagenda_page:
         proof["officialOpenAgendaEventUrl"] = url
         if official_export:

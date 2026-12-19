@@ -104,7 +104,8 @@ class EncyclopediaEventReplayTests(unittest.TestCase):
                                      genres=[], id="go-c-20270305-archive-band")
         self.signed["newArtists"] = [{"id": i, "name": n} for i,n in zip(ids,names)]
         self.signed["officialEvidence"][0].update(
-            officialArtistNames=names, encyclopediaGenreSource=dynamic.ARCHIVE_SOURCE)
+            officialArtistNames=names, checkedFields=list(dynamic.ARCHIVE_CHECKED),
+            encyclopediaGenreSource=dynamic.ARCHIVE_SOURCE)
         person = {"@type": "MusicGroup", "name": names[0]}
         self.body = page(EVENT, names=names, genres=False).replace(
             json.dumps(person), json.dumps(dict(person, url=site)))
@@ -121,3 +122,25 @@ class EncyclopediaEventReplayTests(unittest.TestCase):
             profiles.clear()
             with self.assertRaises(ValueError):
                 self.verify()
+
+    def test_archive_membership_without_genres_or_directory_ids(self):
+        from scripts import music_archive_performer_scope as archive
+        name, site = "Festival Band", "https://festival-band.example.org/"
+        key = archive.editorial.stable_name_key(name)
+        doc = {"schema": archive.editorial.SCHEMA, "profiles": {key: {
+            "archiveName": name, "facts": {"officialWebsite": {
+                "value": site, "sources": [site], "reviewedAt": TODAY.isoformat()}}}}}
+        person = {"@type": "MusicGroup", "name": name, "url": site}
+        raw = {"@type": "MusicEvent", "url": EVENT, "performer": person}
+        for slug in ("hellfest", "motocultor-festival", "wacken-open-air"):
+            # Simulate the output of a reviewed archive reader. This does
+            # not enable unreviewed sources in production.
+            with patch.object(archive.editorial, "licensed_archive_observations",
+                              return_value=[(name, {"slug": slug})]):
+                members = archive.editorial.membership({}, TODAY)
+            profiles = archive.editorial.manual_profiles(
+                {"manualEditorialProfiles": doc}, members, TODAY)
+            self.assertEqual(archive.matched(raw, EVENT, profiles, set()), key)
+            self.assertIsNone(archive.matched(raw, EVENT, profiles, {archive.scope.folded(name)}))
+        person.pop("url")
+        self.assertIsNone(archive.matched(raw, EVENT, profiles, set()))

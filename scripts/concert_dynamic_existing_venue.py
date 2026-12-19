@@ -71,6 +71,7 @@ OSM_SINGLE_PROOF_FIELDS = PROOF_FIELDS - {"corroboratingEventUrl"}
 OSM_ADDRESS_PROOF_FIELDS = OSM_SINGLE_PROOF_FIELDS | {
     "publishedVenueGeoSource", "sourceWebsite"}
 CHECKED = ["artists", "date", "venue", "genre", "sourceWebsite"]
+ARCHIVE_CHECKED = ["artists", "date", "venue", "artistMusicAdmission", "sourceWebsite"]
 ADDRESS_CHECKED = CHECKED + ["independentLocation"]
 # Publicly signed venue coordinates may reference either the human-friendly
 # node page or the canonical API node path. Both encode the SAME immutable
@@ -2409,6 +2410,7 @@ def validate(approval, venues, artists, today, *, fetch=None, music_snapshot=Non
                 OFFICIAL_SOURCE_PROFILE, OPENAGENDA_PROFILE}
             and proof["checkedAt"] == approval.get("reviewedAt")
             and proof["checkedFields"] == (
+                ARCHIVE_CHECKED if proof.get("encyclopediaGenreSource") == ARCHIVE_SOURCE else
                 OPENAGENDA_CHECKED if is_openagenda else
                 ADDRESS_CHECKED if is_address else CHECKED)
             and (proof["officialOpenAgendaEventUrl"] == event.get("officialUrl")
