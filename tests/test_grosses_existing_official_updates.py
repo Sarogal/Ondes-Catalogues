@@ -4001,6 +4001,39 @@ class PartialRosterPriorityTests(unittest.TestCase):
             seen.update(urls)
         self.assertEqual(seen, {r["officialSite"] for r in rows + partials})
 
+    def test_reserved_direct_rotation_visits_all_three_even_in_full_scans(self):
+        linked = dict(CountedLinkedTicketRosterTests.ROW, notes="Programmation partielle.")
+        direct = []
+        for suffix in ("alpha", "beta", "gamma"):
+            site = "https://www.helloasso.com/associations/fixture-prod/evenements/fixture-metal-" + suffix
+            row = festival("fixture-metal-" + suffix, site, dates=("2026-12-10", "2026-12-10"),
+                           lineup=["First Band", "Second Band"])
+            row.update(name="Fixture Metal " + suffix, source=site, auditSources=[site],
+                       city="Rennes", venue="Fixture Hall", organizer="Fixture Prod", bands=2)
+            direct.append(row)
+        signed = doc(linked, *direct)
+        vendors = {row["source"] for row in direct} | {CountedLinkedTicketRosterTests.TICKET}
+        for limit in (24, 48):
+            seen = []
+            for tick in (6, 12, 18):
+                calls = []
+                def fetch(url):
+                    calls.append(url)
+                    return CountedLinkedTicketRosterTests.HOME if url == linked["officialSite"] else ""
+                _, report = apply_independently_verified_updates(
+                    signed, signed, DAY, tick=tick, limit=limit, fetch=fetch,
+                    commune_resolver=lambda *_: None)
+                self.assertTrue(report["direct_ticket_reserved_lane"])
+                self.assertFalse(report["partial_roster_ticket_lane"])
+                self.assertEqual(len([url for url in calls if url in vendors]), 1)
+                seen.append(report["signed_direct_ticket_review"][0]["slug"])
+            self.assertCountEqual(seen, [row["slug"] for row in direct])
+            _, report = apply_independently_verified_updates(
+                signed, signed, DAY, tick=8, limit=limit, fetch=lambda url: "",
+                commune_resolver=lambda *_: None)
+            self.assertTrue(report["partial_roster_ticket_lane"])
+            self.assertEqual(report["signed_direct_ticket_review"], [])
+
     def test_partial_roster_vendor_lane_reuses_existing_request(self):
         row = dict(CountedLinkedTicketRosterTests.ROW, notes="Programmation partielle.")
         signed = doc(row)
