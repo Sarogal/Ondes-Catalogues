@@ -44,3 +44,34 @@ class HellfestResearch(unittest.TestCase):
         for html in (PAGE.format("Other"), PAGE.format(NAMES[0]).replace("17 juin", "21 juin")):
             self.assertIsNone(h.profile(html, NAMES[0], "https://hellfest.fr/artiste/band-0",
                 dt.date(2027, 6, 17), dt.date(2027, 6, 20), DAY))
+
+
+class RenderedBatch(unittest.TestCase):
+    def test_browser_reads_reviewed_index_and_profiles(self):
+        calls = []
+        def render(url):
+            calls.append(url)
+            if url == h.audit.PROGRAMME:
+                return INDEX
+            return PAGE.format(NAMES[int(url[-1])])
+        state = {}
+        self.assertEqual(h.batch(state, FEST, DAY, h.audit.browser_fetcher(render, RuntimeError)), 3)
+        self.assertEqual(len(calls), 4)
+        self.assertEqual(state[h.CURSOR]["matchingLinks"], 4)
+
+    def test_index_failure_is_distinguishable_and_private(self):
+        class Held(Exception):
+            reason = "http_429"
+        def render(url):
+            raise Held("do not record this")
+        state = {}
+        fetch = h.audit.browser_fetcher(render, Held)
+        self.assertEqual(h.batch(state, FEST, DAY, fetch), 0)
+        self.assertEqual(state[h.CURSOR]["reason"], "http_429")
+        self.assertEqual(state[h.CURSOR]["failedStage"], "index_transport")
+        self.assertNotIn("do not record", str(state))
+        self.assertEqual(h.batch(state, FEST, DAY, lambda *a, **k: self.fail()), 0)
+        state = {}
+        h.batch(state, FEST, DAY, lambda *a, **k: "<main>Unknown</main>")
+        self.assertEqual(state[h.CURSOR]["failedStage"], "index_structure")
+        self.assertEqual(state[h.CURSOR]["reason"], "unrecognized_structure")
