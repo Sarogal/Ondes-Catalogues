@@ -20,5 +20,6 @@ def capture(state, html, url, festival, today):
 
 def hellfest_batch(state, festival, today):
     from automation.concerts.hellfest_artist_research import batch
-    from dns_pinned_https import fetch_public_html
-    return batch(state, festival, today, fetch_public_html)
+    from scripts.grossesondes_linked_stage_roster_audit import browser_fetcher
+    from scripts.grossesondes_official_browser_probe import rendered_html, BrowserEvidenceError
+    return batch(state, festival, today, browser_fetcher(rendered_html, BrowserEvidenceError))

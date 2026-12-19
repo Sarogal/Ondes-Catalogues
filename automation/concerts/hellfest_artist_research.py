@@ -53,6 +53,8 @@ def batch(state, festival, today, fetch):
             or festival.get("status") not in ("Confirmé", "Annoncé")):
         return 0
     count = 0
+    cursor = None
+    stage = "inputs"
     try:
         start, end = (dt.date.fromisoformat(festival[k]) for k in ("startDate", "endDate"))
         if not today <= start <= end <= start + dt.timedelta(days=7):
@@ -66,8 +68,13 @@ def batch(state, festival, today, fetch):
         state[CURSOR] = cursor = {"attemptedOn": today.isoformat(), "offset": offset,
                                    "status": "index_unavailable", "found": 0}
         roster = {name_key(n) for n in festival["lineup"] if name_key(n)}
-        links = audit.index_links(fetch(audit.PROGRAMME, max_redirects=1), year=start.year)
+        stage = "index_transport"
+        html = fetch(audit.PROGRAMME, max_redirects=1)
+        stage = "index_structure"
+        links = audit.index_links(html, year=start.year)
+        cursor["indexLinks"] = len(links)
         available = sorted((url, name) for url, name in links.items() if name_key(name) in roster)
+        cursor["matchingLinks"] = len(available)
         if not available:
             cursor["status"] = "no_matching_links"
             return 0
@@ -75,12 +82,22 @@ def batch(state, festival, today, fetch):
         for i in range(min(3, len(available))):
             url, name = available[(offset + i) % len(available)]
             cursor["offset"] = (offset + i + 1) % len(available)
-            row = profile(fetch(url, max_redirects=1), name, url, start, end, today)
+            stage = "profile_transport"
+            html = fetch(url, max_redirects=0)
+            stage = "profile_structure"
+            row = profile(html, name, url, start, end, today)
             if row:
                 state[live.FIELD] = live.merge(state.get(live.FIELD, []), [row], today)
                 count += 1
                 cursor["found"] = count
         cursor["status"] = "observations_ready" if count else "unrecognized_profiles"
-    except (ValueError, KeyError, TypeError, RecursionError, OSError, http.client.HTTPException):
-        pass
+    except (ValueError, KeyError, TypeError, RecursionError, OSError, http.client.HTTPException) as exc:
+        if cursor is not None:
+            cursor["failedStage"] = stage
+            if isinstance(exc, audit.BrowserAuditHold):
+                cursor["reason"] = "http_429" if exc.status_code == 429 else "http_rejected"
+            elif stage.endswith("_transport"):
+                cursor["reason"] = audit.transport_reason(exc)
+            else:
+                cursor["reason"] = "unrecognized_structure"
     return count
