@@ -1,0 +1,264 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-19",
+  "slot": 2,
+  "source_series_checked": 30,
+  "total_source_series": 319,
+  "before_count": 1731,
+  "after_count": 1766,
+  "source_summary": {
+    "official_new_session_admitted": 6,
+    "official_unchanged": 23,
+    "official_venue_gps_unconfirmed": 1
+  },
+  "catalogue_before_sha256": "b6d337db9c78926d5e674629fb6c36412ef7abb8e15d099fdae3a2e88aec314d",
+  "catalogue_after_sha256": "eed8e408b4683ae4cc08fd202edce005c708eb52bfde141ac268ee114a56b379",
+  "operations": [
+    {
+      "id": "openagenda-13888178-2027-05-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/hello-lille-destination/events/13888178_les-tout-petits-concerts-2796752",
+      "new_event_sha256": "4ce7a2dc217a82803511cfddf6f86ef63812f26aba033e2bfea0b1cf5ff73208"
+    },
+    {
+      "id": "openagenda-23243072-2027-01-09",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/23243072_les-contes-dismael-et-forbon-1123627",
+      "new_event_sha256": "a6528c75a8134bb841be9c93ba0844cf4f7b00901551fe9dbde920b4168972f6"
+    },
+    {
+      "id": "openagenda-23243072-2027-02-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/23243072_les-contes-dismael-et-forbon-1123627",
+      "new_event_sha256": "cd59eef48e4ffd93256bc26042b26682c0597f8dbfc7e4eb47d00efcc3e124e7"
+    },
+    {
+      "id": "openagenda-23243072-2027-03-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/23243072_les-contes-dismael-et-forbon-1123627",
+      "new_event_sha256": "8bdfbb59f39d4b87427856cdf28d3bef37ca75c7782edc9498f8006640fc7bba"
+    },
+    {
+      "id": "openagenda-24233940-2027-01-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/24233940_le-temps-des-histoires-4009105",
+      "new_event_sha256": "db153fcc50de24fccb8d6b9e2165e0ac8b794e7411ce321785fa8ef5552443ee"
+    },
+    {
+      "id": "openagenda-24233940-2027-01-20",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/24233940_le-temps-des-histoires-4009105",
+      "new_event_sha256": "6e4746a2eedcd34377611a41615c2fb5529d3e471b98372d9610692f128fef1d"
+    },
+    {
+      "id": "openagenda-24233940-2027-01-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/24233940_le-temps-des-histoires-4009105",
+      "new_event_sha256": "5cd0177038a31280810d6e2136404804667385a827810f8ca05db5f2d0ce0d3b"
+    },
+    {
+      "id": "openagenda-24233940-2027-02-03",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/24233940_le-temps-des-histoires-4009105",
+      "new_event_sha256": "9652547865470d7454369886dcd11e514a9b114f2c39361eda4e5421f9032eb3"
+    },
+    {
+      "id": "openagenda-24233940-2027-02-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/24233940_le-temps-des-histoires-4009105",
+      "new_event_sha256": "dfaad9e4748a83e763f495b6c016989690433a4ba88aa504a61c4240546cd3dd"
+    },
+    {
+      "id": "openagenda-24233940-2027-02-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/24233940_le-temps-des-histoires-4009105",
+      "new_event_sha256": "2ea21627661e75e71b03edbbb8e57d300fee3487f0b9462acddca79007e33964"
+    },
+    {
+      "id": "openagenda-24233940-2027-02-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/24233940_le-temps-des-histoires-4009105",
+      "new_event_sha256": "52d008ee746998547e4f47689b0af731f62bf6d673a009bd5ed9004d6c057350"
+    },
+    {
+      "id": "openagenda-24233940-2027-03-03",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/24233940_le-temps-des-histoires-4009105",
+      "new_event_sha256": "f8035343968886cb450403b9aaf72ae01d5716e95f08c6db19238bbf71b6c517"
+    },
+    {
+      "id": "openagenda-24233940-2027-03-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/24233940_le-temps-des-histoires-4009105",
+      "new_event_sha256": "a1f8f37e4713dec1397a4737d0fc6bc5c865e481fab42feaaedb3cfe90fdd600"
+    },
+    {
+      "id": "openagenda-24233940-2027-03-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/24233940_le-temps-des-histoires-4009105",
+      "new_event_sha256": "b7091c222dca53d79ac7e4f5336b99f826fc772b68467238da460b6329d64342"
+    },
+    {
+      "id": "openagenda-24233940-2027-03-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/24233940_le-temps-des-histoires-4009105",
+      "new_event_sha256": "5a384b822f9b749b6c12b6b9e494bbc4b7a74a48799d462a76033d72be2a694a"
+    },
+    {
+      "id": "openagenda-24233940-2027-03-31",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/24233940_le-temps-des-histoires-4009105",
+      "new_event_sha256": "d2201e26a17d71bb23c8439ff84057887bed1a1fa32d533869c8eccaf4fd4501"
+    },
+    {
+      "id": "openagenda-24233940-2027-04-07",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/24233940_le-temps-des-histoires-4009105",
+      "new_event_sha256": "ea32188c68389c72dcd46b8eafa299b5a7c2ee034f34c0a740f0de0d88d40453"
+    },
+    {
+      "id": "openagenda-24233940-2027-04-14",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/24233940_le-temps-des-histoires-4009105",
+      "new_event_sha256": "e402f6971a12ad0c21746e15c5b9f1f13e1e55430cdce80bb81d2bd4535ae907"
+    },
+    {
+      "id": "openagenda-24233940-2027-04-21",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/24233940_le-temps-des-histoires-4009105",
+      "new_event_sha256": "1aff3a3398271d53a909793a579b0f27d3dcda551809226d8b479aa1744f4b8f"
+    },
+    {
+      "id": "openagenda-34616093-2027-02-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/34616093_kilikili-la-lecture-dhistoires-pour-les-petits-9424864",
+      "new_event_sha256": "24637f5daaae6f2b597edd33b4da7e9dbbc85dd4cbf43aae403667158df62af6"
+    },
+    {
+      "id": "openagenda-34616093-2027-03-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/34616093_kilikili-la-lecture-dhistoires-pour-les-petits-9424864",
+      "new_event_sha256": "c49d19610a97f8bf217dd84bcec244526169f8d878d00b479d90a6e06fe4d66a"
+    },
+    {
+      "id": "openagenda-34616093-2027-04-14",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/34616093_kilikili-la-lecture-dhistoires-pour-les-petits-9424864",
+      "new_event_sha256": "1fc2eee3223de8dcb30bf0f6ace97709b281c2d3849bb68a5842820d001246f7"
+    },
+    {
+      "id": "openagenda-39538927-2027-02-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/39538927_minikili-lecture-dhistoires-pour-les-0-3-ans-4877393",
+      "new_event_sha256": "546824475acca44078e2a87572f603e653c8a09ae3fd602b024e995a06ee9eca"
+    },
+    {
+      "id": "openagenda-39538927-2027-03-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/39538927_minikili-lecture-dhistoires-pour-les-0-3-ans-4877393",
+      "new_event_sha256": "40bccea9025c65b21cc8be3ef4c32e3be23ef041f0c471370f1aae4d91b53c90"
+    },
+    {
+      "id": "openagenda-39538927-2027-04-21",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/39538927_minikili-lecture-dhistoires-pour-les-0-3-ans-4877393",
+      "new_event_sha256": "cb389b850b3d448569bae60840352756d20ef13b5897f4785bd3b0327d8865e3"
+    },
+    {
+      "id": "openagenda-39538927-2027-05-19",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/39538927_minikili-lecture-dhistoires-pour-les-0-3-ans-4877393",
+      "new_event_sha256": "4790305ddbd785635f17b4197b92b69799e3740d8a6a1347ecf3444ddb84541a"
+    },
+    {
+      "id": "openagenda-42353637-2027-01-20",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/42353637_kilikili-la-lecture-dhistoires-pour-les-petits-4391772",
+      "new_event_sha256": "85f5629de90c7f1aef3285eadf23f95ffdf1c73a15f8ca777be6f06f9cbc9055"
+    },
+    {
+      "id": "openagenda-42353637-2027-02-03",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/42353637_kilikili-la-lecture-dhistoires-pour-les-petits-4391772",
+      "new_event_sha256": "2f05a2b92f851d19eaaed5da2bccf808e454b41b4deb96bd7ca9bebfcc55025e"
+    },
+    {
+      "id": "openagenda-42353637-2027-02-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/42353637_kilikili-la-lecture-dhistoires-pour-les-petits-4391772",
+      "new_event_sha256": "496be6c11c382dfcc2948ced3e0134150d6c34fdf7649d4caf86d3d501316700"
+    },
+    {
+      "id": "openagenda-42353637-2027-03-16",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/42353637_kilikili-la-lecture-dhistoires-pour-les-petits-4391772",
+      "new_event_sha256": "701672621788e95f47b9b16a98d22481c9577d524d480a6b3b911db894406cac"
+    },
+    {
+      "id": "openagenda-42353637-2027-03-31",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/42353637_kilikili-la-lecture-dhistoires-pour-les-petits-4391772",
+      "new_event_sha256": "556fe51bac091fa1e972cbb63b65798e010e621935cb20165f050ef501a6af20"
+    },
+    {
+      "id": "openagenda-42353637-2027-04-14",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/42353637_kilikili-la-lecture-dhistoires-pour-les-petits-4391772",
+      "new_event_sha256": "3275639ef97ff4217b859e77c227c13fed57a5167ec939b9c31d6b5a29ec22a1"
+    },
+    {
+      "id": "openagenda-42353637-2027-05-12",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/42353637_kilikili-la-lecture-dhistoires-pour-les-petits-4391772",
+      "new_event_sha256": "17f1ed5a9a0796a3b59370c374be4848febc5c39603fbfee0026948d9ab71ad4"
+    },
+    {
+      "id": "openagenda-42353637-2027-05-26",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/42353637_kilikili-la-lecture-dhistoires-pour-les-petits-4391772",
+      "new_event_sha256": "ed41b7aabaff20ded97b45cf296669cf4894dae027665e6872bdbeae4991ef8f"
+    },
+    {
+      "id": "openagenda-42353637-2027-06-09",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/42353637_kilikili-la-lecture-dhistoires-pour-les-petits-4391772",
+      "new_event_sha256": "5a941704b1fbe4db17e62844f6a93f51320faff12e4f472208f39c8c47546773"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}
