@@ -67,3 +67,21 @@ class CommonNameIndexTests(unittest.TestCase):
         idx = build(today=dt.date(2026, 12, 3))
         self.assertEqual(idx.lookup("Example Band")["status"],"known_not_accepted")
         self.assertEqual(idx.lookup("Local Band")["status"],"accepted_identity_candidate")
+
+    def test_archive_collision_is_not_implicit_cross_registry_identity(self):
+        import json
+        from pathlib import Path
+        from scripts.music_publisher_registry_git import LICENSED_HELLFEST_PATH
+        artifact = json.loads((Path(__file__).resolve().parents[1] /
+                               LICENSED_HELLFEST_PATH).read_text(encoding="utf-8"))
+        local = copy.deepcopy(CAT)
+        local["artists"][0]["aliases"].append("Alice in Chains")
+        def read():
+            return index.NameIndex(local, historical.empty(), single.empty(),
+                international.empty(), today=dt.date(2026, 12, 19), genre_attested=genre,
+                reviewed_archive={"licensedHistoricalReview": artifact})
+        self.assertEqual(read().lookup("Alice in Chains")["status"], "ambiguous")
+        self.assertIsNone(read().lookup("Alice in Chains")["identityKey"])
+        artifact["editions"][0]["lineup"].append("Candidate Forged In Archive")
+        with self.assertRaises(ValueError):
+            read()
