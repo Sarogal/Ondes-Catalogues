@@ -165,7 +165,15 @@ class Snapshot:
         blocked = {scope.folded(n) for names in self._artists.values() for n in names}
         for state in (self._single, self._international):
             blocked.update(scope.folded(row["name"]) for row in state["artists"].values())
-        result = archive.matched(raw, official_url, profiles, blocked)
+        # A reviewed archive profile cannot resurrect a revoked directory
+        # identity or bypass a competing registry reference under another name.
+        blocked_keys = set(self._single["artists"]) | set(self._single["revoked"])
+        blocked_keys.update("wikidata:" + q for q in self._international["artists"])
+        blocked_keys.update("musicbrainz:" + row["musicbrainzId"]
+                            for row in self._international["artists"].values())
+        blocked_keys.update("wikidata:" + q for q in self._international["revokedWikidataIds"])
+        blocked_keys.update("musicbrainz:" + m for m in self._international["revokedMusicBrainzIds"])
+        result = archive.matched(raw, official_url, profiles, blocked, blocked_keys=blocked_keys)
         self.check_heads()
         return result
 
