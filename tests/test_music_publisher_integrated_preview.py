@@ -61,3 +61,34 @@ class PublisherIntegratedMusicPreviewTests(unittest.TestCase):
                               "--music-private-checkout",str(self.git.priv.root)]):
             with self.assertRaisesRegex(ValueError,"preview-only"):
                 publisher.main()
+
+    def test_archive_admission_reaches_candidate_catalogue_without_genre(self):
+        import json
+        from scripts import music_archive_performer_scope as archive
+        name, site = "Archive Band", "https://archive-band.example.org/"
+        names = [name, "Unknown One", "Unknown Two"]
+        ids = ["archive-band", "unknown-one", "unknown-two"]
+        key = archive.editorial.stable_name_key(name)
+        profiles = {key: {"facts": {"officialWebsite": {"value": site}}}}
+        signed = self.f.signed
+        signed["event"].update(title=" + ".join(names), artistIds=ids,
+                                genres=[], id="go-c-20270305-archive-band")
+        signed["newArtists"] = [{"id": i, "name": n} for i, n in zip(ids, names)]
+        signed["officialEvidence"][0].update(
+            officialArtistNames=names, checkedFields=list(dynamic.ARCHIVE_CHECKED),
+            encyclopediaGenreSource=dynamic.ARCHIVE_SOURCE)
+        person = {"@type": "MusicGroup", "name": name}
+        self.f.body = replay.page(replay.EVENT, names=names, genres=False).replace(
+            json.dumps(person), json.dumps(dict(person, url=site)))
+        self.git.priv.put("automation/concerts/approved.json", self.approvals)
+        self.git.private_base = self.git.priv.commit()
+        self.context = self.git.load()
+        with patch.object(archive, "current_profiles", return_value=profiles):
+            result, stats = self.merge()
+            self.assertEqual(stats["newEvents"], 1, stats.get("held"))
+            self.assertEqual(result["events"][-1]["genres"], [])
+            self.assertEqual(result["events"][-1]["artistIds"], ids)
+            profiles.clear()
+            _, stats = self.merge()
+            self.assertEqual(stats["newEvents"], 0)
+            self.assertTrue(stats["held"])
