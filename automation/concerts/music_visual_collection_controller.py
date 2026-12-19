@@ -83,6 +83,16 @@ def commit_transition(repo, base, expected, *, asset=None):
     return head
 
 
+def held_response(exc):
+    """Return only a fixed diagnostic category and the existing retry interval."""
+    if hasattr(exc, "status_code"):
+        reason = "rate_limited" if exc.status_code == 429 else "http_rejected"
+    else:
+        reason = "timeout" if isinstance(exc, TimeoutError) else "network_error"
+    return {"outcome": "held", "retryAfter": getattr(exc, "retry_after", 0),
+            "holdReason": reason}, None
+
+
 def collect_one(ref):
     """Credential-free worker: fixed exact origin, no redirects or retries."""
     method = preview.route(ref)
@@ -95,10 +105,8 @@ def collect_one(ref):
         site, url = ref["sourcePage"],ref["imageUrl"]
     try:
         mime,body = (transport.fetch_svg_logo if svg else transport.fetch_poster)(site,url)
-    except transport.OfficialHTTPStatusError as exc:
-        return {"outcome":"held","retryAfter":getattr(exc,"retry_after",0)},None
-    except (OSError,TimeoutError):
-        return {"outcome":"held","retryAfter":0},None
+    except (transport.OfficialHTTPStatusError, OSError) as exc:
+        return held_response(exc)
     except ValueError:
         return {"outcome":"unsupported","retryAfter":0},None
     return {"outcome":"downloaded","mime":mime,"retryAfter":0},body
@@ -207,6 +215,11 @@ def run(public_repo,public_base,private_repo,private_base,*,clock,run_id,run_att
         else:
             outcome = "stored"
     else:
+        if outcome == "held":
+            info = dict(info)
+            reason = info.pop("holdReason", "unspecified")
+            require(reason in ("rate_limited", "http_rejected", "timeout", "network_error", "unspecified"))
+            report["holdReason"] = reason
         require(set(info)=={"outcome","retryAfter"} and body is None
                 and outcome in ("held","unsupported"))
     verify_heads(public,public_base,repo,base)
