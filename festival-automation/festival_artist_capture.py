@@ -16,3 +16,9 @@ def capture(state, html, url, festival, today):
         return len(rows)
     except (ValueError, KeyError, TypeError, RecursionError, OverflowError):
         return 0
+
+
+def hellfest_batch(state, festival, today):
+    from automation.concerts.hellfest_artist_research import batch
+    from dns_pinned_https import fetch_public_html
+    return batch(state, festival, today, fetch_public_html)
