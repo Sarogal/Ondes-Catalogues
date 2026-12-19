@@ -1,0 +1,26 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-20",
+  "slot": 3,
+  "source_series_checked": 30,
+  "total_source_series": 309,
+  "before_count": 1780,
+  "after_count": 1781,
+  "source_summary": {
+    "official_new_session_admitted": 1,
+    "official_new_session_held": 1,
+    "official_unchanged": 29
+  },
+  "catalogue_before_sha256": "8b99cfcb48e92050d1991804e8b28c3a78aa042f32eac82d7f3ebc6f67cb591e",
+  "catalogue_after_sha256": "6b1847a3e0cb3e528c127594920339fc2b1ac45daf1d9bd6a5db81599af15caa",
+  "operations": [
+    {
+      "id": "openagenda-74326606-2027-06-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/espace-rose-des-vents/events/74326606_concerts-dans-le-cadre-du-bicentenaire-de-la-mort-de-beethoven",
+      "new_event_sha256": "d62a6439b50329937aa3f4909c4f09b933a00ab03633d3377525115b5c93289c"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}
