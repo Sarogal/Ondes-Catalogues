@@ -106,6 +106,7 @@ def analyze(registry, index, *, today, catalogue=None):
                   and isinstance(registry.get("items"), dict))
     published = _public_matches(catalogue)
     likely_published = 0
+    ambiguity_reviews = 0
     locations = {}
     counts = dict.fromkeys(STATUSES, 0)
     queue = []
@@ -137,11 +138,13 @@ def analyze(registry, index, *, today, catalogue=None):
         for name, result in names:
             if result["status"] in ("known_not_accepted", "unknown"):
                 research[scope.exact(name)].add(day)
-        if status == "accepted_identity_candidate":
+        ambiguous = sorted({hint for _, result in names
+                            for hint in result.get("ambiguousIdentityHints", [])})
+        if status == "accepted_identity_candidate" or ambiguous:
             accepted = sorted({result["identityKey"] for _, result in names
-                               if result["status"] == status})
+                               if result["status"] == "accepted_identity_candidate"})
             scope.require(isinstance(key, str) and bool(key))
-            matches = [pair for aid in accepted
+            matches = [pair for aid in (accepted or ambiguous)
                        for pair in published.get((day.isoformat(), aid), ())]
             if any(_same_place(c, event, venue) for event, venue in matches):
                 # This is a review-queue hold only. The original observation
@@ -150,7 +153,13 @@ def analyze(registry, index, *, today, catalogue=None):
                 continue
             locations[key] = (day.isoformat(), scope.folded(c.get("city")),
                               scope.folded(c.get("venue")))
+            # Unresolved names never supply a grouping key or accepted ID.
+            # Keep their source records independent for identity verification.
+            if not accepted:
+                ambiguity_reviews += 1
             queue.append({"candidateKey":key,"date":day.isoformat(),
+                          **({"ambiguousIdentityHints": ambiguous,
+                              "requiresDisambiguation": True} if not accepted else {}),
                           "acceptedIdentityHints":accepted,
                           "requiresIndependentEventIdentity":True,
                           "eventPublicationAllowed":False})
@@ -159,6 +168,7 @@ def analyze(registry, index, *, today, catalogue=None):
     report = {"futurePendingRecords":future,"musicalBlockerRecords":sum(counts.values()),
               "byMatchStatus":counts,"reviewQueueRecords":len(queue),
               "likelyAlreadyPublishedRecords":likely_published,
+              "identityDisambiguationRecords":ambiguity_reviews,
               "reviewQueueGroups":len(grouped),
               "distinctResearchNames":len(research),
               "researchNamesBlockingMultipleDays":sum(len(v)>1 for v in research.values()),

@@ -89,3 +89,30 @@ class BlockedCoverageTests(unittest.TestCase):
         self.assertEqual(queue[0]["candidateKeys"],["a","b"])
         self.assertEqual(queue[1]["candidateKeys"],["c"])
         self.assertEqual(queue[2]["candidateKeys"],["d"])
+
+    def test_exact_collision_gets_independent_review_without_becoming_a_match(self):
+        import json
+        from pathlib import Path
+        from scripts import music_common_name_index as common
+        from scripts.music_publisher_registry_git import LICENSED_HELLFEST_PATH
+        from automation.concerts.festival_music_encyclopedia import stable_name_key
+        artifact = json.loads((Path(__file__).resolve().parents[1] /
+                               LICENSED_HELLFEST_PATH).read_text(encoding="utf-8"))
+        name = "Alice in Chains"
+        catalogue = {"artists": [{"id": "other", "name": name, "aliases": []}], "events": []}
+        idx = common.NameIndex(catalogue, common.historical.empty(), common.single.empty(),
+            common.international.empty(), today=DAY, genre_attested=lambda labels: False,
+            reviewed_archive={"licensedHistoricalReview": artifact})
+        rows = {"one": record(name, city="Paris", venue="A"),
+                "two": record(name, city="Paris", venue="A"),
+                "folded": record("Alicé in Chains")}
+        report, queue = coverage.analyze(
+            {"schema": "grossesondes.concert.intake.v1", "items": rows}, idx, today=DAY)
+        self.assertEqual(report["byMatchStatus"]["accepted_identity_candidate"], 0)
+        self.assertEqual(report["identityDisambiguationRecords"], 2)
+        self.assertEqual(len(queue), 2)
+        for group in queue:
+            self.assertTrue(group["requiresDisambiguation"])
+            self.assertEqual(group["acceptedIdentityHints"], [])
+            self.assertEqual(group["ambiguousIdentityHints"], ["archive:" + stable_name_key(name)])
+            self.assertFalse(group["eventPublicationAllowed"])

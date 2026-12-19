@@ -110,6 +110,10 @@ class NameIndex:
                 "requiresIndependentEventIdentity":True,
                 "eventPublicationAllowed":False}
 
+        if status == "ambiguous" and any(k in self._festival_sources for k in candidates):
+            # Never select an identity here. Permit a separate review of
+            # exact admitted references, not folded-only similarities.
+            result["ambiguousIdentityHints"] = sorted(candidates & self._accepted)
         if key in self._festival_sources:
             result["archiveFestivals"] = list(self._festival_sources[key])
         return result
