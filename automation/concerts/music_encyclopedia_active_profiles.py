@@ -5,6 +5,7 @@ admissions. Site hints remain navigation hints; never conflate homonyms,
 authenticate an official domain, admit an artist or authorize an event.
 """
 import datetime as dt
+import json
 from pathlib import Path
 import sys
 
@@ -13,7 +14,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import music_encyclopedia_navigation as navigation
+import music_admission_authority as authority
 import source_admission_intake as sites
+from scripts import music_publisher_admission_registry as history
 from scripts import music_international_admission_scheduler as scheduler
 from scripts import music_international_admission_registry as registry
 from scripts import music_international_genre_taxonomy as taxonomy
@@ -37,6 +40,10 @@ def build(encyclopedia, admissions, discovery, *, today):
                if registry.observed_date(a["admittedAt"]) <= today}
     active = {**international, "artists": current}
     index = navigation.build(encyclopedia, research, active)
+    document = json.loads((ROOT / "automation/music/publisher-admissions.json").read_text(encoding="utf-8"))
+    _, _, revoked_events, revoked_artists = history.unpack(document["registry"])
+    projection = authority.build(encyclopedia, research, active, today=today,
+                                 revoked_events=revoked_events, revoked_artists=revoked_artists)
     profiles = {}
     for q, artist in sorted(current.items()):
         sources = artist.get("genreEvidenceBySource", {})
@@ -60,6 +67,7 @@ def build(encyclopedia, admissions, discovery, *, today):
                        "websiteHints": hints, "officialWebsiteAuthenticated": False,
                        "scope": "artist_music_only", "eventPublicationAllowed": False}
     return {"schema": SCHEMA, "asOf": today.isoformat(), "internationalProfiles": profiles,
+            "admissionAudit": projection,
             "nameIndex": index, "counts": {"internationalProfiles": len(profiles),
                 "groups": sum(p["artistType"] == "Group" for p in profiles.values()),
                 "withCC0Genre": sum(bool(p["wikidataGenres"]) for p in profiles.values()),
