@@ -32,7 +32,7 @@ class CommittedArchiveSeedTests(unittest.TestCase):
         for path in (storage.MUSIC_HISTORY_PATH, storage.LICENSED_HELLFEST_PATH,
                      storage.LICENSED_HELLFEST_2010S_PATH, storage.LICENSED_HELLFEST_2020S_PATH,
                      storage.LICENSED_MOTOCULTOR_PATH, storage.LICENSED_MOTOCULTOR_ANNUAL_PATH,
-                     storage.MANUAL_EDITORIAL_PROFILES_PATH):
+                     storage.MANUAL_EDITORIAL_PROFILES_PATH, storage.FESTIVAL_ARTIST_EVIDENCE_PATH):
             destination = self.repo / path
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / path, destination)
@@ -72,10 +72,13 @@ class CommittedArchiveSeedTests(unittest.TestCase):
         self.write(self.repo / storage.LICENSED_MOTOCULTOR_PATH, {})
         self.write(self.repo / storage.LICENSED_MOTOCULTOR_ANNUAL_PATH, {})
         self.write(self.repo / storage.MANUAL_EDITORIAL_PROFILES_PATH, {})
+        self.write(self.repo / storage.FESTIVAL_ARTIST_EVIDENCE_PATH, {})
         result = self.run_cycle("--committed-archive-repo", str(self.repo))
         self.assertEqual(result.returncode, 0, result.stderr.decode())
         updated = json.loads(self.state.read_bytes())
         names = updated["research"]["festivalNames"]
+        facts = names[stable_name_key("Benediction")]["festivalArtistEvidence"]
+        self.assertIn("Death Metal", {fact.get("genreLabel") for fact in facts})
         self.assertGreaterEqual(len(names), 1597)
         self.assertIn(stable_name_key("Example Current"), names)
         agnostic_profile = names[stable_name_key("Agnostic Front")]
