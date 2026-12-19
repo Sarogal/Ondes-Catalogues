@@ -3,13 +3,14 @@ import datetime as dt
 import json
 from pathlib import Path
 import unittest
+from zoneinfo import ZoneInfo
 from unittest.mock import patch
 
 from automation.concerts import festival_music_encyclopedia as seed
 from automation.concerts import music_editorial_profiles as editorial
 
 ROOT = Path(__file__).resolve().parents[1]
-TODAY = dt.date(2026, 12, 19)
+TODAY = max(dt.date(2026, 12, 19), dt.datetime.now(ZoneInfo("Europe/Paris")).date())
 ENC = {"schema": seed.ENCYCLOPEDIA, "publicationAllowed": False,
        "approvalsProposed": 0, "artists": {}}
 FEST = {"schema": 1, "festivals": []}
@@ -62,7 +63,9 @@ class EditorialProfiles(unittest.TestCase):
             self.assertEqual(fresh["festivalNames"][ident]["manualProfile"], fact)
             self.assertTrue(fresh["festivalNames"][ident]["futureConcertResearchEnabled"])
             self.assertFalse(fresh["festivalNames"][ident]["genreAuthenticated"])
-        self.assertEqual(old["counts"]["manuallyEnrichedFestivalNames"], 3)
+            for profile_id, profile in a["manualEditorialProfiles"]["profiles"].items():
+                self.assertEqual(fresh["festivalNames"][profile_id]["manualProfile"], profile)
+        self.assertEqual(old["counts"]["manuallyEnrichedFestivalNames"], len(a["manualEditorialProfiles"]["profiles"]))
 
     def test_invalid_manual_fact_fails_closed(self):
         a = archive()
@@ -74,8 +77,8 @@ class EditorialProfiles(unittest.TestCase):
     def test_only_dedicated_registry_can_remove_manual_fact(self):
         a = archive()
         old = seed.build(ENC, FEST, TODAY, archive=a)
-        a.pop("manualEditorialProfiles")
-        self.assertEqual(seed.build(ENC, FEST, TODAY, archive=a, prior=old)["counts"]["manuallyEnrichedFestivalNames"], 3)
+        expected_profiles = a.pop("manualEditorialProfiles")["profiles"]
+        self.assertEqual(seed.build(ENC, FEST, TODAY, archive=a, prior=old)["counts"]["manuallyEnrichedFestivalNames"], len(expected_profiles))
         a["manualEditorialProfiles"] = {"schema": editorial.SCHEMA, "profiles": {}}
         report = seed.build(ENC, FEST, TODAY, archive=a, prior=old)
         self.assertEqual(report["counts"]["manuallyEnrichedFestivalNames"], 0)
