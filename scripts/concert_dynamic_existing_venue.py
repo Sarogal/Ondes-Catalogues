@@ -2012,6 +2012,46 @@ def _explicit_single_artist_concert_card(raw, nodes, html, url, when):
     return section[roles[0]+1].strip(), label, section
 
 
+def _visible_support_address(html, venue):
+    """Require the complete physical address together in one visible footer."""
+    import official_html_evidence as visible
+    from automation.concerts.open_world_visible_cards import _PresentedBlocks
+
+    class Footer(_PresentedBlocks):
+        def __init__(self):
+            super().__init__()
+            self.sections = []
+            self.inside = False
+
+        def handle_starttag(self, tag, attrs):
+            if tag == "footer" and not self.ignored:
+                self.inside = True
+                self.sections.append([])
+                tag = "section"
+            super().handle_starttag(tag, attrs)
+
+        def handle_endtag(self, tag):
+            if tag == "footer" and self.inside:
+                self.inside = False
+                tag = "section"
+            super().handle_endtag(tag)
+
+        def handle_data(self, text):
+            if self.inside and not self.ignored:
+                self.sections[-1].append(text)
+            super().handle_data(text)
+
+    parsed = Footer()
+    try:
+        parsed.feed(html)
+        parsed.close()
+    except (ValueError, RecursionError, TypeError):
+        return False
+    expected = " ".join(venue[k] for k in ("address", "postalCode", "city"))
+    return not parsed.inside and any(visible._contains(" ".join(parts), expected)
+                                     for parts in parsed.sections)
+
+
 def _dated_support_place(raw, nodes, html, url, when, venue):
     """Exclusive venue, empty Place, labelled bill and independent sentence.
 
@@ -2158,8 +2198,7 @@ def complete_visible_official_place(raw, nodes, url, venue, html, when, *,
     # venue identity already supplies the independently known postal address.
     if empty_place:
         support = _dated_support_place(raw, nodes, html, url, when, venue)
-        if support is not None and _footer_location(
-                html, venue["city"], venue["address"], venue["postalCode"]):
+        if support is not None and _visible_support_address(html, venue):
             return {**support, "location": {
                 "@type": "Place", "name": venue["name"], "address": {
                     "@type": "PostalAddress", "streetAddress": venue["address"],
@@ -2245,6 +2284,14 @@ def complete_visible_official_place(raw, nodes, url, venue, html, when, *,
     if len(section) > 160 or any(
             re.search(r"\b(?:annulee?|reportee?|cancelled|postponed|rescheduled)\b", normal(v))
             for _, v in section):
+        return raw
+    # An empty Place with an opening act must have passed the complete
+    # labelled-bill replay above. Never let a weaker venue sentence fill
+    # the Place and a separate parser select a contradictory roster.
+    if empty_place and any(re.search(
+            r"\b(?:premieres? parties?|1re partie|1ere partie|support act|"
+            r"opening act|first support|special guests?)\b", normal(value))
+            for _, value in section):
         return raw
     # The explicit event sentence must carry the artist/title, the exact
     # room and the full event day together. Other dates in a biography

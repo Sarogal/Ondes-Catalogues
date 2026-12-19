@@ -129,6 +129,17 @@ class SingleOSMOfficialPublisherTests(unittest.TestCase):
                     merged, stats = publisher.merge(BASE, BASE, result, TODAY)
                 self.assertEqual(stats["newEvents"], 1, stats["held"])
                 self.assertEqual(merged["events"][-1]["artistIds"], fixture.IDS[:2])
+            # With no structured performer the legacy place fallback used
+            # to accept the room and then recover a conflicting opening act.
+            blank = render(dict(raw, performer=None))
+            for wrong in (blank.replace("avec Groupe Libre 2", "avec Other"),
+                          blank.replace("<p>Groupe Libre 2</p>", "<p>Other</p>"),
+                          blank.replace("<p>Artiste", "<p>Lieu</p><p>Autre salle</p><p>Artiste"),
+                          blank.replace("<footer>", "<footer hidden>"),
+                          blank.replace("31520", "31000")):
+                out, _ = pipeline.build(registry(), BASE, before, TODAY,
+                                        limit=1, fetch=lambda *_: wrong)
+                self.assertEqual(out, before)
             for bad in (render(raw).replace("avec Groupe Libre 2", "avec Other"),
                         render(raw).replace("au Bikini", "au Club"),
                         render(raw).replace("le 5 mars", "le 6 mars"),
