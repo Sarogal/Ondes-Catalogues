@@ -77,7 +77,8 @@ def build(encyclopedia, festival_research, wikidata, musicbrainz, today):
             if name_key(label):
                 concert[name_key(label)].add(ident)
     for ident, record in festival_research["festivalNames"].items():
-        if not isinstance(record, dict) or record.get("festivalNameId") != ident or record.get("archived") is not False:
+        if not isinstance(record, dict) or record.get("festivalNameId") != ident or (record.get("archived") is not False
+                    and record.get("futureConcertResearchEnabled") is not True):
             continue
         labels = record.get("observedNames", [])
         for label in labels if isinstance(labels, list) else []:

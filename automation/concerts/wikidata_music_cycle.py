@@ -226,6 +226,11 @@ def committed_seed_archive(repo):
     archive = committed_archive(repo, base)
     if not isinstance(archive, dict) or archive.get("schema") != 2:
         raise ValueError("Missing committed seed archive")
+    if "manualEditorialProfiles" in archive:
+        raise ValueError("Manual profiles must come from their dedicated committed blob")
+    oid = storage.blob_at(repo, base, storage.MANUAL_EDITORIAL_PROFILES_PATH)
+    if oid is not None:
+        archive = dict(archive, manualEditorialProfiles=storage.read_blob(repo, oid))
     return archive
 
 

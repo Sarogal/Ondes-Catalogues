@@ -1,0 +1,82 @@
+{
+  "profiles": {
+    "festival-name-66530b820b048a11bc6587ea0b48f2e6": {
+      "archiveName": "Agnostic Front",
+      "facts": {
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/products/agnostic-front-get-loud-cd",
+            "https://www.nuclearblast.com/fr/blogs/news/agnostic-front-european-tour-4683571"
+          ],
+          "value": [
+            "Hardcore punk",
+            "New York hardcore"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/products/agnostic-front-get-loud-cd",
+            "https://www.nuclearblast.com/fr/blogs/news/agnostic-front-european-tour-4683571"
+          ],
+          "value": "Agnostic Front"
+        }
+      }
+    },
+    "festival-name-ee6e5c52597b96f73a56d919364cdabb": {
+      "archiveName": "Eyehategod",
+      "facts": {
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.sonymusic.ca/press_release/eyehategod-return-to-century-media-records-new-album-a-history-of-nomadic-behavior-to-be-released-in-spring-2021",
+            "https://eyehategodmerchs.com/about"
+          ],
+          "value": [
+            "Sludge metal"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.sonymusic.ca/press_release/eyehategod-return-to-century-media-records-new-album-a-history-of-nomadic-behavior-to-be-released-in-spring-2021",
+            "https://eyehategodmerchs.com/about"
+          ],
+          "value": "Eyehategod"
+        }
+      }
+    },
+    "festival-name-f89d3b2c84878f3cb03088d7a7d28f18": {
+      "archiveName": "Hanabie.",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.sonymusic.co.uk/artist/hanabie/"
+          ],
+          "value": "Tokyo"
+        },
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.sonymusic.co.uk/artist/hanabie/"
+          ],
+          "value": "Japan"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.sonymusic.co.uk/artist/hanabie/"
+          ],
+          "value": [
+            "Metalcore",
+            "Hardcore punk",
+            "Harajuku-core"
+          ]
+        }
+      }
+    }
+  },
+  "schema": "grossesondes.music.manual-editorial-profiles.v1"
+}

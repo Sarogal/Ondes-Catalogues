@@ -31,7 +31,8 @@ class CommittedArchiveSeedTests(unittest.TestCase):
                    {"schema": 2, "knownFestivals": []})
         for path in (storage.MUSIC_HISTORY_PATH, storage.LICENSED_HELLFEST_PATH,
                      storage.LICENSED_HELLFEST_2010S_PATH, storage.LICENSED_HELLFEST_2020S_PATH,
-                     storage.LICENSED_MOTOCULTOR_PATH, storage.LICENSED_MOTOCULTOR_ANNUAL_PATH):
+                     storage.LICENSED_MOTOCULTOR_PATH, storage.LICENSED_MOTOCULTOR_ANNUAL_PATH,
+                     storage.MANUAL_EDITORIAL_PROFILES_PATH):
             destination = self.repo / path
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / path, destination)
@@ -70,12 +71,19 @@ class CommittedArchiveSeedTests(unittest.TestCase):
         self.write(self.repo / storage.LICENSED_HELLFEST_2020S_PATH, {})
         self.write(self.repo / storage.LICENSED_MOTOCULTOR_PATH, {})
         self.write(self.repo / storage.LICENSED_MOTOCULTOR_ANNUAL_PATH, {})
+        self.write(self.repo / storage.MANUAL_EDITORIAL_PROFILES_PATH, {})
         result = self.run_cycle("--committed-archive-repo", str(self.repo))
         self.assertEqual(result.returncode, 0, result.stderr.decode())
         updated = json.loads(self.state.read_bytes())
         names = updated["research"]["festivalNames"]
         self.assertGreaterEqual(len(names), 1597)
         self.assertIn(stable_name_key("Example Current"), names)
+        agnostic_profile = names[stable_name_key("Agnostic Front")]
+        self.assertTrue(agnostic_profile["futureConcertResearchEnabled"])
+        self.assertEqual(agnostic_profile["universeMembership"]["status"], "included")
+        self.assertEqual(agnostic_profile["manualProfile"]["facts"]["genres"]["value"],
+                         ["Hardcore punk", "New York hardcore"])
+        self.assertFalse(agnostic_profile["publicationAllowed"])
         agnostic = names[stable_name_key("Agnostic Front")]["archiveObservations"]
         self.assertTrue({"https://fr.wikipedia.org/w/index.php?oldid=241631329",
                          "https://fr.wikipedia.org/w/index.php?oldid=241679087",

@@ -78,7 +78,8 @@ class DiscoveryTests(unittest.TestCase):
         report=[]
         with mock.patch.object(d,"download",side_effect=throttled), \
              mock.patch.object(d.time,"sleep"):
-            rows=d.scan_ticketmaster("NOT_A_REAL_SECRET",set(),dt.date(2026,11,2),report)
+            rows=d.scan_ticketmaster("NOT_A_REAL_SECRET",set(),dt.date(2026,11,2),report,
+                                     editorial_names=["Test Act"])
         self.assertEqual(rows,[])
         self.assertEqual(len(urls),1)
         self.assertEqual(report[0]["error"],"HTTP 429")
@@ -119,6 +120,31 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(sum("startDateTime" not in args for args in seen),1)
         self.assertTrue(all(x["publicationAllowed"] is False for x in rows))
         self.assertNotIn("NOT_A_REAL_SECRET",str(report))
+
+    def test_editorial_artist_search_works_without_genre_but_requires_exact_attraction(self):
+        from unittest import mock
+        import datetime as dt
+        import urllib.parse
+        def event(ident, name):
+            return {"id":ident, "name":name, "url":"https://www.ticketmaster.fr/event/"+ident,
+                    "dates":{"start":{"localDate":"2027-02-03"}, "status":{"code":"onsale"}},
+                    "_embedded":{"venues":[{"name":"Le Rex","city":{"name":"Toulouse"},
+                                           "country":{"countryCode":"FR"}}],
+                                 "attractions":[{"name":name}]}, "classifications":[]}
+        def response(url,*a,**kw):
+            args=urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+            rows = ([event("matching","Test Act"), event("unrelated","Test Act Tribute")]
+                    if args.get("keyword")==["Test Act"] else [])
+            return json.dumps({"_embedded":{"events":rows}}),url
+        report=[]
+        with mock.patch.object(d,"download",side_effect=response), mock.patch.object(d.time,"sleep"):
+            rows=d.scan_ticketmaster("NOT_A_REAL_SECRET",set(),dt.date(2026,12,19),report,
+                                     editorial_names=["Test Act"])
+        self.assertEqual([x["candidateId"] for x in rows],["ticketmaster:matching"])
+        self.assertTrue(rows[0]["genreToConfirm"])
+        self.assertFalse(rows[0]["publicationAllowed"])
+        self.assertTrue(rows[0]["reviewRequired"])
+        self.assertEqual(sum(r.get("queryKind")=="editorial_artist" for r in report),1)
 
     def test_ticketmaster_annulation_non_retenue(self):
         raw = {

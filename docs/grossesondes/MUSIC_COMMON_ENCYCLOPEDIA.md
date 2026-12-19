@@ -16,3 +16,34 @@ Le module `automation/concerts/music_encyclopedia_navigation.py` accepte les tro
 - Lot 6 : intégrer aux collecteurs et mesurer les artistes supplémentaires correctement identifiés, les faux rapprochements et les concerts/festivals effectivement enrichis.
 
 Aucun logo collecté ni reconnaissance graphique implémentée dans le lot 1a. Les tests utilisent uniquement des exemples synthétiques. Le module n'est pas encore raccordé à la production.
+
+## Règle éditoriale Hellfest et Motocultor (19 décembre 2026)
+
+Les noms retenus par les cinq contrôles des archives historiques Hellfest et
+Motocultor appartiennent à l'univers Grosses Ondes. La mémoire porte
+`universeMembership.status=included`, la provenance des festivals et
+`futureConcertResearchEnabled=true`, même sans genre ou identifiant numérique.
+Les exclusions propres aux éditions, les graphies en réserve et les homonymes
+ne sont pas contournés. Une appartenance nominale ne fusionne aucune identité,
+ne valide pas une prestation historique ni une annonce de concert.
+
+Les noms inclus rejoignent immédiatement les indices de navigation et de
+découverte des pages officielles. La veille Ticketmaster ajoute jusqu'à six
+recherches nominales par créneau existant, avec rotation déterministe, arrêt
+sur HTTP 429 et nécessité d'une attraction de même nom. Les résultats suivent
+le parcours privé existant de vérification des événements et des lieux.
+Aucune permission de publication n'est ajoutée.
+
+### Enrichissement éditorial
+
+Modifier par PR le fichier `reviews/grossesondes-music-manual-editorial-profiles.json`.
+Chaque entrée est indexée par le `festivalNameId` stable du nom d'archive.
+Elle comporte `archiveName` et `facts`. Chaque fait est indépendant et contient
+`value`, `sources` (URLs HTTPS) et `reviewedAt` (date ISO).
+Les genres sont une liste de libellés, les identifiants sont validés et
+attribuables à une seule entrée. Ne renseigner que des faits vérifiés, avec
+des sources directement pertinentes pour la bonne identité. Les collecteurs
+n'écrivent jamais dans ce fichier. La projection privée `manualProfile`
+garde les faits distincts des hypothèses des annuaires et reste stable lors
+des enrichissements automatiques. Une correction humaine se fait dans le
+registre dédié, dont la version Git épinglée est lue lors du prochain cycle.

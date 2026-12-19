@@ -23,6 +23,7 @@ LICENSED_HELLFEST_2010S_PATH = "reviews/grossesondes-music-hellfest-2010-2019-cc
 LICENSED_HELLFEST_2020S_PATH = "reviews/grossesondes-music-hellfest-2022-2026-cc-by-sa.json"
 LICENSED_MOTOCULTOR_PATH = "reviews/grossesondes-music-motocultor-2023-2025-cc-by-sa.json"
 LICENSED_MOTOCULTOR_ANNUAL_PATH = "reviews/grossesondes-music-motocultor-2010-2019-2022-cc-by-sa.json"
+MANUAL_EDITORIAL_PROFILES_PATH = "reviews/grossesondes-music-manual-editorial-profiles.json"
 SCHEMA = "grossesondes.music.publisher-admission-storage.v1"
 MAX_BYTES = 64_000_000
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -67,7 +68,7 @@ def pinned_main(repo, expected):
 
 
 def blob_at(repo, commit, path):
-    scope.require(SHA.fullmatch(commit) and path in (STATE_PATH, CATALOGUE_PATH, FESTIVALS_PATH, FESTIVAL_HISTORY_PATH, MUSIC_HISTORY_PATH, LICENSED_HELLFEST_PATH, LICENSED_HELLFEST_2010S_PATH, LICENSED_HELLFEST_2020S_PATH, LICENSED_MOTOCULTOR_PATH, LICENSED_MOTOCULTOR_ANNUAL_PATH))
+    scope.require(SHA.fullmatch(commit) and path in (STATE_PATH, CATALOGUE_PATH, FESTIVALS_PATH, FESTIVAL_HISTORY_PATH, MUSIC_HISTORY_PATH, LICENSED_HELLFEST_PATH, LICENSED_HELLFEST_2010S_PATH, LICENSED_HELLFEST_2020S_PATH, LICENSED_MOTOCULTOR_PATH, LICENSED_MOTOCULTOR_ANNUAL_PATH, MANUAL_EDITORIAL_PROFILES_PATH))
     row = git(repo, "ls-tree", "-z", commit, "--", path)
     if not row:
         return None

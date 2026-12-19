@@ -3068,7 +3068,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
     return list(collected.values())
 
 
-def scan_ticketmaster(key, known, day, report, max_pages=2):
+def scan_ticketmaster(key, known, day, report, max_pages=2, *, editorial_names=()):
     """Bounded rolling API audit; never request all genres in one daily burst.
 
     The observed Discovery API returned zero French classified events with
@@ -3088,11 +3088,14 @@ def scan_ticketmaster(key, known, day, report, max_pages=2):
         ("keyword",keywords[day.toordinal()%len(keywords)],True),
         ("fr_unfiltered_genre_audit","",True),
     ]
+    # Bounded additional artist-name queries, using exactly the same API,
+    # pacing, 429 handling and candidate/publication controls.
+    plan.extend(("editorial_artist", name, True) for name in editorial_names[:6])
     rate_limited=False
     for kind, term, collect in plan:
         if rate_limited:
             break
-        pages=min(max(1,int(max_pages)),2) if kind!="fr_unfiltered_genre_audit" else 1
+        pages=min(max(1,int(max_pages)),2) if kind not in ("fr_unfiltered_genre_audit", "editorial_artist") else 1
         for page in range(pages):
             params={"apikey":key,"countryCode":"FR",
                     "size":"100","page":str(page)}
@@ -3101,7 +3104,7 @@ def scan_ticketmaster(key, known, day, report, max_pages=2):
                 params["endDateTime"]=horizon.isoformat()+"T23:59:59Z"
             if kind=="classification":
                 params["classificationName"]=term
-            elif kind=="keyword":
+            elif kind in ("keyword", "editorial_artist"):
                 params["keyword"]=term
             url=TICKETMASTER+"?"+urllib.parse.urlencode(params)
             try:
@@ -3137,6 +3140,13 @@ def scan_ticketmaster(key, known, day, report, max_pages=2):
                 candidate=ticketmaster_candidate(evt,known,day.isoformat())
                 if candidate is None:
                     continue
+                if kind=="editorial_artist":
+                    from automation.concerts.festival_music_encyclopedia import name_key
+                    # A keyword hit alone is not attributable to the band.
+                    attractions = (evt.get("_embedded") or {}).get("attractions") or []
+                    if not any(isinstance(a, dict) and name_key(a.get("name")) == name_key(term)
+                               for a in attractions):
+                        continue
                 if kind=="fr_unfiltered_genre_audit":
                     # No date/keyword search relevance: require an explicit
                     # genre from the event's classification, never infer one
@@ -3261,6 +3271,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", required=True)
     parser.add_argument("--detail-history", type=Path)
+    parser.add_argument("--editorial-archive-repo", type=Path)
     pilot_args = parser.add_mutually_exclusive_group()
     pilot_args.add_argument("--short-cadence-origin", help="Opt-in single HTTPS origin, spacing 1..3 seconds only")
     pilot_args.add_argument("--short-cadence-from-metrics", type=Path,
@@ -3287,6 +3298,19 @@ def main():
     venues_checks, ticket_checks = [], []
     scan_slot = scan_slot_for_hour(
         dt.datetime.now(ZoneInfo("Europe/Paris")).hour)
+    editorial_names = []
+    editorial_status = "not_requested"
+    if args.editorial_archive_repo:
+        # Only the public committed, validated festival archives are used for
+        # outbound queries. Manual profiles and private observations stay local.
+        sys.path.insert(0, str(ROOT.parents[1]))
+        try:
+            from wikidata_music_cycle import committed_seed_archive
+            from automation.concerts.music_editorial_profiles import search_names, rotating_names
+            editorial_names = search_names(committed_seed_archive(args.editorial_archive_repo), day)
+            editorial_status = "ready"
+        except (OSError, ValueError, TypeError, KeyError, RuntimeError):
+            editorial_status = "unavailable"
     detail_history = load_detail_history(args.detail_history)
     pilot_origins = [args.short_cadence_origin] if args.short_cadence_origin else []
     pilot_requested = bool(pilot_origins or args.short_cadence_from_metrics is not None)
@@ -3306,7 +3330,7 @@ def main():
     venue_candidates = scan_venues(
         source_file, known, day, venues_checks, scan_slot=scan_slot,
         artist_names=[a.get("name") for a in catalog.get("artists", [])
-                      if isinstance(a, dict)],
+                      if isinstance(a, dict)] + editorial_names,
         published_artists_by_venue=published_venue_artist_hints(catalog, day),
         detail_history=detail_history, robots_observation=robots_observation)
     venue_elapsed = round(time.monotonic() - venue_started, 3)
@@ -3317,7 +3341,10 @@ def main():
         pilot_report = {"status": "observed", **cadence.summary()}
     partner_checks = []
     partner_candidates = scan_partner_ics(partner_sources, known, day, partner_checks)
-    api_candidates = scan_ticketmaster(os.environ.get("TICKETMASTER_API_KEY", "").strip(), known, day, ticket_checks)
+    focused = rotating_names(editorial_names, day, scan_slot) if editorial_names else []
+    api_candidates = scan_ticketmaster(os.environ.get("TICKETMASTER_API_KEY", "").strip(), known, day, ticket_checks,
+                                      editorial_names=focused) if focused else scan_ticketmaster(
+                                          os.environ.get("TICKETMASTER_API_KEY", "").strip(), known, day, ticket_checks)
     # Separate bounded probes for exact known small venues (not scraped tickets).
     # Ticketmaster venueId is discovered from their public API, NEVER guessed.
     scoped_checks = []
@@ -3352,6 +3379,8 @@ def main():
         "shortCadencePilot": pilot_report,
         "venueScanElapsedSeconds": venue_elapsed,
         "ticketmasterVenueProbes": scoped_checks,
+        "editorialArtistResearch": {"status": editorial_status, "eligibleNames": len(editorial_names),
+                                    "selectedNames": len(focused)},
         "counts": {"venueCandidates": len(venue_candidates), "partnerCalendarLeads": len(partner_candidates), "ticketmasterCandidates": len(api_candidates),
                    "datedIcsEntriesUnverified": sum(x.get("source") == "agenda_ics" for x in candidates),
                    "icsCancellationNotices": sum(x.get("source") == "ics_cancellation_notice" for x in candidates),

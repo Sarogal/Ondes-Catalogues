@@ -42,6 +42,8 @@ on:
       - 'automation/concerts/registry_funnel.py'
       - 'automation/concerts/artist_genre_knowledge.py'
       - 'automation/concerts/artist_encyclopedia.py'
+      - 'automation/concerts/music_editorial_profiles.py'
+      - 'reviews/grossesondes-music-manual-editorial-profiles.json'
       - 'automation/concerts/festival_music_encyclopedia.py'
       - 'automation/concerts/wikidata_music_pages.py'
       - 'automation/concerts/wikidata_music_cycle.py'
@@ -253,6 +255,7 @@ jobs:
           fi
           if ! python public/automation/concerts/discover.py \
              --output "$RUNNER_TEMP/concerts-discovery" \
+             --editorial-archive-repo public \
              --detail-history confidential/automation/concerts/intake/generic-detail-history.json \
              "${OPTIONS[@]}" \
              > "$RUNNER_TEMP/concerts-private-logs/discovery.log" 2>&1; then
