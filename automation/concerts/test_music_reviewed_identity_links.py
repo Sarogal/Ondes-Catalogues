@@ -37,3 +37,24 @@ class ReviewedLinksTests(unittest.TestCase):
             fact["countryLabel"] = country
             artist["name"] = "Other"
             self.assertFalse(read()["reviewedLinks"])
+
+    def test_hellfest_review_is_bound_to_the_exact_edition_and_source(self):
+        for label, aid, fid, eid, start, end, source, urls, reason in links.HELLFEST:
+            key = links.name_key(label)
+            index = {"nameBuckets": {key: [{"source": "concert", "reference": aid},
+                                           {"source": "festival_name", "reference": fid}]}}
+            artist = {"name": label, "editorialEligibility": {"publishedSoloEventIds": [eid]}}
+            obs = {"slug": "hellfest", "source": source, "startDate": start, "endDate": end}
+            archive = {"universeMembership": {"festivals": ["hellfest"]},
+                       "archiveObservations": [obs]}
+
+            def read(revoked=()):
+                return links.resolve(index, {aid: artist}, {fid: archive}, revoked,
+                                     dt.date(2026, 12, 19))
+
+            self.assertEqual(read()["reviewedLinks"][key]["sources"], [source, *urls])
+            self.assertIn(key, read({eid})["unresolvedNames"])
+            obs["source"] = "other"
+            self.assertIn(key, read()["unresolvedNames"])
+            obs.update(source=source, startDate="2001-01-01")
+            self.assertIn(key, read()["unresolvedNames"])
