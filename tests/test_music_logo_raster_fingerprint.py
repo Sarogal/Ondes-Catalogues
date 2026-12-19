@@ -89,5 +89,56 @@ class LogoRasterTests(unittest.TestCase):
                 logo.compare(a,{**a,**changes})
 
 
+
+
+
+@unittest.skipUnless(Image is not None, "Pillow available in dedicated OCR job")
+class LogoSearchTests(unittest.TestCase):
+    def record(self, ident, **kw):
+        return {"reference": {"artistSource": "concert", "artistReference": ident},
+                "fingerprint": logo.fingerprint("image/png", sample(**kw)),
+                "recognitionAllowed": True, "reviewOnly": True,
+                "artistIdentityVerified": False, "eventPublicationAllowed": False}
+
+    def rank(self, refs):
+        return logo.rank_crop("image/png", sample(scale=2, color="white", bg="black"),
+                              refs, private_use_authorized=True)
+
+    def test_variant_dedup_and_no_publication(self):
+        result = self.rank([self.record("a"), self.record("a", scale=2),
+                            self.record("b", other=True)])
+        self.assertEqual(result["status"], "review_candidate")
+        self.assertEqual([x["artistReference"] for x in result["candidates"]], ["a"])
+        for flag in ("eventPublicationAllowed", "publicationAllowed", "artistIdentityVerified"):
+            self.assertFalse(result[flag])
+
+    def test_collisions_remain_ambiguous(self):
+        a, b = self.record("a"), self.record("b")
+        self.assertEqual(self.rank([a,b]), self.rank([b,a]))
+        self.assertEqual(self.rank([a,b])["status"], "ambiguous")
+        self.assertEqual(self.rank([self.record("b", other=True)])["status"], "no_match")
+        self.assertEqual(self.rank([])["candidates"], [])
+
+    def test_private_authorization_and_acquisition_only_records(self):
+        with self.assertRaises(ValueError):
+            logo.rank_crop("image/png", sample(), [], private_use_authorized=False)
+        with self.assertRaises(ValueError):
+            self.rank([dict(self.record("a"), recognitionAllowed=False)])
+
+    def test_poster_regions_and_background(self):
+        image = Image.new("RGB", (300, 100), "white")
+        image.paste(Image.open(io.BytesIO(sample())), (0, 0))
+        data = io.BytesIO()
+        image.save(data, format="PNG")
+        out = logo.review_poster("image/png", data.getvalue(),
+            [[0, 0, 124, 74], [150, 0, 290, 90]], [self.record("a")],
+            private_use_authorized=True)
+        self.assertEqual([r["status"] for r in out["regions"]], ["review_candidate", "unreadable"])
+        self.assertFalse(out["eventPublicationAllowed"])
+        with self.assertRaises(ValueError):
+            logo.review_poster("image/png", data.getvalue(), [[0, 0, 301, 50]], [],
+                               private_use_authorized=True)
+
+
 if __name__ == "__main__":
     unittest.main()

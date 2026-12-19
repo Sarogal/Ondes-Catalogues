@@ -122,3 +122,89 @@ def compare(left, right):
             "aspectDifferenceMilli": abs(left["aspectMilli"] - right["aspectMilli"]),
             "reviewOnly": True, "artistIdentityVerified": False,
             "eventPublicationAllowed": False}
+
+
+def rank_crop(mime, body, references, *, private_use_authorized):
+    """Rank one isolated poster region against current eligible logo variants.
+
+    Caller supplies a prevalidated, in-scope review set with explicit recognition
+    permission. Records from acquisition alone are ineligible. Scores express
+    silhouette overlap, never probability. Return only typed candidate IDs.
+    """
+    _require(private_use_authorized is True and isinstance(references, list)
+             and len(references) <= 5000)
+    return _rank(fingerprint(mime, body), references)
+
+
+def _rank(query, references):
+    scores = {}
+    for record in references:
+        _require(isinstance(record, dict) and record.get("recognitionAllowed") is True
+                 and record.get("reviewOnly") is True
+                 and record.get("eventPublicationAllowed") is False
+                 and record.get("artistIdentityVerified") is False)
+        ref = record.get("reference")
+        _require(isinstance(ref, dict))
+        kind, ident = ref.get("artistSource"), ref.get("artistReference")
+        _require(kind in ("international", "concert") and isinstance(ident, str)
+                 and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,159}", ident)
+                 and (kind != "international" or re.fullmatch(r"Q[1-9][0-9]{0,15}", ident)))
+        other = record.get("fingerprint")
+        score = compare(query, other)
+        if score["aspectDifferenceMilli"] * 10 > max(query["aspectMilli"], other["aspectMilli"]):
+            continue
+        key = (kind, ident)
+        scores[key] = max(scores.get(key, 0), score["shapeOverlapBasisPoints"])
+    ranked = sorted(scores.items(), key=lambda item: (-item[1], item[0]))
+    # Conservative initial review thresholds, not calibrated for publication.
+    status, candidates = "no_match", []
+    if ranked and ranked[0][1] >= 8500:
+        close = [(key, score) for key, score in ranked if ranked[0][1] - score <= 500]
+        status = "ambiguous" if len(close) > 1 else "review_candidate"
+        candidates = [{"artistSource": key[0], "artistReference": key[1],
+                       "shapeOverlapBasisPoints": score} for key, score in close[:5]]
+    return {"status": status, "candidates": candidates, "reviewOnly": True,
+            "artistIdentityVerified": False, "eventPublicationAllowed": False,
+            "publicationAllowed": False}
+
+
+def review_poster(mime, body, boxes, references, *, private_use_authorized):
+    """Review up to 24 caller-located boxes in EXIF-corrected pixel coordinates."""
+    from PIL import Image, ImageOps
+    _require(private_use_authorized is True and isinstance(boxes, list)
+             and 1 <= len(boxes) <= 24 and isinstance(references, list)
+             and len(references) <= 5000 and isinstance(body, bytes)
+             and 0 < len(body) <= MAX_BYTES and isinstance(mime, str) and mime in FORMATS)
+    results = []
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", Image.DecompressionBombWarning)
+        try:
+            with Image.open(io.BytesIO(body)) as image:
+                _require(image.format == FORMATS[mime] and max(image.size) <= MAX_SIDE
+                         and image.width * image.height <= MAX_PIXELS
+                         and getattr(image, "n_frames", 1) == 1)
+                image.verify()
+            with Image.open(io.BytesIO(body)) as image:
+                poster = ImageOps.exif_transpose(image).convert("RGBA")
+        except (OSError, SyntaxError, Image.DecompressionBombWarning, Image.DecompressionBombError):
+            raise ValueError("Invalid poster image") from None
+    budget = MAX_PIXELS
+    for box in boxes:
+        _require(isinstance(box, (list, tuple)) and len(box) == 4
+                 and all(type(v) is int for v in box))
+        x, y, right, bottom = box
+        _require(0 <= x <= right - 8 and right <= poster.width
+                 and 0 <= y <= bottom - 8 and bottom <= poster.height)
+        budget -= (right - x) * (bottom - y)
+        _require(budget >= 0)
+        data = io.BytesIO()
+        poster.crop(box).save(data, format="PNG")
+        try:
+            query = fingerprint("image/png", data.getvalue())
+        except ValueError:
+            results.append({"box": list(box), "status": "unreadable", "candidates": []})
+            continue
+        result = _rank(query, references)
+        results.append(dict(result, box=list(box)))
+    return {"regions": results, "reviewOnly": True, "artistIdentityVerified": False,
+            "publicationAllowed": False, "eventPublicationAllowed": False}
