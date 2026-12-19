@@ -1,5 +1,247 @@
 {
   "profiles": {
+    "festival-name-08359ecc3ed93f8ee9b21b50f1d9a519": {
+      "archiveName": "Architects",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.officialcharts.com/Artist/6710/ARCHITECTS/"
+          ],
+          "value": "Brighton"
+        },
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.officialcharts.com/Artist/6710/ARCHITECTS/"
+          ],
+          "value": "United Kingdom"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.epitaph.com/collections/architects",
+            "https://www.officialcharts.com/Artist/6710/ARCHITECTS/"
+          ],
+          "value": [
+            "Metalcore"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.epitaph.com/collections/architects",
+            "https://www.officialcharts.com/Artist/6710/ARCHITECTS/"
+          ],
+          "value": "Architects"
+        }
+      }
+    },
+    "festival-name-0e9e0f43ab5bde5fede711b5b4923d0b": {
+      "archiveName": "Angelus Apatrida",
+      "facts": {
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.angelusapatrida.com/about-me/"
+          ],
+          "value": "Spain"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.angelusapatrida.com/about-me/",
+            "https://centurymedia.store/collections/angelus-apatrida/products/angelus-apatrida-angelus-apatrida-lp-cd"
+          ],
+          "value": [
+            "Thrash metal"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.angelusapatrida.com/about-me/",
+            "https://centurymedia.store/collections/angelus-apatrida/products/angelus-apatrida-angelus-apatrida-lp-cd"
+          ],
+          "value": "Angelus Apatrida"
+        },
+        "officialWebsite": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.angelusapatrida.com/about-me/"
+          ],
+          "value": "https://www.angelusapatrida.com/"
+        }
+      }
+    },
+    "festival-name-0f2319286c28dda0adc5fcf8482c5b25": {
+      "archiveName": "Behemoth",
+      "facts": {
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/behemoth"
+          ],
+          "value": "Poland"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/behemoth",
+            "https://www.metal-archives.com/bands/Behemoth/263"
+          ],
+          "value": [
+            "Black metal",
+            "Death metal"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/behemoth",
+            "https://www.metal-archives.com/bands/Behemoth/263"
+          ],
+          "value": "Behemoth"
+        }
+      }
+    },
+    "festival-name-108f14c14b41b5380c26fc2810389d16": {
+      "archiveName": "Battle Beast",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/battle-beast"
+          ],
+          "value": "Helsinki"
+        },
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/battle-beast"
+          ],
+          "value": "Finland"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/battle-beast"
+          ],
+          "value": [
+            "Heavy metal"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/battle-beast"
+          ],
+          "value": "Battle Beast"
+        }
+      }
+    },
+    "festival-name-324b02397a08e828a2548988d7bc9e18": {
+      "archiveName": "Apocalyptica",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.apocalyptica.com/"
+          ],
+          "value": "Helsinki"
+        },
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.apocalyptica.com/"
+          ],
+          "value": "Finland"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.apocalyptica.com/",
+            "https://www.universalmusic.fr/artistes/20000262020",
+            "https://www.youtube.com/channel/UCru9ErWdSgEG8VO8xtBHFuQ"
+          ],
+          "value": [
+            "Cello metal",
+            "Symphonic metal"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.apocalyptica.com/",
+            "https://www.universalmusic.fr/artistes/20000262020",
+            "https://www.youtube.com/channel/UCru9ErWdSgEG8VO8xtBHFuQ"
+          ],
+          "value": "Apocalyptica"
+        },
+        "officialWebsite": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.apocalyptica.com/"
+          ],
+          "value": "https://www.apocalyptica.com/"
+        }
+      }
+    },
+    "festival-name-6238ea7ba5ddf3d030e7aa11c01d28af": {
+      "archiveName": "Anaal Nathrakh",
+      "facts": {
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.season-of-mist.com/bands/anaal-nathrakh/"
+          ],
+          "value": "United Kingdom"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.season-of-mist.com/bands/anaal-nathrakh/",
+            "https://www.metal-archives.com/band/view/id/1314"
+          ],
+          "value": [
+            "Black metal",
+            "Grindcore"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.season-of-mist.com/bands/anaal-nathrakh/",
+            "https://www.metal-archives.com/band/view/id/1314"
+          ],
+          "value": "Anaal Nathrakh"
+        }
+      }
+    },
+    "festival-name-64bf283afdb90976b9070452d4c9730d": {
+      "archiveName": "Avantasia",
+      "facts": {
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://label.napalmrecords.com/avantasia",
+            "https://napalmrecords.com/english/avantasia-the-metal-opea-pt-i-cd.html"
+          ],
+          "value": [
+            "Symphonic metal",
+            "Power metal"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://label.napalmrecords.com/avantasia",
+            "https://napalmrecords.com/english/avantasia-the-metal-opea-pt-i-cd.html"
+          ],
+          "value": "Avantasia"
+        }
+      }
+    },
     "festival-name-66530b820b048a11bc6587ea0b48f2e6": {
       "archiveName": "Agnostic Front",
       "facts": {
@@ -24,6 +266,347 @@
         }
       }
     },
+    "festival-name-739742877feeb01168d8e1db7a5cc33f": {
+      "archiveName": "Baroness",
+      "facts": {
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://baroness.bandcamp.com/album/red-album?from=footer-bcw-t655917655"
+          ],
+          "value": "United States"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://baroness.bandcamp.com/album/red-album?from=footer-bcw-t655917655"
+          ],
+          "value": [
+            "Progressive metal",
+            "Sludge metal"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://baroness.bandcamp.com/album/red-album?from=footer-bcw-t655917655"
+          ],
+          "value": "Baroness"
+        }
+      }
+    },
+    "festival-name-73e2a4e1e92cc9990de7c683d211d4c1": {
+      "archiveName": "Abysse",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://abysse.bandcamp.com/album/i-am-the-wolf"
+          ],
+          "value": "Cholet"
+        },
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://abysse.bandcamp.com/album/i-am-the-wolf"
+          ],
+          "value": "France"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://abysse.bandcamp.com/album/i-am-the-wolf",
+            "https://www.metalorgie.com/article/1219-ecoute-exclusive-abysse",
+            "https://www.metal-archives.com/bands/Abysse/3540276436"
+          ],
+          "value": [
+            "Instrumental metal",
+            "Progressive metal"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://abysse.bandcamp.com/album/i-am-the-wolf",
+            "https://www.metalorgie.com/article/1219-ecoute-exclusive-abysse",
+            "https://www.metal-archives.com/bands/Abysse/3540276436"
+          ],
+          "value": "Abysse"
+        }
+      }
+    },
+    "festival-name-7c9f70f01291992ea73cb61695a60ee7": {
+      "archiveName": "Annihilator",
+      "facts": {
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://silverliningmusic.co.uk/annihilator"
+          ],
+          "value": "Canada"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://silverliningmusic.co.uk/annihilator"
+          ],
+          "value": [
+            "Thrash metal"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://silverliningmusic.co.uk/annihilator"
+          ],
+          "value": "Annihilator"
+        }
+      }
+    },
+    "festival-name-8525ce8a3afe186bb75e45a75909b2a5": {
+      "archiveName": "As They Burn",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://victoryrecords.com/artist/as-they-burn/"
+          ],
+          "value": "Paris"
+        },
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://victoryrecords.com/artist/as-they-burn/"
+          ],
+          "value": "France"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.krakentour.com/artists/astheyburn",
+            "https://www.metal-archives.com/bands/As_They_Burn/3540307960"
+          ],
+          "value": [
+            "Metalcore",
+            "Deathcore"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.krakentour.com/artists/astheyburn",
+            "https://www.metal-archives.com/bands/As_They_Burn/3540307960"
+          ],
+          "value": "As They Burn"
+        }
+      }
+    },
+    "festival-name-8a7e9ab36115275b29b23016fefc515d": {
+      "archiveName": "Audrey Horne",
+      "facts": {
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://label.napalmrecords.com/audreyhorne"
+          ],
+          "value": "Norway"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://label.napalmrecords.com/audreyhorne"
+          ],
+          "value": [
+            "Hard rock"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://label.napalmrecords.com/audreyhorne"
+          ],
+          "value": "Audrey Horne"
+        }
+      }
+    },
+    "festival-name-8dc34c32913c51eca82acc76d1f89c2a": {
+      "archiveName": "Agressor",
+      "facts": {
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://season-of-mist.com/bands/agressor/"
+          ],
+          "value": "France"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://season-of-mist.com/bands/agressor/"
+          ],
+          "value": [
+            "Death metal",
+            "Thrash metal"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://season-of-mist.com/bands/agressor/"
+          ],
+          "value": "Agressor"
+        }
+      }
+    },
+    "festival-name-9844babeb3df8f7e8436922bf29a759a": {
+      "archiveName": "At the Gates",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://peaceville.com/bands/at-the-gates/"
+          ],
+          "value": "Gothenburg"
+        },
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://peaceville.com/bands/at-the-gates/"
+          ],
+          "value": "Sweden"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://peaceville.com/bands/at-the-gates/"
+          ],
+          "value": [
+            "Melodic death metal"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://peaceville.com/bands/at-the-gates/"
+          ],
+          "value": "At the Gates"
+        }
+      }
+    },
+    "festival-name-9874b830f36cd2f49e36f285cb6dbaa6": {
+      "archiveName": "Amenra",
+      "facts": {
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.relapse.com/pages/chve-kalvarie"
+          ],
+          "value": "Belgium"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.relapse.com/pages/chve-kalvarie"
+          ],
+          "value": [
+            "Post-metal"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.relapse.com/pages/chve-kalvarie"
+          ],
+          "value": "Amenra"
+        }
+      }
+    },
+    "festival-name-a2d1c681df8f5f5a9483a24551ac1e27": {
+      "archiveName": "Aborted",
+      "facts": {
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/aborted"
+          ],
+          "value": [
+            "Death metal",
+            "Deathgrind"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/aborted"
+          ],
+          "value": "Aborted"
+        }
+      }
+    },
+    "festival-name-d4572c02339991869fa55c10aa99081b": {
+      "archiveName": "Archspire",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.season-of-mist.com/news/archspire-2013-03-06/"
+          ],
+          "value": "Vancouver"
+        },
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.season-of-mist.com/news/archspire-2013-03-06/"
+          ],
+          "value": "Canada"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.season-of-mist.com/bands/archspire/"
+          ],
+          "value": [
+            "Technical death metal"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.season-of-mist.com/bands/archspire/"
+          ],
+          "value": "Archspire"
+        }
+      }
+    },
+    "festival-name-e8278ac972c8421162f4408305bbd2f8": {
+      "archiveName": "Aura Noir",
+      "facts": {
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://peaceville.com/bands/aura-noir/"
+          ],
+          "value": "Norway"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://peaceville.com/bands/aura-noir/"
+          ],
+          "value": [
+            "Black metal",
+            "Thrash metal"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://peaceville.com/bands/aura-noir/"
+          ],
+          "value": "Aura Noir"
+        }
+      }
+    },
     "festival-name-ee6e5c52597b96f73a56d919364cdabb": {
       "archiveName": "Eyehategod",
       "facts": {
@@ -44,6 +627,45 @@
             "https://eyehategodmerchs.com/about"
           ],
           "value": "Eyehategod"
+        }
+      }
+    },
+    "festival-name-f88d86316913ef6369cdd678ee488586": {
+      "archiveName": "Alea Jacta Est",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://lemetronum.fr/evenement/alea-jacta-est/",
+            "https://lemolotov.com/events/alea-jacta-est-guest/"
+          ],
+          "value": "Toulouse"
+        },
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://lemetronum.fr/evenement/alea-jacta-est/",
+            "https://lemolotov.com/events/alea-jacta-est-guest/"
+          ],
+          "value": "France"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://lemetronum.fr/evenement/alea-jacta-est/",
+            "https://lemolotov.com/events/alea-jacta-est-guest/"
+          ],
+          "value": [
+            "Metallic hardcore"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://lemetronum.fr/evenement/alea-jacta-est/",
+            "https://lemolotov.com/events/alea-jacta-est-guest/"
+          ],
+          "value": "Alea Jacta Est"
         }
       }
     },
