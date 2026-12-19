@@ -3793,8 +3793,19 @@ def apply_independently_verified_updates(
                and provider_for_host(urlsplit(row["source"]).hostname)
                for row in rows):
             partial_sites.append(site)
-    partial_lane = (not calendar_lane and bool(partial_sites)
+    # A full scan used to preempt every direct check whenever even one
+    # partial linked bill existed. Reserve one morning per three-day cycle
+    # for direct listings, without displacing the unknown-date slot.
+    tagged = []
+    if not calendar_lane and type(tick) is int and tick % 2 == 0:
+        tagged = [(u, r, False) for u, r in signed_direct_ticket_targets(published, today)]
+        tagged.extend((url, r, True) for r in published["festivals"]
+                      if (url := direct_single_day_ticket_url(r, today)))
+        tagged.sort(key=lambda item: (item[1]["startDate"], item[0], item[1]["slug"]))
+    reserved_direct = bool(tagged) and tick % 6 == 0
+    partial_lane = (not calendar_lane and not reserved_direct and bool(partial_sites)
                     and type(tick) is int and (tick % 3 == 2 or limit >= 48))
+    report["direct_ticket_reserved_lane"] = reserved_direct
     report["partial_roster_priority_hosts"] = sum(
         any(partial_lineup_pending(row) for row in rows) for _, rows in rotation)
     report["partial_roster_ticket_lane"] = partial_lane
@@ -3805,54 +3816,49 @@ def apply_independently_verified_updates(
         ranks = {site: i for i, site in enumerate(order)}
         rotation.sort(key=lambda pair: ranks.get(pair[0], len(order)))
     # Share the existing one-vendor budget. No extra network budget.
-    if not calendar_lane and not partial_lane and type(tick) is int and tick % 2 == 0:
-        direct = signed_direct_ticket_targets(published, today)
-        # Reuse the same single-vendor slot for signed partial one-day bills.
-        # Rotate both lanes together; no extra fetch or relaxed source trust.
-        direct_partial = [(url, r) for r in published["festivals"]
-                          if (url := direct_single_day_ticket_url(r, today))]
-        tagged = [(u, r, False) for u, r in direct] + [
-            (u, r, True) for u, r in direct_partial]
-        tagged.sort(key=lambda item: (item[1]["startDate"], item[0], item[1]["slug"]))
-        if tagged:
-            site, row, partial = tagged[(tick // 2) % len(tagged)]
-            ticket_roster_review_budget -= 1
-            report["rechecked_pages"] += 1
-            verdict, expected, cards = "DIRECT_TICKET_FETCH_FAILED", 0, 0
-            changed_fields = []
-            try:
-                html = fetch(site)
-                if partial:
-                    updates = direct_single_day_ticket_update(html, row, today, good_artist)
-                    pos = positions.get(row["slug"])
-                    if updates and pos is not None:
-                        current = result["festivals"][pos]
-                        # Never overwrite concurrent validated changes in a
-                        # different lane; only update still-matching fields.
-                        if all(current.get(k) == row.get(k) for k in updates):
-                            result["festivals"][pos] = {**current, **updates}
-                            result["generatedAt"] = today
-                            changed_fields = sorted(updates)
-                            report["accepted"].append(row["slug"])
-                            report["accepted_changes"].append(
-                                {"slug": row["slug"], "fields": changed_fields,
-                                 "artists_added": len(updates.get("lineup", row["lineup"])) - len(row["lineup"])})
-                            verdict = "DIRECT_TICKET_FIELDS_RECHECKED"
-                        else:
-                            verdict = "DIRECT_TICKET_CONFLICT"
+    if not partial_lane and tagged:
+        # Count reserved slots, not all mornings. Stepping by three in a
+        # three-item queue would otherwise keep selecting the same event.
+        # Spare mornings visit the next two positions without extra requests.
+        position = tick // 6 + (tick % 6) // 2
+        site, row, partial = tagged[position % len(tagged)]
+        ticket_roster_review_budget -= 1
+        report["rechecked_pages"] += 1
+        verdict, expected, cards = "DIRECT_TICKET_FETCH_FAILED", 0, 0
+        changed_fields = []
+        try:
+            html = fetch(site)
+            if partial:
+                updates = direct_single_day_ticket_update(html, row, today, good_artist)
+                pos = positions.get(row["slug"])
+                if updates and pos is not None:
+                    current = result["festivals"][pos]
+                    # Never overwrite concurrent validated changes in a
+                    # different lane; only update still-matching fields.
+                    if all(current.get(k) == row.get(k) for k in updates):
+                        result["festivals"][pos] = {**current, **updates}
+                        result["generatedAt"] = today
+                        changed_fields = sorted(updates)
+                        report["accepted"].append(row["slug"])
+                        report["accepted_changes"].append(
+                            {"slug": row["slug"], "fields": changed_fields,
+                             "artists_added": len(updates.get("lineup", row["lineup"])) - len(row["lineup"])})
+                        verdict = "DIRECT_TICKET_FIELDS_RECHECKED"
                     else:
-                        verdict = "DIRECT_TICKET_NO_VERIFIED_CHANGE"
+                        verdict = "DIRECT_TICKET_CONFLICT"
                 else:
-                    verdict, expected, cards = review_signed_direct_ticket(html, row, today)
-            except OfficialHTTPStatusError as exc:
-                if exc.status_code == 429:
-                    verdict = "DIRECT_TICKET_RATE_LIMITED"
-            except (OSError, TimeoutError, ValueError, TypeError, UnicodeError, RecursionError):
-                pass
-            report["signed_direct_ticket_review"].append({
-                "slug": row["slug"], "expected": expected, "cards": cards,
-                "outcome": verdict, "publication_authorized": False,
-                **({"verified_fields": changed_fields} if partial else {})})
+                    verdict = "DIRECT_TICKET_NO_VERIFIED_CHANGE"
+            else:
+                verdict, expected, cards = review_signed_direct_ticket(html, row, today)
+        except OfficialHTTPStatusError as exc:
+            if exc.status_code == 429:
+                verdict = "DIRECT_TICKET_RATE_LIMITED"
+        except (OSError, TimeoutError, ValueError, TypeError, UnicodeError, RecursionError):
+            pass
+        report["signed_direct_ticket_review"].append({
+            "slug": row["slug"], "expected": expected, "cards": cards,
+            "outcome": verdict, "publication_authorized": False,
+            **({"verified_fields": changed_fields} if partial else {})})
     report["sitemap_checks"] = []
     poster_rate_limited_hosts = set()
 
