@@ -6,6 +6,7 @@ alternate source. No network directory request, approval or catalogue write.
 """
 from pathlib import Path
 import copy
+import datetime as dt
 
 from scripts import concert_artist_scope_contract as scope
 from scripts import music_publisher_registry_git as storage
@@ -51,9 +52,14 @@ class Snapshot:
         self.check_heads()
         envelope = storage.prepare(self.public, self.public_base,
                                    genre_attested=genre, allow_bootstrap=False)
+        from scripts.music_targeted_admission_plan import committed_archive
+        archive = committed_archive(self.public, self.public_base)
+        if today is None:
+            today = dt.datetime.now(dt.timezone.utc).date()
         index = common_index.NameIndex(self._catalogue, envelope["registry"],
                                        self._single, self._international,
-                                       genre_attested=genre, today=today)
+                                       genre_attested=genre, today=today,
+                                       reviewed_archive=archive)
         self.check_heads()
         return index
 

@@ -84,3 +84,51 @@ class PublisherAuthenticatedSnapshotTests(unittest.TestCase):
                         (dict(self.event(person(WD_URL)),url="https://other.example/"),["a"])):
             with self.assertRaises(ValueError):
                 s.verify_bill(raw,official_url=URL,independently_resolved_ids=ids)
+
+    def test_committed_archives_feed_both_engines_and_withdrawal_is_immediate(self):
+        import datetime as dt
+        import json
+        from pathlib import Path
+        from scripts import music_blocked_candidate_coverage as coverage
+        from scripts import music_festival_lineup_discovery as festivals
+        from automation.concerts.festival_music_encyclopedia import stable_name_key
+
+        day = dt.date(2026, 12, 19)
+        root = Path(__file__).resolve().parents[1]
+        self.pub.put(snapshot.storage.FESTIVAL_HISTORY_PATH, {"schema": 2, "knownFestivals": [
+            {"slug": "hellfest", "lineup": ["Ordinary Candidate"]}]})
+        paths = (snapshot.storage.LICENSED_HELLFEST_PATH,
+                 snapshot.storage.LICENSED_MOTOCULTOR_PATH)
+        for path in paths:
+            self.pub.put(path, json.loads((root / path).read_text(encoding="utf-8")))
+        self.public_base = self.pub.commit()
+        index = self.load().name_index(today=day)
+        names = ["Alice in Chains", "Angelus Apatrida"]
+        for name, slug in zip(names, ["hellfest", "motocultor-festival"]):
+            result = index.lookup(name)
+            self.assertEqual(result["status"], "accepted_identity_candidate")
+            self.assertEqual(result["identityKey"], "archive:" + stable_name_key(name))
+            self.assertIn(slug, result["archiveFestivals"])
+            self.assertTrue(result["requiresIndependentEventIdentity"])
+            self.assertFalse(result["eventPublicationAllowed"])
+        self.assertEqual(index.lookup("Ordinary Candidate")["status"], "unknown")
+        leads = {"schema": "grossesondes.concert.intake.v1", "items": {
+            "one": {"status": "pending_review", "candidate": {
+                "officialArtistNames": ["Unknown Opener", names[0]],
+                "leadArtist": names[0], "date": "2027-03-01", "reviewBucket": "genre_unknown",
+                "publicationAllowed": False, "reviewRequired": True}}}}
+        counts, queue = coverage.analyze(leads, index, today=day)
+        self.assertEqual(counts["reviewQueueRecords"], 1)
+        self.assertFalse(queue[0]["eventPublicationAllowed"])
+        plan = festivals.plan({"schema": 1, "festivals": [{
+            "slug": "example", "lineup": names, "endDate": "2027-07-01",
+            "source": "https://example.org/programme", "status": "Confirmé",
+            "styles": "Metal"}]}, index, today=day)
+        self.assertEqual(plan["statusCounts"]["accepted_identity_candidate"], 2)
+        self.assertFalse(plan["eventPublicationAllowed"])
+        for path in paths:
+            (self.pub.root / path).unlink()
+        self.public_base = self.pub.commit()
+        after = self.load().name_index(today=day)
+        self.assertEqual(after.counts()["archiveAdmissionReferences"], 0)
+        self.assertEqual(after.lookup(names[0])["status"], "unknown")

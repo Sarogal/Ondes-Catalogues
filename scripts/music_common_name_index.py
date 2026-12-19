@@ -14,7 +14,8 @@ from scripts import music_international_admission_registry as international
 
 
 class NameIndex:
-    def __init__(self, current, history, single_state, international_state, *, genre_attested, today=None):
+    def __init__(self, current, history, single_state, international_state, *, genre_attested,
+                 today=None, reviewed_archive=None):
         archived, events, _, retired = historical.unpack(history)
         single.validate(single_state)
         _, revoked_q, revoked_m = international.validate(international_state)
@@ -72,6 +73,18 @@ class NameIndex:
             add("reciprocal:"+q, [row["name"]], [row["name"]],
                 not revoked and admitted_by(row) and genre_attested(row["genres"]))
 
+        # Rebuild from the approved, content-pinned edition readers only.
+        # Ordinary festival lineups and private candidate flags never qualify.
+        self._festival_sources = {}
+        if reviewed_archive is not None:
+            from automation.concerts.music_editorial_profiles import membership
+            scope.require(type(today) is dt.date and isinstance(reviewed_archive, dict))
+            for fid, artist in membership(reviewed_archive, today).items():
+                key = "archive:" + fid
+                names = [artist["name"]]
+                self._festival_sources[key] = tuple(artist["membership"]["festivals"])
+                add(key, names, names, True)
+
     def lookup(self, name):
         exact, folded = scope.exact(name), scope.folded(name)
         candidates = self._exact.get(exact, set())
@@ -93,12 +106,21 @@ class NameIndex:
                 status, key = "accepted_identity_candidate", candidate
             else:
                 status = "known_not_accepted"
-        return {"status":status, "identityKey":key,
+        result = {"status":status, "identityKey":key,
                 "requiresIndependentEventIdentity":True,
                 "eventPublicationAllowed":False}
 
+        if status == "ambiguous" and any(k in self._festival_sources for k in candidates):
+            # Never select an identity here. Permit a separate review of
+            # exact admitted references, not folded-only similarities.
+            result["ambiguousIdentityHints"] = sorted(candidates & self._accepted)
+        if key in self._festival_sources:
+            result["archiveFestivals"] = list(self._festival_sources[key])
+        return result
+
     def counts(self):
-        return {"knownIdentityRecords":len(self._records),
+        return {"archiveAdmissionReferences":len(self._festival_sources),
+                "knownIdentityRecords":len(self._records),
                 "acceptedIdentityRecords":len(self._accepted),
                 "ambiguousFoldedNames":sum(len(v)>1 for v in self._folded.values()),
                 "eventPublicationAllowed":False}
