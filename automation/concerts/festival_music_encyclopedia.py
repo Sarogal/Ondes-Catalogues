@@ -222,8 +222,10 @@ def build(encyclopedia, festivals, today, *, wikidata=None, prior=None, archive=
                 matches[key].add(aid)
 
     from automation.concerts.music_editorial_profiles import membership, manual_profiles
+    from automation.concerts import festival_artist_evidence as evidence
     editorial = membership(archive, today)
     manual = manual_profiles(archive, editorial, today)
+    official_facts = evidence.matched(archive, today)
     names = {}
     for festival in festivals["festivals"]:
         if not isinstance(festival, dict):
@@ -313,6 +315,16 @@ def build(encyclopedia, festivals, today, *, wikidata=None, prior=None, archive=
                                              "profiles": {fid: old["manualProfile"]}}},
                 {fid: True}, today)[fid]
 
+        # Festival descriptions are source observations, not authenticated
+        # cross-source identities. Manual facts remain independent.
+        if fid in official_facts:
+            row[evidence.FIELD] = official_facts[fid]
+        elif ((archive is None or evidence.FIELD not in archive)
+              and evidence.FIELD in old
+              and row.get("futureConcertResearchEnabled") is True):
+            row[evidence.FIELD] = evidence.preserve(
+                old[evidence.FIELD], fid, row.get("archiveObservations", []), today)
+
     candidates = {}
     for qid, old in external_before.items():
         if (not isinstance(qid, str) or not re.fullmatch(r"Q[1-9][0-9]{0,15}", qid)
@@ -401,6 +413,9 @@ def build(encyclopedia, festivals, today, *, wikidata=None, prior=None, archive=
                        "editoriallyIncludedFestivalNames": sum(row.get("futureConcertResearchEnabled") is True
                                                             for row in names.values()),
                        "manuallyEnrichedFestivalNames": sum("manualProfile" in row for row in names.values()),
+                       "festivalNamesWithOfficialFestivalMetadata": sum(bool(row.get(evidence.FIELD)) for row in names.values()),
+                       "festivalNamesWithOfficialFestivalGenre": sum(any("genreLabel" in fact for fact in row.get(evidence.FIELD, [])) for row in names.values()),
+                       "festivalNamesWithOfficialFestivalLogoHints": sum(any("logoUrls" in fact for fact in row.get(evidence.FIELD, [])) for row in names.values()),
                        "festivalNamesWithDatedArchiveObservations": sum(bool(row.get("archiveObservations")) for row in names.values()),
                        "festivalNamesWithConcertNameMatch": sum(bool(row["possibleConcertArtistIds"]) and
                                                              not row["archived"] for row in names.values()),

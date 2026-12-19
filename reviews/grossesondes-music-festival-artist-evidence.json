@@ -1,0 +1,446 @@
+{
+  "observations": [
+    {
+      "artistName": "AGGRESSIVE AGRICULTOR",
+      "countryLabel": "FRANCE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Punk Rock",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/laffiche-finale-de-ledition-2025/"
+    },
+    {
+      "artistName": "BELENOS",
+      "countryLabel": "France",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Celtic Pagan Black Metal",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/laffiche-finale-de-ledition-2025/"
+    },
+    {
+      "artistName": "BENEDICTION",
+      "countryLabel": "ANGLETERRE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Death Metal",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/laffiche-finale-de-ledition-2025/"
+    },
+    {
+      "artistName": "BLACKBRIAR",
+      "countryLabel": "PAYS-BAS",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Alternative Metal",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/laffiche-finale-de-ledition-2025/"
+    },
+    {
+      "artistName": "CANDLEMASS",
+      "countryLabel": "SUÈDE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Epic Doom",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/laffiche-finale-de-ledition-2025/"
+    },
+    {
+      "artistName": "COBRA THE IMPALER",
+      "countryLabel": "BELGIQUE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Metal Progressif",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "DIIV",
+      "countryLabel": "USA",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Shoegaze",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "DOGMA",
+      "countryLabel": "USA",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Hard Rock / Heavy",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/laffiche-finale-de-ledition-2025/"
+    },
+    {
+      "artistName": "DOODSESKADER",
+      "countryLabel": "BELGIQUE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Sludge / Hardcore",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "DOOL",
+      "countryLabel": "PAYS-BAS",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Dark Rock",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "DROPOUT KINGS",
+      "countryLabel": "USA",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Trap Metal",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "ENFORCER",
+      "countryLabel": "SUEDE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Heavy Metal",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "FIVE THE HIEROPHANT",
+      "countryLabel": "ANGLETERRE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Black Metal Avant gardiste",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "GAUPA",
+      "countryLabel": "SUEDE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Psychedelic/progressive stoner",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "HARAKIRI FOR THE SKY",
+      "countryLabel": "AUTRICHE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Post Black Metal",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "HERIOT",
+      "countryLabel": "ANGLETERRE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Metalcore",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "HEXECUTOR",
+      "countryLabel": "FRANCE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Speed / Thrash Metal",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/laffiche-finale-de-ledition-2025/"
+    },
+    {
+      "artistName": "HIRAES",
+      "countryLabel": "ALLEMAGNE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Melodic Death metal",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "HÜRLEMENT",
+      "countryLabel": "FRANCE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Heavy Metal",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/laffiche-finale-de-ledition-2025/"
+    },
+    {
+      "artistName": "ILL NINO",
+      "countryLabel": "USA",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Nu Metal",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "JOHNNIE CARWASH",
+      "countryLabel": "FRANCE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Garage Pop Cool",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/laffiche-finale-de-ledition-2025/"
+    },
+    {
+      "artistName": "KANONENFIEBER",
+      "countryLabel": "ALLEMAGNE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Blackened Death Metal",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "KAP BAMBINO",
+      "countryLabel": "FRANCE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Dark Wave Électro Punk",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/laffiche-finale-de-ledition-2025/"
+    },
+    {
+      "artistName": "KLONE",
+      "countryLabel": "FRANCE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Metal Progressif",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/laffiche-finale-de-ledition-2025/"
+    },
+    {
+      "artistName": "LAZULI",
+      "countryLabel": "FRANCE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Rock progressif",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "LOUDBLAST",
+      "countryLabel": "FRANCE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Death Metal",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "LUNAR TOMBFIELDS",
+      "countryLabel": "FRANCE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Black Metal",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/laffiche-finale-de-ledition-2025/"
+    },
+    {
+      "artistName": "MARGARITA WITCH CULT",
+      "countryLabel": "ANGLETERRE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Stoner",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "MØL",
+      "countryLabel": "DANEMARK",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Post Black, Shoegaze",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/laffiche-finale-de-ledition-2025/"
+    },
+    {
+      "artistName": "MØSI",
+      "countryLabel": "FRANCE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Post Rock",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/laffiche-finale-de-ledition-2025/"
+    },
+    {
+      "artistName": "NÌ",
+      "countryLabel": "FRANCE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "progressive/ math rock",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "PRIMORDIAL",
+      "countryLabel": "IRLANDE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Black Metal / Folk",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "RENDEZ VOUS",
+      "countryLabel": "FRANCE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Post Punk",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "SAMAEL",
+      "countryLabel": "SUISSE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Black Metal Industriel",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/laffiche-finale-de-ledition-2025/"
+    },
+    {
+      "artistName": "SAQQARAH",
+      "countryLabel": "FRANCE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Rock / Progressif",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "SIR REG",
+      "countryLabel": "SUÈDE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Celtic Punk Rock",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/laffiche-finale-de-ledition-2025/"
+    },
+    {
+      "artistName": "SKÁLMÖLD",
+      "countryLabel": "ISLANDE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Folk / Viking",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "SLOPE",
+      "countryLabel": "ALLEMAGNE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Funk / Punk / Fusion",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "TANORK",
+      "countryLabel": "FRANCE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Death Metal",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/laffiche-finale-de-ledition-2025/"
+    },
+    {
+      "artistName": "TESSERACT",
+      "countryLabel": "ANGLETERRE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Metal Progressif",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "THE BLOODY BEETROOTS",
+      "countryLabel": "ITALIE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Electro Punk",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/laffiche-finale-de-ledition-2025/"
+    },
+    {
+      "artistName": "THE CALLOUS DAOBOYS",
+      "countryLabel": "USA",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Mathcore",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/laffiche-finale-de-ledition-2025/"
+    },
+    {
+      "artistName": "TRAQUENARD",
+      "countryLabel": "FRANCE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Metal Punk",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/laffiche-finale-de-ledition-2025/"
+    },
+    {
+      "artistName": "TRISKILL",
+      "countryLabel": "FRANCE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Fest-noz Metal",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "VERSATILE",
+      "countryLabel": "SUISSE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Industrial Black Metal",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/laffiche-finale-de-ledition-2025/"
+    },
+    {
+      "artistName": "VONSHARON",
+      "countryLabel": "FRANCE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Modern Garage",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "WEGFEREND",
+      "countryLabel": "FRANCE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Folk Onirique",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "WITCHCRAFT",
+      "countryLabel": "SUÈDE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Doom / 70’s Rock",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/laffiche-finale-de-ledition-2025/"
+    },
+    {
+      "artistName": "WYATT E.",
+      "countryLabel": "BELGIQUE",
+      "editionYear": 2025,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Antiquity Doom",
+      "observedOn": "2026-12-19",
+      "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    }
+  ],
+  "schema": "grossesondes.music.festival-artist-evidence.v1"
+}

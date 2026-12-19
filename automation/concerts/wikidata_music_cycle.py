@@ -231,6 +231,11 @@ def committed_seed_archive(repo):
     oid = storage.blob_at(repo, base, storage.MANUAL_EDITORIAL_PROFILES_PATH)
     if oid is not None:
         archive = dict(archive, manualEditorialProfiles=storage.read_blob(repo, oid))
+    if "festivalArtistEvidence" in archive:
+        raise ValueError("Festival artist evidence must come from its dedicated committed blob")
+    oid = storage.blob_at(repo, base, storage.FESTIVAL_ARTIST_EVIDENCE_PATH)
+    if oid is not None:
+        archive = dict(archive, festivalArtistEvidence=storage.read_blob(repo, oid))
     return archive
 
 
