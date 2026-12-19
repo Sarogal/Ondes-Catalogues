@@ -1,0 +1,121 @@
+"""Reviewed equivalences between admitted references, never event credentials."""
+from festival_music_encyclopedia import name_key
+
+FESTIVAL = "https://www.motocultor-festival.com/en_en/laffiche-finale-de-ledition-2025/"
+# Editorial decisions are pinned to BOTH references and a specific solo bill.
+# No clustering by label, style, country or possibleConcertArtistIds.
+REVIEWS = (
+    ("Klone", "klone", "festival-name-d2ea6e1a815b67e01364221bd6e451bc",
+     "go-c-20270422-paris-klone", "FRANCE", "Metal Progressif",
+     "https://www.base-productions.com/concerts/klone/",
+     "Poitiers, métal progressif, quatre Hellfest et date parisienne du 22 avril."),
+    ("MØL", "m-l", "festival-name-51906fb52ca147ca4b452341dc532574",
+     "go-c-20270305-nantes-m-l", "DANEMARK", "Post Black, Shoegaze",
+     "https://www.leferrailleur.fr/evenement/mol/5333",
+     "Groupe danois de post-black, Nantes le 5 mars, shoegaze confirmé à Cenon."),
+)
+
+
+HELLFEST = (
+    ("Ayron Jones", "ayron-jones", "festival-name-92bfef826f36946d63cdb551c1e96bb3",
+     "go-c-20270320-strasbourg-ayron-jones", "2022-06-23", "2022-06-26",
+     "https://fr.wikipedia.org/w/index.php?oldid=242136769",
+     ["https://loudtv.net/interviews/interview-de-ayron-jones-au-hellfest-2022/",
+      "https://www.artefact.org/la-laiterie/evenements/ayron-jones2027/"],
+     "Chanteur et guitariste de Seattle, blues rock et grunge."),
+    ("Black Flag", "black-flag", "festival-name-d08dc742ed99cdf82fd1975eaf2e4055",
+     "go-c-20270606-paris-black-flag", "2023-06-15", "2023-06-18",
+     "https://fr.wikipedia.org/w/index.php?oldid=242136769",
+     ["https://www.visual-music.org/hellfest-2023-samedi-17-juin-clisson/",
+      "https://www.letrabendo.net/programmation/black-flag/"],
+     "Même fondateur et guitariste, Greg Ginn."),
+    ("Comeback Kid", "comeback-kid", "festival-name-815cfe18dc1dec915acc3d12687bd378",
+     "go-c-20270119-paris-comeback-kid", "2022-06-23", "2022-06-26",
+     "https://fr.wikipedia.org/w/index.php?oldid=242136769",
+     ["https://www.nuclearblast.com/blogs/news/comeback-kid-announce-run-of-uk-and-european-shows-31261",
+      "https://www.letrabendo.net/programmation/comeback-kid/",
+      "https://www.parisbouge.com/events/334138"],
+     "Hardcore canadien de Winnipeg, tournée du label à Clisson et concert parisien."),
+    ("Eisbrecher", "eisbrecher", "festival-name-21e81d1258979cf2b7d262ab7fc4d998",
+     "go-c-20270915-rennes-eisbrecher", "2025-06-19", "2025-06-22",
+     "https://fr.wikipedia.org/w/index.php?oldid=242136769",
+     ["https://obliveon.de/eisbrecher-hellfest-show-2025-ist-online/",
+      "https://antipode-rennes.fr/agenda/eisbrecher-2027"],
+     "Groupe allemand de metal industriel mené par Alexx Wesselsky."),
+    ("Europe", "europe", "festival-name-b11f203e8e6ce90d0ab5a01a37ac2486",
+     "go-c-20271010-strasbourg-europe", "2018-06-22", "2018-06-24",
+     "https://fr.wikipedia.org/w/index.php?oldid=241679087",
+     ["https://www.unitedrocknations.com/live-report-europe-sur-main-stage-1-au-hellfest-2018-1572",
+      "https://www.artefact.org/la-laiterie/evenements/europe-2027/"],
+     "Hard rock suédois, Joey Tempest et The Final Countdown."),
+    ("PLEYMO", "pleymo", "festival-name-e2a40bc16487e654e1d138254dcc7918",
+     "go-c-20271118-strasbourg-pleymo", "2018-06-22", "2018-06-24",
+     "https://fr.wikipedia.org/w/index.php?oldid=241679087",
+     ["https://www.unitedrocknations.com/live-report-pleymo-sur-main-stage-2-au-hellfest-2018-1621",
+      "https://www.artefact.org/la-laiterie/evenements/pleymo-2027/"],
+     "Formation française de néo-metal réunie en 2018 puis en 2027 avec ses membres historiques."),
+    ("THE RUMJACKS", "the-rumjacks", "festival-name-33a18d17a073b42b075cac7b6f1feb33",
+     "go-c-20270331-wasquehal-the-rumjacks", "2022-06-23", "2022-06-26",
+     "https://fr.wikipedia.org/w/index.php?oldid=242136769",
+     ["https://www.unitedrocknations.com/live-reports.php?voir=2612",
+      "https://theblacklab.fr/agenda/the-rumjacks-2/"],
+     "Punk celtique australien, même groupe sur la Warzone et à Wasquehal."),
+    ("WITCH CLUB SATAN", "witch-club-satan", "festival-name-5733d6f4cc31b291083d90d513205a6d",
+     "go-c-20270428-paris-witch-club-satan", "2025-06-19", "2025-06-22",
+     "https://fr.wikipedia.org/w/index.php?oldid=242136769",
+     ["https://www.metalorgie.com/live-report/2347-hellfest-2025-samedi",
+      "https://www.letrabendo.net/programmation/witch-club-satan/"],
+     "Trio féminin norvégien de black metal."),
+)
+
+
+def resolve(index, concerts, festivals, revoked_events, today):
+    buckets = index["nameBuckets"]
+    pending = {key: refs for key, refs in buckets.items() if len(refs) > 1}
+    linked = {}
+    for label, aid, fid, eid, country, genre, url, reason in REVIEWS:
+        key = name_key(label)
+        pair = {("concert", aid), ("festival_name", fid)}
+        if (today.isoformat() < "2026-12-19" or eid in revoked_events
+                or {(r["source"], r["reference"]) for r in pending.get(key, [])} != pair):
+            continue
+        artist, archive = concerts[aid], festivals[fid]
+        if (name_key(artist["name"]) != key
+                or eid not in artist["editorialEligibility"].get("publishedSoloEventIds", [])
+                or "motocultor-festival" not in archive["universeMembership"]["festivals"]
+                or not any(o.get("slug") == "motocultor-festival" and o.get("source")
+                           and o.get("startDate") == "2025-08-14"
+                           and o.get("endDate") == "2025-08-17"
+                           for o in archive.get("archiveObservations", []))
+                or not any(e.get("festivalSlug") == "motocultor-festival"
+                           and e.get("editionYear") == 2025
+                           and name_key(e.get("artistName")) == key
+                           and e.get("countryLabel") == country and e.get("genreLabel") == genre
+                           and e.get("sourceUrl") == FESTIVAL.replace("/en_en/", "/")
+                           for e in archive.get("festivalArtistEvidence", []))):
+            continue
+        sources = [FESTIVAL, url]
+        if aid == "m-l":
+            sources.append("https://lerocherdepalmer.fr/agenda/mol")
+        linked[key] = {"identityKey": "catalogue:" + aid, "references": pending.pop(key),
+                       "reviewedAt": "2026-12-19", "eventId": eid,
+                       "sources": sources, "reason": reason}
+    for label, aid, fid, eid, start, end, source, sources, reason in HELLFEST:
+        key = name_key(label)
+        pair = {("concert", aid), ("festival_name", fid)}
+        if (today.isoformat() < "2026-12-19" or eid in revoked_events
+                or {(r["source"], r["reference"]) for r in pending.get(key, [])} != pair):
+            continue
+        artist, archive = concerts[aid], festivals[fid]
+        if (name_key(artist["name"]) != key
+                or eid not in artist["editorialEligibility"].get("publishedSoloEventIds", [])
+                or "hellfest" not in archive["universeMembership"]["festivals"]
+                or not any(o.get("slug") == "hellfest" and o.get("source") == source
+                           and o.get("startDate") == start and o.get("endDate") == end
+                           for o in archive.get("archiveObservations", []))):
+            continue
+        linked[key] = {"identityKey": "catalogue:" + aid, "references": pending.pop(key),
+                       "reviewedAt": "2026-12-19", "eventId": eid,
+                       "sources": [source, *sources], "reason": reason}
+    return {"reviewedLinks": linked, "unresolvedNames": pending,
+            "eventPublicationAllowed": False}

@@ -1,6 +1,7 @@
 """Private admission projection. Evidence stays in the three source memories."""
 from collections import Counter
 
+import music_reviewed_identity_links as links
 import music_encyclopedia_navigation as navigation
 from festival_music_encyclopedia import date, stable_name_key
 
@@ -63,10 +64,17 @@ def build(local, research, active, *, today, revoked_events, revoked_artists):
                                       concerts[key].get("individualGenreEvidence", []))
         else:
             coverage["genres"] += bool(active["artists"][key].get("genreQids"))
-    return {"schema": "grossesondes.music.admission-authority.v1",
+    identities = links.resolve(index, concerts, festivals, revoked_events, today)
+    unresolved = identities["unresolvedNames"]
+    return {"identityReview": identities, "schema": "grossesondes.music.admission-authority.v1",
             "asOf": today.isoformat(), "nameIndex": index,
             "publicationAllowed": False, "approvalsProposed": 0,
             "counts": {"admittedReferences": len(refs),
+                       "reviewedEquivalentPairs": len(identities["reviewedLinks"]),
+                       "unresolvedNameCount": len(unresolved),
+                       "referencesInUnresolvedNames": len({(r["source"], r["reference"])
+                           for rows in unresolved.values() for r in rows}),
+                       "uniqueAdmittedArtists": None if unresolved else len(refs) - len(identities["reviewedLinks"]),
                        "concertResearchEligibleReferences": len(refs),
                        "referencesWithGenre": coverage["genres"],
                        "referencesWithCountry": coverage["country"],
