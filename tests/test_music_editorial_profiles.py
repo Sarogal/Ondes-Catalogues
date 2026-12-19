@@ -67,6 +67,18 @@ class EditorialProfiles(unittest.TestCase):
                 self.assertEqual(fresh["festivalNames"][profile_id]["manualProfile"], profile)
         self.assertEqual(old["counts"]["manuallyEnrichedFestivalNames"], len(a["manualEditorialProfiles"]["profiles"]))
 
+    def test_multiple_sourced_styles_survive_offline_refresh(self):
+        a = archive()
+        ident = seed.stable_name_key("Blind Guardian")
+        first = seed.build(ENC, FEST, TODAY, archive=a)
+        refreshed = seed.build(ENC, FEST, TODAY, prior=first)
+        row = refreshed["festivalNames"][ident]
+        genres = row["manualProfile"]["facts"]["genres"]
+        self.assertTrue({"Power metal", "Speed metal"} <= set(genres["value"]))
+        self.assertGreaterEqual(len(genres["sources"]), 2)
+        self.assertTrue(row["futureConcertResearchEnabled"])
+        self.assertFalse(row["publicationAllowed"])
+
     def test_invalid_manual_fact_fails_closed(self):
         a = archive()
         fact = a["manualEditorialProfiles"]["profiles"][seed.stable_name_key("Agnostic Front")]["facts"]["genres"]
