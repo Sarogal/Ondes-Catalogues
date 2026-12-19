@@ -1,0 +1,110 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-19",
+  "slot": 0,
+  "source_series_checked": 30,
+  "total_source_series": 306,
+  "before_count": 1687,
+  "after_count": 1700,
+  "source_summary": {
+    "official_new_session_admitted": 1,
+    "official_unavailable": 1,
+    "official_unchanged": 28
+  },
+  "catalogue_before_sha256": "de9c99d7c4512f0b4af5e991a3b39672f3a151f36b3e2feb2782d063a639f7ad",
+  "catalogue_after_sha256": "672e8edfc0eb27f6312c2d5bd42d4683b2776f78de8fbabedddd50e5de2119f0",
+  "operations": [
+    {
+      "id": "openagenda-27269596-2027-01-20",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/27269596_la-maison-ouverte-des-enfants",
+      "new_event_sha256": "bb87e43ff35a10d4027faefa98f98bfb458843ff8a8b7ce118c817dc98220083"
+    },
+    {
+      "id": "openagenda-27269596-2027-01-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/27269596_la-maison-ouverte-des-enfants",
+      "new_event_sha256": "cf56db78b5ae897d4b0cbcd70b3c97c88a22f0ab4a50ed5263b4710396d0dcaf"
+    },
+    {
+      "id": "openagenda-27269596-2027-02-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/27269596_la-maison-ouverte-des-enfants",
+      "new_event_sha256": "7e6211763310d618954dbbe26cd30587c85fb35932531c557131fa879fe75a98"
+    },
+    {
+      "id": "openagenda-27269596-2027-03-03",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/27269596_la-maison-ouverte-des-enfants",
+      "new_event_sha256": "2048c01b7d6ce9841b4c13997b2eb457d4b116603892807e739c6537f3e3f355"
+    },
+    {
+      "id": "openagenda-27269596-2027-03-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/27269596_la-maison-ouverte-des-enfants",
+      "new_event_sha256": "3fb2386d56416206f80363258edd37781d0c3981fab12deae41f0ba57853d2c4"
+    },
+    {
+      "id": "openagenda-27269596-2027-03-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/27269596_la-maison-ouverte-des-enfants",
+      "new_event_sha256": "64308ae0479387e340d6c4dc3b12e1fc5994c9fc9f274a83e7c5d737cc1e47df"
+    },
+    {
+      "id": "openagenda-27269596-2027-03-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/27269596_la-maison-ouverte-des-enfants",
+      "new_event_sha256": "334c5b25b5f513d8d37bce666f0316208a47d18c300f2a9c5bf9b63c61dfccf1"
+    },
+    {
+      "id": "openagenda-27269596-2027-03-31",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/27269596_la-maison-ouverte-des-enfants",
+      "new_event_sha256": "55490c84f9988e7e67d4e56585ae1bc8381c850559b360c35c0d21b06d752f55"
+    },
+    {
+      "id": "openagenda-27269596-2027-04-07",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/27269596_la-maison-ouverte-des-enfants",
+      "new_event_sha256": "0978bf8f6e07db8b780a5cfb54874301b0f172ba9ec384d5237c2afbafdb0dd2"
+    },
+    {
+      "id": "openagenda-27269596-2027-04-28",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/27269596_la-maison-ouverte-des-enfants",
+      "new_event_sha256": "e3c4c29fa3b72dc6a81ec11973ceba443cc5041347b0dd87c107c65c6fe3a299"
+    },
+    {
+      "id": "openagenda-27269596-2027-05-05",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/27269596_la-maison-ouverte-des-enfants",
+      "new_event_sha256": "479ac4e18e722aeaebcc2715fed3e7cee5b6043b345e399f13088cb186314dca"
+    },
+    {
+      "id": "openagenda-27269596-2027-05-12",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/27269596_la-maison-ouverte-des-enfants",
+      "new_event_sha256": "9c1d557d0a651372afa04d44bc8f82961586ff49fe7f802dd0f73826eb8dbd8c"
+    },
+    {
+      "id": "openagenda-27269596-2027-06-16",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/27269596_la-maison-ouverte-des-enfants",
+      "new_event_sha256": "b2f7d73ff25e24444bfe6352683b5458e256575e3769739aca4540cb4395a1e6"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}
