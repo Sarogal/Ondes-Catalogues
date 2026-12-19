@@ -310,8 +310,12 @@ def propose(row, catalogue, today, *, fetch=verified.safe_fetch, music_snapshot=
                 require(bill is not None and not bill[1], "complete named bill required")
                 names = bill[0]
                 genres = music_snapshot.cc0_genres_for_bill(node, official_url=url)
-                require(bool(genres), "no independently admitted performer")
-                encyclopedia = True
+                if genres:
+                    encyclopedia = verified.ENCYCLOPEDIA_GENRE_SOURCE
+                else:
+                    require(music_snapshot.archive_artist_for_bill(
+                        node, official_url=url, today=today), "no independently admitted performer")
+                    encyclopedia = verified.ARCHIVE_SOURCE
     except (ValueError, TypeError, KeyError) as exc:
         raise ValueError("official_event_content: " + str(exc)) from exc
     lead = candidate.get("leadArtist")
@@ -372,7 +376,9 @@ def propose(row, catalogue, today, *, fetch=verified.safe_fetch, music_snapshot=
         "officialGenreLabels": [] if encyclopedia else genres,
     }
     if encyclopedia:
-        proof["encyclopediaGenreSource"] = verified.ENCYCLOPEDIA_GENRE_SOURCE
+        proof["encyclopediaGenreSource"] = encyclopedia
+        if encyclopedia == verified.ARCHIVE_SOURCE:
+            proof["checkedFields"] = list(verified.ARCHIVE_CHECKED)
     if openagenda_page:
         proof["officialOpenAgendaEventUrl"] = url
         if official_export:

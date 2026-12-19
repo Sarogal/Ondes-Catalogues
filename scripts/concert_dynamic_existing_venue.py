@@ -56,6 +56,7 @@ OPENAGENDA_PROOF_FIELDS = frozenset({
 OPENAGENDA_EXPORT_PROOF_FIELDS = OPENAGENDA_PROOF_FIELDS | frozenset({
     "officialOpenAgendaUid", "officialOpenAgendaEventUid",
 })
+ARCHIVE_SOURCE = "reviewed-festival-membership-v1"
 ENCYCLOPEDIA_GENRE_SOURCE = "wikidata-cc0-v1"
 OFFICIAL_SOURCE_PROOF_FIELDS = frozenset({
     "url", "proofType", "checkedAt", "checkedFields",
@@ -70,6 +71,7 @@ OSM_SINGLE_PROOF_FIELDS = PROOF_FIELDS - {"corroboratingEventUrl"}
 OSM_ADDRESS_PROOF_FIELDS = OSM_SINGLE_PROOF_FIELDS | {
     "publishedVenueGeoSource", "sourceWebsite"}
 CHECKED = ["artists", "date", "venue", "genre", "sourceWebsite"]
+ARCHIVE_CHECKED = ["artists", "date", "venue", "artistMusicAdmission", "sourceWebsite"]
 ADDRESS_CHECKED = CHECKED + ["independentLocation"]
 # Publicly signed venue coordinates may reference either the human-friendly
 # node page or the canonical API node path. Both encode the SAME immutable
@@ -2290,7 +2292,7 @@ def _event_identity(raw, event, venue, artists, *, accept_generic=False,
 def _event(raw, event, venue, artists, *, accept_generic=False,
            fetch=None, cache=None, html=None, allow_visible_address=False,
            allow_incomplete_official_venue=False, profile_scan_day=None,
-           address_diagnostics=None, encyclopedia_snapshot=None):
+           address_diagnostics=None, encyclopedia_snapshot=None, archive_day=None):
     """Verify one complete first-party concert event; never join event evidence."""
     names = _event_identity(raw, event, venue, artists, accept_generic=accept_generic,
                             html=html, allow_visible_address=allow_visible_address,
@@ -2310,10 +2312,16 @@ def _event(raw, event, venue, artists, *, accept_generic=False,
         require(all(isinstance(p, dict) and p.get("genre") in (None, "", [])
                     for p in people),
                 "encyclopedia proof cannot replace performer genre")
-        genres = encyclopedia_snapshot.cc0_genres_for_bill(
-            raw, official_url=event["officialUrl"])
-        require(bool(genres) and event.get("genres") == genres,
-                "encyclopedia genre not independently corroborated")
+        if archive_day is not None:
+            require(event.get("genres") == [] and encyclopedia_snapshot.archive_artist_for_bill(
+                raw, official_url=event["officialUrl"], today=archive_day),
+                "archive identity not independently corroborated")
+            genres = []
+        else:
+            genres = encyclopedia_snapshot.cc0_genres_for_bill(
+                raw, official_url=event["officialUrl"])
+            require(bool(genres) and event.get("genres") == genres,
+                    "encyclopedia genre not independently corroborated")
     else:
         require(bool(triage.genre_evidence({
             "classification": genres,
@@ -2380,7 +2388,7 @@ def validate(approval, venues, artists, today, *, fetch=None, music_snapshot=Non
     if encyclopedia:
         from scripts.music_publisher_authenticated_snapshot import Snapshot
         require(is_official and isinstance(music_snapshot, Snapshot)
-                and proof["encyclopediaGenreSource"] == ENCYCLOPEDIA_GENRE_SOURCE
+                and proof["encyclopediaGenreSource"] in (ENCYCLOPEDIA_GENRE_SOURCE, ARCHIVE_SOURCE)
                 and proof.get("officialGenreLabels") == [],
                 "authenticated encyclopedia proof required")
     has_openagenda_export = (is_openagenda and
@@ -2402,6 +2410,7 @@ def validate(approval, venues, artists, today, *, fetch=None, music_snapshot=Non
                 OFFICIAL_SOURCE_PROFILE, OPENAGENDA_PROFILE}
             and proof["checkedAt"] == approval.get("reviewedAt")
             and proof["checkedFields"] == (
+                ARCHIVE_CHECKED if proof.get("encyclopediaGenreSource") == ARCHIVE_SOURCE else
                 OPENAGENDA_CHECKED if is_openagenda else
                 ADDRESS_CHECKED if is_address else CHECKED)
             and (proof["officialOpenAgendaEventUrl"] == event.get("officialUrl")
@@ -2477,7 +2486,8 @@ def validate(approval, venues, artists, today, *, fetch=None, music_snapshot=Non
         require(len(events) == 1, "unique original structured event required")
         names, genres = _event(events[0], event, venue, resolved,
                                fetch=fetch, cache=cache, html=html,
-                               encyclopedia_snapshot=music_snapshot)
+                               encyclopedia_snapshot=music_snapshot,
+                               archive_day=today if proof["encyclopediaGenreSource"] == ARCHIVE_SOURCE else None)
         require(names == proof["officialArtistNames"] and genres == event["genres"],
                 "independent encyclopedia event differs from signed proof")
         return True
