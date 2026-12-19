@@ -229,6 +229,41 @@ def private_date_rejection_reason(html, parent, year):
     return "official_html_range_identity_or_context_rejected"
 
 
+# Persist a bounded pause per reviewed ticket host, separate from the
+# last observation of an archive (a different site may be checked meanwhile).
+TICKET_PAUSES = "archived_ticket_host_pauses_private"
+
+
+def ticket_host_key(site):
+    return sha256(urlsplit(site).hostname.lower().encode("ascii")).hexdigest()
+
+
+def ticket_paused(state, site, today):
+    pauses = state.get(TICKET_PAUSES)
+    if not isinstance(pauses, dict):
+        return False
+    try:
+        until = date.fromisoformat(pauses.get(ticket_host_key(site)))
+    except (ValueError, TypeError):
+        return False
+    return 0 < (until - today).days <= 3
+
+
+def pause_ticket_host(state, site, reason, today):
+    days = {"official_http_403": 3, "official_http_429": 2}.get(reason)
+    if days is None:
+        return
+    pauses = state.get(TICKET_PAUSES, {})
+    if not isinstance(pauses, dict):
+        pauses = {}
+    kept = {key: value for key, value in pauses.items()
+            if isinstance(key, str) and re.fullmatch(r"[a-f0-9]{64}", key)
+            and isinstance(value, str) and today.isoformat() < value <=
+            (today + timedelta(days=3)).isoformat()}
+    state[TICKET_PAUSES] = dict(sorted(kept.items())[:31])
+    state[TICKET_PAUSES][ticket_host_key(site)] = (today + timedelta(days=days)).isoformat()
+
+
 def generic_rotating_sources(archive, published, occupied, state, today,
                              limit=GENERIC_MAX_PER_RUN, published_rows=(),
                              priority_slugs=()):
@@ -270,6 +305,11 @@ def generic_rotating_sources(archive, published, occupied, state, today,
         if already_published_next_edition(parent, year, published_rows):
             continue
         alternate = alternate_archived_parent(parent, year)
+        if (alternate is not None and alternate.get("_reviewedTicketRoute")
+                and ticket_paused(state, alternate["officialSite"], today)):
+            # Give the signed organizer domain its ordinary place in the
+            # rotation. A missing site releases the slot to another archive.
+            alternate = None
         site = alternate["officialSite"] if alternate is not None else parent.get("officialSite")
         if not organizer_homepage(site) and not (
                 alternate is not None and alternate.get("_reviewedTicketRoute")
@@ -683,6 +723,10 @@ def run(folder, calendar, history, today, fetcher=official_text,
         if new_slug in occupied:
             record(slug, "already_in_private_patch")
             continue
+        ticket = alternate and validation_parent.get("_reviewedTicketRoute")
+        if ticket and ticket_paused(state, source["proofUrl"], today):
+            # Another event on this host may have failed during this batch.
+            continue
         # "Attempted" counts both successful requests and fetch failures.
         # The raw URL, response, exception and HTML are NEVER persisted here.
         checked_sources[slug] = today.isoformat()
@@ -690,7 +734,10 @@ def run(folder, calendar, history, today, fetcher=official_text,
             html = (alternate_fetcher(source["proofUrl"]) if alternate
                     else fetcher(source["proofUrl"], registered=True, raw=True))
         except (OSError, ValueError, TypeError, UnicodeError) as exc:
-            record(slug, private_fetch_reason(exc))
+            reason = private_fetch_reason(exc)
+            if ticket:
+                pause_ticket_host(state, source["proofUrl"], reason, today)
+            record(slug, reason)
             continue
         try:
             proposed = candidate(parent, source, html, today)
