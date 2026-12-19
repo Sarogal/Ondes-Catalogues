@@ -69,7 +69,7 @@ def build(encyclopedia, festival_research, international):
         if (not isinstance(row, dict) or row.get("festivalNameId") != ident
                 or row.get("publicationAllowed") is not False):
             raise ValueError("Invalid festival name")
-        if row.get("archived") is False:
+        if row.get("archived") is False or row.get("futureConcertResearchEnabled") is True:
             add("festival_name", ident, _labels(row.get("observedNames")))
     for ident, row in admitted.items():
         if (not isinstance(row, dict) or row.get("wikidataId") != ident

@@ -140,6 +140,13 @@ def archive_observations(archive, today):
                           "source": source, "performanceVerified": False}
 
 
+    yield from licensed_archive_observations(archive, today)
+
+
+def licensed_archive_observations(archive, today):
+    """Only observations emitted by the reviewed Hellfest/Motocultor gates."""
+    if archive is None:
+        return
     # The licensed archive is an independent nomination stream. It may
     # describe an edition already present in the ordinary archive, but
     # must not overwrite that edition's source or attribute its names to
@@ -214,6 +221,9 @@ def build(encyclopedia, festivals, today, *, wikidata=None, prior=None, archive=
             if key:
                 matches[key].add(aid)
 
+    from automation.concerts.music_editorial_profiles import membership, manual_profiles
+    editorial = membership(archive, today)
+    manual = manual_profiles(archive, editorial, today)
     names = {}
     for festival in festivals["festivals"]:
         if not isinstance(festival, dict):
@@ -282,6 +292,26 @@ def build(encyclopedia, festivals, today, *, wikidata=None, prior=None, archive=
         row["identityAuthenticated"] = False
         row["genreAuthenticated"] = False
         row["concertVerified"] = False
+        # The editorial universe is independent of identity, genre and event evidence.
+        if fid in editorial:
+            row["universeMembership"] = editorial[fid]["membership"]
+            row["futureConcertResearchEnabled"] = True
+        if fid in manual:
+            row["manualProfile"] = manual[fid]
+        # Other research-only refreshes may run without the committed blobs.
+        # Preserve these assertions from the trusted previous checkpoint;
+        # only a loaded dedicated registry can replace/delete manual facts.
+        old = names_before.get(fid, {})
+        if archive is None and old.get("universeMembership", {}).get("status") == "included":
+            row["universeMembership"] = old["universeMembership"]
+            row["futureConcertResearchEnabled"] = True
+        if ("manualProfile" not in row and row.get("futureConcertResearchEnabled") is True
+                and (archive is None or "manualEditorialProfiles" not in archive)
+                and "manualProfile" in old):
+            row["manualProfile"] = manual_profiles(
+                {"manualEditorialProfiles": {"schema": "grossesondes.music.manual-editorial-profiles.v1",
+                                             "profiles": {fid: old["manualProfile"]}}},
+                {fid: True}, today)[fid]
 
     candidates = {}
     for qid, old in external_before.items():
@@ -368,6 +398,9 @@ def build(encyclopedia, festivals, today, *, wikidata=None, prior=None, archive=
             "wikidataCandidates": dict(sorted(candidates.items())),
             "counts": {"currentFestivalNames": sum(not row["archived"] for row in names.values()),
                        "archivedFestivalNames": sum(row["archived"] for row in names.values()),
+                       "editoriallyIncludedFestivalNames": sum(row.get("futureConcertResearchEnabled") is True
+                                                            for row in names.values()),
+                       "manuallyEnrichedFestivalNames": sum("manualProfile" in row for row in names.values()),
                        "festivalNamesWithDatedArchiveObservations": sum(bool(row.get("archiveObservations")) for row in names.values()),
                        "festivalNamesWithConcertNameMatch": sum(bool(row["possibleConcertArtistIds"]) and
                                                              not row["archived"] for row in names.values()),
@@ -380,7 +413,7 @@ def build(encyclopedia, festivals, today, *, wikidata=None, prior=None, archive=
                        "wikidataIdentityReviewRequired": sum(r["identityReviewRequired"] for r in candidates.values())},
             "sourceLicenses": {"wikidataStructuredData": "CC0-1.0"},
             "publicationAllowed": False, "approvalsProposed": 0,
-            "note": "Cross-catalogue and open-data hypotheses ONLY; no verified identities or concerts."}
+            "note": "Editorial membership and sourced manual profiles are separate from automatic identity hypotheses and event authorization."}
 
 
 def main():

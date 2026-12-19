@@ -54,6 +54,14 @@ class CommonNameIndexTests(unittest.TestCase):
         self.assertEqual(common.lookup(common.build(c, f, i), "Band")["references"],
                          [{"source": "concert", "reference": "a"}])
 
+    def test_editorial_archive_name_is_searchable_without_identity(self):
+        c, f, i = fixtures()
+        f["festivalNames"]["f"].update(archived=True, futureConcertResearchEnabled=True)
+        result = common.lookup(common.build(c, f, i), "Band")
+        self.assertIn({"source": "festival_name", "reference": "f"}, result["references"])
+        self.assertFalse(result["identityResolved"])
+        self.assertFalse(result["eventPublicationAllowed"])
+
     def test_reject_approval_or_bad_source_schema(self):
         c, f, i = fixtures()
         c["approvalsProposed"] = 1
