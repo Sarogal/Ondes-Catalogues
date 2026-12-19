@@ -74,6 +74,44 @@ class AlternateArchiveRouteTests(unittest.TestCase):
             self.archive, set(), set(), state if state is not None else {},
             self.today)
 
+    def test_ticket_host_pause_falls_back_to_signed_site_and_expires(self):
+        from datetime import timedelta
+        from grossesondes_structured_edition import ARCHIVED_ALTERNATE_SOURCES
+        for slug, reason, days in [
+                ("languederock", "official_http_429", 2),
+                ("le-bal-des-vauriens", "official_http_403", 3)]:
+            route = ARCHIVED_ALTERNATE_SOURCES[slug, 2027]
+            parent = dict(slug=slug, name=route["archiveName"], lastKnownYear=2026,
+                          startDate="2026-04-04", endDate="2026-04-05",
+                          officialSite=route["archiveSite"], source=route.get("archiveSource"),
+                          organizer=route["archiveOrganizer"])
+            state = {}
+            def select(day):
+                return engine.generic_rotating_sources(
+                    {slug: parent}, set(), set(), state, self.today + timedelta(days=day))
+            self.assertTrue(select(0)[slug]["alternateOfficialRoute"])
+            engine.pause_ticket_host(state, route["url"], reason, self.today)
+            self.assertNotIn("https:", json.dumps(state))
+            self.assertTrue(engine.ticket_paused(state, route["url"] + "/other", self.today))
+            for offset in range(days):
+                choices = select(offset)
+                if parent["officialSite"]:
+                    self.assertEqual(choices[slug]["proofUrl"], parent["officialSite"])
+                    self.assertNotIn("alternateOfficialRoute", choices[slug])
+                else:
+                    self.assertNotIn(slug, choices)
+            self.assertTrue(select(days)[slug]["alternateOfficialRoute"])
+            self.assertFalse(engine.ticket_paused(state, "https://other.example/", self.today))
+
+    def test_ticket_pause_ignores_unknown_errors_and_invalid_dates(self):
+        site = "https://tickets.example/event"
+        state = {}
+        engine.pause_ticket_host(state, site, "official_http_500", self.today)
+        self.assertEqual(state, {})
+        for value in ("invalid", "2040-01-01", None, 123):
+            state = {engine.TICKET_PAUSES: {engine.ticket_host_key(site): value}}
+            self.assertFalse(engine.ticket_paused(state, site, self.today))
+
     def test_full_date_expression_does_not_fall_back_to_last_day(self):
         for text, expected in (
                 ("du vendredi 02 avril au dimanche 04 avril 2027",
@@ -229,6 +267,29 @@ class ArchivedHtmlIntakeTests(unittest.TestCase):
         data = (self.folder / "source-watch-state.json").read_text()
         self.assertNotIn("www.festival666.com", data)
         self.assertNotIn("13 - 14 - 15", data)
+
+    def test_denied_ticket_is_not_retried_on_next_run(self):
+        from dns_pinned_https import OfficialHTTPStatusError
+        from grossesondes_structured_edition import ARCHIVED_ALTERNATE_SOURCES
+        slug = "languederock"
+        route = ARCHIVED_ALTERNATE_SOURCES[slug, 2027]
+        parent = dict(slug=slug, name=route["archiveName"], lastKnownYear=2026,
+                      startDate="2026-04-04", endDate="2026-04-05",
+                      officialSite=route["archiveSite"], organizer=route["archiveOrganizer"])
+        history = {"schema": 2, "knownFestivals": [parent]}
+        calls = []
+        def denied(url):
+            calls.append(url)
+            raise OfficialHTTPStatusError(403)
+        def original(url, **kwargs):
+            calls.append(url)
+            return "<p>No current dates</p>"
+        for _ in range(2):
+            engine.run(self.folder, self.calendar, history, self.day1,
+                       fetcher=original, alternate_fetcher=denied)
+        self.assertEqual(calls, [route["url"], parent["officialSite"]])
+        state = json.loads((self.folder / "source-watch-state.json").read_text())
+        self.assertTrue(engine.ticket_paused(state, route["url"], self.day2))
 
     def test_bounded_fetch_diagnostics_never_persist_body_or_urls(self):
         from dns_pinned_https import OfficialHTMLSizeError, OfficialHTTPStatusError
