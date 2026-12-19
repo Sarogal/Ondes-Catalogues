@@ -187,6 +187,107 @@
         }
       }
     },
+    "festival-name-35627a62c70b410cb744bd547b20c954": {
+      "archiveName": "Belphegor",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/album/the-last-supper-remastered"
+          ],
+          "value": "Salzburg"
+        },
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/album/the-last-supper-remastered"
+          ],
+          "value": "Austria"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/album/the-last-supper-remastered"
+          ],
+          "value": [
+            "Death metal",
+            "Black metal"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/album/the-last-supper-remastered"
+          ],
+          "value": "Belphegor"
+        }
+      }
+    },
+    "festival-name-3c51ae10a653c07773d9429ec62bbce5": {
+      "archiveName": "Benediction",
+      "facts": {
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/benediction"
+          ],
+          "value": "United Kingdom"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/benediction"
+          ],
+          "value": [
+            "Death metal"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/benediction"
+          ],
+          "value": "Benediction"
+        }
+      }
+    },
+    "festival-name-4c8e36e15a90d339ec7b6932d2e01b55": {
+      "archiveName": "Between the Buried and Me",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.allmusic.com/artist/p529701"
+          ],
+          "value": "Raleigh"
+        },
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.allmusic.com/artist/p529701"
+          ],
+          "value": "United States"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.allmusic.com/artist/p529701"
+          ],
+          "value": [
+            "Progressive metal",
+            "Metalcore",
+            "Death metal"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.allmusic.com/artist/p529701"
+          ],
+          "value": "Between the Buried and Me"
+        }
+      }
+    },
     "festival-name-6238ea7ba5ddf3d030e7aa11c01d28af": {
       "archiveName": "Anaal Nathrakh",
       "facts": {
@@ -242,6 +343,42 @@
         }
       }
     },
+    "festival-name-6554501c78a1601a501d02ae1dbbb2b6": {
+      "archiveName": "Birds in Row",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://deathwishinc.com/collections/deathwish-releases/products/birds-in-row-personal-war"
+          ],
+          "value": "Laval"
+        },
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://deathwishinc.com/collections/deathwish-releases/products/birds-in-row-personal-war"
+          ],
+          "value": "France"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://deathwishinc.com/collections/deathwish-releases/products/birds-in-row-personal-war"
+          ],
+          "value": [
+            "Hardcore punk",
+            "Punk rock"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://deathwishinc.com/collections/deathwish-releases/products/birds-in-row-personal-war"
+          ],
+          "value": "Birds in Row"
+        }
+      }
+    },
     "festival-name-66530b820b048a11bc6587ea0b48f2e6": {
       "archiveName": "Agnostic Front",
       "facts": {
@@ -263,6 +400,43 @@
             "https://www.nuclearblast.com/fr/blogs/news/agnostic-front-european-tour-4683571"
           ],
           "value": "Agnostic Front"
+        }
+      }
+    },
+    "festival-name-677f700f04e7290d769f886d1e9127f1": {
+      "archiveName": "Blind Guardian",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/blind-guardian"
+          ],
+          "value": "Krefeld"
+        },
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/blind-guardian"
+          ],
+          "value": "Germany"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/blind-guardian",
+            "https://www.blind-guardian.com/band/"
+          ],
+          "value": [
+            "Power metal",
+            "Speed metal"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/blind-guardian"
+          ],
+          "value": "Blind Guardian"
         }
       }
     },
@@ -521,6 +695,43 @@
         }
       }
     },
+    "festival-name-98f36362e89a6cee1a28308be33077c0": {
+      "archiveName": "Bleed From Within",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/bleed-from-within"
+          ],
+          "value": "Glasgow"
+        },
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/bleed-from-within"
+          ],
+          "value": "United Kingdom"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/bleed-from-within"
+          ],
+          "value": [
+            "Deathcore",
+            "Groove metal",
+            "Melodic death metal"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/bleed-from-within"
+          ],
+          "value": "Bleed From Within"
+        }
+      }
+    },
     "festival-name-a2d1c681df8f5f5a9483a24551ac1e27": {
       "archiveName": "Aborted",
       "facts": {
@@ -540,6 +751,43 @@
             "https://www.nuclearblast.com/pages/aborted"
           ],
           "value": "Aborted"
+        }
+      }
+    },
+    "festival-name-d0c4eb3d319d8e3791f675484280736b": {
+      "archiveName": "Beast in Black",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/beast-in-black"
+          ],
+          "value": "Helsinki"
+        },
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/beast-in-black"
+          ],
+          "value": "Finland"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/beast-in-black",
+            "https://www.blind-guardian.com/band/"
+          ],
+          "value": [
+            "Heavy metal",
+            "Power metal"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://www.nuclearblast.com/pages/beast-in-black"
+          ],
+          "value": "Beast in Black"
         }
       }
     },
@@ -575,6 +823,77 @@
             "https://www.season-of-mist.com/bands/archspire/"
           ],
           "value": "Archspire"
+        }
+      }
+    },
+    "festival-name-dacbd249f599d977b6e031e46f2a09d1": {
+      "archiveName": "Anathema",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://peaceville.com/bands/anathema-2/"
+          ],
+          "value": "Liverpool"
+        },
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://peaceville.com/bands/anathema-2/"
+          ],
+          "value": "United Kingdom"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://peaceville.com/bands/anathema-2/"
+          ],
+          "value": [
+            "Doom metal",
+            "Atmospheric rock"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://peaceville.com/bands/anathema-2/"
+          ],
+          "value": "Anathema"
+        }
+      }
+    },
+    "festival-name-e42aa6d4fad4f1d68db8aa0a108230a7": {
+      "archiveName": "Bloodbath",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://peaceville.com/bands/bloodbath/"
+          ],
+          "value": "Stockholm"
+        },
+        "country": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://peaceville.com/bands/bloodbath/"
+          ],
+          "value": "Sweden"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://peaceville.com/bands/bloodbath/"
+          ],
+          "value": [
+            "Death metal"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-19",
+          "sources": [
+            "https://peaceville.com/bands/bloodbath/"
+          ],
+          "value": "Bloodbath"
         }
       }
     },
