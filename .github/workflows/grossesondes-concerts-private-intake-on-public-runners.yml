@@ -189,6 +189,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             automation-intake/grossesondes/concert-tour-referrals.json
+            automation-intake/grossesondes/source-watch-state.json
             automation-intake/grossesondes/national-festival-discovery-review.json
             automation-intake/grossesondes/national-municipal-source-research.json
             automation-intake/grossesondes/national-municipal-pages-review.json
@@ -801,6 +802,7 @@ jobs:
           if ! PYTHONPATH="$PWD/public${PYTHONPATH:+:$PYTHONPATH}" timeout 75s python public/automation/concerts/wikidata_music_cycle.py \
               --encyclopedia confidential/automation/concerts/intake/artist-encyclopedia.json \
               --festivals public/docs/grossesondes/festivals.json \
+              --festival-watch festival-intake/automation-intake/grossesondes/source-watch-state.json \
               --committed-archive-repo public \
               --state confidential/automation/concerts/intake/music-encyclopedia-research.json \
               --limit 100 "${network_args[@]}" \

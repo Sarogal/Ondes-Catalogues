@@ -485,6 +485,9 @@ def run(folder, today, phase="primary", limit=24, download_json=None,
             ticket_links = ticket_link_leads(html, url, permitted_url)
             linked_seen = set()
             for related_slug in inventory[url]["slugs"]:
+                if related_slug in ("hellfest", "motocultor-festival"):
+                    from festival_artist_capture import capture
+                    capture(state, html, url, live[related_slug], date.fromisoformat(today))
                 for lead in linked_edition_leads(
                         html, url, live[related_slug], pages["festivals"], today,
                         permitted_url):
