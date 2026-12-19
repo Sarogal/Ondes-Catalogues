@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "edition": "v0.6+cloud — vérifications officielles",
   "mode": "preview-public-unlisted",
-  "updatedAt": "2026-12-18",
+  "updatedAt": "2026-12-19",
   "source": "Catalogue v0.5 intégral + nouvelles dates sourcées des agendas officiels des salles, Ticketmaster en couche discovery future",
   "artists": [
     {
@@ -2805,6 +2805,21 @@
     {
       "id": "nord-noir",
       "name": "Nord//Noir",
+      "aliases": []
+    },
+    {
+      "id": "kingdom-of-giants",
+      "name": "KINGDOM OF GIANTS",
+      "aliases": []
+    },
+    {
+      "id": "if-not-for-me",
+      "name": "If not for me",
+      "aliases": []
+    },
+    {
+      "id": "inertia",
+      "name": "Inertia",
       "aliases": []
     }
   ],
@@ -17517,6 +17532,66 @@
       "history": [
         {
           "date": "2026-12-18",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270404-paris-kingdom-of-giants",
+      "title": "KINGDOM OF GIANTS + If not for me + Inertia",
+      "date": "2027-04-04",
+      "artistIds": [
+        "kingdom-of-giants",
+        "if-not-for-me",
+        "inertia"
+      ],
+      "venueId": "petit-bain-paris",
+      "genres": [
+        "metalcore"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://openagenda.com/seeticket/events/kingdom-of-giants-if-not-for-me-inertia",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "Petit Bain",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-19",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-19",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270324-paris-uuhai",
+      "title": "UUHAI",
+      "date": "2027-03-24",
+      "artistIds": [
+        "uuhai"
+      ],
+      "venueId": "petit-bain-paris",
+      "genres": [
+        "metal"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://openagenda.com/seeticket/events/uuhai-3687896",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "Petit Bain",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-19",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-19",
           "change": "Ajout après revue des preuves officielles"
         }
       ]
