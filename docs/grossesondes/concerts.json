@@ -17658,6 +17658,38 @@
           "change": "Ajout après revue des preuves officielles"
         }
       ]
+    },
+    {
+      "id": "go-c-20270331-metz-knives",
+      "title": "KNIVES",
+      "date": "2027-03-31",
+      "artistIds": [
+        "knives"
+      ],
+      "venueId": "les-trinitaires-metz",
+      "genres": [
+        "hardcore",
+        "post punk",
+        "noise rock",
+        "metal"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://openagenda.com/seeticket/events/knives-7344522",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "Les Trinitaires",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-20",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-20",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
     }
   ],
   "dataPolicy": {
