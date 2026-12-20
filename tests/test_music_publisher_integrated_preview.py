@@ -62,6 +62,66 @@ class PublisherIntegratedMusicPreviewTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"preview-only"):
                 publisher.main()
 
+    def _run_cli(self, root, mode, name):
+        import datetime as dt
+        import json
+
+        class FixedDatetime(dt.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls.combine(replay.TODAY, dt.time(12), tzinfo=tz)
+
+        catalogue = self.git.pub.root / snapshot.storage.CATALOGUE_PATH
+        reference = root / "reference.json"
+        reference.write_text(json.dumps(replay.BASE), encoding="utf-8")
+        output = root / name
+        with patch("sys.argv", ["publisher", "--mode", mode,
+                       "--output", str(output), "--music-private-checkout",
+                       str(self.git.priv.root)]), \
+             patch.object(publisher, "ROOT", self.git.pub.root), \
+             patch.object(publisher, "CATALOGUE", catalogue), \
+             patch.object(publisher, "REFERENCE", reference), \
+             patch.object(publisher.dt, "datetime", FixedDatetime), \
+             patch.dict("os.environ", {"GROSSES_ONDES_INTAKE_READ_TOKEN": "fixture"}), \
+             patch.object(dynamic.official_source, "official_origin",
+                          return_value="https://nouveau-domaine-independant.fr/"), \
+             patch.object(dynamic, "safe_fetch", return_value=self.f.body):
+            publisher.main()
+        return output
+
+    def test_cli_authenticated_preview_is_read_only_and_fail_closed(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        catalogue = self.git.pub.root / snapshot.storage.CATALOGUE_PATH
+        ledger = self.git.priv.root / "automation/concerts/approved.json"
+        before_catalogue = catalogue.read_bytes()
+        before_ledger = ledger.read_bytes()
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            output = self._run_cli(root, "preview", "preview")
+            report = json.loads((output / "rapport.json").read_text())
+            candidate = json.loads((output / "concerts-candidat.json").read_text())
+            self.assertTrue(report["encyclopediaPreview"])
+            self.assertEqual(report["newEvents"], 1, report.get("held"))
+            self.assertEqual(candidate["events"][-1]["artistIds"], ["new-band"])
+            self.assertEqual(catalogue.read_bytes(), before_catalogue)
+            self.assertEqual(ledger.read_bytes(), before_ledger)
+            with self.assertRaisesRegex(ValueError, "preview-only"):
+                self._run_cli(root, "publish", "publish")
+            self.assertFalse((root / "publish" / "concerts-candidat.json").exists())
+            self.assertEqual(catalogue.read_bytes(), before_catalogue)
+            self.assertEqual(self.git.pub.git("status", "--porcelain"), "")
+            self.assertEqual(self.git.priv.git("status", "--porcelain"), "")
+
+            # A modified checkout must be rejected before producing a candidate.
+            ledger.write_bytes(before_ledger + b" ")
+            with self.assertRaises(ValueError):
+                self._run_cli(root, "preview", "dirty")
+            self.assertFalse((root / "dirty" / "concerts-candidat.json").exists())
+            self.assertEqual(catalogue.read_bytes(), before_catalogue)
+
     def test_archive_admission_reaches_candidate_catalogue_without_genre(self):
         import json
         from scripts import music_archive_performer_scope as archive
@@ -150,6 +210,21 @@ class PublisherIntegratedMusicPreviewTests(unittest.TestCase):
         profile({"officialWebsite": fact(site), "wikidataId": fact(qid)})
         body(url=site)
         accepted()
+        # Real archive, real private approval, real Publisher CLI; only the
+        # controlled venue response and remote HEAD transport are simulated.
+        from tempfile import TemporaryDirectory
+        catalogue = self.git.pub.root / snapshot.storage.CATALOGUE_PATH
+        before = catalogue.read_bytes()
+        with TemporaryDirectory() as work:
+            output = self._run_cli(Path(work), "preview", "archive")
+            report = json.loads((output / "rapport.json").read_text())
+            candidate = json.loads((output / "concerts-candidat.json").read_text())
+            self.assertEqual(report["newEvents"], 1, report.get("held"))
+            self.assertEqual(candidate["events"][-1]["genres"], [])
+            self.assertEqual(candidate["events"][-1]["artistIds"], ids)
+            self.assertEqual(catalogue.read_bytes(), before)
+            self.assertEqual(self.git.pub.git("status", "--porcelain"), "")
+            self.assertEqual(self.git.priv.git("status", "--porcelain"), "")
         body(url=site, sameAs="https://www.wikidata.org/wiki/Q8")
         held()
         body(sameAs=link)
