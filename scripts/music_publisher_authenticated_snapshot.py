@@ -69,11 +69,14 @@ class Snapshot:
         self.check_heads()
         envelope = storage.prepare(self.public, self.public_base,
                                    genre_attested=genre, allow_bootstrap=False)
+        from scripts.music_targeted_admission_plan import committed_archive
+        archive = committed_archive(self.public, self.public_base)
         result = durable_scope.evaluate(raw, official_url=official_url,
             proposed_event_id=proposed_event_id, today=today,
             current=self._catalogue, history=envelope["registry"],
             single_state=self._single, international_state=self._international,
-            genre_attested=genre, allow_generic_event=allow_generic_event)
+            genre_attested=genre, allow_generic_event=allow_generic_event,
+            reviewed_archive=archive)
         self.check_heads()
         return result
 

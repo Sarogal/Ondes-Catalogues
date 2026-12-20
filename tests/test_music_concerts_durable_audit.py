@@ -128,6 +128,7 @@ class DurableConcertAuditTests(unittest.TestCase):
         self.assertIn("GROSSES_ONDES_INTAKE_READ_TOKEN",workflow)
         self.assertNotIn("WRITE_TOKEN",workflow)
         self.assertNotIn("contents: write",workflow)
+        self.assertIn('"archive_name_match_only"', workflow)
         self.assertNotIn("upload-artifact",workflow)
         self.assertIn("grep -Ex",workflow)
         self.assertIn("python -m scripts.music_concerts_durable_audit_entrypoint",workflow)
@@ -164,5 +165,36 @@ class DurableConcertAuditTests(unittest.TestCase):
         workflow=(Path(__file__).resolve().parents[1]/".github/workflows/music-concerts-durable-audit.yml").read_text()
         for stage in audit.shadow.ORDINARY_REPLAY_STAGES:
             self.assertIn('"'+stage+'"',workflow)
+        self.assertEqual(self.git.priv.git("status","--porcelain"),"")
+        self.assertEqual(self.git.pub.git("status","--porcelain"),"")
+
+    def test_archive_only_is_measured_but_not_covered_or_published(self):
+        import json
+        name = "Akercocke"
+        storage = audit.shadow.storage.storage
+        path = storage.LICENSED_HELLFEST_PATH
+        self.git.pub.put(storage.FESTIVAL_HISTORY_PATH,
+                         {"schema": 2, "knownFestivals": []})
+        self.git.pub.put(path, json.loads(
+            (Path(__file__).resolve().parents[1] / path).read_text()))
+        self.git.public_base = self.git.pub.commit()
+        self.f.candidate["leadArtist"] = name
+        self.git.priv.put(audit.match.INTAKE_REGISTRY, {
+            "schema": "grossesondes.concert.intake.v1", "items": {
+                key: {"status": "pending_review", "stableObservations": 2,
+                      "candidate": copy.deepcopy(self.f.candidate)}
+                for key in ("first", "duplicate")}})
+        self.git.private_base = self.git.priv.commit()
+        self.snapshot = self.git.load()
+        with patch.object(audit.shadow.proposals, "eligible", side_effect=self.eligible), \
+             patch.object(audit.shadow.proposals.official_source, "official_origin",
+                          return_value="https://nouveau-domaine-independant.fr/"):
+            result = audit.run(self.snapshot, TODAY, fetch=lambda *_: page(
+                EVENT, names=[name, "Unknown Opener"], genres=False))
+        self.assertEqual(result["checkedCandidates"], 1)
+        self.assertEqual(result["outcomes"]["archive_name_match_only"], 1)
+        self.assertEqual(result["outcomes"]["durable_exact_name"], 0)
+        self.assertFalse(result["eventPublicationAllowed"])
+        self.assertFalse(result["persistencePerformed"])
         self.assertEqual(self.git.priv.git("status","--porcelain"),"")
         self.assertEqual(self.git.pub.git("status","--porcelain"),"")

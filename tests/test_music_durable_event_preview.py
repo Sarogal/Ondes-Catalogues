@@ -123,3 +123,51 @@ class DurableEventPreviewTests(unittest.TestCase):
                 run(**changes)
         self.assertEqual(self.f.pub.git("status","--porcelain"),"")
         self.assertEqual(self.f.priv.git("status","--porcelain"),"")
+
+    def test_archive_without_profile_reaches_read_only_rehearsal(self):
+        name = "Akercocke"
+        path = shadow.storage.storage.LICENSED_HELLFEST_PATH
+        self.f.pub.put(shadow.storage.storage.FESTIVAL_HISTORY_PATH,
+                       {"schema": 2, "knownFestivals": []})
+        self.f.pub.put(path, json.loads(
+            (Path(__file__).resolve().parents[1] / path).read_text()))
+        self.f.public_base = self.f.pub.commit()
+        self.snapshot = self.f.load()
+        self.candidate["leadArtist"] = name
+        body = page(EVENT, names=[name, "Unknown Opener"], genres=False)
+        self.assertEqual(self.verify(body), "archive_name_match_only")
+        self.assertEqual(self.verify(page(EVENT, names=[name], genres=False,
+                                          music=False)), "archive_name_match_only")
+        raw = {"@type": "MusicEvent", "url": EVENT,
+               "performer": [{"@type": "MusicGroup", "name": name}]}
+        report = self.snapshot.durable_scope_for_bill(
+            raw, official_url=EVENT, proposed_event_id="synthetic", today=TODAY)
+        self.assertEqual(report["coveredPerformers"], 0)
+        self.assertEqual(len(report["archiveNameCandidates"]), 1)
+        self.assertFalse(report["eventPublicationAllowed"])
+        for bad in (body.replace('2027-03-05', '2027-03-06'),
+                    body.replace('"addressCountry": "FR"', '"addressCountry": "BE"'),
+                    body.replace('"eventStatus": ""', '"eventStatus": "EventCancelled"'),
+                    body.replace('"performer":', '"genre": "Jazz", "performer":'),
+                    body.replace('"name": "'+name+'"', '"name": "'+name+
+                                 '", "sameAs": "https://www.wikidata.org/wiki/Q8"')):
+            with self.assertRaises(ValueError):
+                self.verify(bad)
+        self.assertEqual(self.f.pub.git("status","--porcelain"),"")
+        self.assertEqual(self.f.priv.git("status","--porcelain"),"")
+        # A competing catalogue name is a collision, not a second admission.
+        current = copy.deepcopy(self.snapshot._catalogue)
+        current["artists"].append({"id": "different-akercocke", "name": name,
+                                   "aliases": []})
+        self.f.pub.put(shadow.storage.storage.CATALOGUE_PATH, current)
+        self.f.public_base = self.f.pub.commit()
+        self.snapshot = self.f.load()
+        with self.assertRaises(ValueError):
+            self.verify(body)
+        current["artists"].pop()
+        self.f.pub.put(shadow.storage.storage.CATALOGUE_PATH, current)
+        (self.f.pub.root / path).unlink()
+        self.f.public_base = self.f.pub.commit()
+        self.snapshot = self.f.load()
+        with self.assertRaises(ValueError):
+            self.verify(body)

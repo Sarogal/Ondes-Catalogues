@@ -17,7 +17,8 @@ from scripts import music_private_single_source_registry as single
 
 
 def evaluate(raw, *, official_url, proposed_event_id, today, current, history,
-             single_state, international_state, genre_attested, allow_generic_event=False):
+             single_state, international_state, genre_attested, allow_generic_event=False,
+             reviewed_archive=None):
     """Call only on an independently fetched first-party MusicEvent.
 
     Explicit shadow opt-in also supports an original generic Event whose
@@ -44,12 +45,13 @@ def evaluate(raw, *, official_url, proposed_event_id, today, current, history,
     scope.require(raw.get("genre") in (None, "", [])
                   and all(p.get("genre") in (None, "", []) for p in people))
     index = common.NameIndex(current, history, single_state, international_state,
-                             genre_attested=genre_attested, today=today)
+                             genre_attested=genre_attested, today=today,
+                             reviewed_archive=reviewed_archive)
     _, events, _, _ = historical.unpack(history)
     _, revoked_q, revoked_m = reciprocal.validate(international_state)
     single.validate(single_state)
     revoked = set(single_state["revoked"])
-    proofs = []
+    proofs, archive_candidates = [], []
     for person in people:
         name = person["name"]
         result = index.lookup(name)
@@ -63,7 +65,16 @@ def evaluate(raw, *, official_url, proposed_event_id, today, current, history,
             scope.require(result["status"] == "accepted_identity_candidate")
             key = result["identityKey"]
             kind = "Group" if person["@type"] in ("MusicGroup", ["MusicGroup"]) else "Person"
-            if key.startswith("catalogue:"):
+            if key.startswith("archive:"):
+                # The archive has already settled musical membership. A
+                # unique official name is a useful identity lead, but not
+                # independent proof that this is the same performer.
+                # Keep these separate from durable performer coverage.
+                scope.require(kind == "Group" and not person.get("sameAs"))
+                archive_candidates.append({"identityKey": key,
+                                           "archiveFestivals": result["archiveFestivals"],
+                                           "requiresIndependentEventIdentity": True})
+            elif key.startswith("catalogue:"):
                 # The historical ledger has no authenticated directory-ID
                 # binding. An asserted external identity must be resolved
                 # separately, not silently equated with a local name.
@@ -105,6 +116,7 @@ def evaluate(raw, *, official_url, proposed_event_id, today, current, history,
         proofs.append(proof)
     return {"scope":"artist_music_only",
             "performerScopes":proofs,
+            "archiveNameCandidates":archive_candidates,
             "coveredPerformers":sum(p is not None for p in proofs),
             "allPerformersCovered":all(p is not None for p in proofs),
             "genreMetadataCopied":False,

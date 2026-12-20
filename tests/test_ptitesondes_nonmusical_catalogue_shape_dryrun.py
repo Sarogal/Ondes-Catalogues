@@ -273,9 +273,19 @@ class GenericNonmusicalShapeTests(unittest.TestCase):
             item["lead"], item["page"], item["trusted_index"],
             item["child_prefix"], item["independent_context"],
             item["admin_pin"], DAY)
-        older = dict(event, id="other-day", date_start="2026-12-21",
-                     date_end="2026-12-21", time=event["time"])
-        self.assertIsNone(_collision(event, [older]))
+        self.assertIsNotNone(event)
+        event_day = date.fromisoformat(event["date_start"])
+        # Derive the unrelated days from the actual generated session;
+        # the catalogue timestamp moves forward during normal publication.
+        for offset in (-1, 1):
+            other_day = (event_day + timedelta(days=offset)).isoformat()
+            older = dict(event, id="other-day", date_start=other_day,
+                         date_end=other_day, time=event["time"])
+            with self.subTest(other_day=other_day):
+                self.assertIsNone(_collision(event, [older]))
+        same_day = dict(event, id="same-day")
+        self.assertEqual(_collision(event, [same_day]),
+                         "historical_exact_duplicate")
         self.assert_not_a_publisher(simulate())
 
     def test_catalogue_hash_mismatch_refuses_all_proposed_changes(self):
