@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "edition": "v0.6+cloud — vérifications officielles",
   "mode": "preview-public-unlisted",
-  "updatedAt": "2026-12-19",
+  "updatedAt": "2026-12-20",
   "source": "Catalogue v0.5 intégral + nouvelles dates sourcées des agendas officiels des salles, Ticketmaster en couche discovery future",
   "artists": [
     {
@@ -2820,6 +2820,11 @@
     {
       "id": "inertia",
       "name": "Inertia",
+      "aliases": []
+    },
+    {
+      "id": "sad-lovers-giants",
+      "name": "SAD LOVERS & GIANTS",
       "aliases": []
     }
   ],
@@ -17592,6 +17597,64 @@
       "history": [
         {
           "date": "2026-12-19",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270122-villeurbanne-poesie-zero",
+      "title": "Poésie Zéro",
+      "date": "2027-01-22",
+      "artistIds": [
+        "poesie-zero"
+      ],
+      "venueId": "la-rayonne",
+      "genres": [
+        "punk"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://openagenda.com/fnac-spectacles/events/poesie-zero-9958251",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "La Rayonne",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-20",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-20",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270312-paris-sad-lovers-giants",
+      "title": "SAD LOVERS & GIANTS",
+      "date": "2027-03-12",
+      "artistIds": [
+        "sad-lovers-giants"
+      ],
+      "venueId": "petit-bain-paris",
+      "genres": [
+        "post-punk"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://openagenda.com/shotgun/events/sad-lovers-and-giants",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "Petit Bain",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-20",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-20",
           "change": "Ajout après revue des preuves officielles"
         }
       ]
