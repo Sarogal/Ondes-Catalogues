@@ -137,3 +137,89 @@ class BlockedPreviewTests(unittest.TestCase):
         self.assertFalse(result["persistencePerformed"])
         self.assertEqual(self.git.priv.git("status","--porcelain"),"")
         self.assertEqual(self.git.pub.git("status","--porcelain"),"")
+
+    def test_authenticated_normal_batch_reaches_publisher_without_genre(self):
+        import json
+        from pathlib import Path
+        from scripts import music_archive_performer_scope as archive
+        from test_concerts_osm_official_single_source import registry as intake_fixture
+        from test_concerts_dynamic_existing_venue import page
+
+        storage = preview.storage.storage
+        name, site = "Akercocke", "https://artist.example.org/"
+        names = [name, "Unknown Opener"]
+        path = storage.LICENSED_HELLFEST_PATH
+        self.git.pub.put(storage.FESTIVAL_HISTORY_PATH,
+                         {"schema": 2, "knownFestivals": []})
+        self.git.pub.put(path, json.loads(
+            (Path(__file__).resolve().parents[1] / path).read_text()))
+        key = archive.editorial.stable_name_key(name)
+        self.git.pub.put(storage.MANUAL_EDITORIAL_PROFILES_PATH, {
+            "schema": archive.editorial.SCHEMA, "profiles": {
+                key: {"archiveName": name, "facts": {
+                    "officialWebsite": {"value": site, "sources": [site],
+                                        "reviewedAt": TODAY.isoformat()}}}}})
+        self.git.public_base = self.git.pub.commit()
+        intake = intake_fixture(bucket="genre_unknown", url=EVENT)
+        candidate = intake["items"]["new-unique"]["candidate"]
+        candidate["name"] = candidate["leadArtist"] = name
+        self.git.priv.put(preview.match.INTAKE_REGISTRY, intake)
+        self.git.private_base = self.git.priv.commit()
+        self.context = self.git.load()
+        current = self.context._catalogue
+        initial = self.context.read_approvals()
+        original = {"@type": "MusicGroup", "name": name}
+        body = page(EVENT, names=names, genres=False).replace(
+            json.dumps(original), json.dumps(dict(original, url=site)))
+        origin = "https://nouveau-domaine-independant.fr/"
+        with patch.object(proposals.official_source, "official_origin", return_value=origin), \
+             patch.object(proposals.verified.official_source, "official_origin", return_value=origin):
+            # Real selection, budget, source replay and independent proof.
+            output, report = proposals.build(intake, current, initial, TODAY,
+                limit=1, fetch=lambda *_: body, music_snapshot=self.context)
+            self.assertEqual(len(output["approvals"]), 1, report)
+            self.assertEqual(report["examined"], 1)
+            self.assertFalse(report["publicationAllowed"])
+            self.assertFalse(report["privateApprovalApplied"])
+            accepted = output["approvals"][0]
+            self.assertEqual(accepted["event"]["genres"], [])
+            self.assertEqual(accepted["officialEvidence"][0]["officialArtistNames"], names)
+            self.assertEqual(accepted["officialEvidence"][0]["encyclopediaGenreSource"],
+                             proposals.verified.ARCHIVE_SOURCE)
+            changed = copy.deepcopy(intake)
+            changed["items"]["new-unique"]["candidate"]["leadArtist"] = "Other"
+            with self.assertRaises(ValueError):
+                proposals.build(changed, current, initial, TODAY, limit=1,
+                    fetch=lambda *_: self.fail("untrusted registry fetched"),
+                    music_snapshot=self.context)
+            # Same input without explicit authenticated context: not admitted.
+            ordinary, _ = proposals.build(intake, current, initial, TODAY,
+                                          limit=1, fetch=lambda *_: body)
+            self.assertEqual(ordinary, initial)
+        self.assertEqual(self.git.priv.git("status","--porcelain"),"")
+        self.assertEqual(self.git.pub.git("status","--porcelain"),"")
+        # Simulate the independent private approval commit in test Git only.
+        self.git.priv.put("automation/concerts/approved.json", output)
+        self.git.private_base = self.git.priv.commit()
+        self.context = self.git.load()
+        self.fixture.context = self.context
+        self.fixture.approvals = output
+        self.fixture.f.body = body
+        result, stats = self.fixture.merge()
+        self.assertEqual(stats["newEvents"], 1, stats.get("held"))
+        self.assertEqual(result["events"][-1]["genres"], [])
+        self.assertEqual(result["events"][-1]["artistIds"], accepted["event"]["artistIds"])
+
+    def test_batch_refuses_snapshot_movement_even_without_proposals(self):
+        registry = {"schema": "grossesondes.concert.intake.v1", "items": {}}
+        before = self.context.read_approvals()
+        current = self.context._catalogue
+
+        def moved(*args, **kwargs):
+            self.git.priv.put("changed.json", {"changed": True})
+            self.git.priv.commit()
+            return []
+
+        with patch.object(proposals, "eligible", side_effect=moved), self.assertRaises(ValueError):
+            proposals.build(registry, current, before, TODAY, limit=1,
+                fetch=lambda *_: self.fail("unexpected fetch"), music_snapshot=self.context)

@@ -32,7 +32,8 @@ class CommittedArchiveSeedTests(unittest.TestCase):
         for path in (storage.MUSIC_HISTORY_PATH, storage.LICENSED_HELLFEST_PATH,
                      storage.LICENSED_HELLFEST_2010S_PATH, storage.LICENSED_HELLFEST_2020S_PATH,
                      storage.LICENSED_MOTOCULTOR_PATH, storage.LICENSED_MOTOCULTOR_ANNUAL_PATH,
-                     storage.MANUAL_EDITORIAL_PROFILES_PATH, storage.FESTIVAL_ARTIST_EVIDENCE_PATH):
+                     storage.MANUAL_EDITORIAL_PROFILES_PATH, storage.MANUAL_EDITORIAL_ADMISSIONS_PATH,
+                     storage.FESTIVAL_ARTIST_EVIDENCE_PATH):
             destination = self.repo / path
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / path, destination)
@@ -72,6 +73,7 @@ class CommittedArchiveSeedTests(unittest.TestCase):
         self.write(self.repo / storage.LICENSED_MOTOCULTOR_PATH, {})
         self.write(self.repo / storage.LICENSED_MOTOCULTOR_ANNUAL_PATH, {})
         self.write(self.repo / storage.MANUAL_EDITORIAL_PROFILES_PATH, {})
+        self.write(self.repo / storage.MANUAL_EDITORIAL_ADMISSIONS_PATH, {})
         self.write(self.repo / storage.FESTIVAL_ARTIST_EVIDENCE_PATH, {})
         result = self.run_cycle("--committed-archive-repo", str(self.repo))
         self.assertEqual(result.returncode, 0, result.stderr.decode())
@@ -81,6 +83,13 @@ class CommittedArchiveSeedTests(unittest.TestCase):
         self.assertIn("Death Metal", {fact.get("genreLabel") for fact in facts})
         self.assertGreaterEqual(len(names), 1597)
         self.assertIn(stable_name_key("Example Current"), names)
+        for name in ("UDDU", "CVLWR", "ParaVerse", "Minnesänger"):
+            row = names[stable_name_key(name)]
+            self.assertEqual(row["universeMembership"]["basis"], "manual_editorial_decision")
+            self.assertTrue(row["futureConcertResearchEnabled"])
+            self.assertFalse(row["publicationAllowed"])
+            self.assertTrue(row["manualProfile"]["facts"])
+            self.assertNotIn("archiveObservations", row)
         agnostic_profile = names[stable_name_key("Agnostic Front")]
         self.assertTrue(agnostic_profile["futureConcertResearchEnabled"])
         self.assertEqual(agnostic_profile["universeMembership"]["status"], "included")
@@ -147,6 +156,17 @@ class CommittedArchiveSeedTests(unittest.TestCase):
         self.write(self.repo / storage.LICENSED_MOTOCULTOR_ANNUAL_PATH, {})
         self.git("add", ".")
         self.git("commit", "-qm", "Invalid annual Motocultor archive")
+        held = self.run_cycle("--committed-archive-repo", str(self.repo))
+        self.assertNotEqual(held.returncode, 0)
+        self.assertEqual(self.state.read_bytes(), before)
+
+    def test_invalid_manual_committed_artifact_preserves_checkpoint(self):
+        initial = self.run_cycle("--committed-archive-repo", str(self.repo))
+        self.assertEqual(initial.returncode, 0, initial.stderr.decode())
+        before = self.state.read_bytes()
+        self.write(self.repo / storage.MANUAL_EDITORIAL_ADMISSIONS_PATH, {})
+        self.git("add", ".")
+        self.git("commit", "-qm", "Invalid manual admissions")
         held = self.run_cycle("--committed-archive-repo", str(self.repo))
         self.assertNotEqual(held.returncode, 0)
         self.assertEqual(self.state.read_bytes(), before)
