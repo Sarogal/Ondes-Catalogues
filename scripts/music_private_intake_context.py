@@ -39,7 +39,7 @@ def _enable_read_auth(private):
                       GIT_TERMINAL_PROMPT="0")
 
 
-def load(args, *, code_root, live_root):
+def load(args, *, code_root, live_root, committed=False):
     """No opt-in flags -> old route; the trusted workflow must pass both flags.
 
     Explicit flags are required as well as the three existing/opt-in switches
@@ -58,7 +58,10 @@ def load(args, *, code_root, live_root):
     pb = _checkout_base(public, public_store.PUBLIC_ORIGINS)
     vb = _checkout_base(private, match.ORIGINS)
     snapshot = Snapshot(public, pb, private, vb)
-    check_live_bases(snapshot, code_root=code_root, live_root=live_root)
+    if committed:
+        check_live_commit(snapshot, code_root=code_root, live_root=live_root)
+    else:
+        check_live_bases(snapshot, code_root=code_root, live_root=live_root)
     return snapshot
 
 
@@ -68,6 +71,25 @@ def check_live_bases(snapshot, *, code_root, live_root):
             and _checkout_base(Path(live_root).resolve(), match.ORIGINS)
             == snapshot.private_base)
     snapshot.check_heads()
+
+
+def check_live_commit(snapshot, *, code_root, live_root):
+    """Only one newly created private commit on the exact authenticated base."""
+    live = Path(live_root).resolve()
+    require(_checkout_base(Path(code_root).resolve(), public_store.PUBLIC_ORIGINS)
+            == snapshot.public_base
+            and Path(storage.git(live, "rev-parse", "--show-toplevel")
+                     .decode().strip()).resolve() == live
+            and storage.git(live, "remote", "get-url", "origin").decode().strip()
+            in match.ORIGINS
+            and storage.git(live, "rev-parse", "refs/remotes/origin/main")
+            .decode().strip() == snapshot.private_base
+            and storage.git(live, "rev-parse", "--is-shallow-repository").strip() == b"false")
+    parts = storage.git(live, "rev-list", "--parents", "-n", "1", "HEAD").decode().split()
+    require(len(parts) == 2 and storage.SHA.fullmatch(parts[0])
+            and parts[1] == snapshot.private_base)
+    snapshot.check_heads()
+    return parts[0]
 
 
 def assert_external_outputs(snapshot, *paths):

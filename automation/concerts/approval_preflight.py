@@ -468,6 +468,8 @@ def main():
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--music-public-checkout", type=Path)
     parser.add_argument("--music-private-checkout", type=Path)
+    parser.add_argument("--music-selected-output", type=Path,
+                        help="Ephemeral authenticated selection; never apply in this phase")
     args = parser.parse_args()
     def load(path):
         return json.loads(path.read_text(encoding="utf-8"))
@@ -478,6 +480,10 @@ def main():
     sys.path.insert(0, str(ROOT / "scripts"))
     import concerts_cloud_sync
     snapshot = None
+    require(args.music_selected_output is None or
+            (not args.apply and args.music_public_checkout is not None
+             and args.music_private_checkout is not None),
+            "An authenticated selection requires preview mode and both checkouts")
     if args.music_public_checkout is not None or args.music_private_checkout is not None:
         from scripts import music_private_intake_context as music_context
         live_root = args.before.resolve().parents[2]
@@ -492,6 +498,15 @@ def main():
                      or args.report.resolve() == live_root /
                      "automation/concerts/intake/approval-preflight.json"),
                 "Unsafe authenticated preflight report")
+    if args.music_selected_output is not None:
+        selected_path = args.music_selected_output
+        music_context.assert_external_outputs(snapshot, selected_path)
+        require(not selected_path.exists()
+                and not selected_path.resolve().is_relative_to(ROOT.resolve())
+                and not selected_path.resolve().is_relative_to(live_root)
+                and selected_path.resolve() not in {args.report.resolve(),
+                    args.candidate.resolve(), args.reference.resolve(), args.catalogue.resolve()},
+                "Unsafe authenticated selection output")
     try:
         if snapshot is not None:
             stats, selected, rejected = select_authenticated_preview(
@@ -542,6 +557,12 @@ def main():
                     "Local approval ledger changed during preflight")
         atomic_store(args.before, selected)
         stats["applied"] = True
+    if args.music_selected_output is not None:
+        snapshot.assert_inputs(current, original)
+        # Exclusive private runner output, never a public artifact or old receipt.
+        fd = os.open(args.music_selected_output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(storage.encode(selected))
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(
         json.dumps(stats, ensure_ascii=False, indent=2) + "\n",

@@ -155,11 +155,27 @@ jobs:
             exit 1
           fi
 
+      - name: Déterminer le mode musical authentifié (opt-in)
+        id: music_mode
+        if: steps.access.outputs.ready == 'true'
+        shell: bash
+        env:
+          CLOUD_ENABLED: ${{ vars.GROSSES_ONDES_CONCERTS_CLOUD_SYNC }}
+          GROSSES_ONDES_CONCERTS_MUSIC_PUBLISH: ${{ vars.GROSSES_ONDES_CONCERTS_MUSIC_PUBLISH }}
+          GROSSES_ONDES_CONCERTS_AUTOREVIEW: ${{ vars.GROSSES_ONDES_CONCERTS_AUTOREVIEW }}
+        run: |
+          if [ "$CLOUD_ENABLED" = enabled ] && [ "$GROSSES_ONDES_CONCERTS_MUSIC_PUBLISH" = enabled ] && [ "$GROSSES_ONDES_CONCERTS_AUTOREVIEW" = enabled ]; then
+            echo "active=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "active=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v4
         if: steps.access.outputs.ready == 'true'
         with:
           ref: main
           path: public
+          fetch-depth: ${{ steps.music_mode.outputs.active == 'true' && '0' || '1' }}
           persist-credentials: false
 
       - name: Lire uniquement les états et approbations privés
@@ -175,6 +191,38 @@ jobs:
           sparse-checkout: |
             automation/concerts/approved.json
             automation/concerts/intake/
+          sparse-checkout-cone-mode: false
+
+      # Dedicated immutable bases; the normal discovery worktrees become dirty.
+      # Only the existing opt-in mode needs these additional Git reads.
+      - name: Lire l'autorité musicale publique sans écriture
+        if: steps.music_mode.outputs.active == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: music-public
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout: |
+            docs/grossesondes/
+            automation/music/
+            reviews/grossesondes-music-*
+          sparse-checkout-cone-mode: false
+
+      - name: Lire l'autorité musicale privée sans écriture
+        if: steps.music_mode.outputs.active == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: Sarogal/GrossesOndes
+          ref: main
+          path: music-private
+          fetch-depth: 0
+          token: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
+          persist-credentials: false
+          sparse-checkout: |
+            automation/concerts/approved.json
+            automation/concerts/intake/registry.json
+            automation/concerts/intake/music-single-source-admissions.json
           sparse-checkout-cone-mode: false
 
       # Read only the private festival intake branch. No new private schedule.
@@ -989,6 +1037,12 @@ jobs:
       - name: Approuver les concerts OSM officiels à source unique après relecture indépendante
         if: steps.access.outputs.ready == 'true'
         shell: bash
+        env:
+          GROSSES_ONDES_CONCERTS_AUTOREVIEW: ${{ vars.GROSSES_ONDES_CONCERTS_AUTOREVIEW }}
+          MUSIC_ACTIVE: ${{ steps.music_mode.outputs.active }}
+          CLOUD_ENABLED: ${{ vars.GROSSES_ONDES_CONCERTS_CLOUD_SYNC }}
+          GROSSES_ONDES_CONCERTS_MUSIC_PUBLISH: ${{ vars.GROSSES_ONDES_CONCERTS_MUSIC_PUBLISH }}
+          GROSSES_ONDES_INTAKE_READ_TOKEN: ${{ steps.music_mode.outputs.active == 'true' && secrets.GROSSES_ONDES_INTAKE_READ_TOKEN || '' }}
         run: |
           set -euo pipefail
           # Source claims are NEVER trust. The producer independently fetches
@@ -999,6 +1053,10 @@ jobs:
           OUTPUT="$RUNNER_TEMP/concerts-single-osm-approval-preview.json"
           UTC_HOUR="$(date -u +%H)"
           SCAN_SLOT=$((10#$UTC_HOUR / 8))
+          MUSIC_OPTIONS=()
+          if [ "$MUSIC_ACTIVE" = true ]; then
+            MUSIC_OPTIONS+=(--music-public-checkout music-public --music-private-checkout music-private)
+          fi
           if python public/automation/concerts/dynamic_osm_official_proposals.py \
               --registry confidential/automation/concerts/intake/registry.json \
               --catalogue public/docs/grossesondes/concerts.json \
@@ -1007,6 +1065,7 @@ jobs:
               --report confidential/automation/concerts/intake/single-official-osm-proposals.json \
               --artist-evidence confidential/automation/concerts/intake/artist-genre-evidence.json \
               --scan-slot "$SCAN_SLOT" --limit 64 --max-seconds 240 \
+              "${MUSIC_OPTIONS[@]}" \
               > "$RUNNER_TEMP/concerts-private-logs/single-official-osm-proposals.log" 2>&1; then
             mv "$OUTPUT" "$RUNNER_TEMP/concerts-official-approvals-preview.json"
             echo "Concerts officiels OSM : propositions privées transmises au Publisher."
@@ -1075,10 +1134,19 @@ jobs:
         shell: bash
         env:
           GROSSES_ONDES_CONCERTS_AUTOREVIEW: ${{ vars.GROSSES_ONDES_CONCERTS_AUTOREVIEW }}
+          MUSIC_ACTIVE: ${{ steps.music_mode.outputs.active }}
+          CLOUD_ENABLED: ${{ vars.GROSSES_ONDES_CONCERTS_CLOUD_SYNC }}
+          GROSSES_ONDES_CONCERTS_MUSIC_PUBLISH: ${{ vars.GROSSES_ONDES_CONCERTS_MUSIC_PUBLISH }}
+          GROSSES_ONDES_INTAKE_READ_TOKEN: ${{ steps.music_mode.outputs.active == 'true' && secrets.GROSSES_ONDES_INTAKE_READ_TOKEN || '' }}
         run: |
           set -euo pipefail
           OPTIONS=()
-          if [ "$GROSSES_ONDES_CONCERTS_AUTOREVIEW" = "enabled" ]; then
+          if [ "$MUSIC_ACTIVE" = true ]; then
+            # Corrections keep priority; do not change the ledger until their
+            # existing independent preflights have finished.
+            OPTIONS+=(--music-public-checkout music-public --music-private-checkout music-private
+                      --music-selected-output "$RUNNER_TEMP/concerts-music-selected.json")
+          elif [ "$GROSSES_ONDES_CONCERTS_AUTOREVIEW" = "enabled" ]; then
             OPTIONS+=(--apply)
           fi
           # The old private diagnosis must not be mistaken for this run.
@@ -1336,6 +1404,31 @@ jobs:
             echo "::warning::Prévalidation des identités orphelines indisponible ; collecte poursuivie."
           fi
 
+      - name: Finaliser la sélection musicale après les corrections indépendantes
+        id: music_finalize
+        if: steps.music_mode.outputs.active == 'true' && steps.publisher_preflight.outputs.outcome == 'passed'
+        shell: bash
+        env:
+          GROSSES_ONDES_CONCERTS_AUTOREVIEW: ${{ vars.GROSSES_ONDES_CONCERTS_AUTOREVIEW }}
+          MUSIC_ACTIVE: ${{ steps.music_mode.outputs.active }}
+          CLOUD_ENABLED: ${{ vars.GROSSES_ONDES_CONCERTS_CLOUD_SYNC }}
+          GROSSES_ONDES_CONCERTS_MUSIC_PUBLISH: ${{ vars.GROSSES_ONDES_CONCERTS_MUSIC_PUBLISH }}
+          GROSSES_ONDES_INTAKE_READ_TOKEN: ${{ steps.music_mode.outputs.active == 'true' && secrets.GROSSES_ONDES_INTAKE_READ_TOKEN || '' }}
+        run: |
+          set -euo pipefail
+          if APPLIED="$(cd public && python -m scripts.music_private_intake_finalize finalize \
+              --live ../confidential --music-public-checkout ../music-public \
+              --music-private-checkout ../music-private \
+              --selected "$RUNNER_TEMP/concerts-music-selected.json" \
+              2>"$RUNNER_TEMP/concerts-private-logs/music-finalize.log")" &&
+              { [ "$APPLIED" = true ] || [ "$APPLIED" = false ]; }; then
+            echo "outcome=passed" >> "$GITHUB_OUTPUT"
+            echo "applied=$APPLIED" >> "$GITHUB_OUTPUT"
+          else
+            echo "outcome=blocked" >> "$GITHUB_OUTPUT"
+            echo "::warning::Finalisation musicale refusée ; aucune approbation nouvelle ne sera enregistrée."
+          fi
+
       - name: Conserver les rapports sensibles uniquement dans le dépôt privé
         if: steps.access.outputs.ready == 'true'
         shell: bash
@@ -1479,6 +1572,12 @@ jobs:
         env:
           INTAKE_PUSH_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_WRITE_TOKEN }}
           GROSSES_ONDES_CONCERTS_AUTOREVIEW: ${{ vars.GROSSES_ONDES_CONCERTS_AUTOREVIEW }}
+          MUSIC_ACTIVE: ${{ steps.music_mode.outputs.active }}
+          CLOUD_ENABLED: ${{ vars.GROSSES_ONDES_CONCERTS_CLOUD_SYNC }}
+          GROSSES_ONDES_CONCERTS_MUSIC_PUBLISH: ${{ vars.GROSSES_ONDES_CONCERTS_MUSIC_PUBLISH }}
+          GROSSES_ONDES_INTAKE_READ_TOKEN: ${{ steps.music_mode.outputs.active == 'true' && secrets.GROSSES_ONDES_INTAKE_READ_TOKEN || '' }}
+          MUSIC_FINALIZED: ${{ steps.music_finalize.outputs.outcome }}
+          MUSIC_APPLIED: ${{ steps.music_finalize.outputs.applied }}
         run: |
           set -euo pipefail
           git config user.name 'github-actions[bot]'
@@ -1593,14 +1692,39 @@ jobs:
           if [ "$GROSSES_ONDES_CONCERTS_AUTOREVIEW" = "enabled" ]; then
             # The private approvals file is staged only after real publisher
             # acceptance. A blocked proposal must never enter the commit.
-            if [ "${{ steps.publisher_preflight.outputs.outcome }}" = "passed" ]; then
+            if [ "${{ steps.publisher_preflight.outputs.outcome }}" = "passed" ] &&
+                { [ "$MUSIC_ACTIVE" != true ] || [ "$MUSIC_FINALIZED" = passed ]; }; then
               git add -- automation/concerts/approved.json
             fi
+          fi
+          AUTH_LEDGER_CHANGE=false
+          if [ "$MUSIC_ACTIVE" = true ] && ! git diff --cached --quiet -- automation/concerts/approved.json; then
+            AUTH_LEDGER_CHANGE=true
+          fi
+          if [ "$MUSIC_APPLIED" = true ] && [ "$AUTH_LEDGER_CHANGE" != true ]; then
+            echo "::error::Approbations musicales non présentes dans le commit attendu."
+            exit 1
           fi
           if git diff --cached --quiet; then
             echo "Aucune nouvelle piste à enregistrer."
           else
             git commit -m 'data(concerts): archiver la veille publique en registre privé'
+            if [ "$AUTH_LEDGER_CHANGE" = true ]; then
+              GUARD_OPTIONS=()
+              if [ "$MUSIC_APPLIED" != true ]; then
+                GUARD_OPTIONS+=(--selected "$RUNNER_TEMP/concerts-music-selected.json")
+              fi
+              # Check actual committed ledger and receipt, both remote main
+              # revisions and the exact single parent. Never rebase a validated
+              # musical batch across a competing correction.
+              if ! (cd ../public && python -m scripts.music_private_intake_finalize before-push \
+                    --live ../confidential --music-public-checkout ../music-public \
+                    --music-private-checkout ../music-private "${GUARD_OPTIONS[@]}") \
+                    >"$RUNNER_TEMP/concerts-private-logs/music-before-push.log" 2>&1; then
+                echo "::error::Approbations musicales obsolètes ou modifiées ; aucun push."
+                exit 1
+              fi
+            fi
             # Another PRIVATE main commit may land during the 10-12 minute
             # discovery (e.g. a maintenance PR). Never force-push or overwrite
             # a newer registry. Retry ONLY when a clean rebase can preserve
@@ -1611,7 +1735,7 @@ jobs:
                 pushed=true
                 break
               fi
-              if [ "$attempt" -ge 3 ]; then
+              if [ "$AUTH_LEDGER_CHANGE" = true ] || [ "$attempt" -ge 3 ]; then
                 break
               fi
               if ! git fetch --no-tags origin main > "$RUNNER_TEMP/concerts-private-logs/git-fetch-retry.log" 2>&1; then
@@ -1633,7 +1757,7 @@ jobs:
           echo "Concerts : moteur public exécuté ; registre et revue confidentiels, aucune publication directe." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Refuser le cycle après archivage des pistes privées si prévalidation bloquée
-        if: steps.access.outputs.ready == 'true' && steps.publisher_preflight.outputs.outcome == 'blocked'
+        if: steps.access.outputs.ready == 'true' && (steps.publisher_preflight.outputs.outcome == 'blocked' || steps.music_finalize.outputs.outcome == 'blocked')
         shell: bash
         run: |
           echo "::error::Prévalidation éditeur refusée ; découvertes et motif sauvegardés uniquement en privé."
