@@ -2,6 +2,7 @@
 
 Never reads tokens, private state, GitHub APIs or actual user content.
 """
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -82,8 +83,11 @@ class PrivateIntakeHandoffTests(unittest.TestCase):
         self.assertIn(
             "steps.publisher_preflight.outputs.outcome == 'blocked'",
             self.workflow)
-        self.assertIn('if [ "${{ steps.publisher_preflight.outputs.outcome }}" = "passed" ]; then',
+        self.assertIn('if [ "${{ steps.publisher_preflight.outputs.outcome }}" = "passed" ] &&',
                       self.commit_step)
+        self.assertIn('{ [ "$MUSIC_ACTIVE" != true ] || [ "$MUSIC_FINALIZED" = passed ]; }; then',
+                      self.commit_step)
+        self.assertIn("steps.music_finalize.outputs.outcome == 'blocked'", self.workflow)
         self.assertLess(
             self.workflow.index("git push origin HEAD:main"),
             self.workflow.index(
@@ -101,6 +105,12 @@ class PrivateIntakeHandoffTests(unittest.TestCase):
 
 
     def test_concurrent_unrelated_main_commit_does_not_lose_intake(self):
+        self._concurrent_main_commit(authenticated=False)
+
+    def test_concurrent_authenticated_ledger_commit_never_rebases(self):
+        self._concurrent_main_commit(authenticated=True)
+
+    def _concurrent_main_commit(self, *, authenticated):
         """Real offline Git: a workflow maintenance commit lands while scanning.
 
         The private intake commit must be rebased and pushed on top of that
@@ -124,6 +134,9 @@ class PrivateIntakeHandoffTests(unittest.TestCase):
                 git("config", "user.name", "Safe Test", cwd=d)
             (seed / "registry.json").write_text('{"entries":0}\n', encoding="utf-8")
             (seed / "README.md").write_text("initial\n", encoding="utf-8")
+            ledger = Path("automation/concerts/approved.json")
+            (seed / ledger).parent.mkdir(parents=True)
+            (seed / ledger).write_text('{"approvals":[]}\n')
             git("add", ".", cwd=seed)
             git("commit", "-m", "seed", cwd=seed)
             git("push", "origin", "HEAD:main", cwd=seed)
@@ -134,9 +147,13 @@ class PrivateIntakeHandoffTests(unittest.TestCase):
             for d in (worker, maintainer):
                 git("config", "user.email", "test@example.invalid", cwd=d)
                 git("config", "user.name", "Safe Test", cwd=d)
+            worker_parent = git("rev-parse", "HEAD", cwd=worker).stdout.strip()
             (worker / "registry.json").write_text('{"entries":1}\n',
                                                   encoding="utf-8")
             git("add", "registry.json", cwd=worker)
+            if authenticated:
+                (worker / ledger).write_text('{"approvals":[1]}\n')
+                git("add", str(ledger), cwd=worker)
             git("commit", "-m", "intake", cwd=worker)
             (maintainer / "README.md").write_text("new workflow\n",
                                                   encoding="utf-8")
@@ -154,18 +171,79 @@ class PrivateIntakeHandoffTests(unittest.TestCase):
             commands = textwrap.dedent("            pushed=false\n" + tail)
             temp_logs = root / "logs"
             (temp_logs / "concerts-private-logs").mkdir(parents=True)
-            env = {**__import__("os").environ, "RUNNER_TEMP": str(temp_logs)}
+            env = {**os.environ, "RUNNER_TEMP": str(temp_logs),
+                   "AUTH_LEDGER_CHANGE": "true" if authenticated else "false"}
             ran = subprocess.run(["bash", "-euo", "pipefail", "-c", commands],
                                  cwd=worker, env=env,
                                  capture_output=True, text=True)
-            self.assertEqual(ran.returncode, 0,
+            self.assertEqual(ran.returncode, 1 if authenticated else 0,
                              ran.stdout[-1200:] + ran.stderr[-1200:])
             final = root / "final"
             git("clone", str(remote), str(final))
-            self.assertEqual((final / "registry.json").read_text(), '{"entries":1}\n')
+            self.assertEqual((final / "registry.json").read_text(),
+                             '{"entries":0}\n' if authenticated else '{"entries":1}\n')
             self.assertEqual((final / "README.md").read_text(), "new workflow\n")
+            self.assertEqual((final / ledger).read_text(), '{"approvals":[]}\n')
             self.assertEqual(len(git("log", "--oneline", cwd=final)
-                                 .stdout.strip().splitlines()), 3)
+                                 .stdout.strip().splitlines()), 2 if authenticated else 3)
+            if authenticated:
+                self.assertEqual(git("rev-parse", "HEAD^", cwd=worker).stdout.strip(),
+                                 worker_parent)
+                self.assertFalse((temp_logs / "concerts-private-logs/git-fetch-retry.log").exists())
+                self.assertFalse((temp_logs / "concerts-private-logs/git-rebase-retry.log").exists())
+
+    def test_real_shell_stages_only_approved_ledger_and_keeps_registry(self):
+        # Exercise the actual workflow gate, including correction-only and
+        # blocked finalization cases, with real Git's index and no remote.
+        start = '          if [ "$GROSSES_ONDES_CONCERTS_AUTOREVIEW" = "enabled" ]; then'
+        end = '          if git diff --cached --quiet; then'
+        step = self.commit_step
+        gate = textwrap.dedent(start + step.split(start, 1)[1].split(end, 1)[0])
+        outcome = '${{ steps.publisher_preflight.outputs.outcome }}'
+        self.assertIn(outcome, gate)
+        cases = [
+            # autoreview, publisher, active, finalizer, applied, staged, exit
+            ("disabled", "passed", "false", "", "", False, 0),
+            ("enabled", "blocked", "false", "", "", False, 0),
+            ("enabled", "passed", "false", "", "", True, 0),
+            ("enabled", "passed", "true", "blocked", "", False, 0),
+            ("enabled", "blocked", "true", "passed", "false", False, 0),
+            ("enabled", "passed", "true", "passed", "false", True, 0),
+            ("enabled", "passed", "true", "passed", "true", True, 0),
+            ("enabled", "passed", "true", "blocked", "true", False, 1),
+        ]
+        for auto, preflight, active, finalized, applied, staged, status in cases:
+            with self.subTest(case=(auto, preflight, active, finalized, applied)), \
+                    tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                def git(*args):
+                    return subprocess.run(["git", *args], cwd=root, check=True,
+                                          capture_output=True, text=True).stdout
+                git("init")
+                git("config", "user.email", "test@example.invalid")
+                git("config", "user.name", "Safe Test")
+                ledger = root / "automation/concerts/approved.json"
+                ledger.parent.mkdir(parents=True)
+                ledger.write_text("{}")
+                registry = root / "registry.json"
+                registry.write_text("{}")
+                git("add", ".")
+                git("commit", "-m", "baseline")
+                ledger.write_text('{"approvals":[1]}')
+                registry.write_text('{"discoveries":[1]}')
+                git("add", "registry.json")
+                env = {**os.environ, "GROSSES_ONDES_CONCERTS_AUTOREVIEW": auto,
+                       "MUSIC_ACTIVE": active, "MUSIC_FINALIZED": finalized,
+                       "MUSIC_APPLIED": applied}
+                ran = subprocess.run(["bash", "-euo", "pipefail", "-c",
+                                      gate.replace(outcome, preflight) + '\necho "$AUTH_LEDGER_CHANGE"'],
+                                     cwd=root, env=env, capture_output=True, text=True)
+                self.assertEqual(ran.returncode, status, ran.stderr + ran.stdout)
+                files = git("diff", "--cached", "--name-only").splitlines()
+                self.assertIn("registry.json", files)
+                self.assertEqual("automation/concerts/approved.json" in files, staged)
+                if status == 0:
+                    self.assertEqual(ran.stdout.strip(), "true" if active == "true" and staged else "false")
 
     def test_private_retry_is_bounded_and_fail_closed(self):
         step = self.commit_step
@@ -181,3 +259,4 @@ class PrivateIntakeHandoffTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
