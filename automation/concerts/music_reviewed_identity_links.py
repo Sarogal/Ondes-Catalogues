@@ -82,7 +82,7 @@ def resolve(index, concerts, festivals, revoked_events, today):
         artist, archive = concerts[aid], festivals[fid]
         if (name_key(artist["name"]) != key
                 or eid not in artist["editorialEligibility"].get("publishedSoloEventIds", [])
-                or "motocultor-festival" not in archive["universeMembership"]["festivals"]
+                or "motocultor-festival" not in archive["universeMembership"].get("festivals", [])
                 or not any(o.get("slug") == "motocultor-festival" and o.get("source")
                            and o.get("startDate") == "2025-08-14"
                            and o.get("endDate") == "2025-08-17"
@@ -109,7 +109,7 @@ def resolve(index, concerts, festivals, revoked_events, today):
         artist, archive = concerts[aid], festivals[fid]
         if (name_key(artist["name"]) != key
                 or eid not in artist["editorialEligibility"].get("publishedSoloEventIds", [])
-                or "hellfest" not in archive["universeMembership"]["festivals"]
+                or "hellfest" not in archive["universeMembership"].get("festivals", [])
                 or not any(o.get("slug") == "hellfest" and o.get("source") == source
                            and o.get("startDate") == start and o.get("endDate") == end
                            for o in archive.get("archiveObservations", []))):
