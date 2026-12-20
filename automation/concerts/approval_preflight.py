@@ -417,6 +417,29 @@ def select_exact_publishable_subset(previous, proposed, reference,
         return stats, safe, failure.rejections
 
 
+def select_authenticated_preview(previous, proposed, reference, current, today, *,
+                                 music_snapshot):
+    """Run the exact prospective Publisher for a private, read-only rehearsal.
+
+    No CLI opt-in, signature, ledger write or production authorization.
+    Every full or subset replay uses the same committed signed baseline.
+    """
+    from scripts import concerts_cloud_sync
+    from scripts.music_publisher_authenticated_snapshot import Snapshot
+    require(isinstance(music_snapshot, Snapshot), "Invalid musical context")
+    music_snapshot.assert_inputs(current, previous)
+
+    def replay(ref, catalogue, batch, day):
+        return concerts_cloud_sync.replay_unsigned_append_only(
+            ref, catalogue, previous, batch, day, music_snapshot=music_snapshot)
+
+    stats, selected, rejected = select_exact_publishable_subset(
+        previous, proposed, reference, current, today, replay)
+    music_snapshot.assert_inputs(current, previous)
+    stats.update(applied=False, publicationAllowed=False)
+    return stats, selected, rejected
+
+
 def atomic_store(path, data):
     """Never leave a partially written private approvals file."""
     descriptor, filename = tempfile.mkstemp(

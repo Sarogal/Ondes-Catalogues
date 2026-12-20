@@ -7928,6 +7928,45 @@ def merge(reference, current, approvals, today, *, music_snapshot=None):
         from scripts.music_publisher_authenticated_snapshot import Snapshot
         require(isinstance(music_snapshot, Snapshot), 'Invalid musical context')
         music_snapshot.assert_inputs(current, approvals)
+    return _merge_verified_inputs(reference, current, approvals, today,
+                                  music_snapshot=music_snapshot)
+
+
+def replay_unsigned_append_only(reference, current, previous, proposed, today, *,
+                                music_snapshot):
+    """Read-only private preflight, not a publication authorization.
+
+    The current public catalogue and already signed private ledger must be
+    exactly the committed authenticated snapshots. Only a bounded, validated
+    append-only proposal may differ. The public merge entrypoint still
+    refuses EVERY uncommitted approval mutation.
+    """
+    from scripts.music_publisher_authenticated_snapshot import Snapshot
+    from scripts import music_publisher_registry_git as storage
+    from automation.concerts.approval_preflight import check_append_only
+    require(isinstance(music_snapshot, Snapshot), "Invalid musical context")
+    music_snapshot.assert_inputs(current, previous)
+    # Pin the immutable reference too. Never accept a caller's replacement
+    # baseline in a privileged prospective replay.
+    path = "docs/grossesondes/concerts-reference.json"
+    raw = storage.git(music_snapshot.public, "ls-tree", "-z",
+                      music_snapshot.public_base, "--", path)
+    require(raw.endswith(b"\x00") and raw.count(b"\x00") == 1,
+            "Missing committed concert reference")
+    meta, name = raw[:-1].split(b"\t", 1)
+    mode, kind, oid = meta.decode("ascii").split()
+    require(mode == "100644" and kind == "blob" and name.decode() == path
+            and storage.SHA.fullmatch(oid)
+            and storage.read_blob(music_snapshot.public, oid) == reference,
+            "Concert reference differs from authenticated snapshot")
+    check_append_only(previous, proposed, today)
+    result, stats = _merge_verified_inputs(reference, current, proposed, today,
+                                           music_snapshot=music_snapshot)
+    music_snapshot.assert_inputs(current, previous)
+    return result, stats
+
+
+def _merge_verified_inputs(reference, current, approvals, today, *, music_snapshot=None):
     music_options = {'music_snapshot': music_snapshot} if music_snapshot is not None else {}
     require(approvals.get("schema") == SCHEMA and
             isinstance(approvals.get("approvals"), list),
