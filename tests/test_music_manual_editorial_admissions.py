@@ -105,3 +105,74 @@ class ManualAdmissionsTests(unittest.TestCase):
         raw["performer"]["url"] = "https://uddu.bandcamp.com/"
         self.assertEqual(proof.matched(raw, url, profiles, set()), editorial.stable_name_key("UDDU"))
         self.assertIsNone(proof.matched(raw, url, profiles, {"uddu"}))
+
+    def test_manual_proof_type_reaches_actual_publisher_without_festival_claim(self):
+        from unittest.mock import patch
+        from automation.concerts import dynamic_osm_official_proposals as proposals
+        from scripts import concerts_cloud_sync as publisher
+        from scripts import concert_dynamic_existing_venue as validator
+        import test_music_concerts_blocked_preview as fixtures
+        from test_concerts_dynamic_existing_venue import BASE, EVENT, VENUE_ID, page
+
+        f = fixtures.BlockedPreviewTests()
+        f.setUp()
+        self.addCleanup(f.doCleanups)
+        git = f.git
+        git.pub.put(storage.FESTIVAL_HISTORY_PATH, {"schema": 2, "knownFestivals": []})
+        git.pub.put(storage.MANUAL_EDITORIAL_ADMISSIONS_PATH, self.admissions)
+        git.pub.put(storage.MANUAL_EDITORIAL_PROFILES_PATH, self.profiles)
+        git.public_base = git.pub.commit()
+        # Musical metadata is optional: keep only identity corroboration.
+        profiles = copy.deepcopy(self.profiles)
+        uid = editorial.stable_name_key("UDDU")
+        profile = profiles["profiles"][uid]
+        profile["facts"] = {"officialWebsite": profile["facts"]["officialWebsite"]}
+        git.pub.put(storage.MANUAL_EDITORIAL_PROFILES_PATH, profiles)
+        git.public_base = git.pub.commit()
+        context = git.load()
+        name, site = "UDDU", "https://uddu.bandcamp.com/"
+        names = [name, "Unknown Opener"]
+        f.candidate["leadArtist"] = name
+        raw = {"@type": "MusicGroup", "name": name}
+        body = page(EVENT, names=names, genres=False).replace(
+            json.dumps(raw), json.dumps(dict(raw, url=site)))
+        origin = "https://nouveau-domaine-independant.fr/"
+        def propose(html, snapshot):
+            with patch.object(proposals.official_source, "official_origin", return_value=origin), \
+                 patch.object(proposals.verified.official_source, "official_origin", return_value=origin):
+                return proposals.propose(f.row, snapshot._catalogue, DAY,
+                    fetch=lambda *_: html, music_snapshot=snapshot)
+        signed = propose(body, context)
+        self.assertEqual(signed["event"]["genres"], [])
+        self.assertEqual(signed["officialEvidence"][0]["officialArtistNames"], names)
+        self.assertEqual(signed["officialEvidence"][0]["encyclopediaGenreSource"],
+                         validator.EDITORIAL_SOURCE)
+        self.assertNotEqual(validator.EDITORIAL_SOURCE, validator.ARCHIVE_SOURCE)
+        self.assertEqual(git.pub.git("status", "--porcelain"), "")
+        self.assertEqual(git.priv.git("status", "--porcelain"), "")
+        for bad in (page(EVENT, names=names, genres=False),
+                    body.replace(site, "https://unrelated.example/"),
+                    body.replace("2027-03-05", "2027-03-06")):
+            with self.assertRaises(ValueError):
+                propose(bad, context)
+
+        def replay(approval):
+            ledger = {"schema": publisher.SCHEMA, "approvals": [approval]}
+            git.priv.put("automation/concerts/approved.json", ledger)
+            git.private_base = git.priv.commit()
+            snapshot = git.load()
+            with patch.object(validator.official_source, "official_origin", return_value=origin), \
+                 patch.object(validator, "safe_fetch", return_value=body):
+                return publisher.merge(BASE, BASE, ledger, DAY, music_snapshot=snapshot)
+
+        result, stats = replay(signed)
+        self.assertEqual(stats["newEvents"], 1, stats.get("held"))
+        self.assertEqual(result["events"][-1]["genres"], [])
+        self.assertEqual(result["events"][-1]["artistIds"], signed["event"]["artistIds"])
+        forged = copy.deepcopy(signed)
+        forged["officialEvidence"][0]["encyclopediaGenreSource"] = validator.ARCHIVE_SOURCE
+        _, stats = replay(forged)
+        self.assertEqual(stats["newEvents"], 0)
+        self.assertTrue(stats["held"])
+        self.assertEqual(git.pub.git("status", "--porcelain"), "")
+        self.assertEqual(git.priv.git("status", "--porcelain"), "")
