@@ -197,7 +197,8 @@ jobs:
           # A concurrent main commit (e.g. on another catalog or site tooling)
           # must not make publication fail on a simple non-fast-forward. Never
           # rebase across a newer concert catalog, baseline, publisher code or
-          # its security tests: those require a FRESH preflight and workflow run.
+          # its security tests or musical authority (including revocations and
+          # reviewed manual sources): those require a FRESH preflight and run.
           # A second writer can win even between fetch/rebase and push.
           # Retry only against a freshly fetched, independently guarded base.
           # Never force push or reuse a candidate across protected changes.
@@ -211,6 +212,10 @@ jobs:
             if ! git diff --quiet "$CHECKED_BASE" "$REMOTE_HEAD" -- \
               scripts/ \
               automation/concerts/ \
+              automation/music/ \
+              'reviews/grossesondes-music-*' \
+              docs/grossesondes/festival-history.json \
+              docs/grossesondes/festivals.json \
               .github/workflows/grossesondes-concerts-cloud-sync.yml \
               tests/test_concerts_cloud_sync.py \
               docs/grossesondes/concerts.json \
