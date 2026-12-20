@@ -14,7 +14,7 @@ from scripts import music_publisher_registry_git as storage
 from scripts.music_targeted_admission_plan import committed_archive
 
 
-def current_profiles(repo, base, today):
+def current_profiles(repo, base, today, *, membership_basis=None):
     archive = committed_archive(repo, base)
     if not archive:
         return {}
@@ -24,7 +24,12 @@ def current_profiles(repo, base, today):
         return {}
     members = editorial.membership(archive, today)
     doc = storage.read_blob(repo, oid)
-    return editorial.manual_profiles({"manualEditorialProfiles": doc}, members, today)
+    profiles = editorial.manual_profiles({"manualEditorialProfiles": doc}, members, today)
+    if membership_basis is None:
+        return profiles
+    scope.require(membership_basis in ("validated_festival_archives", "manual_editorial_decision"))
+    return {key: profile for key, profile in profiles.items()
+            if members[key]["membership"]["basis"] == membership_basis}
 
 
 def matched(raw, official_url, profiles, blocked_names, *, blocked_keys=()):
