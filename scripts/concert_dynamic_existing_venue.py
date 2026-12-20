@@ -2659,7 +2659,7 @@ def validate(approval, venues, artists, today, *, fetch=None, music_snapshot=Non
                 diagnostics=diagnostics)
             if detail is None and is_official and diagnostics.get("visibleDetail") in {
                     "single_h1_missing", "city_or_exact_footer_address_missing"}:
-                from automation.concerts import rex_paired_official_detail as rex
+                from automation.concerts import rex_paired_official_recheck as rex
                 detail = rex.replay(html, event["officialUrl"], event["date"], venue, fetch, cache)
         if detail is not None:
             names, genres = detail

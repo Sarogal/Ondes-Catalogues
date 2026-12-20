@@ -297,7 +297,7 @@ def propose(row, catalogue, today, *, fetch=verified.safe_fetch, music_snapshot=
                     body, url, date, venue, accept_generic=True,
                     fetch=fetch, cache=cache, profile_scan_day=today)
             except ValueError as exc:
-                from automation.concerts import rex_paired_official_detail as rex
+                from automation.concerts import rex_paired_official_recheck as rex
                 paired = None
                 if official_home and str(exc) in {
                         "visible detail: single_h1_missing",
@@ -346,7 +346,7 @@ def propose(row, catalogue, today, *, fetch=verified.safe_fetch, music_snapshot=
             initial = intake.normalized(candidate_name)
     named_lead = initial in {intake.normalized(name) for name in names}
     if not named_lead and official_home:
-        from automation.concerts import rex_paired_official_detail as rex
+        from automation.concerts import rex_paired_official_recheck as rex
         if rex.supports(venue, url):
             named_lead = rex.observed_matches(lead, names)
     if official_export and not named_lead:
@@ -486,7 +486,7 @@ EXTRACTOR_FILES = (
     "automation/concerts/official_rss_jsonld_bridge.py",
     "automation/concerts/official_html_evidence.py",
     "automation/concerts/open_world_visible_cards.py",
-    "automation/concerts/rex_paired_official_detail.py",
+    "automation/concerts/rex_paired_official_recheck.py",
     "automation/concerts/official_visible_tour_bill.py",
     "automation/concerts/open_world_artist_genre.py",
     "automation/concerts/artist_official_bio.py",

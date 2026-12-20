@@ -6,7 +6,7 @@ from automation.concerts import dynamic_osm_official_proposals as pipeline
 from scripts import concert_dynamic_existing_venue as identity
 from scripts import concerts_cloud_sync as publisher
 import test_concerts_osm_official_single_source as fixture
-from automation.concerts import rex_paired_official_detail as rex
+from automation.concerts import rex_paired_official_recheck as rex
 
 URL = rex.AGENDA.replace("rendez-vous/", "concert-a-et-b/")
 VENUE = {"id": "le-rex-toulouse", "name": "Le Rex", "city": "Toulouse",
