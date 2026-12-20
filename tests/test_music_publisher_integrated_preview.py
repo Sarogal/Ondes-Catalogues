@@ -92,3 +92,77 @@ class PublisherIntegratedMusicPreviewTests(unittest.TestCase):
             _, stats = self.merge()
             self.assertEqual(stats["newEvents"], 0)
             self.assertTrue(stats["held"])
+
+    def test_committed_archive_optional_identity_fields_and_revocation(self):
+        """Real pinned Git objects; no genre, logo, or directory qualification."""
+        import json
+        from pathlib import Path
+        from scripts import music_archive_performer_scope as archive
+        name, site, qid = "Akercocke", "https://artist.example.org/", "Q999999999"
+        key = archive.editorial.stable_name_key(name)
+        names = [name, "Unknown One", "Unknown Two"]
+        ids = ["akercocke", "unknown-one", "unknown-two"]
+        signed = self.f.signed
+        signed["event"].update(title=" + ".join(names), artistIds=ids,
+                                genres=[], id="go-c-20270305-akercocke")
+        signed["newArtists"] = [{"id": i, "name": n} for i, n in zip(ids, names)]
+        signed["officialEvidence"][0].update(
+            officialArtistNames=names, checkedFields=list(dynamic.ARCHIVE_CHECKED),
+            encyclopediaGenreSource=dynamic.ARCHIVE_SOURCE)
+        self.git.priv.put("automation/concerts/approved.json", self.approvals)
+        self.git.private_base = self.git.priv.commit()
+        self.git.pub.put(snapshot.storage.FESTIVAL_HISTORY_PATH,
+                         {"schema": 2, "knownFestivals": []})
+        path = snapshot.storage.LICENSED_HELLFEST_PATH
+        self.git.pub.put(path, json.loads(
+            (Path(__file__).resolve().parents[1] / path).read_text()))
+
+        def fact(value):
+            return {"value": value, "sources": [site],
+                    "reviewedAt": replay.TODAY.isoformat()}
+
+        def profile(facts):
+            self.git.pub.put(snapshot.storage.MANUAL_EDITORIAL_PROFILES_PATH,
+                {"schema": archive.editorial.SCHEMA, "profiles": {
+                    key: {"archiveName": name, "facts": facts}}})
+            self.git.public_base = self.git.pub.commit()
+            self.context = self.git.load()
+
+        original = {"@type": "MusicGroup", "name": name}
+        page = replay.page(replay.EVENT, names=names, genres=False)
+
+        def body(**fields):
+            self.f.body = page.replace(json.dumps(original),
+                                       json.dumps(dict(original, **fields)))
+
+        def accepted():
+            result, stats = self.merge()
+            self.assertEqual(stats["newEvents"], 1, stats.get("held"))
+            self.assertEqual(result["events"][-1]["genres"], [])
+            self.assertEqual(result["events"][-1]["artistIds"], ids)
+
+        def held():
+            _, stats = self.merge()
+            self.assertEqual(stats["newEvents"], 0)
+            self.assertTrue(stats["held"])
+
+        link = "https://www.wikidata.org/wiki/" + qid
+        profile({"officialWebsite": fact(site), "wikidataId": fact(qid)})
+        body(url=site)
+        accepted()
+        body(url=site, sameAs="https://www.wikidata.org/wiki/Q8")
+        held()
+        body(sameAs=link)
+        accepted()
+        profile({"wikidataId": fact(qid)})
+        body(sameAs=link)
+        accepted()  # No officialWebsite needed for independently bound ID.
+        body()
+        held()      # Admission alone is not identity evidence.
+        body(sameAs=link)
+        state = copy.deepcopy(self.context._single)
+        state["revoked"] = sorted(set(state["revoked"]) | {"wikidata:" + qid})
+        self.git.priv.put(snapshot.memories.SINGLE_TARGET, state)
+        self.git.private_base = self.git.priv.commit()
+        self.context = self.git.load()
+        held()

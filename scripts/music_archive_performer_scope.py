@@ -4,10 +4,12 @@ Only the Publisher supplies the pinned public checkout. Never read a proposed
 ID, a candidate website hint or private research output as an admission.
 """
 from collections import Counter
+import hashlib
 from urllib.parse import urlsplit
 
 from automation.concerts import music_editorial_profiles as editorial
 from scripts import concert_artist_scope_contract as scope
+from scripts import music_publisher_directory_scope as directory
 from scripts import music_publisher_registry_git as storage
 from scripts.music_targeted_admission_plan import committed_archive
 
@@ -25,7 +27,7 @@ def current_profiles(repo, base, today):
     return editorial.manual_profiles({"manualEditorialProfiles": doc}, members, today)
 
 
-def matched(raw, official_url, profiles, blocked_names):
+def matched(raw, official_url, profiles, blocked_names, *, blocked_keys=()):
     scope.require(raw.get("@type") in ("MusicEvent", ["MusicEvent"])
                   and raw.get("url") == official_url and official_url.startswith("https://")
                   and raw.get("genre") in (None, "", []))
@@ -40,19 +42,40 @@ def matched(raw, official_url, profiles, blocked_names):
     for person in people:
         name = person["name"]
         if (person.get("@type") not in ("MusicGroup", ["MusicGroup"])
-                or set(person) - {"@type", "name", "url"}
+                or set(person) - {"@type", "name", "url", "sameAs"}
                 or scope.folded(name) in blocked_names):
             continue
         key = editorial.stable_name_key(name)
         profile = profiles.get(key)
-        if not profile:
+        if not profile or (profile.get("archiveName") is not None
+                           and scope.exact(profile["archiveName"]) != scope.exact(name)):
             continue
         facts = profile["facts"]
         site = facts.get("officialWebsite", {}).get("value")
-        if (not site or not site.startswith("https://") or sites[site] != 1
-                or person.get("url") != site or not urlsplit(site).hostname
-                or urlsplit(site).username is not None
-                or "wikidataId" in facts or "musicbrainzId" in facts):
+        # Reviewed identifiers are optional corroboration, not a second
+        # musical admission. Never ignore a conflicting identifier just
+        # because a website happens to match.
+        expected = {source: facts.get(field, {}).get("value")
+                    for source, field in (("wikidata", "wikidataId"),
+                                          ("musicbrainz", "musicbrainzId"))}
+        try:
+            actual = directory.identifiers(person)
+        except (ValueError, TypeError):
             continue
-        return key
+        keys = {source + ":" + value for source, value in expected.items() if value}
+        if site:
+            keys.add("official_site:" + hashlib.sha256(site.encode("utf-8")).hexdigest())
+        if keys.intersection(blocked_keys):
+            continue
+        if ("sameAs" in person and not any(actual.values())) or any(
+                value and value != expected[source] for source, value in actual.items()):
+            continue
+        if person.get("url") is not None and person["url"] != site:
+            continue
+        site_match = bool(site and site.startswith("https://") and sites[site] == 1
+                          and person.get("url") == site and urlsplit(site).hostname
+                          and urlsplit(site).username is None)
+        id_match = any(actual.values())
+        if site_match or id_match:
+            return key
     return None
