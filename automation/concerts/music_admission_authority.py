@@ -10,6 +10,11 @@ FESTIVALS = {"hellfest", "motocultor-festival"}
 
 def _archive(row, today):
     membership = row.get("universeMembership") or {}
+    if membership.get("basis") == "manual_editorial_decision":
+        from automation.concerts.music_editorial_profiles import valid_manual_membership
+        return (valid_manual_membership(membership, today)
+                and bool(row.get("observedNames"))
+                and all(stable_name_key(n) == row["festivalNameId"] for n in row["observedNames"]))
     slugs = membership.get("festivals")
     if (membership.get("status") != "included"
             or membership.get("basis") != "validated_festival_archives"
