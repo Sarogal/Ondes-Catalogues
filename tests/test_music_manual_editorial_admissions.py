@@ -106,6 +106,60 @@ class ManualAdmissionsTests(unittest.TestCase):
         self.assertEqual(proof.matched(raw, url, profiles, set()), editorial.stable_name_key("UDDU"))
         self.assertIsNone(proof.matched(raw, url, profiles, {"uddu"}))
 
+    def test_shared_website_between_membership_origins_is_not_identity(self):
+        # The same reviewed URL in an archive and manual profile is not an
+        # independent artist identifier; the musical admissions are intact.
+        git = git_fixture.GitStorageTests()
+        git.setUp()
+        self.addCleanup(git.doCleanups)
+        archive_name = "Akercocke"
+        archive_key = editorial.stable_name_key(archive_name)
+        manual_name = "UDDU"
+        manual_key = editorial.stable_name_key(manual_name)
+        site = "https://shared.example/artist"
+        qid = "Q999999999"
+        def fact(value):
+            return {"value": value, "sources": [site], "reviewedAt": DAY.isoformat()}
+        git.put(storage.FESTIVAL_HISTORY_PATH, {"schema": 2, "knownFestivals": []})
+        git.put(storage.MANUAL_EDITORIAL_ADMISSIONS_PATH, self.admissions)
+        path = storage.LICENSED_HELLFEST_PATH
+        git.put(path, json.loads((ROOT / path).read_text()))
+        profiles = copy.deepcopy(self.profiles)
+        profiles["profiles"][archive_key] = {
+            "archiveName": archive_name, "facts": {"officialWebsite": fact(site)}}
+        profiles["profiles"][manual_key]["facts"].update(
+            officialWebsite=fact(site), wikidataId=fact(qid))
+        git.put(storage.MANUAL_EDITORIAL_PROFILES_PATH, profiles)
+        base = git.commit()
+        raw = {"@type": "MusicEvent", "url": "https://venue.example/event",
+               "performer": {"@type": "MusicGroup", "name": "", "url": site}}
+        for name, basis, key in (
+            (archive_name, "validated_festival_archives", archive_key),
+            (manual_name, "manual_editorial_decision", manual_key),
+        ):
+            with self.subTest(name=name):
+                selected = proof.current_profiles(git.root, base, DAY, membership_basis=basis)
+                self.assertIn(key, selected)
+                self.assertTrue(selected[key]["sharedOfficialWebsite"])
+                raw["performer"]["name"] = name
+                self.assertIsNone(proof.matched(raw, raw["url"], selected, set()))
+        # Independent reviewed ID still corroborates the exact artist.
+        selected = proof.current_profiles(git.root, base, DAY,
+                                          membership_basis="manual_editorial_decision")
+        raw["performer"]["sameAs"] = "https://www.wikidata.org/wiki/" + qid
+        self.assertEqual(proof.matched(raw, raw["url"], selected, set()), manual_key)
+        self.assertIsNone(proof.matched(raw, raw["url"], selected, set(),
+                                       blocked_keys={"wikidata:" + qid}))
+        # Removing only the other reviewed link restores the original path.
+        del profiles["profiles"][archive_key]
+        git.put(storage.MANUAL_EDITORIAL_PROFILES_PATH, profiles)
+        new = git.commit()
+        raw["performer"].pop("sameAs")
+        selected = proof.current_profiles(git.root, new, DAY,
+                                          membership_basis="manual_editorial_decision")
+        self.assertEqual(proof.matched(raw, raw["url"], selected, set()), manual_key)
+        self.assertEqual(git.git("status", "--porcelain"), "")
+
     def test_manual_proof_type_reaches_actual_publisher_without_festival_claim(self):
         from unittest.mock import patch
         from automation.concerts import dynamic_osm_official_proposals as proposals
