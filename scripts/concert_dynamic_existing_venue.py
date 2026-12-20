@@ -2652,9 +2652,15 @@ def validate(approval, venues, artists, today, *, fetch=None, music_snapshot=Non
         from automation.concerts import open_world_visible_cards
         detail = sparse_detail
         if not events:
+            diagnostics = {}
             detail = open_world_visible_cards.verified_detail(
                 html, venue['name'], venue['city'], event['date'],
-                address=venue.get('address'), postal=venue.get('postalCode'))
+                address=venue.get('address'), postal=venue.get('postalCode'),
+                diagnostics=diagnostics)
+            if detail is None and is_official and diagnostics.get("visibleDetail") in {
+                    "single_h1_missing", "city_or_exact_footer_address_missing"}:
+                from automation.concerts import rex_paired_official_detail as rex
+                detail = rex.replay(html, event["officialUrl"], event["date"], venue, fetch, cache)
         if detail is not None:
             names, genres = detail
             require(normal(' + '.join(names)) == normal(event.get('title'))

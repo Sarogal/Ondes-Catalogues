@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 
 from automation.concerts import venue_adapters as adapter
@@ -42,11 +43,20 @@ class VisibleRexList(adapter.RexList):
         self.ignored = 0
         self.tainted = False
         self.tainted_links = set()
+        self.in_list = False
+        self.list_depth = 0
 
     def handle_starttag(self, tag, attrs):
         flags = dict(attrs)
+        if tag == "ul" and flags.get("id") == "SpectaclesList":
+            self.in_list = True
+        if not self.in_list:
+            return
+        if tag == "ul":
+            self.list_depth += 1
         hidden = (tag in visible.IGNORE | {"template", "iframe", "object"}
                   or "hidden" in flags or "inert" in flags
+                  or "hidden" in (flags.get("class") or "").split()
                   or str(flags.get("aria-hidden", "")).lower() == "true"
                   or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden",
                                flags.get("style") or "", re.I))
@@ -61,6 +71,12 @@ class VisibleRexList(adapter.RexList):
         super().handle_starttag(tag, attrs)
 
     def handle_endtag(self, tag):
+        if not self.in_list:
+            return
+        if tag == "ul":
+            self.list_depth -= 1
+            if not self.list_depth:
+                self.in_list = False
         if self.ignored:
             if tag not in visible.VOID:
                 self.ignored -= 1
@@ -71,7 +87,7 @@ class VisibleRexList(adapter.RexList):
             self.tainted_links.update(self.rows.pop()[1])
 
     def handle_data(self, data):
-        if not self.ignored:
+        if self.in_list and not self.ignored:
             super().handle_data(data)
 
 
@@ -130,6 +146,95 @@ def _agenda_row(html, url, when):
     return keys, labels
 
 
+class RexFields(HTMLParser):
+    """Fixed Rex containers: hidden title/date may contradict, not prove a bill."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.stack = []
+        self.fields = {}
+        self.counts = {}
+        self.bad = False
+
+    def handle_starttag(self, tag, attrs):
+        flags = dict(attrs)
+        ident = flags.get("id")
+        classes = (flags.get("class") or "").split()
+        parent = self.stack[-1] if self.stack else ("", set(), False, ())
+        scopes = set(parent[1])
+        hidden = (parent[2] or tag in visible.IGNORE | {"template", "iframe", "object"}
+                  or "hidden" in flags or "inert" in flags or "hidden" in classes
+                  or str(flags.get("aria-hidden", "")).lower() == "true"
+                  or bool(re.search(r"display\s*:\s*none|visibility\s*:\s*hidden",
+                                    flags.get("style") or "", re.I)))
+        active = parent[3]
+        if ident in {"SpectacleDetail", "FooterInfo", "SpectaclesList"}:
+            scopes.add(ident)
+            self.counts[ident] = self.counts.get(ident, 0) + 1
+            if hidden:
+                self.bad = True
+        key = None
+        if "FooterInfo" in scopes and tag == "p" and "addr" in classes and not hidden:
+            key = "address"
+        elif "SpectacleDetail" in scopes:
+            if tag == "p" and "date_concert" in classes:
+                key = "date"
+            elif tag == "h2" and "hidden" in classes:
+                key = "title"
+            elif tag == "p" and ident == "Styles" and not hidden:
+                key = "genre"
+            elif tag == "a" and "live" in classes and not hidden:
+                key = "live"
+            elif tag == "h1":
+                self.bad = True
+        if key:
+            active = active + (key,)
+            self.fields.setdefault(key, []).append([])
+        if tag == "br":
+            self.handle_data("\n")
+        if tag not in visible.VOID:
+            self.stack.append((tag, scopes, hidden, active))
+
+    def handle_endtag(self, tag):
+        if tag in visible.VOID:
+            return
+        for i in range(len(self.stack)-1, -1, -1):
+            if self.stack[i][0] == tag:
+                del self.stack[i:]
+                return
+
+    def handle_data(self, data):
+        if not self.stack:
+            return
+        _, scopes, hidden, active = self.stack[-1]
+        for key in active:
+            if not hidden or key in {"date", "title"}:
+                self.fields[key][-1].append(data)
+        if "SpectacleDetail" in scopes and not hidden:
+            self.fields.setdefault("visible", [[]])[0].append(data)
+
+    def one(self, key):
+        values = self.fields.get(key, [])
+        return " ".join(" ".join(values[0]).split()) if len(values) == 1 else None
+
+
+def _fields(html):
+    parser = RexFields()
+    parser.feed(html)
+    parser.close()
+    return parser
+
+
+def _bill(title):
+    names = [triage.words(n) for n in re.split(r"\s+[&+]\s+", title)]
+    if names and names[-1] in PLACEHOLDERS:
+        names.pop()
+    return names
+
+
+def observed_matches(lead, names):
+    return _bill(lead) == [triage.words(n) for n in names]
+
+
 def verify(agenda_html, detail_html, url, when, venue):
     """Return full named bill and explicit genres, or None. No network."""
     if not supports(venue, url) or any(
@@ -140,53 +245,61 @@ def verify(agenda_html, detail_html, url, when, venue):
         row = _agenda_row(agenda_html, url, when)
         if row is None:
             return None
-        for page in (agenda_html, detail_html):
-            if not cards._footer_location(page, venue["city"], venue.get("address"),
-                                          venue.get("postalCode")):
+        agenda, detail = _fields(agenda_html), _fields(detail_html)
+        if (agenda.bad or detail.bad or agenda.counts.get("SpectaclesList") != 1
+                or detail.counts.get("SpectacleDetail") != 1):
+            return None
+        for page in (agenda, detail):
+            if (page.counts.get("FooterInfo") != 1 or not page.one("address")
+                    or triage.words(page.one("address")) != triage.words(
+                        venue["address"] + " " + venue["postalCode"] + " " + venue["city"])):
                 return None
-        detail = cards._CreditText()
-        detail.feed(detail_html)
-        detail.close()
-        if detail.tainted or detail.ignored or detail.in_title:
-            return None
-        lines = [" ".join(s.split()) for s in "".join(detail.lines).splitlines() if s.strip()]
-        whole = triage.words(" ".join(lines))
-        if (cards.CANCELLED.search(whole) or re.search(
-                r"\b(?:annulation|hors les murs|changement de salle|changement de lieu)\b", whole)
-                or any(tag == "h1" for tag, _ in detail.blocks)):
-            return None
-        # Any explicit conflicting date in a machine-readable time element
-        # contradicts the agenda even when the detail has no visible heading.
-        dates = {cards._date(value) for tag, value in detail.blocks
-                 if tag == "time" or (len(value) <= 64 and
-                                      re.search(r"\b20\d{2}\b", value))}
-        if dates - {None, when}:
-            return None
         names, labels = row
-        genre_keys = [triage.words(v) for v in labels]
-        matches = [i for i, line in enumerate(lines)
-                   if [triage.words(v) for v in line.split(",")] == genre_keys]
-        if len(matches) != 1:
+        date = detail.one("date") or ""
+        date_match = adapter.DATE_PATTERN.fullmatch(date)
+        if not date_match:
             return None
-        pos = matches[0]
-        if (not any(triage.words(line) == "live" for line in lines[:pos])
-                or any("✘" in line for line in lines[:pos])):
+        day, month, year, hour, minute = date_match.groups()
+        if dt.date(int(year), adapter.MONTHS[month.lower()], int(day)).isoformat() != when:
+            return None
+        dt.time(int(hour), int(minute))
+        if (detail.bad or _bill(detail.one("title") or "") != names
+                or triage.words(detail.one("live") or "") != "live"
+                or [triage.words(v) for v in (detail.one("genre") or "").split(",")]
+                    != [triage.words(v) for v in labels]):
+            return None
+        parts = detail.fields.get("visible", [[]])[0]
+        whole = triage.words(" ".join(parts))
+        for shown in adapter.DATE_PATTERN.finditer(" ".join(parts)):
+            d, m, y, h, minute = shown.groups()
+            if dt.date(int(y), adapter.MONTHS[m.lower()], int(d)).isoformat() != when:
+                return None
+            dt.time(int(h), int(minute))
+        if (cards.CANCELLED.search(whole) or re.search(
+                r"\b(?:annulation|hors les murs|changement de salle|changement de lieu)\b", whole)):
             return None
         credits = []
-        for line in lines[pos+1:]:
-            if triage.words(line) in visible.END_SECTION:
-                # The detail must not contain unrelated visible artist cards.
-                return None
-            if "✘" not in line:
-                continue
-            match = CREDIT.fullmatch(line)
-            if not match:
-                return None
-            credits.append(match[1].strip())
+        for part in parts:
+            for line in part.splitlines():
+                if "✘" not in line:
+                    continue
+                match = CREDIT.fullmatch(" ".join(line.split()))
+                if not match:
+                    return None
+                credits.append(match[1].strip())
         if [triage.words(n) for n in credits] != names:
             return None
         if not triage.genre_evidence({"classification": labels}):
             return None
         return credits, labels
     except (ValueError, TypeError, KeyError, RecursionError):
+        return None
+
+
+def replay(detail_html, url, when, venue, fetch, cache):
+    if not supports(venue, url):
+        return None
+    try:
+        return verify(fetch(AGENDA, cache), detail_html, url, when, venue)
+    except (ValueError, OSError, TimeoutError):
         return None

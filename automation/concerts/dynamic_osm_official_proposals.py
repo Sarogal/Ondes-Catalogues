@@ -297,25 +297,36 @@ def propose(row, catalogue, today, *, fetch=verified.safe_fetch, music_snapshot=
                     body, url, date, venue, accept_generic=True,
                     fetch=fetch, cache=cache, profile_scan_day=today)
             except ValueError as exc:
-                # The optional read-only pilot is not a fallback for
-                # conflicting date, venue, identity, cancellation or genre.
-                if (music_snapshot is None or official_home is None
-                        or candidate.get("reviewBucket") != "genre_unknown"
-                        or str(exc) != "Source admission: unique first-party music event not found: relevant_artist_or_event_genre_missing"):
-                    raise
-                nodes = verified.individual_event_nodes(body, accept_generic=False)
-                require(len(nodes) == 1, "unique original structured event required")
-                node = nodes[0]
-                bill = bridge.official_named_bill(node.get("performer"))
-                require(bill is not None and not bill[1], "complete named bill required")
-                names = bill[0]
-                genres = music_snapshot.cc0_genres_for_bill(node, official_url=url)
-                if genres:
-                    encyclopedia = verified.ENCYCLOPEDIA_GENRE_SOURCE
+                from automation.concerts import rex_paired_official_detail as rex
+                paired = None
+                if official_home and str(exc) in {
+                        "visible detail: single_h1_missing",
+                        "Source admission: visible detail: single_h1_missing",
+                        "Source admission: visible detail: city_or_exact_footer_address_missing",
+                        "visible detail: city_or_exact_footer_address_missing"}:
+                    paired = rex.replay(body, url, date, venue, fetch, cache)
+                if paired is not None:
+                    names, genres = paired
                 else:
-                    require(music_snapshot.archive_artist_for_bill(
-                        node, official_url=url, today=today), "no independently admitted performer")
-                    encyclopedia = verified.ARCHIVE_SOURCE
+                    # The optional read-only pilot is not a fallback for
+                    # conflicting date, venue, identity, cancellation or genre.
+                    if (music_snapshot is None or official_home is None
+                            or candidate.get("reviewBucket") != "genre_unknown"
+                            or str(exc) != "Source admission: unique first-party music event not found: relevant_artist_or_event_genre_missing"):
+                        raise
+                    nodes = verified.individual_event_nodes(body, accept_generic=False)
+                    require(len(nodes) == 1, "unique original structured event required")
+                    node = nodes[0]
+                    bill = bridge.official_named_bill(node.get("performer"))
+                    require(bill is not None and not bill[1], "complete named bill required")
+                    names = bill[0]
+                    genres = music_snapshot.cc0_genres_for_bill(node, official_url=url)
+                    if genres:
+                        encyclopedia = verified.ENCYCLOPEDIA_GENRE_SOURCE
+                    else:
+                        require(music_snapshot.archive_artist_for_bill(
+                            node, official_url=url, today=today), "no independently admitted performer")
+                        encyclopedia = verified.ARCHIVE_SOURCE
     except (ValueError, TypeError, KeyError) as exc:
         raise ValueError("official_event_content: " + str(exc)) from exc
     lead = candidate.get("leadArtist")
@@ -334,6 +345,10 @@ def propose(row, catalogue, today, *, fetch=verified.safe_fetch, music_snapshot=
         if candidate_name is not None:
             initial = intake.normalized(candidate_name)
     named_lead = initial in {intake.normalized(name) for name in names}
+    if not named_lead and official_home:
+        from automation.concerts import rex_paired_official_detail as rex
+        if rex.supports(venue, url):
+            named_lead = rex.observed_matches(lead, names)
     if official_export and not named_lead:
         named_lead = openagenda.observed_export_bill_matches(observed, names, body, city=venue.get("city"))
     tour_correlated = False
@@ -471,6 +486,7 @@ EXTRACTOR_FILES = (
     "automation/concerts/official_rss_jsonld_bridge.py",
     "automation/concerts/official_html_evidence.py",
     "automation/concerts/open_world_visible_cards.py",
+    "automation/concerts/rex_paired_official_detail.py",
     "automation/concerts/official_visible_tour_bill.py",
     "automation/concerts/open_world_artist_genre.py",
     "automation/concerts/artist_official_bio.py",
