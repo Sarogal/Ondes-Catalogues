@@ -939,23 +939,38 @@ def _revisit_new_research_hints(window, selected, recency, levels, remembered,
 
 def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
           fetch=verified.safe_fetch, prior=None, max_seconds=MAX_REVIEW_SECONDS,
-          artist_evidence=None, encyclopedia=None, music_snapshot=None):
-    # Explicit trusted caller only: the normal CLI/production route remains
-    # unchanged. A candidate, arbitrary local file or private research
-    # projection must never opt itself into musical authority.
-    music_options = {}
+          artist_evidence=None, encyclopedia=None, music_snapshot=None,
+          music_signed_baseline=None):
+    # Explicit trusted caller only: normal CLI/production remains unchanged.
+    # A proposal or projection can never opt itself into musical authority.
+    # Prospective live intake uses the exact signed committed ledger as its
+    # anchor, while keeping ordinary newly collected candidates in the SAME
+    # bounded review window. Only unchanged, already committed candidates
+    # receive the optional encyclopedia-assisted proof path.
+    committed_rows = None
+    require(music_signed_baseline is None or music_snapshot is not None,
+            "signed baseline requires authenticated encyclopedia context")
     if music_snapshot is not None:
         from scripts.music_publisher_authenticated_snapshot import Snapshot
         from scripts import musicbrainz_match_storage as match
         from scripts import music_publisher_registry_git as storage
         require(isinstance(music_snapshot, Snapshot), "invalid encyclopedia context")
-        music_snapshot.assert_inputs(catalogue, before)
+        baseline = before if music_signed_baseline is None else music_signed_baseline
+        music_snapshot.assert_inputs(catalogue, baseline)
         raw = match.committed_bytes(music_snapshot.private,
                                     music_snapshot.private_base, match.INTAKE_REGISTRY)
-        require(raw is not None and storage.decode(raw) == registry,
-                "intake registry differs from authenticated snapshot")
+        require(raw is not None, "missing committed intake registry")
+        committed = storage.decode(raw)
+        if music_signed_baseline is None:
+            require(committed == registry,
+                    "intake registry differs from authenticated snapshot")
+        else:
+            from automation.concerts.approval_preflight import check_append_only
+            check_append_only(baseline, before, today)
+            committed_rows = defaultdict(list)
+            for row in eligible(committed, catalogue, today):
+                committed_rows[_review_key(row)].append(row)
         music_snapshot.check_heads()
-        music_options["music_snapshot"] = music_snapshot
     require(type(max_seconds) is int and 1 <= max_seconds <= MAX_REVIEW_SECONDS,
             "invalid bounded review time")
     require(type(slot) is int and slot in (0, 1, 2)
@@ -1143,7 +1158,13 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
             retry_reasons.pop(key, None)
         geo_memory.pop(key, None)
         try:
-            approval = propose(row, working, today, fetch=fetch, **music_options)
+            committed_matches = (committed_rows.get(key, [])
+                                 if committed_rows is not None else [])
+            authenticated = (music_snapshot is not None and
+                             (committed_rows is None or
+                              (len(committed_matches) == 1 and committed_matches[0] == row)))
+            approval = propose(row, working, today, fetch=fetch,
+                               **({"music_snapshot": music_snapshot} if authenticated else {}))
             require(approval["event"]["id"] not in known,
                     "already privately approved")
             output["approvals"].append(approval)
@@ -1312,6 +1333,8 @@ def main():
     parser.add_argument("--scan-slot", choices=(0, 1, 2), type=int, default=0)
     parser.add_argument("--limit", type=int, default=MAX_CHECKS)
     parser.add_argument("--max-seconds", type=int, default=MAX_REVIEW_SECONDS)
+    parser.add_argument("--music-public-checkout", type=Path)
+    parser.add_argument("--music-private-checkout", type=Path)
     opts = parser.parse_args()
     data = lambda p: json.loads(p.read_text(encoding="utf-8"))
     artist_evidence = None
@@ -1328,13 +1351,35 @@ def main():
             encyclopedia = data(profiles_path)
     except (OSError, ValueError, RecursionError):
         pass  # The ordinary review queue remains available.
+    music_options = {}
+    if opts.music_public_checkout is not None or opts.music_private_checkout is not None:
+        from scripts import music_private_intake_context as music_context
+        live_root = opts.registry.resolve().parents[3]
+        require(opts.registry.resolve() == live_root / "automation/concerts/intake/registry.json"
+                and not opts.registry.is_symlink(), "invalid live registry path")
+        snapshot = music_context.load(opts, code_root=ROOT, live_root=live_root)
+        music_context.assert_external_outputs(snapshot, opts.output, opts.report)
+        outputs = {opts.output.resolve(), opts.report.resolve()}
+        require(len(outputs) == 2 and
+                not outputs.intersection({opts.registry.resolve(), opts.catalogue.resolve(),
+                                          opts.candidate.resolve()}) and
+                all(not p.is_relative_to(ROOT.resolve()) for p in outputs)
+                and not opts.output.resolve().is_relative_to(live_root)
+                and (not opts.report.resolve().is_relative_to(live_root)
+                     or opts.report.resolve() == live_root /
+                     "automation/concerts/intake/single-official-osm-proposals.json"),
+                "unsafe authenticated intake output")
+        music_options = {"music_snapshot": snapshot,
+                         "music_signed_baseline": snapshot.read_approvals()}
     proposal, summary = build(
         data(opts.registry), data(opts.catalogue),
         data(opts.candidate),
         dt.datetime.now(ZoneInfo("Europe/Paris")).date(),
         slot=opts.scan_slot, limit=opts.limit, max_seconds=opts.max_seconds,
         prior=data(opts.report) if opts.report.exists() else None,
-        artist_evidence=artist_evidence, encyclopedia=encyclopedia)
+        artist_evidence=artist_evidence, encyclopedia=encyclopedia, **music_options)
+    if music_options:
+        snapshot.check_heads()
     opts.output.write_text(json.dumps(
         proposal, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     opts.report.write_text(json.dumps(

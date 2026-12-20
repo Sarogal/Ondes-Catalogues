@@ -18,6 +18,8 @@ import sys
 import tempfile
 from zoneinfo import ZoneInfo
 
+ROOT = Path(__file__).resolve().parents[2]
+
 
 class PublisherRejections(ValueError):
     """Private diagnostics for proposed events held by the real publisher."""
@@ -464,6 +466,8 @@ def main():
     parser.add_argument("--catalogue", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--music-public-checkout", type=Path)
+    parser.add_argument("--music-private-checkout", type=Path)
     args = parser.parse_args()
     def load(path):
         return json.loads(path.read_text(encoding="utf-8"))
@@ -471,13 +475,31 @@ def main():
     reference, current = load(args.reference), load(args.catalogue)
     today = dt.datetime.now(ZoneInfo("Europe/Paris")).date()
     # Import the exact production publisher, not a simplified approximation.
-    root = Path(__file__).resolve().parents[2]
-    sys.path.insert(0, str(root / "scripts"))
+    sys.path.insert(0, str(ROOT / "scripts"))
     import concerts_cloud_sync
+    snapshot = None
+    if args.music_public_checkout is not None or args.music_private_checkout is not None:
+        from scripts import music_private_intake_context as music_context
+        live_root = args.before.resolve().parents[2]
+        require(args.before.resolve() == live_root / "automation/concerts/approved.json"
+                and not args.before.is_symlink(), "Invalid writable approval ledger")
+        snapshot = music_context.load(args, code_root=ROOT, live_root=live_root)
+        music_context.assert_external_outputs(snapshot, args.before, args.report)
+        require(not args.report.resolve().is_relative_to(ROOT.resolve())
+                and args.report.resolve() not in {args.before.resolve(),
+                    args.candidate.resolve(), args.reference.resolve(), args.catalogue.resolve()}
+                and (not args.report.resolve().is_relative_to(live_root)
+                     or args.report.resolve() == live_root /
+                     "automation/concerts/intake/approval-preflight.json"),
+                "Unsafe authenticated preflight report")
     try:
-        stats, selected, rejected = select_exact_publishable_subset(
-            original, proposed, reference, current, today,
-            concerts_cloud_sync.merge)
+        if snapshot is not None:
+            stats, selected, rejected = select_authenticated_preview(
+                original, proposed, reference, current, today, music_snapshot=snapshot)
+        else:
+            stats, selected, rejected = select_exact_publishable_subset(
+                original, proposed, reference, current, today,
+                concerts_cloud_sync.merge)
     except PublisherRejections as exc:
         # A blocked batch cannot modify approvals. Preserve detailed reasons
         # in the PRIVATE report before the public runner's catch step.
@@ -501,7 +523,23 @@ def main():
     # succeeds. If storage fails, the caller must see an error, and the
     # private workflow records a blocked diagnostic rather than success.
     stats["applied"] = False
+    if snapshot is not None:
+        # Private-only receipt: the workflow must recheck both revisions
+        # and the selected local ledger immediately before its Git push.
+        import hashlib
+        from scripts import music_publisher_registry_git as storage
+        stats.update(musicAuthenticated=True,
+                     musicSnapshotPublicBase=snapshot.public_base,
+                     musicSnapshotPrivateBase=snapshot.private_base,
+                     musicApprovalDigest=hashlib.sha256(storage.encode(selected)).hexdigest())
     if args.apply and stats["newApprovals"]:
+        if snapshot is not None:
+            # This can modify only the writable local intake ledger. The
+            # workflow still requires a separate last-moment push guard.
+            snapshot.assert_inputs(current, original)
+            music_context.check_live_bases(snapshot, code_root=ROOT, live_root=live_root)
+            require(not args.before.is_symlink() and load(args.before) == original,
+                    "Local approval ledger changed during preflight")
         atomic_store(args.before, selected)
         stats["applied"] = True
     args.report.parent.mkdir(parents=True, exist_ok=True)
