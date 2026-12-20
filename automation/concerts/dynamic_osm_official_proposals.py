@@ -939,7 +939,23 @@ def _revisit_new_research_hints(window, selected, recency, levels, remembered,
 
 def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
           fetch=verified.safe_fetch, prior=None, max_seconds=MAX_REVIEW_SECONDS,
-          artist_evidence=None, encyclopedia=None):
+          artist_evidence=None, encyclopedia=None, music_snapshot=None):
+    # Explicit trusted caller only: the normal CLI/production route remains
+    # unchanged. A candidate, arbitrary local file or private research
+    # projection must never opt itself into musical authority.
+    music_options = {}
+    if music_snapshot is not None:
+        from scripts.music_publisher_authenticated_snapshot import Snapshot
+        from scripts import musicbrainz_match_storage as match
+        from scripts import music_publisher_registry_git as storage
+        require(isinstance(music_snapshot, Snapshot), "invalid encyclopedia context")
+        music_snapshot.assert_inputs(catalogue, before)
+        raw = match.committed_bytes(music_snapshot.private,
+                                    music_snapshot.private_base, match.INTAKE_REGISTRY)
+        require(raw is not None and storage.decode(raw) == registry,
+                "intake registry differs from authenticated snapshot")
+        music_snapshot.check_heads()
+        music_options["music_snapshot"] = music_snapshot
     require(type(max_seconds) is int and 1 <= max_seconds <= MAX_REVIEW_SECONDS,
             "invalid bounded review time")
     require(type(slot) is int and slot in (0, 1, 2)
@@ -1127,7 +1143,7 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
             retry_reasons.pop(key, None)
         geo_memory.pop(key, None)
         try:
-            approval = propose(row, working, today, fetch=fetch)
+            approval = propose(row, working, today, fetch=fetch, **music_options)
             require(approval["event"]["id"] not in known,
                     "already privately approved")
             output["approvals"].append(approval)
@@ -1201,6 +1217,10 @@ def build(registry, catalogue, before, today, *, slot=0, limit=MAX_CHECKS,
     for key in checked_set:
         if key in hint_levels:
             hint_memory[key] = max(hint_memory.get(key, 0), hint_levels[key])
+    if music_snapshot is not None:
+        # Even if the last proposal was held, a stale snapshot invalidates
+        # the entire candidate batch rather than leaking partial approvals.
+        music_snapshot.check_heads()
     return output, {
         "schema": SCHEMA,
         "extractorRevision": revision,
