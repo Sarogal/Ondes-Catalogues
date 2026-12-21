@@ -1,0 +1,25 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-21",
+  "slot": 2,
+  "source_series_checked": 30,
+  "total_source_series": 320,
+  "before_count": 1875,
+  "after_count": 1876,
+  "source_summary": {
+    "official_new_session_admitted": 1,
+    "official_unchanged": 29
+  },
+  "catalogue_before_sha256": "ccb4a88d7846abd0839fe2183b5c2230d56adc22524a683c276560fee8c0fc2e",
+  "catalogue_after_sha256": "62945df2f94175608224710371dcc22e02aa85de5f25d15fca53c344fc00d9a6",
+  "operations": [
+    {
+      "id": "openagenda-5056604-2027-01-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/5056604_mon-premier-opera-8626739",
+      "new_event_sha256": "b4f42a8d7ac3ea9cb561b389bb1a2822da7e4d831463b824628ab96c097fdbcd"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}
