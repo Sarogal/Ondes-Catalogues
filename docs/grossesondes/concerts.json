@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "edition": "v0.6+cloud — vérifications officielles",
   "mode": "preview-public-unlisted",
-  "updatedAt": "2026-12-20",
+  "updatedAt": "2026-12-21",
   "source": "Catalogue v0.5 intégral + nouvelles dates sourcées des agendas officiels des salles, Ticketmaster en couche discovery future",
   "artists": [
     {
@@ -17687,6 +17687,35 @@
       "history": [
         {
           "date": "2026-12-20",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270320-paris-burning-heads",
+      "title": "Burning Heads",
+      "date": "2027-03-20",
+      "artistIds": [
+        "burning-heads"
+      ],
+      "venueId": "la-maroquinerie-paris",
+      "genres": [
+        "punk"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://openagenda.com/fnac-spectacles/events/burning-heads-5712638",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "La Maroquinerie",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-21",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-21",
           "change": "Ajout après revue des preuves officielles"
         }
       ]
