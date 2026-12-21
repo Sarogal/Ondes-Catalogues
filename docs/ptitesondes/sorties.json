@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-21T08:52:48+01:00",
+  "updated_at": "2026-12-21T17:55:18+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -38267,6 +38267,26 @@
       "geo_precision": "venue",
       "lat": 44.871131,
       "lng": 6.630228
+    },
+    {
+      "id": "openagenda-5056604-2027-01-23",
+      "title": "Mon Premier Opéra",
+      "category": "eveil-musical",
+      "category_label": "Éveil musical",
+      "date_start": "2027-01-23",
+      "date_end": "2027-01-23",
+      "time": "16:00",
+      "city": "VANNES",
+      "department": "Morbihan",
+      "region": "Bretagne",
+      "venue": "Le Zygo Comédie",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/5056604_mon-premier-opera-8626739",
+      "source_label": "Fnac Spectacles — Licence Ouverte 2.0 — données mises à jour le 11/12/2026",
+      "verified_at": "2026-12-21",
+      "geo_verified_at": "2026-12-21",
+      "geo_precision": "venue",
+      "lat": 47.659442,
+      "lng": -2.755338
     }
   ]
 }
