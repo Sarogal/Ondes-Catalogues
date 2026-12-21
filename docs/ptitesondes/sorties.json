@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-21T18:52:56+01:00",
+  "updated_at": "2026-12-21T19:52:02+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -38307,6 +38307,26 @@
       "geo_precision": "venue",
       "lat": 47.659442,
       "lng": -2.755338
+    },
+    {
+      "id": "openagenda-1355644-2027-04-03",
+      "title": "Dothy et le Magicien d'Oz",
+      "category": "spectacle-musical",
+      "category_label": "Spectacle musical",
+      "date_start": "2027-04-03",
+      "date_end": "2027-04-03",
+      "time": "11:00",
+      "city": "PARIS",
+      "department": "Paris",
+      "region": "Île-de-France",
+      "venue": "THEATRE MOGADOR",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1355644_dothy-et-le-magicien-doz",
+      "source_label": "Fnac Spectacles — Licence Ouverte 2.0 — données mises à jour le 11/12/2026",
+      "verified_at": "2026-12-21",
+      "geo_verified_at": "2026-12-21",
+      "geo_precision": "venue",
+      "lat": 48.875261,
+      "lng": 2.33114
     }
   ]
 }
