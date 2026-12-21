@@ -383,6 +383,15 @@ def _verified_official_update_delta(old, new):
     roster_metadata = reconciled_signed_roster_metadata(old)
     if roster_metadata and changed == set(roster_metadata) and new == {**old, **roster_metadata}:
         return True
+    # Only strip a deterministic count refresh from the delta. The full
+    # additive roster, audit sources and every other field still need checks.
+    if "lineup" in changed and changed & {"notes", "verificationStatus"}:
+        original_text = {k: old.get(k) for k in ("notes", "verificationStatus")}
+        counts = reconciled_signed_roster_metadata(
+            {**new, **original_text}, counts_only=True)
+        if (counts and set(counts) == changed & {"notes", "verificationStatus"}
+                and all(new.get(k) == v for k, v in counts.items())):
+            changed -= set(counts)
     # Exact editorial normalization of an already signed certified marker.
     # No unrelated field, verification timestamp or source change is allowed.
     if changed == {"notes", "verificationStatus"}:

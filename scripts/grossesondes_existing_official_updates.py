@@ -3006,7 +3006,7 @@ def current_visible_artist_card_roster(html, row, today):
         return []
 
 
-def reconciled_signed_roster_metadata(row):
+def reconciled_signed_roster_metadata(row, *, counts_only=False):
     """Normalize exact stale roster assertions using the already signed roster.
 
     No new source, artist, date, place, price or verification timestamp is
@@ -3027,7 +3027,27 @@ def reconciled_signed_roster_metadata(row):
             or not isinstance(row.get("source"), str)
             or row["source"] not in row["auditSources"]):
         return {}
+    # Regenerate only the exact standalone sentence emitted below. Keep
+    # historical prose, quoted counts and unrelated numbers unchanged.
     changes = {}
+    notes = row.get("notes")
+    status = row.get("verificationStatus")
+    if isinstance(notes, str) and len(notes) <= 16000:
+        template = re.compile(
+            r"(?:^|(?<=[.!?] ))([1-9][0-9]{0,2}) artistes nommément confirmés "
+            r"dans la programmation publiée\.(?=\s|$)")
+        matches = list(template.finditer(notes))
+        if (len(matches) == 1 and "Programmation non annoncée." not in notes
+                and notes.count("artistes nommément confirmés dans la programmation publiée.") == 1):
+            start, end = matches[0].span(1)
+            if notes[start:end] != str(count):
+                changes["notes"] = notes[:start] + str(count) + notes[end:]
+            if isinstance(status, str):
+                suffix = re.search(r" ; ([1-9][0-9]{0,2}) artistes annoncés\Z", status)
+                if suffix and suffix[1] != str(count):
+                    changes["verificationStatus"] = status[:suffix.start(1)] + str(count) + status[suffix.end(1):]
+    if counts_only:
+        return changes
     reported = row.get("reportedLineupUnconfirmed")
     resolved = []
     if isinstance(reported, list) and all(isinstance(n, str) and key(n) for n in reported):
@@ -5405,13 +5425,19 @@ def apply_independently_verified_updates(
             report["accepted_changes"].append({
                 "slug": slug, "fields": fields,
                 "artists_added": len(new_names) if "lineup" in fields else 0})
-    # Metadata-only pass over the already signed catalogue. No HTTP request,
-    # no dependence on the source rotation, no modification of fresh changes.
-    # Run only on a row exactly preserved by preceding stages.
+    # Refresh counts on verified additions as well as unchanged signed rows.
+    # Preserve text already updated independently by a different proof.
+    roster_updates = {entry["slug"]: entry for entry in report["accepted_changes"]
+                      if "lineup" in entry["fields"]}
     report["signed_roster_metadata_normalized"] = []
     for old in published["festivals"]:
         slug = old["slug"]
         current = result["festivals"][positions[slug]]
+        if slug in roster_updates and all(
+                current.get(k) == old.get(k) for k in ("notes", "verificationStatus")):
+            counts = reconciled_signed_roster_metadata(current, counts_only=True)
+            current.update(counts)
+            roster_updates[slug]["fields"].extend(sorted(counts))
         if current != old or slug in report["accepted"]:
             continue
         changes = reconciled_signed_roster_metadata(old)
