@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-22T20:14:11+01:00",
+  "updated_at": "2026-12-22T21:29:03+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -39269,6 +39269,26 @@
       "geo_precision": "venue",
       "lat": 44.821457,
       "lng": -0.579377
+    },
+    {
+      "id": "openagenda-70140686-2027-02-14",
+      "title": "Fabuleux ! - Petit Montparnasse, Paris",
+      "category": "spectacle-musical",
+      "category_label": "Spectacle musical",
+      "date_start": "2027-02-14",
+      "date_end": "2027-02-14",
+      "time": "11:00",
+      "city": "PARIS",
+      "department": "Paris",
+      "region": "Île-de-France",
+      "venue": "PETIT MONTPARNASSE",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/70140686_fabuleux-petit-montparnasse-paris",
+      "source_label": "Fnac Spectacles — Licence Ouverte 2.0 — données mises à jour le 11/12/2026",
+      "verified_at": "2026-12-22",
+      "geo_verified_at": "2026-12-22",
+      "geo_precision": "venue",
+      "lat": 48.839395,
+      "lng": 2.323441
     }
   ]
 }
