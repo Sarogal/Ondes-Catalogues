@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-22T11:52:27+01:00",
+  "updated_at": "2026-12-22T13:43:20+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -39087,6 +39087,68 @@
       "geo_precision": "venue",
       "lat": 45.649261,
       "lng": 0.159777
+    },
+    {
+      "id": "openagenda-1460194-2027-01-30",
+      "title": "Chien Pourri - Théâtre le Ranelagh, Paris",
+      "category": "spectacle-jeunesse",
+      "category_label": "Spectacle jeune public",
+      "date_start": "2027-01-30",
+      "date_end": "2027-01-30",
+      "time": "11:00",
+      "city": "PARIS",
+      "department": "Paris",
+      "region": "Île-de-France",
+      "venue": "THEATRE LE RANELAGH",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1460194_chien-pourri-theatre-le-ranelagh-paris",
+      "source_label": "Fnac Spectacles — Licence Ouverte 2.0 — données mises à jour le 11/12/2026",
+      "verified_at": "2026-12-22",
+      "geo_verified_at": "2026-12-22",
+      "geo_precision": "venue",
+      "lat": 48.854661,
+      "lng": 2.277619,
+      "age_min": 4,
+      "age_label": "Dès 4 ans"
+    },
+    {
+      "id": "openagenda-38725615-2027-03-02",
+      "title": "Gourmandine et le Professeur Harry Bus",
+      "category": "conte-musical",
+      "category_label": "Conte musical",
+      "date_start": "2027-03-02",
+      "date_end": "2027-03-02",
+      "time": "11:00",
+      "city": "NANTES",
+      "department": "Loire-Atlantique",
+      "region": "Pays de la Loire",
+      "venue": "Théâtre de Jeanne",
+      "source_url": "https://openagenda.com/seeticket/events/38725615_gourmandine-et-le-professeur-harry-bus-9165361",
+      "source_label": "Seeticket — Licence Ouverte 2.0 — données mises à jour le 22/12/2026",
+      "verified_at": "2026-12-22",
+      "geo_verified_at": "2026-12-22",
+      "geo_precision": "venue",
+      "lat": 47.204547,
+      "lng": -1.575577
+    },
+    {
+      "id": "openagenda-39678845-2027-01-27",
+      "title": "Poucette d'après le conte d'Andersen",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2027-01-27",
+      "date_end": "2027-01-27",
+      "time": "14:30",
+      "city": "NANTES",
+      "department": "Loire-Atlantique",
+      "region": "Pays de la Loire",
+      "venue": "Théâtre de Jeanne",
+      "source_url": "https://openagenda.com/seeticket/events/39678845_poucette-dapres-le-conte-dandersen",
+      "source_label": "Seeticket — Licence Ouverte 2.0 — données mises à jour le 22/12/2026",
+      "verified_at": "2026-12-22",
+      "geo_verified_at": "2026-12-22",
+      "geo_precision": "venue",
+      "lat": 47.204547,
+      "lng": -1.575577
     }
   ]
 }
