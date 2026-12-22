@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-22T15:51:45+01:00",
+  "updated_at": "2026-12-22T18:35:26+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -39189,6 +39189,26 @@
       "geo_precision": "venue",
       "lat": 47.204547,
       "lng": -1.575577
+    },
+    {
+      "id": "openagenda-53276450-2027-04-03",
+      "title": "La p'tite cuisine de Damoiselle",
+      "category": "eveil-musical",
+      "category_label": "Éveil musical",
+      "date_start": "2027-04-03",
+      "date_end": "2027-04-03",
+      "time": "10:00",
+      "city": "Briançon",
+      "department": "Hautes-Alpes",
+      "region": "Provence-Alpes-Côte d'Azur",
+      "venue": "Centre Social Intercommunal",
+      "source_url": "https://openagenda.com/rncap/events/53276450_la-ptite-cuisine-de-damoiselle-2076399",
+      "source_label": "La Poèmerie — Licence Ouverte 2.0 — données mises à jour le 20/12/2026",
+      "verified_at": "2026-12-22",
+      "geo_verified_at": "2026-12-22",
+      "geo_precision": "venue",
+      "lat": 44.889975,
+      "lng": 6.634533
     }
   ]
 }
