@@ -1,0 +1,27 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-22",
+  "slot": 3,
+  "source_series_checked": 30,
+  "total_source_series": 330,
+  "before_count": 1925,
+  "after_count": 1926,
+  "source_summary": {
+    "official_new_session_admitted": 1,
+    "official_new_session_held": 7,
+    "official_unchanged": 28,
+    "official_venue_or_title_changed": 1
+  },
+  "catalogue_before_sha256": "a9656b9991c5291f78d457e7e9180f8171c292ad62345e85bb1481d01c19270d",
+  "catalogue_after_sha256": "6940931da04c2ca8188a7b145f7c7032cf31857429054be8c941b0b2a54ef0bf",
+  "operations": [
+    {
+      "id": "openagenda-84199442-2027-03-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/attractivite-culturelle/events/84199442_lheure-du-conte-des-histoires-pour-rever-et-voyager",
+      "new_event_sha256": "29ca2ae2b23a6d09dec2b642bcb4a6ad61f14dccad9544970c1c61b658a677bc"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}

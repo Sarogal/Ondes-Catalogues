@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-22T21:29:03+01:00",
+  "updated_at": "2026-12-22T22:25:20+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -39289,6 +39289,26 @@
       "geo_precision": "venue",
       "lat": 48.839395,
       "lng": 2.323441
+    },
+    {
+      "id": "openagenda-84199442-2027-03-17",
+      "title": "L'Heure du Conte : des histoires pour rêver et voyager",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2027-03-17",
+      "date_end": "2027-03-17",
+      "time": "16:00",
+      "city": "Montoire-sur-le-Loir",
+      "department": "Loir-et-Cher",
+      "region": "Centre-Val de Loire",
+      "venue": "Médiathèque Nef Europa, Quartier Marescot",
+      "source_url": "https://openagenda.com/attractivite-culturelle/events/84199442_lheure-du-conte-des-histoires-pour-rever-et-voyager",
+      "source_label": "Réseau des médiathèques Territoires vendômois — Licence Ouverte 2.0 — données mises à jour le 19/12/2026",
+      "verified_at": "2026-12-22",
+      "geo_verified_at": "2026-12-22",
+      "geo_precision": "venue",
+      "lat": 47.751889,
+      "lng": 0.861139
     }
   ]
 }
