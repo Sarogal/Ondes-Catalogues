@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-22T08:52:11+01:00",
+  "updated_at": "2026-12-22T11:52:27+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -39027,6 +39027,66 @@
       "geo_precision": "venue",
       "lat": 43.621215,
       "lng": 1.46755
+    },
+    {
+      "id": "openagenda-57064499-2027-02-12",
+      "title": "Gabriel le Roi des Animaux",
+      "category": "spectacle-musical",
+      "category_label": "Spectacle musical",
+      "date_start": "2027-02-12",
+      "date_end": "2027-02-12",
+      "time": "10:30",
+      "city": "TOULOUSE",
+      "department": "Haute-Garonne",
+      "region": "Occitanie",
+      "venue": "Comédie de la Roseraie",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/57064499_gabriel-le-roi-des-animaux",
+      "source_label": "Fnac Spectacles — Licence Ouverte 2.0 — données mises à jour le 11/12/2026",
+      "verified_at": "2026-12-22",
+      "geo_verified_at": "2026-12-22",
+      "geo_precision": "venue",
+      "lat": 43.621215,
+      "lng": 1.46755
+    },
+    {
+      "id": "openagenda-38725615-2027-03-01",
+      "title": "Gourmandine et le Professeur Harry Bus",
+      "category": "conte-musical",
+      "category_label": "Conte musical",
+      "date_start": "2027-03-01",
+      "date_end": "2027-03-01",
+      "time": "11:00",
+      "city": "NANTES",
+      "department": "Loire-Atlantique",
+      "region": "Pays de la Loire",
+      "venue": "Théâtre de Jeanne",
+      "source_url": "https://openagenda.com/seeticket/events/38725615_gourmandine-et-le-professeur-harry-bus-9165361",
+      "source_label": "Seeticket — Licence Ouverte 2.0 — données mises à jour le 22/12/2026",
+      "verified_at": "2026-12-22",
+      "geo_verified_at": "2026-12-22",
+      "geo_precision": "venue",
+      "lat": 47.204547,
+      "lng": -1.575577
+    },
+    {
+      "id": "openagenda-59083079-2027-01-09",
+      "title": "Les Jumjums Reprennent Henri Dès",
+      "category": "concert",
+      "category_label": "Concert",
+      "date_start": "2027-01-09",
+      "date_end": "2027-01-09",
+      "time": "16:30",
+      "city": "ANGOULEME",
+      "department": "Charente",
+      "region": "Nouvelle-Aquitaine",
+      "venue": "Espace Franquin",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/59083079_les-jumjums-reprennent-henri-des-770949",
+      "source_label": "Fnac Spectacles — Licence Ouverte 2.0 — données mises à jour le 11/12/2026",
+      "verified_at": "2026-12-22",
+      "geo_verified_at": "2026-12-22",
+      "geo_precision": "venue",
+      "lat": 45.649261,
+      "lng": 0.159777
     }
   ]
 }
