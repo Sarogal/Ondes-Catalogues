@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-22T22:25:20+01:00",
+  "updated_at": "2026-12-22T22:28:29+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -39309,6 +39309,26 @@
       "geo_precision": "venue",
       "lat": 47.751889,
       "lng": 0.861139
+    },
+    {
+      "id": "openagenda-89686559-2027-01-02",
+      "title": "Le Livre de la Jungle - L'Apollo Théâtre, Paris",
+      "category": "spectacle-musical",
+      "category_label": "Spectacle musical",
+      "date_start": "2027-01-02",
+      "date_end": "2027-01-02",
+      "time": "14:00",
+      "city": "PARIS",
+      "department": "Paris",
+      "region": "Île-de-France",
+      "venue": "Apollo Théâtre - Salle 360",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/89686559_le-livre-de-la-jungle-lapollo-theatre-paris",
+      "source_label": "Fnac Spectacles — Licence Ouverte 2.0 — données mises à jour le 17/12/2026",
+      "verified_at": "2026-12-22",
+      "geo_verified_at": "2026-12-22",
+      "geo_precision": "venue",
+      "lat": 48.868363,
+      "lng": 2.366245
     }
   ]
 }
