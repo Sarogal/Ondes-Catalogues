@@ -110,6 +110,44 @@ def _tour_day(html, source, today, index_html=None):
         return None
 
 
+def referral_id(source, day):
+    return "festival-tour-" + sha256(json.dumps({
+        "index": source["index_url"], "detail": source["url"],
+        "title": source["title"], "day": day
+    }, sort_keys=True).encode("utf-8")).hexdigest()[:24]
+
+
+def retained_referral(row, today):
+    """Prove an older inbox record offline even after index pagination expires."""
+    from national_discovery_queue import _identity, APPROVED
+    if not isinstance(row, dict) or set(row) != {
+            "referralId", "dossierId", "title", "dateHint", "indexUrl",
+            "indexPage", "detailUrl", "classification", "reviewRequired",
+            "publicationAllowed", "eventVerifiedByConcerts", "firstSeen", "lastSeen"}:
+        return False
+    if (row["classification"] != "EXPLICIT_TOURING_CONCERT_STOP"
+            or row["reviewRequired"] is not True or row["publicationAllowed"] is not False
+            or row["eventVerifiedByConcerts"] is not False):
+        return False
+    try:
+        if (date.fromisoformat(row["lastSeen"]) >= date.fromisoformat(today)
+                or not merge_inbox({"schema": SCHEMA, "referrals": [row]}, [], today)["referrals"]):
+            return False
+        spec = trusted_source(row["indexUrl"], row["indexPage"], row["detailUrl"],
+                              row["title"], row["lastSeen"])
+        if not spec or date.fromisoformat(row["dateHint"]).year != spec["year"]:
+            return False
+        identity = _identity(spec["title"], spec["year"])
+        if not identity:
+            return False
+        key = (*identity, APPROVED[spec["index_url"]])
+        dossier = "national-" + sha256(repr(key).encode("utf-8")).hexdigest()[:20]
+        return (row["dossierId"] == dossier
+                and row["referralId"] == referral_id(spec, row["dateHint"]))
+    except (ValueError, KeyError, TypeError):
+        return False
+
+
 def discover(state, queue, today, fetch=get_page, limit=MAX_CHECKS):
     """Only indices resolved from reviewed public registry may be contacted."""
     today_date = date.fromisoformat(today)
@@ -139,12 +177,8 @@ def discover(state, queue, today, fetch=get_page, limit=MAX_CHECKS):
             day = _tour_day(html, source, today, index_html=index_html)
             if day is None:
                 continue
-            key = sha256(json.dumps({
-                "index": source["index_url"], "detail": source["url"],
-                "title": source["title"], "day": day
-            }, sort_keys=True).encode("utf-8")).hexdigest()[:24]
             results.append({
-                "referralId": "festival-tour-" + key,
+                "referralId": referral_id(source, day),
                 "dossierId": dossier_id, "title": source["title"],
                 "dateHint": day,
                 "indexUrl": source["index_url"],

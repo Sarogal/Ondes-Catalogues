@@ -57,6 +57,41 @@ def fixture():
 
 
 class BlockerInventoryTests(TestCase):
+    def test_retained_tour_after_index_expires_does_not_reopen_dossier(self):
+        from festival_to_concerts_handoff import merge_inbox, referral_id
+        from regional_agenda_pagination import PAGE_STALE_DAYS
+        from datetime import date, timedelta
+        reports, catalogue = fixture()
+        observed = (date.fromisoformat(TODAY) - timedelta(days=PAGE_STALE_DAYS + 1)).isoformat()
+        origin = "https://sortir.limoges.fr/agenda?keys=festival"
+        detail = "https://sortir.limoges.fr/agenda/shred-fest-2027"
+        spec = dict(title="Shred Fest 2027", url=detail, index_url=origin)
+        lead = dict(referralId=referral_id(spec, "2027-02-12"),
+                    dossierId="national-d04af9c13a3b9f4eae01", title=spec["title"],
+                    dateHint="2027-02-12", indexUrl=origin, indexPage=origin + "&page=4",
+                    detailUrl=detail, classification="EXPLICIT_TOURING_CONCERT_STOP",
+                    reviewRequired=True, publicationAllowed=False, eventVerifiedByConcerts=False)
+        prior = merge_inbox(None, [lead], observed)
+        inbox = merge_inbox(prior, [], TODAY)
+        reports["concerts"] = inbox
+        before = deepcopy(reports)
+        result = build_inventory(reports, catalogue, TODAY)
+        self.assertEqual(reports, before)
+        self.assertEqual(result["retained_concert_referrals_outside_queue"], 1)
+        self.assertEqual(result["unpublished_dossiers_with_tour_referral"], 0)
+        self.assertFalse(result["publication_authorized"])
+        self.assertFalse(any(d["concert_referral_types"] for d in result["dossiers"]))
+        for edit in (dict(lastSeen=TODAY), dict(dossierId="national-00000000000000000000"),
+                     dict(referralId="festival-tour-" + "0"*24), dict(indexPage="https://invalid.example/"),
+                     dict(reviewRequired=False), dict(publicationAllowed=True),
+                     dict(eventVerifiedByConcerts=True), dict(lastSeen="2020-01-01")):
+            with self.subTest(edit=edit), self.assertRaisesRegex(ValueError, "Unmatched concert referral"):
+                reports["concerts"] = dict(inbox, referrals=[dict(inbox["referrals"][0], **edit)])
+                build_inventory(reports, catalogue, TODAY)
+        reports["concerts"] = dict(inbox, referrals=inbox["referrals"] * 2)
+        with self.assertRaisesRegex(ValueError, "Unmatched concert referral"):
+            build_inventory(reports, catalogue, TODAY)
+
     def test_safe_diagnostics_never_echo_private_exceptions(self):
         self.assertEqual(
             safe_failure_code(ValueError(
