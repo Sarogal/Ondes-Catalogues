@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "edition": "v0.6+cloud — vérifications officielles",
   "mode": "preview-public-unlisted",
-  "updatedAt": "2026-12-21",
+  "updatedAt": "2026-12-23",
   "source": "Catalogue v0.5 intégral + nouvelles dates sourcées des agendas officiels des salles, Ticketmaster en couche discovery future",
   "artists": [
     {
@@ -2825,6 +2825,26 @@
     {
       "id": "sad-lovers-giants",
       "name": "SAD LOVERS & GIANTS",
+      "aliases": []
+    },
+    {
+      "id": "revocation",
+      "name": "Révocation",
+      "aliases": []
+    },
+    {
+      "id": "defeated-sanity",
+      "name": "Defeated Sanity",
+      "aliases": []
+    },
+    {
+      "id": "gorod",
+      "name": "Gorod",
+      "aliases": []
+    },
+    {
+      "id": "carnosus",
+      "name": "Carnosus",
       "aliases": []
     }
   ],
@@ -17716,6 +17736,38 @@
       "history": [
         {
           "date": "2026-12-21",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270429-paris-revocation",
+      "title": "Révocation + Defeated Sanity + Gorod + Carnosus",
+      "date": "2027-04-29",
+      "artistIds": [
+        "revocation",
+        "defeated-sanity",
+        "gorod",
+        "carnosus"
+      ],
+      "venueId": "la-machine-du-moulin-rouge-paris",
+      "genres": [
+        "metal"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://openagenda.com/fnac-spectacles/events/revocation-defeated-sanity-gorod-carnosus-1184188",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "La Machine du Moulin Rouge",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-23",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-23",
           "change": "Ajout après revue des preuves officielles"
         }
       ]
