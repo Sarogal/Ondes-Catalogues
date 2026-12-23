@@ -1,0 +1,306 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-21",
+  "slot": 0,
+  "source_series_checked": 30,
+  "total_source_series": 318,
+  "before_count": 1831,
+  "after_count": 1872,
+  "source_summary": {
+    "official_new_session_admitted": 6,
+    "official_unchanged": 23,
+    "official_venue_gps_unconfirmed": 1
+  },
+  "catalogue_before_sha256": "26331483fa5fe40e497b3ea73add179db7977bd8f913dd18f8114b3cd65df89e",
+  "catalogue_after_sha256": "6880a6d423163a45221acb89e005571ede0127a811d37d93291454369a9527b4",
+  "operations": [
+    {
+      "id": "openagenda-39253845-2027-01-09",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/39253845_super-sardine-et-les-comptines-7731615",
+      "new_event_sha256": "4a1dd36f4626cd0e02ad422e8559eededee314f1f6f580bb16500e16708127d1"
+    },
+    {
+      "id": "openagenda-42146790-2027-01-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/42146790_comptines-des-animaux-de-la-ferme-2600649",
+      "new_event_sha256": "0f3af1325111a07c7ee166b5b9808ae7fa030a41b638fc6441fbc7e8a8a132d6"
+    },
+    {
+      "id": "openagenda-61414290-2026-12-29",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/61414290_cine-concert-buster-keaton-theatre-le-ranelagh-paris",
+      "new_event_sha256": "3abd0179d50253be22e08820af8f13ef1d3439a1deb956ccb091c77f9f4837b6"
+    },
+    {
+      "id": "openagenda-80734549-2027-01-02",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "c6919a91325f8590486a0bf2119d14fc6425b8523b10ee2bab3107da1645989c"
+    },
+    {
+      "id": "openagenda-80734549-2027-02-11",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "6e8e331f666bcbb31834c138ab6bca32130ba24a5944e2bcf12c25fe1b97ade7"
+    },
+    {
+      "id": "openagenda-80734549-2027-02-12",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "9a990195e9cecac0b4b055a6e41997be383fde0123e8e76ca4e4584c652a45ef"
+    },
+    {
+      "id": "openagenda-80734549-2027-02-14",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "d36168284336a475cc9d297d9aabe438293a7cebce7500e34c5ecb9fee11d67e"
+    },
+    {
+      "id": "openagenda-80734549-2027-02-15",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "0d6581411ac3a3ddb1421a779dcae078f69ec24136745cc5ddab9428e3c0209c"
+    },
+    {
+      "id": "openagenda-80734549-2027-02-16",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "9b545730ea500d8fef2e85422592e58f102d47487325067b5e17ac5f88457a32"
+    },
+    {
+      "id": "openagenda-80734549-2027-02-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "6e8614eee32047badb211a153b1dc059db7bd3a22a4533b3e61ec6c7b8429abe"
+    },
+    {
+      "id": "openagenda-80734549-2027-02-18",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "58fcb73879581a274f9795bf8000cf86b4178cab325fb9f649b2598eaa1a84c9"
+    },
+    {
+      "id": "openagenda-80734549-2027-02-19",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "9bacf36d3227e4cd78a70e1a8e9a7ca02161e21616066083b421c235c9e7c296"
+    },
+    {
+      "id": "openagenda-80734549-2027-02-21",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "83647b1e5b58f2e1a6cd21a44dec5f6564a205793b0cc01d16016816078488d6"
+    },
+    {
+      "id": "openagenda-80734549-2027-02-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "1075f6f4623b18123f2082435d27816a90a2000d7c0ac53f492dffe2026421c2"
+    },
+    {
+      "id": "openagenda-80734549-2027-02-28",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "3acd3ac82c8339b22180f7bfc8f2469451ccb1219198bd599f5054c71f6109b3"
+    },
+    {
+      "id": "openagenda-80734549-2027-03-07",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "286a888bdb775b9c9bd38a225884f3f4fbcca149cdb5dff1a5708f949405de2a"
+    },
+    {
+      "id": "openagenda-80734549-2027-03-14",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "14eec3410c2ce2154c3b7e947adbbe43fd2821c1e858ec284309927c637ac2ab"
+    },
+    {
+      "id": "openagenda-80734549-2027-03-21",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "a37eb4ec42bccbebdf5dc4ebbedad6cd08e32bcb0f2b8d2ae839bf9480e12138"
+    },
+    {
+      "id": "openagenda-80734549-2027-03-28",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "dd6f4220cc8c049f734abf1dc91c281fd2455b1d7ec8dbd406059812e54dbf58"
+    },
+    {
+      "id": "openagenda-80734549-2027-03-29",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "18573b8240eb90e80d2db50f4b3a4458012b90cc11f7b0c3d4cf3276a40d343a"
+    },
+    {
+      "id": "openagenda-80734549-2027-04-03",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "d63157afc63289dfd42b41903f2e65f95dafd7947b89e6e4cfc24fbc264faafd"
+    },
+    {
+      "id": "openagenda-80734549-2027-04-04",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "b347cc00f571c5d93f033c5b02bb291cc2eb030efbd74cc7b405b2ad0c1857b9"
+    },
+    {
+      "id": "openagenda-80734549-2027-04-05",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "5bf6d12f1e4640cabe2e5876952bb8cd43fe59e63debffe9e8c11e69a1fba597"
+    },
+    {
+      "id": "openagenda-80734549-2027-04-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "b6670eac9c5875a8b7cc7689b80e2b06146cd65dfc49a84e70d0cf3546d0d250"
+    },
+    {
+      "id": "openagenda-80734549-2027-04-08",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "725fa7c0865a33ec7776364d53d03b09b4573a60be86e8277052d77f368002ae"
+    },
+    {
+      "id": "openagenda-80734549-2027-04-09",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "bdba4265eb12bd1eed4c9318d8864005c2f83fd7996f4fdbda013034316f92f7"
+    },
+    {
+      "id": "openagenda-80734549-2027-04-11",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "4fc0a7a83eb1df5fcac8c525862fefcef8e7b0aac10cf1ff384cccc68d51ce32"
+    },
+    {
+      "id": "openagenda-80734549-2027-04-12",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "ffcb03956efeea38d2881f2a31f6103a0bcc0d36765954b2a506cb7a7b6d21ed"
+    },
+    {
+      "id": "openagenda-80734549-2027-04-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "f000def3e2cc841922cb1972d23b9e79354aa4ce85636af0cb488d0521156581"
+    },
+    {
+      "id": "openagenda-80734549-2027-04-15",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "f03e22c6e1bf1b2586bc95c1e55bfb490cf092589d8c23a0df8c4ee9a354e259"
+    },
+    {
+      "id": "openagenda-80734549-2027-04-16",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "9c43c3597b610ee61cfad2b85eaa746622e2588c6cd02399bb5f21c60e93a28e"
+    },
+    {
+      "id": "openagenda-80734549-2027-04-18",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "81f64122e19974625b58bc82a04696895b4c6ce2488519f63b0ce42ad045f43e"
+    },
+    {
+      "id": "openagenda-80734549-2027-04-21",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "71a0ca2eb2020eddb8c71b2d84340c33009a200649b3880c8ba60d5c9d5e63de"
+    },
+    {
+      "id": "openagenda-80734549-2027-04-25",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "78441c912c4b8e996ad6ec138395fc02e9aac582d0baf0c0410af2e294cc99cb"
+    },
+    {
+      "id": "openagenda-80734549-2027-05-02",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "2ac982092c7fc35d5c3f86ceb95ed3f91ab13564bfdb063db5f3f8d2c516e87c"
+    },
+    {
+      "id": "openagenda-80734549-2027-05-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "be138242be20977b88cf578b73900f196dcaaf659131d6fb5a4821031ce5e7d2"
+    },
+    {
+      "id": "openagenda-80734549-2027-05-07",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "39748e163f47bea07788569f33ef7e72e9b110fa9bd153c4d6315f2401cdc387"
+    },
+    {
+      "id": "openagenda-80734549-2027-05-08",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "1c6b963bd063005b5d16c8c7977f15c0b64634605e8f885728110a7b79b04e8d"
+    },
+    {
+      "id": "openagenda-80734549-2027-05-09",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/80734549_la-belle-au-bois-dormant-le-spectacle-musical-theatre-gaite-rive-gauche-paris",
+      "new_event_sha256": "e4b9d1838258dfd4e33f1b7fdb06717c150f08a2c50e17c5795507f1fc66c9b2"
+    },
+    {
+      "id": "openagenda-84376990-2026-12-30",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/84376990_peter-pan-le-spectacle-musical-bobino-paris",
+      "new_event_sha256": "bb95998b5b3f65b67b102917f8d90ce870dcc257ed61425b2713a47d61ead686"
+    },
+    {
+      "id": "openagenda-92488894-2027-04-21",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/92488894_super-sardine-et-les-comptines-2368109",
+      "new_event_sha256": "8572f94856543162c8a93e814da8da7e1c314ee4b83a89b0a20086b2762f09e5"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}

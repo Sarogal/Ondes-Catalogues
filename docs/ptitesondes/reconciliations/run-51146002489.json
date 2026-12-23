@@ -1,0 +1,27 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-22",
+  "slot": 3,
+  "source_series_checked": 30,
+  "total_source_series": 329,
+  "before_count": 1923,
+  "after_count": 1924,
+  "source_summary": {
+    "official_new_session_admitted": 1,
+    "official_new_session_held": 1,
+    "official_unavailable": 1,
+    "official_unchanged": 28
+  },
+  "catalogue_before_sha256": "e09125c50c155ee6f01647443c89c443caf1400a078705f22e3ec2965a2fd529",
+  "catalogue_after_sha256": "fb20ed231cee88b917fe3c299490f7123bc021ccb9830e69e3478df42488c44e",
+  "operations": [
+    {
+      "id": "openagenda-27269596-2027-06-23",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/27269596_la-maison-ouverte-des-enfants",
+      "new_event_sha256": "d66400f71ccf064f87f49f9905f876bdb68112da5ca875024ffd1769acc0b926"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}

@@ -1,0 +1,179 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-21",
+  "slot": 3,
+  "source_series_checked": 30,
+  "total_source_series": 325,
+  "before_count": 1887,
+  "after_count": 1910,
+  "source_summary": {
+    "official_new_session_admitted": 1,
+    "official_unchanged": 29
+  },
+  "catalogue_before_sha256": "526b3a325a1c8e60737cca59c0483d3a3bbecc1de22f6c01924b9d0660964f49",
+  "catalogue_after_sha256": "5e1f63c8b92a3b200220d780692de0fdb1c26eda3c848ff6789e35885fb4ee5e",
+  "operations": [
+    {
+      "id": "openagenda-1355644-2027-04-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1355644_dothy-et-le-magicien-doz",
+      "new_event_sha256": "0ff4a53b8ccd603f7cb97c6d92100a24067120d2e5b68c716f3587b23f434fc3"
+    },
+    {
+      "id": "openagenda-1355644-2027-04-08",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1355644_dothy-et-le-magicien-doz",
+      "new_event_sha256": "7290e9c71d0b238acf5208a33420ad9c6add89991403a0931307ed44182b969d"
+    },
+    {
+      "id": "openagenda-1355644-2027-04-09",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1355644_dothy-et-le-magicien-doz",
+      "new_event_sha256": "3c344da905f98e068e7039459a882e96bb57eed2c2ba87ea79b91f2b97122a7c"
+    },
+    {
+      "id": "openagenda-1355644-2027-04-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1355644_dothy-et-le-magicien-doz",
+      "new_event_sha256": "84cbb7ae3d94786b7cd2237dc9b54efb111d4411a9213e149dcd7b2ffc4598c2"
+    },
+    {
+      "id": "openagenda-1355644-2027-04-11",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1355644_dothy-et-le-magicien-doz",
+      "new_event_sha256": "fc12c018dfabe3e0a807a4e34a692326993a58101ff9edca5fd27d4bd91d7a59"
+    },
+    {
+      "id": "openagenda-1355644-2027-04-12",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1355644_dothy-et-le-magicien-doz",
+      "new_event_sha256": "673dc44a5c0e3567804ac88f6cf8b6e0f242cf0e6d0d88226c9068bb87b34b85"
+    },
+    {
+      "id": "openagenda-1355644-2027-04-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1355644_dothy-et-le-magicien-doz",
+      "new_event_sha256": "d2bc699598b7f3dac2121c6a55fd2ff9cc610530f91a3ab358df9d140fe93864"
+    },
+    {
+      "id": "openagenda-1355644-2027-04-15",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1355644_dothy-et-le-magicien-doz",
+      "new_event_sha256": "6a16a84834d73b727b6ce54e458aa1da03b51ed483382cdc158a351017b37362"
+    },
+    {
+      "id": "openagenda-1355644-2027-04-16",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1355644_dothy-et-le-magicien-doz",
+      "new_event_sha256": "0db507c25944bea611f244e3fde955048a98ec9078fadffe07385c767b67e3d2"
+    },
+    {
+      "id": "openagenda-1355644-2027-04-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1355644_dothy-et-le-magicien-doz",
+      "new_event_sha256": "2884966ea9d1e610cd4106547632c2d293d0660445bed698cbecd73189d46283"
+    },
+    {
+      "id": "openagenda-1355644-2027-04-18",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1355644_dothy-et-le-magicien-doz",
+      "new_event_sha256": "286b888fece45541a78c4312dea949f4a40e94a8b354dbf939550fd0dc90616c"
+    },
+    {
+      "id": "openagenda-1355644-2027-04-21",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1355644_dothy-et-le-magicien-doz",
+      "new_event_sha256": "ad34e2e80770f102d801e27b8647bb4a866a57b787944a730799275ba2d88b85"
+    },
+    {
+      "id": "openagenda-1355644-2027-04-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1355644_dothy-et-le-magicien-doz",
+      "new_event_sha256": "d3aa9bc00c3df0a77b4b8d4799fa4c1ae2181b37c2c5fff216a4603c85bfceee"
+    },
+    {
+      "id": "openagenda-1355644-2027-04-25",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1355644_dothy-et-le-magicien-doz",
+      "new_event_sha256": "16252e6b5ab8d72f32aad6a32bb83bfba67eefed60d4dc20cc7a1b25290ffa4d"
+    },
+    {
+      "id": "openagenda-1355644-2027-04-28",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1355644_dothy-et-le-magicien-doz",
+      "new_event_sha256": "73ac8b267ce06d95f6c99d3fda63550b6f74c805204906b411a6932040b0e0b5"
+    },
+    {
+      "id": "openagenda-1355644-2027-05-08",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1355644_dothy-et-le-magicien-doz",
+      "new_event_sha256": "4598251022d96746e0747662c51ea3b9faccb6c1ffa13c4eb57c0114e4f6868d"
+    },
+    {
+      "id": "openagenda-1355644-2027-05-09",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1355644_dothy-et-le-magicien-doz",
+      "new_event_sha256": "95243b593797fa0cddd08cd288041d49baa9400d3c38011f859fe70956a15739"
+    },
+    {
+      "id": "openagenda-1355644-2027-05-15",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1355644_dothy-et-le-magicien-doz",
+      "new_event_sha256": "0bb48675ac615cb2440186263307829384a8b0e20415b68236dc713e0511543d"
+    },
+    {
+      "id": "openagenda-1355644-2027-05-16",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1355644_dothy-et-le-magicien-doz",
+      "new_event_sha256": "6a1a054b9b4aef6d14ca3918ed5398ff573c5b841ece34a718bef678316d8618"
+    },
+    {
+      "id": "openagenda-1355644-2027-05-22",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1355644_dothy-et-le-magicien-doz",
+      "new_event_sha256": "d3f11c6509b768b364f7a2b4c4d4cf6e911c194ae0939aa8254c8f0fcc82d0a4"
+    },
+    {
+      "id": "openagenda-1355644-2027-05-29",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1355644_dothy-et-le-magicien-doz",
+      "new_event_sha256": "7f93b3a0b17be601097ce8c756b4c4525137ef52416db33cc7d1bb8423571f3e"
+    },
+    {
+      "id": "openagenda-1355644-2027-06-05",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1355644_dothy-et-le-magicien-doz",
+      "new_event_sha256": "56272a010b57c8900607bad3d2b5ae529be1ed18617ac0e783a3be47e9ff1bbb"
+    },
+    {
+      "id": "openagenda-1355644-2027-06-12",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1355644_dothy-et-le-magicien-doz",
+      "new_event_sha256": "65e8837bc638755e0576e368732f5ef7bd15cccdf09f5117300011699a33d62a"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}
