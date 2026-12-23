@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-22",
+  "generatedAt": "2026-12-23",
   "festivals": [
     {
       "slug": "ex-tenebris-lux-2026",
@@ -5853,7 +5853,7 @@
       "status": "Confirmé",
       "source": "https://my.weezevent.com/lions-metal-festival-2027",
       "lastVerified": "2026-12-17",
-      "notes": "Billetterie organisateur : 15 mai 2027 à 12 h au 16 mai à 23 h 30. 10 artistes nommément confirmés dans la programmation publiée. Tarif 2027 non vérifié : ne pas réutiliser les prix 2026. La billetterie écrit « rue des érables » ; adresse à préciser sans inventer de coordonnées. | Audit carte 22/10/2026 : 273 allée des Érables : adresse officiellement confirmée par la mairie de Montagny et la billetterie.",
+      "notes": "Billetterie organisateur : 15 mai 2027 à 12 h au 16 mai à 23 h 30. 12 artistes nommément confirmés dans la programmation publiée. Tarif 2027 non vérifié : ne pas réutiliser les prix 2026. La billetterie écrit « rue des érables » ; adresse à préciser sans inventer de coordonnées. | Audit carte 22/10/2026 : 273 allée des Érables : adresse officiellement confirmée par la mairie de Montagny et la billetterie.",
       "lat": 45.611176,
       "lon": 4.768259,
       "geoPrecision": "lieu",
@@ -5881,7 +5881,7 @@
         "https://www.lionsmetalfestival.com/artistes-2026"
       ],
       "sourceConfidence": "Confirmé officiellement",
-      "verificationStatus": "Dates et lieu futur confirmés ; 10 artistes annoncés",
+      "verificationStatus": "Dates et lieu futur confirmés ; 12 artistes annoncés",
       "geoSource": "https://data.geopf.fr/geocodage/search?q=Le%20Trait%20d%27Union%20273%20all%C3%A9e%20des%20%C3%A9rables%20Montagny%2069700&index=address&limit=3"
     },
     {

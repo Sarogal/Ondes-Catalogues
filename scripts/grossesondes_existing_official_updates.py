@@ -2299,6 +2299,10 @@ def linked_artist_grid(url, html, row, today):
         parser.feed(html)
         parser.close()
         found = {}
+        grid_path = urlsplit(url).path.rstrip("/")
+        # Some programmes nest profiles under the grid itself. Only a
+        # visible day belonging to the verified calendar may prefix a name.
+        profile = re.compile(re.escape(grid_path) + r"/([a-zA-Z0-9-]+)/?$")
         for href, parts in parser.cards:
             if not isinstance(href, str) or len(href) > 500 or any(c in href for c in ("%", "#", "?", "\\")):
                 continue
@@ -2308,10 +2312,17 @@ def linked_artist_grid(url, html, row, today):
                     or ".." in path.path.split("/")):
                 continue
             match = re.search(r"/(?:artist|artists|artiste|artistes|band|bands|groupe|groupes)/([a-zA-Z0-9-]+)/?$", path.path)
-            if not match:
-                continue
             label = " ".join(" ".join(parts).split())
-            name = good_artist(label)
+            artist_label = label
+            if not match:
+                match = profile.fullmatch(path.path)
+                dated = re.fullmatch(r"([A-Za-z]+) ([0-9]{1,2}) (.+)", label)
+                if (not match or not dated or not any(
+                        d.weekday() == weekdays.get(dated[1].casefold())
+                        and d.day == int(dated[2]) for d in days)):
+                    continue
+                artist_label = dated[3]
+            name = good_artist(artist_label)
             if (not name or key(name) != key(match[1])
                     or key(name) in ("veryspecialguest", "specialguest", "tba", "tobeannounced", "aconfirmer", "invite") 
                     or not re.search(r"(?<![a-z0-9])" + re.escape(fold(label)) + r"(?![a-z0-9])", visible)):
@@ -3006,7 +3017,7 @@ def current_visible_artist_card_roster(html, row, today):
         return []
 
 
-def reconciled_signed_roster_metadata(row):
+def reconciled_signed_roster_metadata(row, *, counts_only=False):
     """Normalize exact stale roster assertions using the already signed roster.
 
     No new source, artist, date, place, price or verification timestamp is
@@ -3027,7 +3038,38 @@ def reconciled_signed_roster_metadata(row):
             or not isinstance(row.get("source"), str)
             or row["source"] not in row["auditSources"]):
         return {}
+    # Regenerate only the exact standalone sentence emitted below. Keep
+    # historical prose, quoted counts and unrelated numbers unchanged.
     changes = {}
+    notes = row.get("notes")
+    status = row.get("verificationStatus")
+    if isinstance(notes, str) and len(notes) <= 16000:
+        template = re.compile(
+            r"(?:^|(?<=[.!?] ))([1-9][0-9]{0,2}) artistes nommément confirmés "
+            r"dans la programmation publiée\.(?=\s|$)")
+        matches = list(template.finditer(notes))
+        if (len(matches) == 1 and "Programmation non annoncée." not in notes
+                and notes.count("artistes nommément confirmés dans la programmation publiée.") == 1):
+            start, end = matches[0].span(1)
+            if notes[start:end] != str(count):
+                changes["notes"] = notes[:start] + str(count) + notes[end:]
+            if isinstance(status, str):
+                suffix = re.search(r" ; ([1-9][0-9]{0,2}) artistes annoncés\Z", status)
+                if suffix and suffix[1] != str(count):
+                    changes["verificationStatus"] = status[:suffix.start(1)] + str(count) + status[suffix.end(1):]
+        # A first confirmed lineup supersedes this exact edition-specific
+        # assertion only. Keep the dated price and venue evidence intact.
+        year = str(row.get("startDate", ""))[:4]
+        if (not matches and re.fullmatch(r"20[2-4]\d", year)
+                and str(row.get("endDate", "")).startswith(year + "-")
+                and "Programmation non annoncée." not in notes):
+            empty = re.compile(r"(?:^|(?<=[.!?] ))Aucun artiste " + year
+                               + r" confirmé sur les sources consultées\.(?=\s|$)")
+            if len(empty.findall(notes)) == 1:
+                changes["notes"] = empty.sub(
+                    f"{count} artistes nommément confirmés dans la programmation publiée.", notes)
+    if counts_only:
+        return changes
     reported = row.get("reportedLineupUnconfirmed")
     resolved = []
     if isinstance(reported, list) and all(isinstance(n, str) and key(n) for n in reported):
@@ -5405,13 +5447,19 @@ def apply_independently_verified_updates(
             report["accepted_changes"].append({
                 "slug": slug, "fields": fields,
                 "artists_added": len(new_names) if "lineup" in fields else 0})
-    # Metadata-only pass over the already signed catalogue. No HTTP request,
-    # no dependence on the source rotation, no modification of fresh changes.
-    # Run only on a row exactly preserved by preceding stages.
+    # Refresh counts on verified additions as well as unchanged signed rows.
+    # Preserve text already updated independently by a different proof.
+    roster_updates = {entry["slug"]: entry for entry in report["accepted_changes"]
+                      if "lineup" in entry["fields"]}
     report["signed_roster_metadata_normalized"] = []
     for old in published["festivals"]:
         slug = old["slug"]
         current = result["festivals"][positions[slug]]
+        if slug in roster_updates and all(
+                current.get(k) == old.get(k) for k in ("notes", "verificationStatus")):
+            counts = reconciled_signed_roster_metadata(current, counts_only=True)
+            current.update(counts)
+            roster_updates[slug]["fields"].extend(sorted(counts))
         if current != old or slug in report["accepted"]:
             continue
         changes = reconciled_signed_roster_metadata(old)

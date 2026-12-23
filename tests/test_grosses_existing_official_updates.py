@@ -128,6 +128,24 @@ class VisibleProgrammeCardPublisherTests(unittest.TestCase):
         self.assertEqual(current_visible_artist_card_roster(
             self.HOME, self.row(), "2027-07-26"), [])
 
+    def test_generated_counts_follow_new_artists_in_same_pass(self):
+        row = dict(self.row(), source=self.SITE,
+                   notes="2 artistes nommément confirmés dans la programmation publiée.",
+                   verificationStatus="Dates confirmées ; 2 artistes annoncés")
+        signed = doc(row)
+        out, report = apply_independently_verified_updates(
+            signed, signed, DAY, fetch=lambda url: self.HOME, limit=1, tick=0)
+        new = out["festivals"][0]
+        self.assertEqual(new["bands"], 4)
+        self.assertEqual(new["notes"], row["notes"].replace("2 artistes", "4 artistes"))
+        self.assertEqual(new["verificationStatus"], "Dates confirmées ; 4 artistes annoncés")
+        self.assertTrue(_verified_official_update_delta(row, new))
+        self.assertEqual(report["accepted_changes"][0]["artists_added"], 2)
+        for edit in (dict(verificationStatus="Complet ; 4 artistes annoncés"),
+                     dict(notes=new["notes"] + " Complet."), dict(lat=45.0),
+                     dict(lineup=list(reversed(new["lineup"])))):
+            self.assertFalse(_verified_official_update_delta(row, dict(new, **edit)))
+
     def test_actual_publisher_additive_delta_no_extra_fetch(self):
         row = self.row()
         signed = doc(row)
@@ -3546,6 +3564,40 @@ class LinkedArtistGridTests(unittest.TestCase):
         self.assertEqual(calls, [])
         self.assertEqual(report["sitemap_checks"], [])
 
+    def test_same_route_dated_profiles_from_official_grid(self):
+        from grossesondes_existing_official_updates import linked_artist_grid
+        site = "https://festival-exemple.fr/"
+        url = site + "line-up"
+        row = dict(festival("festival-exemple-2027", site, dates=("2027-06-04", "2027-06-06")),
+                   name="Festival Exemple 2027", source=site, status="Confirmé",
+                   notes="Tarif inconnu. Aucun artiste 2027 confirmé sur les sources consultées. Lieu vérifié.")
+        root = '<main><h1>Festival Exemple 2027</h1><p>4 au 6 juin 2027</p><a href="/line-up">Line-up</a></main>'
+        # Structure observed on the Heavy Week-End programme, 22 December.
+        groups = [("Vendredi 4", "Amon Amarth"), ("Samedi 5", "Blue Medusa"),
+                  ("Dimanche 6", "Ugly Kid Joe")]
+        cards = "".join(f'<a href="/line-up/{n.lower().replace(" ", "-")}"><div><div>{d}</div>'
+                        f'<h3>{n}</h3></div></a>' for d, n in groups)
+        html = ('<main><h1>Line-up</h1><p>Vendredi 4 juin Samedi 5 juin Dimanche 6 juin</p>'
+                + cards + '<p>Playlist officielle Festival Exemple 2027</p></main>')
+        names = [name for _, name in groups]
+        signed = doc(row)
+        result, _ = apply_independently_verified_updates(
+            signed, signed, DAY, tick=0, fetch={site: root, url: html}.__getitem__,
+            commune_resolver=lambda *_: None)
+        new = result["festivals"][0]
+        self.assertEqual(new["lineup"], names)
+        self.assertEqual(new["bands"], 3)
+        self.assertEqual(new["notes"], "Tarif inconnu. 3 artistes nommément confirmés dans la programmation publiée. Lieu vérifié.")
+        self.assertTrue(_verified_official_update_delta(row, new))
+        self.assertFalse(_verified_official_update_delta(row, dict(new, notes="Complet")))
+        for bad in (html.replace("2027", "2026"), html.replace("4 juin", "3 juin"),
+                    html.replace("Line-up", "Line-up annulé"), html.replace("/line-up/", "/archives/")):
+            self.assertEqual(linked_artist_grid(url, bad, row, DAY), [])
+        for bad in (html.replace("amon-amarth", "other"), html.replace("Vendredi 4<", "Samedi 4<"),
+                    html.replace('href="/line-up/amon', 'hidden href="/line-up/amon'),
+                    html.replace('/line-up/amon', 'https://other.example/line-up/amon')):
+            self.assertEqual(linked_artist_grid(url, bad, row, DAY), names[1:])
+
     def test_current_edition_artist_grid_without_fixed_roster_limit(self):
         from grossesondes_existing_official_updates import linked_artist_grid
         site = "https://festival-exemple.fr/"
@@ -4164,6 +4216,28 @@ class SignedRosterMetadataReconciliationTests(unittest.TestCase):
         self.assertFalse(_verified_official_update_delta(old, dict(new, price="1 €")))
         self.assertFalse(_verified_official_update_delta(old, dict(new, notes="Inventé")))
         self.assertEqual(reconciled_signed_roster_metadata(new), {})
+
+    def test_signed_counts_catch_up_without_fetch_or_verification_change(self):
+        from grossesondes_existing_official_updates import reconciled_signed_roster_metadata
+        old = festival("example-festival", MOZHELL, lineup=[f"Band {i}" for i in range(12)])
+        old.update(source=MOZHELL, status="Confirmé",
+                   notes=("Ouverture à 10 h. 10 artistes nommément confirmés dans la "
+                          "programmation publiée. Tarif 10 €."),
+                   verificationStatus="Dates et lieu futur confirmés ; 10 artistes annoncés")
+        before = doc(old)
+        updated, report = apply_independently_verified_updates(
+            before, before, DAY, fetch=lambda url: self.fail("No network"), limit=0)
+        new = updated["festivals"][0]
+        self.assertEqual(new, dict(old, notes=old["notes"].replace("10 artistes", "12 artistes"),
+                                   verificationStatus="Dates et lieu futur confirmés ; 12 artistes annoncés"))
+        self.assertTrue(_verified_official_update_delta(old, new))
+        self.assertFalse(_verified_official_update_delta(old, dict(new, lastVerified=DAY)))
+        self.assertEqual(report["signed_roster_metadata_normalized"], [old["slug"]])
+        self.assertEqual(reconciled_signed_roster_metadata(new), {})
+        for edit in (dict(bands=11), dict(lineup=["Band"] * 12), dict(cancelled=True),
+                     dict(auditSources=[]), dict(notes=old["notes"] + " " + old["notes"]),
+                     dict(notes="En 2025, 10 artistes nommément confirmés dans la programmation publiée.")):
+            self.assertEqual(reconciled_signed_roster_metadata(dict(old, **edit)), {})
 
     def test_formerly_empty_roster_metadata_reconciles_without_network(self):
         old = festival("example-festival", MOZHELL, lineup=["Band A", "Band B"])
