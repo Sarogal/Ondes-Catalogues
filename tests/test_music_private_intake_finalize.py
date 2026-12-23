@@ -128,8 +128,12 @@ class WorkflowWiringTests(unittest.TestCase):
     def test_existing_schedule_and_budget_and_no_authenticated_rebase(self):
         wf = (finalizer.ROOT / ".github/workflows/"
               "grossesondes-concerts-private-intake-on-public-runners.yml").read_text()
-        self.assertIn("cron: '18 7 * * *'", wf)
-        self.assertIn("cron: '11 13,20 * * *'", wf)
+        # Separate expressions identify each nominal slot even if a runner starts late.
+        schedule = [line.strip() for line in wf.splitlines() if line.strip().startswith("- cron:")]
+        self.assertEqual(schedule, ["- cron: '18 7 * * *'", "- cron: '11 13 * * *'",
+                                    "- cron: '11 20 * * *'"])
+        self.assertIn('PLANNED_CRON: ${{ github.event.schedule }}', wf)
+        self.assertEqual(wf.count("SCAN_SLOT="), 1)
         self.assertEqual(wf.count("--scan-slot \"$SCAN_SLOT\" --limit 64 --max-seconds 240"), 1)
         self.assertIn("--music-selected-output", wf)
         self.assertIn("elif [ \"$GROSSES_ONDES_CONCERTS_AUTOREVIEW\" = \"enabled\" ]; then", wf)
