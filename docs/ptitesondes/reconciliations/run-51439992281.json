@@ -1,0 +1,1727 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-23",
+  "slot": 3,
+  "source_series_checked": 30,
+  "total_source_series": 348,
+  "before_count": 2085,
+  "after_count": 2329,
+  "source_summary": {
+    "official_new_session_admitted": 15,
+    "official_new_session_held": 14,
+    "official_unchanged": 15
+  },
+  "catalogue_before_sha256": "322fa01b75d26cd32794db777cdee45851d7a22c4e0a4a1dd21cff5fbe0abf0c",
+  "catalogue_after_sha256": "8b4c27438e6d58b205aa9d5e5db5565eddfde23de220005c05713c3268936092",
+  "operations": [
+    {
+      "id": "openagenda-34794218-2026-12-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/34794218_la-longue-liste-de-noel-un-spectacle-de-nadege-garnier-la-comedie-saint-michel-paris",
+      "new_event_sha256": "e2577a4b73b2972ee1a2df06f541d05063a4a61910465bb7329c053c18277fff"
+    },
+    {
+      "id": "openagenda-34794218-2026-12-26",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/34794218_la-longue-liste-de-noel-un-spectacle-de-nadege-garnier-la-comedie-saint-michel-paris",
+      "new_event_sha256": "511c2f2e17d6292d37c51462e57589c0711ad7bd3421ce5baceb05c6f9f8ec7c"
+    },
+    {
+      "id": "openagenda-41542047-2026-12-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/41542047_lucie-et-la-promesse-de-noel-theatre-de-jeanne-nantes",
+      "new_event_sha256": "0d21cc5f1353a646a41d31e46248381adcbf269af980a2259c84be41fd2fc1c6"
+    },
+    {
+      "id": "openagenda-41542047-2026-12-26",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/41542047_lucie-et-la-promesse-de-noel-theatre-de-jeanne-nantes",
+      "new_event_sha256": "86bc23557158edb222397ec52305118c56e483f3f32b42330d1f74a9429b373a"
+    },
+    {
+      "id": "openagenda-44872258-2026-12-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/44872258_charlotte-et-le-costume-du-pere-noel-theatre-de-lessaion-paris",
+      "new_event_sha256": "d97c1b91e8b9da6de3d100d4e0b6b09cfa01143aae8f1146f792cd04a41620d4"
+    },
+    {
+      "id": "openagenda-44872258-2026-12-26",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/44872258_charlotte-et-le-costume-du-pere-noel-theatre-de-lessaion-paris",
+      "new_event_sha256": "82edc9edc6cb1c5a52184032b8c088dc34218303b11f28975e4952576ef8e94e"
+    },
+    {
+      "id": "openagenda-46839365-2026-12-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "f3286e9336bd755ce333975ce2dba248fe415e90ddd5da41ecd1e4e1b0f0039d"
+    },
+    {
+      "id": "openagenda-46839365-2026-12-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "f5a9b8c296bd990586030c05b5d22593366665979714fba9955a803ffbf62e33"
+    },
+    {
+      "id": "openagenda-46839365-2027-01-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "3e72a28fe699717179eda5355e010b96567b2ff321a8527f0ff46f600aefb7e8"
+    },
+    {
+      "id": "openagenda-46839365-2027-01-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "91609354cdc0cd1289f51a249de82498b6efbbfbadd42c20877fd9a12efa2194"
+    },
+    {
+      "id": "openagenda-46839365-2027-01-31",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "2e955bbfd67457443a4e8622729824ddbebe2e0b853ec7cf666ecdfef5cc33a2"
+    },
+    {
+      "id": "openagenda-46839365-2027-02-07",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "c57ab837437a74afb9eabb5d331d6f7d5bcf8e22e34b404753a2f2ed536733f3"
+    },
+    {
+      "id": "openagenda-46839365-2027-02-08",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "a89c12bd196d551829db76f481fcb46a9524f2d685376734cd67e43aae761c86"
+    },
+    {
+      "id": "openagenda-46839365-2027-02-09",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "0e0c512207c13a6d34036b1881667d4efae6fab5ce2142010f0e5c7ea8dac6b9"
+    },
+    {
+      "id": "openagenda-46839365-2027-02-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "f22029e66677297be425c51fb57aa2198ea8b7bdd87de80a853df16e374746c4"
+    },
+    {
+      "id": "openagenda-46839365-2027-02-11",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "f4da95ffdfeee97bdf7b0cf1cccd4b311b43ad1bade5876b4e7c2b38d4434049"
+    },
+    {
+      "id": "openagenda-46839365-2027-02-12",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "83e6bd5a67eb26dd3c8e6eea475bf4151927e8a65b7ab72e4a2cbb66b7b44b1b"
+    },
+    {
+      "id": "openagenda-46839365-2027-02-14",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "dbba6d8eec77b41af2649f65407505e163ced4346bbc9bb24bd0ea0ca60954df"
+    },
+    {
+      "id": "openagenda-46839365-2027-02-15",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "6db4b0a0c11f95197af1bd02277e7cc75c56e3c64e0f6d9d057cc10ac3d4bf82"
+    },
+    {
+      "id": "openagenda-46839365-2027-02-16",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "e6c7a4407a43da1a77332419cba555ebbb1b9d69951c35b38e8b14208e6e2f11"
+    },
+    {
+      "id": "openagenda-46839365-2027-02-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "7fc4ff2ddf03758f4c162a8eb23b7a5f62fac9a58795f0315e3d25f17eeaa2eb"
+    },
+    {
+      "id": "openagenda-46839365-2027-02-18",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "915725c215de067bb76a53029daf836c25900084ee5cbb1976ebfe4d40cd16e4"
+    },
+    {
+      "id": "openagenda-46839365-2027-02-19",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "05164cd0781a18478e9d191910f460bdd54f42c63b8d43d3436dba140a7d7330"
+    },
+    {
+      "id": "openagenda-46839365-2027-02-21",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "17f8783ad714f9a8a5082007484dba91cb9cbabc877005ec0336efbab32f25c2"
+    },
+    {
+      "id": "openagenda-46839365-2027-02-28",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "ceb679f00b875cb184ff7a9c93750aef3b039fca77ae82ae51e75de7e867ca92"
+    },
+    {
+      "id": "openagenda-46839365-2027-03-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "c784999fa4115707b3463231828c2bab906699fbd98655b83ef1b1a6eda5a4da"
+    },
+    {
+      "id": "openagenda-46839365-2027-03-07",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "8bea409deace0f92331dd4cf3c8f51666a4e2d1abc54cb7ea59c5c447c2d45a4"
+    },
+    {
+      "id": "openagenda-46839365-2027-03-14",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "e119a9b8e005713a52e2c8ed600e5a051492e5759a200de11b59d0367a2a61f7"
+    },
+    {
+      "id": "openagenda-46839365-2027-03-21",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "3dfeba1725ff24e4ba447592d08df2caf3f2591f828c07f302e65242536772be"
+    },
+    {
+      "id": "openagenda-46839365-2027-03-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "716fefc08c0d3a2a8c6dc0d9e67c6d59a8ce3364bc82ddda5da1d74a7ae620fe"
+    },
+    {
+      "id": "openagenda-46839365-2027-03-28",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "342331db9f5f42ba60dbe0480ef25c43eee5dc681b24e64ac248e20a84bdd136"
+    },
+    {
+      "id": "openagenda-46839365-2027-03-29",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "65b735deb13314fd681f2c76cd7a2cf20a6de3ada93d19047c056d6eec17d1ab"
+    },
+    {
+      "id": "openagenda-46839365-2027-04-04",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "8c92fac34112ce974b837d8febe8c2705f49166b7c12ac2406d00f25fe6eae2e"
+    },
+    {
+      "id": "openagenda-46839365-2027-04-05",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "b19fec35637e6504cce67d54318cf1e8b93b1dc76b049bc5466bbb418f23702b"
+    },
+    {
+      "id": "openagenda-46839365-2027-04-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "f47fbc6055b712532b9f0060673d0e4ffe3fc3e29e2126701ddbeccb31b1597e"
+    },
+    {
+      "id": "openagenda-46839365-2027-04-07",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "84452deb8ffd7b4713ba4977af70dffc282f36813cf54c4bb0d393d23e7f7611"
+    },
+    {
+      "id": "openagenda-46839365-2027-04-08",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "4d6a25aebc0bc2f92b34903afdcf84b265c0530cede7f6a7560a6d1b11fae52b"
+    },
+    {
+      "id": "openagenda-46839365-2027-04-09",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "c7048e6f46fd5c011ef1a59381632bb2f60dbf8721253334f2945e0729a551aa"
+    },
+    {
+      "id": "openagenda-46839365-2027-04-11",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "f334a5d72967fdb61d906689dd047a11b4a5f35b1d64af337a11603ccfd496a2"
+    },
+    {
+      "id": "openagenda-46839365-2027-04-12",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "c0091ca1ff4cf4be9785dbc8060692edc8fe8cabfb54c3ae0212b2d3488dbe17"
+    },
+    {
+      "id": "openagenda-46839365-2027-04-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "a0d80de05c8e1874ec6fdb70dd31c785414ba92a706fb757ba2102e4d56f2795"
+    },
+    {
+      "id": "openagenda-46839365-2027-04-14",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "9bb034c6aa5e86502f07a330ed95def9f36fb30d779a87a8f0f50df80d140527"
+    },
+    {
+      "id": "openagenda-46839365-2027-04-15",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "19031be5421c3de97e1af21d291db4f11d7cfa6152bc00178e852d13d528f5c9"
+    },
+    {
+      "id": "openagenda-46839365-2027-04-16",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "6ff3ad51aa73b5fe8df58d4059b4d66766b3df7719f2266ff379d3cf6618bcae"
+    },
+    {
+      "id": "openagenda-46839365-2027-04-18",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "3dd6fc6791f59b797af10d344e4495b7cb862e1736219920226ba71abbb2d765"
+    },
+    {
+      "id": "openagenda-46839365-2027-04-25",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "e0d04004d59c15c3ad2e84ebac3e235a0d4561705f73688429bb85b7f65754a5"
+    },
+    {
+      "id": "openagenda-46839365-2027-05-01",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "3b2392ddfe65ae3f22abed1e6e96d67bad88518c1f45d8546f823acc3cec2dd1"
+    },
+    {
+      "id": "openagenda-46839365-2027-05-02",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "2879ea58bc88605f3373557603f64314ec12164a32118ae79230eb3be74fbb9f"
+    },
+    {
+      "id": "openagenda-46839365-2027-05-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "86be101cbbfba5ad69c9e50ac0f22c91183d15a478e0c2d4dbee77adc98a8699"
+    },
+    {
+      "id": "openagenda-46839365-2027-05-09",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "475ad5d2a8e388cd7d7d411c2d3d9750e57be2bb1d6c208ca7f8bfdd2cb67398"
+    },
+    {
+      "id": "openagenda-46839365-2027-05-16",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "00054aaf7d0d404aacf88f4ab731ccac874f4a3f224f1de2efda7d14c4e53f66"
+    },
+    {
+      "id": "openagenda-46839365-2027-05-23",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "db278577b4e9a8b58d0c4e4f10925836157057a0a404762386b8225e88400e0a"
+    },
+    {
+      "id": "openagenda-46839365-2027-05-30",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/46839365_blanche-neige-et-les-7-nains-theatre-de-la-gaite-montparnasse-paris",
+      "new_event_sha256": "1e3be909cf1f6adcce6bfecb536d086c9c4c68c0f54ee8228450618658695120"
+    },
+    {
+      "id": "openagenda-53230192-2026-12-26",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "88efbc8e956faf5c75d4a62e394faf156423bb8c897ab4146b47aaf76836ee8f"
+    },
+    {
+      "id": "openagenda-53230192-2026-12-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "3bf506500728a8c081976c11b8dec626b78095bbc193c2290df5d105089137cd"
+    },
+    {
+      "id": "openagenda-53230192-2027-01-16",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "3dc6d9314c0e385b265387cda9bdeda37b961cd3eab3df17f3fdc72c283eab7f"
+    },
+    {
+      "id": "openagenda-53230192-2027-01-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "0542fe51b41e7604831757c96e36fc37647eba9cb96175d0a29c7d00f128a231"
+    },
+    {
+      "id": "openagenda-53230192-2027-01-23",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "c22def4bd39ba65672ccadc73f6f5c2a43d0e6909943600dbd10a2b803436b28"
+    },
+    {
+      "id": "openagenda-53230192-2027-01-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "b917744a64ac540dc5a5d9be68bb3df6adbed8e396386ad04650c76464af7b6c"
+    },
+    {
+      "id": "openagenda-53230192-2027-01-30",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "c65d04431713c474bbfd8780c5ff31660a460c9104fe8a5727fe75de52aaaf54"
+    },
+    {
+      "id": "openagenda-53230192-2027-01-31",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "6279694a736b3a8aa26c3a3532e42970c18522358c102aae8f5748716a4373ec"
+    },
+    {
+      "id": "openagenda-53230192-2027-02-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "e5801a5e05eca716fb8fd09fd4be3d18e91ad5c65a66597b64f11c639cc7204e"
+    },
+    {
+      "id": "openagenda-53230192-2027-02-07",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "ef135b0844608822839825efcd912aca9d85e505c04e695885b26b8642c70b14"
+    },
+    {
+      "id": "openagenda-53230192-2027-02-08",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "a13cbaa4bd588a5f640d4bf8ceb30eb1ed724937cafe0e30247d03f105685402"
+    },
+    {
+      "id": "openagenda-53230192-2027-02-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "da4ce13f62bf94dcd32b7afca7103dd7cf107367665daf88767b730bb49a8979"
+    },
+    {
+      "id": "openagenda-53230192-2027-02-11",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "e12fc7b690ca5d37ee6e1746217ccd3dfc19da43dfb9562b371eebd6cfd16d99"
+    },
+    {
+      "id": "openagenda-53230192-2027-02-12",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "fdbc11b7d1138097a9f31a77b66dc16c88374b5c8f9186b4c600857fba7b1d60"
+    },
+    {
+      "id": "openagenda-53230192-2027-02-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "550903e06832af5c2cb1e65ecad84ce849439237730dd7e8b84995e56af6c8c1"
+    },
+    {
+      "id": "openagenda-53230192-2027-02-14",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "81066e4019eab4f2eb9fea89b9725214663e2e6d1df290891e24f14403be7999"
+    },
+    {
+      "id": "openagenda-53230192-2027-02-15",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "4a22e1f4f59dde691280b119223addbbd5d32853171d5a63c3f07546aa341d86"
+    },
+    {
+      "id": "openagenda-53230192-2027-02-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "bc9a793bd5ce73bc5660aaece743654af928d69e074b347f9cc9ba053d0f79ba"
+    },
+    {
+      "id": "openagenda-53230192-2027-02-18",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "d23b39cc3c22d64f07f112c7faf8d58d991814feb3785a46a3e8d027b414e5ed"
+    },
+    {
+      "id": "openagenda-53230192-2027-02-19",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "1884eeab623a5b0a3c95f0640006641aa56f6c4e08ec6b27181fb05d344cbb5c"
+    },
+    {
+      "id": "openagenda-53230192-2027-02-20",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "3921763f6af03004e4f64a5ff9d4225dd63cfdb0338f6e16df41938aecf5e100"
+    },
+    {
+      "id": "openagenda-53230192-2027-02-21",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "deba7cb174b1c632b25277827f8bf3af7c920a3efbad1b41a7ac2f54c90c1331"
+    },
+    {
+      "id": "openagenda-53230192-2027-02-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "81c42576c7c9f93e61ea55f6e250d18d8dee56afc3a6f95d85e02a0aea43acba"
+    },
+    {
+      "id": "openagenda-53230192-2027-02-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "d62dc3b0b2df5508036c79aadee37d9f750882bb4c7044e327595dfc7077bfdf"
+    },
+    {
+      "id": "openagenda-53230192-2027-02-28",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "685a4773bf92a84a6f19091482dc442103f333909fe51ca117466ea09ac9e46c"
+    },
+    {
+      "id": "openagenda-53230192-2027-03-03",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "5e443acfac7789303bb3a8537246751782afc60de499080733d95635c4a1b90c"
+    },
+    {
+      "id": "openagenda-53230192-2027-03-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "c27f92a8b71bd12a8a5442dcc596e78b178d12202402d8c56e32696dc39f430d"
+    },
+    {
+      "id": "openagenda-53230192-2027-03-07",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "c23f978cc7f1f6c96e0bf42c881967daf106d1ba2e665830a4369ab4dc644a0d"
+    },
+    {
+      "id": "openagenda-53230192-2027-03-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "fe401b9843782962504c4eba3b15fb0c4c5db99ed55e827ee755c3a32da0a994"
+    },
+    {
+      "id": "openagenda-53230192-2027-03-14",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "142a66ccb7a5d2dd55993429f046aa9cf2883f037bad9a5e40abbf751638e398"
+    },
+    {
+      "id": "openagenda-53230192-2027-03-20",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "cb65950223ab2c8dd8ea8553adc8117f3fd89dc277ad1cff07b87927a022156c"
+    },
+    {
+      "id": "openagenda-53230192-2027-03-21",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "cc040917c1c4ed60acd80bd9632ecc8e38fa64df55a0a24ed667eb24c1fbfb2e"
+    },
+    {
+      "id": "openagenda-53230192-2027-03-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "a7bbe4fcfd194ac5bbfeb14adbda5211e0ae96e7c64804beec519fb3efd8e9c1"
+    },
+    {
+      "id": "openagenda-53230192-2027-03-28",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "77018ed5f21319948d1352796e4adc0f58fa75053621689db2fc8b4c89f62705"
+    },
+    {
+      "id": "openagenda-53230192-2027-04-03",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "1db6c5ea7be255955b7c7b131cca1e74618448895e0350948d33cacddeadc8b7"
+    },
+    {
+      "id": "openagenda-53230192-2027-04-04",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "0a8456e57ad88b6cbf0651836b4504682c24d014aa13cc07421b09f664581245"
+    },
+    {
+      "id": "openagenda-53230192-2027-04-07",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "b8b736e166378e5c6aaa152111a6ec02234c0934bcb75c168f331834c0b1772c"
+    },
+    {
+      "id": "openagenda-53230192-2027-04-08",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "fbc359c3d32994f878c3e7116171452799e25ff2cd3e31bfac56749b5b7a40c4"
+    },
+    {
+      "id": "openagenda-53230192-2027-04-09",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "03a3ad0ab27b448f5fa4659b33c7e4b474cc90ae1e69fadef5bbc36990fd8d31"
+    },
+    {
+      "id": "openagenda-53230192-2027-04-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "3bd922afbe98a813a7aca5e5214f1c8395574a480585e60ee5b6ef579a3898d2"
+    },
+    {
+      "id": "openagenda-53230192-2027-04-11",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "0ffa266312bfb0d48e84c4a7f4f6aa7ea36137825d0cecc4696e07b2ff7b5d9b"
+    },
+    {
+      "id": "openagenda-53230192-2027-04-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "6fd1408dece4bc7dbd33dd80ac8d43b703bd97c8c567720741c2879be06340b7"
+    },
+    {
+      "id": "openagenda-53230192-2027-04-14",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "ed7e97d038b254e8d42859e3e3a630b33e11821fb4d22317379abada96b0ad60"
+    },
+    {
+      "id": "openagenda-53230192-2027-04-16",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "9c75328958581684043843d4ad1e18aa546906535ed720f362846731564d4905"
+    },
+    {
+      "id": "openagenda-53230192-2027-04-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "023e314e94f381b2e561a1bf3d79760ede1c092c73df1187bf40899fc2eb8361"
+    },
+    {
+      "id": "openagenda-53230192-2027-04-18",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "772553695394468c4be9670b9d1f30ef21a57d385222a0ebbc54a567555d9010"
+    },
+    {
+      "id": "openagenda-53230192-2027-04-21",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "fa1289da19ce42790b34fd4d2b7f8fd0d656df9551e105ee9629c76df8de6aab"
+    },
+    {
+      "id": "openagenda-53230192-2027-04-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "2b0fbd3ef16c43f4f04533e9e760c83304285c6f5cfc6c5882147f63c01ee336"
+    },
+    {
+      "id": "openagenda-53230192-2027-04-25",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "b373e81462aa75cdf4a48802e3966a76f5b9064cf91437afa39be3239a8cfb13"
+    },
+    {
+      "id": "openagenda-53230192-2027-04-28",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "093f9bacee3f94acbf2b5e2d586d975e90d42398f6574229ba581527389fae27"
+    },
+    {
+      "id": "openagenda-53230192-2027-05-01",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "945741031f1673369f2e929fa546e3fc8a23cb23ac5ac4ff4d60ab13d0461067"
+    },
+    {
+      "id": "openagenda-53230192-2027-05-02",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "b65d74e5ca249c8a49dfe1b00c5f241f6da16b176a8cb3a0847ef8ab54ebd0a8"
+    },
+    {
+      "id": "openagenda-53230192-2027-05-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "93af9d25838d6a9927b8e35a78b819ca628135199cca6e66c79d81fef29733e9"
+    },
+    {
+      "id": "openagenda-53230192-2027-05-07",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "5b274dcd548eb15deb40dd880673f84b4df3b33d855aa8e6adc504fdb804fa39"
+    },
+    {
+      "id": "openagenda-53230192-2027-05-08",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "a6031eb08e17c22e5957e58d531fcede0cbd76e693c7184dd3646d1bcc5e2b6b"
+    },
+    {
+      "id": "openagenda-53230192-2027-05-09",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "86597128aa2af499a5f3af259d4a6730109e331ff70d764a3f82f45514a72533"
+    },
+    {
+      "id": "openagenda-53230192-2027-05-15",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "7979138905ba03a073ad08615706c2be631e2b9efc46fe43b751fdb90a5acd33"
+    },
+    {
+      "id": "openagenda-53230192-2027-05-16",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "9480a927189fbfbd608d7e3e47f77ef788a4f1379f8934889b873ba6e50da1fa"
+    },
+    {
+      "id": "openagenda-53230192-2027-05-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "31a3e1fb11d684fabd6699839bb9d5ab7b4373febef9f6b3f3f38ea2c07b078e"
+    },
+    {
+      "id": "openagenda-53230192-2027-05-22",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "72a19231b5e0a42fc61a15dbbb7a2ee7e75ed345e9bc34bb6a08a3395ca74caf"
+    },
+    {
+      "id": "openagenda-53230192-2027-05-23",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "fb9ddf2d423224659d5a9769eea9894f20c0ae8a2fd2c8c44abc7b9fb65ded8d"
+    },
+    {
+      "id": "openagenda-53230192-2027-05-29",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "a064efdac2ca76861707f3c4e5ebd3c0eb306885995168b7ddf700d87b662944"
+    },
+    {
+      "id": "openagenda-53230192-2027-05-30",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "e4502711ce8042d137158feafc11dedd056e7669a978bc0f5ab4310ba98bb946"
+    },
+    {
+      "id": "openagenda-53230192-2027-06-05",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "3ad914e6e854f165dcbd1714cca807498cdd8ade68daad7bd993ad8551106e18"
+    },
+    {
+      "id": "openagenda-53230192-2027-06-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "70a2ac161e200a309ee264c4fdaf6fe2685627acd258ec6b7927c8e72a7d215a"
+    },
+    {
+      "id": "openagenda-53230192-2027-06-12",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "a0316f1bac94c0c7c8744125bca98f0d66f137f7c6937c2d06f9f9f6a3efc89b"
+    },
+    {
+      "id": "openagenda-53230192-2027-06-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "56e9af40024841074da79cca1948aa76254c73be918336575773ad4a514513a4"
+    },
+    {
+      "id": "openagenda-53230192-2027-06-19",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "ff21de953fbe19951d3ad16e561f8a87b594b822dad9640e5421a84599e5eea9"
+    },
+    {
+      "id": "openagenda-53230192-2027-06-20",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "edf67b21ce1f186358c65e790de7cae7099c74c4960864ca170106f92042a287"
+    },
+    {
+      "id": "openagenda-56818739-2026-12-26",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "a5077e4d98c7c5330757cfe84c227bc812771fb95ed8b338c2594633fa29c38a"
+    },
+    {
+      "id": "openagenda-56818739-2026-12-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "d13607ddb46c522cf582765573780d3ac51b9bc10b71ca88edca45a723dda1ec"
+    },
+    {
+      "id": "openagenda-56818739-2027-01-23",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "c2a79d92fe3be52827faa5ba9fb0c53117105da73cb84a531042e09b5d0887d3"
+    },
+    {
+      "id": "openagenda-56818739-2027-01-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "c023e593cf9f92d788f76ea57f629151eff0864326a7d171132b40c8f0f0c81f"
+    },
+    {
+      "id": "openagenda-56818739-2027-01-30",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "7aaf36ea2a6788fbac81b861ba7df1bc490702023f7e78b298cd3f90371bef2d"
+    },
+    {
+      "id": "openagenda-56818739-2027-01-31",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "ceba87cf5dc24ca326b778bde61212b80acffc6d17d1153ee634ee6fd96f6e87"
+    },
+    {
+      "id": "openagenda-56818739-2027-02-07",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "1cdda0ed4b286bdc332511a6764b31593dabcf50b5e2ae2fe882c1f3aefb0eaa"
+    },
+    {
+      "id": "openagenda-56818739-2027-02-09",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "687636cef9ff5bc3765cca4cbf0247f08190d1d9180dd11fab386ed1b00fbcc0"
+    },
+    {
+      "id": "openagenda-56818739-2027-02-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "25343f8a9448580805e1355943289e16376388b26d22b2ce68c5971bf77bfde0"
+    },
+    {
+      "id": "openagenda-56818739-2027-02-11",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "a6abf58997c5733263bc934ac3c04d137f454b75980cc34b03f8e892173993c5"
+    },
+    {
+      "id": "openagenda-56818739-2027-02-12",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "7163ed9b5348a5a4f5a256f61f032798ac959718200a385fdd5d9c2567359578"
+    },
+    {
+      "id": "openagenda-56818739-2027-02-14",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "9823e9d08fe258796afb59164570687f293a889bc7158d5bd660312a42f9a97f"
+    },
+    {
+      "id": "openagenda-56818739-2027-02-15",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "e20aa75cfada8c7f96454b6048fc8e0a29464ea6712a1555ee4196276bd4ac6d"
+    },
+    {
+      "id": "openagenda-56818739-2027-02-16",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "f0da90b3f12d363cf496a3f3663f5d043017efbe779ac9d51b9572960bd630e1"
+    },
+    {
+      "id": "openagenda-56818739-2027-02-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "53fdb5b4ebd64edd42fb0701a02055482cf187208e422b1f63643ab4f00358ec"
+    },
+    {
+      "id": "openagenda-56818739-2027-02-19",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "2a704d7adedfbb56fe4b0769a535947135b6b5fbb5c77eef30ea6239783889af"
+    },
+    {
+      "id": "openagenda-56818739-2027-02-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "817128be344e3863b63c6c4539f01b93b29dd09dfdd7cf0db8376f156e4f3f4d"
+    },
+    {
+      "id": "openagenda-56818739-2027-02-28",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "7f9643bad91beaf93ea62faf91b5a5e7373fe97934f9f85cb732f4e15e5da1fe"
+    },
+    {
+      "id": "openagenda-56818739-2027-03-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "c6b184105c6660c5b05e2c592870bda6226f457b6ab603c30695cbef4002447c"
+    },
+    {
+      "id": "openagenda-56818739-2027-03-07",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "08010ae10f137bca1aa5f01e4688d54edbf16fba8c02381e80de60938d170248"
+    },
+    {
+      "id": "openagenda-56818739-2027-03-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "2c2425579918c40fa69ace532ca6c546ea52e1675f98331ea960e90e0a539989"
+    },
+    {
+      "id": "openagenda-56818739-2027-03-14",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "17fab2972bac0697554a446218776c39de2958fe057f04e50f48ef10f9a3d9f6"
+    },
+    {
+      "id": "openagenda-56818739-2027-03-20",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "ae3f073f4f8c7a7edf89c98c2eb258fba50b9dc03006fa97bc7765d06ebbe4f7"
+    },
+    {
+      "id": "openagenda-56818739-2027-03-21",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "4fe39c2e352be50b40270fec35df4b626f6d974c2fbb0bf4a710e5c5779ecb89"
+    },
+    {
+      "id": "openagenda-56818739-2027-03-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "7c860269c140d750fe17e56f6a9488c543160fc772a70b3308a482d6c46943a0"
+    },
+    {
+      "id": "openagenda-56818739-2027-03-28",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "c6e67e3213ffbe3ec67660a7eb53c77140b6b437e2ae0dd05863fac5f1e89f7f"
+    },
+    {
+      "id": "openagenda-56818739-2027-03-29",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "f6a24fddcbe78a03d5ef0d7a0edd6c5eab66ed034b6e681155f0c0411d9a6ad8"
+    },
+    {
+      "id": "openagenda-56818739-2027-04-04",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "df08a1afb6e44312890695f7fa8fa7b265d7792f49d8f0a817b879fb6d45c7fa"
+    },
+    {
+      "id": "openagenda-56818739-2027-04-05",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "08d8f2a23b96a22e5bee726ba2a36c4559e136002da5132e96867d75ea87defe"
+    },
+    {
+      "id": "openagenda-56818739-2027-04-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "3c919ad83cd5e7867b9c4ce29660eee6fe8e9f1f9adc89f83f781c81d89003b7"
+    },
+    {
+      "id": "openagenda-56818739-2027-04-07",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "4e381e5819d39abe89e575a2065c1a19383071d5e6af7c3af703244916f1d494"
+    },
+    {
+      "id": "openagenda-56818739-2027-04-08",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "31d284cba5bd86605d087384af53d4625353ae0504846b6182978f608cca1fb9"
+    },
+    {
+      "id": "openagenda-56818739-2027-04-09",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "848be5a6a6a113f0f0232608680d2cc22742346a6c398eac81d9713dd93dd920"
+    },
+    {
+      "id": "openagenda-56818739-2027-04-11",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "e01ca8a407a2c83801fcdfbe40a286c9a10dd1d84242248e6074e8445a304ac6"
+    },
+    {
+      "id": "openagenda-56818739-2027-04-12",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "0127fea34e2623161d3459790df47c0b7fe11f58e253a7499bf78c14b4f0ccd0"
+    },
+    {
+      "id": "openagenda-56818739-2027-04-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "6ef2dd1bb942cd244d52f017c5f9b2b33e8345e767f8c2a148164208ad09fe15"
+    },
+    {
+      "id": "openagenda-56818739-2027-04-14",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "1eafc1c2080e394e900193416fab71410522af22c0dd17365c77f38329c3017b"
+    },
+    {
+      "id": "openagenda-56818739-2027-04-15",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "391caf8e28915af97d414b32a9231a2add8958342bb5c8213ff267dcf0fef7ce"
+    },
+    {
+      "id": "openagenda-56818739-2027-04-16",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "d8c48cf07e596aed8a48ef6b0b23e9873d15b5ba674a3a1ab59e6374aa41880c"
+    },
+    {
+      "id": "openagenda-56818739-2027-04-25",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "acbb5700ece92a574e9c302eba296c37af4d054613edc86a7656699cbce2eb14"
+    },
+    {
+      "id": "openagenda-56818739-2027-05-02",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "5893efac6cecb028c75f874cbca1966375a2bbe5cf2afdb31fac4a1c0c69e25d"
+    },
+    {
+      "id": "openagenda-56818739-2027-05-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "13d5e747a2b9da9e491e45c6845c4bfb638c81dc0130d638004bc69efd8976dd"
+    },
+    {
+      "id": "openagenda-56818739-2027-05-08",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "2ca995167fb2b06f5d71633920508107cc70310ac01477c32ad6b8ba899f5cd1"
+    },
+    {
+      "id": "openagenda-56818739-2027-05-09",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "d6f5ec85d8f61d975e80bfb82597e025ad8518142f1f413ab93d5ca83d483535"
+    },
+    {
+      "id": "openagenda-56818739-2027-05-16",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "22d6c8685e5ae54ace7325782f5c00f20dd77c9e02743ed319700bfe4cf4b228"
+    },
+    {
+      "id": "openagenda-56818739-2027-05-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/56818739_le-bossu-de-notre-dame-un-spectacle-dolivier-soliveres-studio-marigny-paris",
+      "new_event_sha256": "5d46b3b0e9d9645ab58f7513d6ac7cd783fd3ffc6899370c20d073c94f296eb5"
+    },
+    {
+      "id": "openagenda-59005160-2026-12-25",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/59005160_les-aventures-de-tom-sawyer-le-musical-theatre-mogador-paris",
+      "new_event_sha256": "e2b730e2bbd8c49e91c71bb624e76883d3cfd6cec12caa3491feb15c94342b9b"
+    },
+    {
+      "id": "openagenda-59005160-2026-12-26",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/59005160_les-aventures-de-tom-sawyer-le-musical-theatre-mogador-paris",
+      "new_event_sha256": "293e596b9c42e2ce429bdfd6dcb528a3a26d523b09a1fd5287449f1f553e5747"
+    },
+    {
+      "id": "openagenda-59005160-2027-01-03",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/59005160_les-aventures-de-tom-sawyer-le-musical-theatre-mogador-paris",
+      "new_event_sha256": "083a164a9708f66fe2ef98af90293d6956143dff9ec2217de2ea10f4ab373d65"
+    },
+    {
+      "id": "openagenda-59005160-2027-01-09",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/59005160_les-aventures-de-tom-sawyer-le-musical-theatre-mogador-paris",
+      "new_event_sha256": "d97923fa0e86db72722d40477cfd32e19ded2090bcb6576bd452e3e55c42f7df"
+    },
+    {
+      "id": "openagenda-59005160-2027-01-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/59005160_les-aventures-de-tom-sawyer-le-musical-theatre-mogador-paris",
+      "new_event_sha256": "c20b7dcd18efbd0d579e286896c00866f92c6eb871fcb4abc82e17876773a45a"
+    },
+    {
+      "id": "openagenda-59005160-2027-01-16",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/59005160_les-aventures-de-tom-sawyer-le-musical-theatre-mogador-paris",
+      "new_event_sha256": "4ad728bfd98e01062f4ffee62f5a3824dc9f84533413c323358a3b802acf8408"
+    },
+    {
+      "id": "openagenda-59005160-2027-01-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/59005160_les-aventures-de-tom-sawyer-le-musical-theatre-mogador-paris",
+      "new_event_sha256": "e42d8c442e8cb3643b4cb67af71e1fc9def2271e85db62e7d00dc99f8fccb19b"
+    },
+    {
+      "id": "openagenda-59005160-2027-01-23",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/59005160_les-aventures-de-tom-sawyer-le-musical-theatre-mogador-paris",
+      "new_event_sha256": "e42f2867bc980664fe279a6e4f0cb07fe1d78ecfc4365f23e22bd889407e67a9"
+    },
+    {
+      "id": "openagenda-59005160-2027-01-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/59005160_les-aventures-de-tom-sawyer-le-musical-theatre-mogador-paris",
+      "new_event_sha256": "a73d97fa15ba1274fd2694d6c1adfa7365e30f801b823b56279601f292f7d560"
+    },
+    {
+      "id": "openagenda-59005160-2027-01-30",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/59005160_les-aventures-de-tom-sawyer-le-musical-theatre-mogador-paris",
+      "new_event_sha256": "6e85b080e98129bf538f3b95c3d6427633ac083db440c343441903191f614e62"
+    },
+    {
+      "id": "openagenda-59005160-2027-01-31",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/59005160_les-aventures-de-tom-sawyer-le-musical-theatre-mogador-paris",
+      "new_event_sha256": "9c3a1a56d43d7c51720c0f90aa2d3d7d1e2137d8d54b22fd0703ef51024f22b2"
+    },
+    {
+      "id": "openagenda-61350934-2026-12-26",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/61350934_zelie-la-pirate-apollo-theatre-paris",
+      "new_event_sha256": "2062be763316cdac7ad281e8b559aab1358d46d78d984addf79ac2f6662001cb"
+    },
+    {
+      "id": "openagenda-61350934-2026-12-28",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/61350934_zelie-la-pirate-apollo-theatre-paris",
+      "new_event_sha256": "5e82be29058cc472b6aa2897530c9758725710dc2d9a770c5601c75400f2768a"
+    },
+    {
+      "id": "openagenda-62733566-2026-12-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/62733566_sixieme-sens-la-comedie-st-michel-petite-salle-paris",
+      "new_event_sha256": "8b2236bc1fcda17108d85695d0fe8cc3477a9593063912035bafaeeec15371c7"
+    },
+    {
+      "id": "openagenda-62733566-2026-12-29",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/62733566_sixieme-sens-la-comedie-st-michel-petite-salle-paris",
+      "new_event_sha256": "9aa45d3189855918e07490a43e326aeb810cea329b7aa92653f198948eaa034a"
+    },
+    {
+      "id": "openagenda-66466820-2026-12-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/66466820_pouvoirs-invisibles-la-comedie-st-michel-grande-salle-paris",
+      "new_event_sha256": "8e9df77b1f457562ddba2f676838539326e239cb6c21bde31ed045a1d288f329"
+    },
+    {
+      "id": "openagenda-66466820-2026-12-28",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/66466820_pouvoirs-invisibles-la-comedie-st-michel-grande-salle-paris",
+      "new_event_sha256": "025b969fe54e7a5d385e0b92a4d55d6333e669cfa499d83027cb8a6962026ed4"
+    },
+    {
+      "id": "openagenda-66466820-2026-12-29",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/66466820_pouvoirs-invisibles-la-comedie-st-michel-grande-salle-paris",
+      "new_event_sha256": "0e6ef355da0d954d8f75f910d8d012769279e9ec8c7a769e329281d5439152e0"
+    },
+    {
+      "id": "openagenda-70140686-2026-12-26",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/70140686_fabuleux-petit-montparnasse-paris",
+      "new_event_sha256": "8890855c8b587fc8130cdcf8efa23f0795675951d2952e03317cba85aaddefe8"
+    },
+    {
+      "id": "openagenda-70140686-2026-12-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/70140686_fabuleux-petit-montparnasse-paris",
+      "new_event_sha256": "1a05e77e44f71f4d229f941de93b2994b7d24bf77b92e25596e3b362f516a0b6"
+    },
+    {
+      "id": "openagenda-70140686-2027-01-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/70140686_fabuleux-petit-montparnasse-paris",
+      "new_event_sha256": "6c8296d60284635c3778b21204ff12bf1be56238d5a6a79accfc92404a9f0d4f"
+    },
+    {
+      "id": "openagenda-70140686-2027-01-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/70140686_fabuleux-petit-montparnasse-paris",
+      "new_event_sha256": "4ebcc322002689b3513e3d87da08ddffb137f1ba2edc9c58525f0657210ef317"
+    },
+    {
+      "id": "openagenda-70140686-2027-01-16",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/70140686_fabuleux-petit-montparnasse-paris",
+      "new_event_sha256": "b828f7958e39a794edb68c39bc82c895115b5af496d5c70d55cf83c6f625d29f"
+    },
+    {
+      "id": "openagenda-70140686-2027-01-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/70140686_fabuleux-petit-montparnasse-paris",
+      "new_event_sha256": "9e501e8e4eeb5c624e4b7989bfd36817e2053d662ce374a25fef72b7892f41ad"
+    },
+    {
+      "id": "openagenda-70140686-2027-01-20",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/70140686_fabuleux-petit-montparnasse-paris",
+      "new_event_sha256": "72f9b43ac1b70707dd950b55f8feffe5dbd44c51dde3a3b7cbdc2af6a29e7476"
+    },
+    {
+      "id": "openagenda-70140686-2027-01-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/70140686_fabuleux-petit-montparnasse-paris",
+      "new_event_sha256": "be7396726d629be89d97d2de034838424e72bf83b4ee949558be1c0099d99303"
+    },
+    {
+      "id": "openagenda-70140686-2027-02-03",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/70140686_fabuleux-petit-montparnasse-paris",
+      "new_event_sha256": "2fd8b78587fd091b5246218bac1bf05b68c57573da0bc1d0fbfdc95e5514472f"
+    },
+    {
+      "id": "openagenda-70140686-2027-02-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/70140686_fabuleux-petit-montparnasse-paris",
+      "new_event_sha256": "2467ce943c0eb565ad8dc0dbe02ebed4495b0785c8e9806772b98dd7ad253b43"
+    },
+    {
+      "id": "openagenda-70140686-2027-02-07",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/70140686_fabuleux-petit-montparnasse-paris",
+      "new_event_sha256": "18354575351486c7d888d8413cc212ffca01e9887ff75ef517b6a893767571a4"
+    },
+    {
+      "id": "openagenda-70140686-2027-02-09",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/70140686_fabuleux-petit-montparnasse-paris",
+      "new_event_sha256": "ab2aea1b33a484f485d8ead63858567e630af76ea33423f97b10f54b36ddb330"
+    },
+    {
+      "id": "openagenda-70140686-2027-02-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/70140686_fabuleux-petit-montparnasse-paris",
+      "new_event_sha256": "7808689eea10e94530e61794402c37604f0460811aaa5d1e4c50a5e3fb63bbe7"
+    },
+    {
+      "id": "openagenda-70140686-2027-02-12",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/70140686_fabuleux-petit-montparnasse-paris",
+      "new_event_sha256": "5f668ba577d6054db8bacd73b63da081a5ceb7a0fba2d0a3068917a5c42260b6"
+    },
+    {
+      "id": "openagenda-70140686-2027-02-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/70140686_fabuleux-petit-montparnasse-paris",
+      "new_event_sha256": "ad2878cc17fb1d50a279c488675a50cc077e7c87c50c037e083df44bc9757b9e"
+    },
+    {
+      "id": "openagenda-70140686-2027-02-16",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/70140686_fabuleux-petit-montparnasse-paris",
+      "new_event_sha256": "74a21d96d2b8378a68b24e026c3494079dc642f4a94136924008cdc8d5650607"
+    },
+    {
+      "id": "openagenda-70140686-2027-02-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/70140686_fabuleux-petit-montparnasse-paris",
+      "new_event_sha256": "1e4de2592a64c875d8e273e55842ae2d0a599eece63a7d9e8d7102dc44a1cdde"
+    },
+    {
+      "id": "openagenda-70140686-2027-02-18",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/70140686_fabuleux-petit-montparnasse-paris",
+      "new_event_sha256": "934becc74075ac7c416cb49679fbe958ff7e692f1ff0e88a1e0ca4be7b4a226b"
+    },
+    {
+      "id": "openagenda-70140686-2027-02-19",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/70140686_fabuleux-petit-montparnasse-paris",
+      "new_event_sha256": "281abbefb80ffadcdd97dc920a88d882028cca07d003a4d96992974057e43180"
+    },
+    {
+      "id": "openagenda-70140686-2027-02-20",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/70140686_fabuleux-petit-montparnasse-paris",
+      "new_event_sha256": "45d0c0c9abec625649f3f65aec72dd837e4ed6ca9c79381ba37078c9cd7892e4"
+    },
+    {
+      "id": "openagenda-70140686-2027-02-21",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/70140686_fabuleux-petit-montparnasse-paris",
+      "new_event_sha256": "a45d956e4bdf101417b55e55f3fa64a26bb08bb211a57d9597dcc1793456b482"
+    },
+    {
+      "id": "openagenda-79833701-2026-12-26",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/79833701_casse-noisette-le-musical-theatre-de-la-boussole-paris",
+      "new_event_sha256": "8361c7134aa61e160fc9a050b07866bdb2f6058c1521661e6ab7c5150e411e3d"
+    },
+    {
+      "id": "openagenda-79833701-2026-12-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/79833701_casse-noisette-le-musical-theatre-de-la-boussole-paris",
+      "new_event_sha256": "a9480bc09be247d271a023f7bd40d45be9f333e220ca9babb5d137164d60df30"
+    },
+    {
+      "id": "openagenda-79833701-2026-12-31",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/79833701_casse-noisette-le-musical-theatre-de-la-boussole-paris",
+      "new_event_sha256": "8bff71dfdf30a2a007dbef0c1206ce0c923dd382b67ccd3cb546ff9a5e730693"
+    },
+    {
+      "id": "openagenda-79833701-2027-01-09",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/79833701_casse-noisette-le-musical-theatre-de-la-boussole-paris",
+      "new_event_sha256": "dda7b4de371b9eee50e8ca6bc0913b6778a1fc1c91c07fa4c5539f0b9901e538"
+    },
+    {
+      "id": "openagenda-79833701-2027-01-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/79833701_casse-noisette-le-musical-theatre-de-la-boussole-paris",
+      "new_event_sha256": "53c8c85d61269e1df6180f56bcd2e5e398512593519e890e9a1081755e4b81a2"
+    },
+    {
+      "id": "openagenda-87094945-2026-12-26",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/87094945_la-folle-journee-magique-du-pere-noel-theatre-la-boussole-grande-salle-paris",
+      "new_event_sha256": "d68910947bea0df16f0168d78e13e434773c100413f5f1233f2ed5fc02342ce4"
+    },
+    {
+      "id": "openagenda-87094945-2026-12-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/87094945_la-folle-journee-magique-du-pere-noel-theatre-la-boussole-grande-salle-paris",
+      "new_event_sha256": "8691af1ff984f8149c2ee6abe73d85b7301319ca5a38f096b8c73f15015084f5"
+    },
+    {
+      "id": "openagenda-89686559-2026-12-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/89686559_le-livre-de-la-jungle-lapollo-theatre-paris",
+      "new_event_sha256": "888b4aa9b6ee6c857792dca93a65e429cb243ccd48d29a9c82666cf3cde27d0e"
+    },
+    {
+      "id": "openagenda-89686559-2027-02-07",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/89686559_le-livre-de-la-jungle-lapollo-theatre-paris",
+      "new_event_sha256": "05ff7b51d12d02ed9b7bea7617264274d832d8845d28184e6b2f35284f62e087"
+    },
+    {
+      "id": "openagenda-89686559-2027-02-08",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/89686559_le-livre-de-la-jungle-lapollo-theatre-paris",
+      "new_event_sha256": "48fe61d95e5a7818597f132da340b428f05757edc291878222d88eaf7f326c36"
+    },
+    {
+      "id": "openagenda-89686559-2027-02-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/89686559_le-livre-de-la-jungle-lapollo-theatre-paris",
+      "new_event_sha256": "b18eb6ac3017eb56942ee79780b8be78fd1862b28936432fa35b3c53c1ee4223"
+    },
+    {
+      "id": "openagenda-89686559-2027-02-14",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/89686559_le-livre-de-la-jungle-lapollo-theatre-paris",
+      "new_event_sha256": "072376720e958285457285ee2a3be8fa7aa12dae451d0c4e2ba9c6e2adb48bbb"
+    },
+    {
+      "id": "openagenda-89686559-2027-02-15",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/89686559_le-livre-de-la-jungle-lapollo-theatre-paris",
+      "new_event_sha256": "4e8c645a3dac02a79957e76815bfedd9e730616952465207bcafd552443cb250"
+    },
+    {
+      "id": "openagenda-89686559-2027-02-20",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/89686559_le-livre-de-la-jungle-lapollo-theatre-paris",
+      "new_event_sha256": "0ecb407d0695e384c555b626adeb72f5013df653a3ce44f4dda2944edadd7e51"
+    },
+    {
+      "id": "openagenda-89686559-2027-02-21",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/89686559_le-livre-de-la-jungle-lapollo-theatre-paris",
+      "new_event_sha256": "91d24a96e399bb2126674e555bf63ff38517272182e24016e84dc7251939cd1c"
+    },
+    {
+      "id": "openagenda-90516338-2026-12-28",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/90516338_georges-le-dragon-la-princesse-et-le-chevalier-intrepide-theatre-le-ranelagh-paris",
+      "new_event_sha256": "2e721d388935e40c5ac935e477a67a06bffe5c7235eb8c97921060fd18f840b4"
+    },
+    {
+      "id": "openagenda-90516338-2027-02-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/90516338_georges-le-dragon-la-princesse-et-le-chevalier-intrepide-theatre-le-ranelagh-paris",
+      "new_event_sha256": "81de13441cc0d4349e8943780368f26472d1d82e3a7adc45e266b1660fa330ca"
+    },
+    {
+      "id": "openagenda-90516338-2027-02-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/90516338_georges-le-dragon-la-princesse-et-le-chevalier-intrepide-theatre-le-ranelagh-paris",
+      "new_event_sha256": "43b4dae299a72f2453314b82fd0e7dfcf8758b1bd7774609a2a39baef5171b32"
+    },
+    {
+      "id": "openagenda-90516338-2027-02-11",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/90516338_georges-le-dragon-la-princesse-et-le-chevalier-intrepide-theatre-le-ranelagh-paris",
+      "new_event_sha256": "39c759f6b53f10536e953665c95ad87e589e446fc62757f153f321b1dd29d1df"
+    },
+    {
+      "id": "openagenda-90516338-2027-02-12",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/90516338_georges-le-dragon-la-princesse-et-le-chevalier-intrepide-theatre-le-ranelagh-paris",
+      "new_event_sha256": "1b308d7e24b667cfdd0e0ad854367b3cbfe3714ad71133fe2d8a087a6dcc7beb"
+    },
+    {
+      "id": "openagenda-90516338-2027-02-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/90516338_georges-le-dragon-la-princesse-et-le-chevalier-intrepide-theatre-le-ranelagh-paris",
+      "new_event_sha256": "2a467e1a3f346dc6470d968a5751b9d63126347213613f33211aaab9c0d29c87"
+    },
+    {
+      "id": "openagenda-90516338-2027-02-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/90516338_georges-le-dragon-la-princesse-et-le-chevalier-intrepide-theatre-le-ranelagh-paris",
+      "new_event_sha256": "d815026534932282d61507d91fea1a26d3a4f6bb0821f1f9b923f8c0db6b4d41"
+    },
+    {
+      "id": "openagenda-90516338-2027-02-18",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/90516338_georges-le-dragon-la-princesse-et-le-chevalier-intrepide-theatre-le-ranelagh-paris",
+      "new_event_sha256": "3fd1785745e7963500bc1a8410b061c6c8d66200351ed1bfea250b5cb45df176"
+    },
+    {
+      "id": "openagenda-90516338-2027-02-19",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/90516338_georges-le-dragon-la-princesse-et-le-chevalier-intrepide-theatre-le-ranelagh-paris",
+      "new_event_sha256": "0f73b5658e324a278e6b65887e42a21c232f26af2d051e2b0762f9885fa1482a"
+    },
+    {
+      "id": "openagenda-90516338-2027-02-20",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/90516338_georges-le-dragon-la-princesse-et-le-chevalier-intrepide-theatre-le-ranelagh-paris",
+      "new_event_sha256": "34c19aa0df605705641afb710f5bb50116909a794beba19cadf17ac38dec33e0"
+    },
+    {
+      "id": "openagenda-90516338-2027-02-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/90516338_georges-le-dragon-la-princesse-et-le-chevalier-intrepide-theatre-le-ranelagh-paris",
+      "new_event_sha256": "7efb2d355f3d6a041123e7e4e75e46ac142ae0d7ce98d43b0491e91cac6983af"
+    },
+    {
+      "id": "openagenda-90516338-2027-03-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/90516338_georges-le-dragon-la-princesse-et-le-chevalier-intrepide-theatre-le-ranelagh-paris",
+      "new_event_sha256": "5ecd1db936c0da62538179caf05ecbb1b09f89ce6b44f84776a3eae64f74669b"
+    },
+    {
+      "id": "openagenda-90516338-2027-03-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/90516338_georges-le-dragon-la-princesse-et-le-chevalier-intrepide-theatre-le-ranelagh-paris",
+      "new_event_sha256": "9a32c0930e8c284270019f867c062bbb0ab572e94fe4c6578907d96ad93f85be"
+    },
+    {
+      "id": "openagenda-90516338-2027-03-20",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/90516338_georges-le-dragon-la-princesse-et-le-chevalier-intrepide-theatre-le-ranelagh-paris",
+      "new_event_sha256": "a36aab342bc8e4ffc26cb22a563c0d990c1b7c9e3584e2325ae611053a23dbb2"
+    },
+    {
+      "id": "openagenda-90516338-2027-03-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/90516338_georges-le-dragon-la-princesse-et-le-chevalier-intrepide-theatre-le-ranelagh-paris",
+      "new_event_sha256": "be1610a52c23a8771f04f01f8184cf208a93009e9c5d9c62c6d53337b1194021"
+    },
+    {
+      "id": "openagenda-90516338-2027-04-03",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/90516338_georges-le-dragon-la-princesse-et-le-chevalier-intrepide-theatre-le-ranelagh-paris",
+      "new_event_sha256": "06c0cf92ad8be2700e56cede65c31a0573434450446a67f6ceb8eb0308601f93"
+    },
+    {
+      "id": "openagenda-90516338-2027-04-07",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/90516338_georges-le-dragon-la-princesse-et-le-chevalier-intrepide-theatre-le-ranelagh-paris",
+      "new_event_sha256": "8f312a05a20ed89b73615682f5b7b79b12aff08d23c1b9a2138492aa40eac231"
+    },
+    {
+      "id": "openagenda-90516338-2027-04-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/90516338_georges-le-dragon-la-princesse-et-le-chevalier-intrepide-theatre-le-ranelagh-paris",
+      "new_event_sha256": "ee75f4bfabdc6a525865c8c1f57a435c82a6b4bac6c017144c7f0f5f2dc90a77"
+    },
+    {
+      "id": "openagenda-90516338-2027-04-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/90516338_georges-le-dragon-la-princesse-et-le-chevalier-intrepide-theatre-le-ranelagh-paris",
+      "new_event_sha256": "7c449a4ca8741f2f33ff4dd0c5378ff62bd6c1d2a686c8d6640849d7c387db6b"
+    },
+    {
+      "id": "openagenda-90516338-2027-04-21",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/90516338_georges-le-dragon-la-princesse-et-le-chevalier-intrepide-theatre-le-ranelagh-paris",
+      "new_event_sha256": "21c5cb187b9824066a3fb41d7111278fccc3c8b3e96b2d16918de3ea6a78d85d"
+    },
+    {
+      "id": "openagenda-90516338-2027-04-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/90516338_georges-le-dragon-la-princesse-et-le-chevalier-intrepide-theatre-le-ranelagh-paris",
+      "new_event_sha256": "0ee529570e3504c47e1347ea2f6c5a8cf8cda6cf44e4b4928efa191b34dc0365"
+    },
+    {
+      "id": "openagenda-90516338-2027-04-28",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/90516338_georges-le-dragon-la-princesse-et-le-chevalier-intrepide-theatre-le-ranelagh-paris",
+      "new_event_sha256": "05fea104af7b8e9113ae7a71c0e84b2aa01dbdff8be637913bda12a78bb98b90"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}
