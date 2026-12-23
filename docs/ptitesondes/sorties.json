@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-23T22:17:03+01:00",
+  "updated_at": "2026-12-23T22:19:00+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -47503,6 +47503,46 @@
       "lng": 2.277619,
       "age_min": 4,
       "age_label": "Dès 4 ans"
+    },
+    {
+      "id": "openagenda-31601468-2027-03-10",
+      "title": "MOONSPELL + IOTUNN + TODOMAL",
+      "category": "concert",
+      "category_label": "Concert",
+      "date_start": "2027-03-10",
+      "date_end": "2027-03-10",
+      "time": "19:30",
+      "city": "RENNES",
+      "department": "Ille-et-Vilaine",
+      "region": "Bretagne",
+      "venue": "Le Liberté // L'Étage",
+      "source_url": "https://openagenda.com/seeticket/events/31601468_moonspell-iotunn-todomal-9080112",
+      "source_label": "Seeticket — Licence Ouverte 2.0 — données mises à jour le 19/12/2026",
+      "verified_at": "2026-12-23",
+      "geo_verified_at": "2026-12-23",
+      "geo_precision": "venue",
+      "lat": 48.106569,
+      "lng": -1.67624
+    },
+    {
+      "id": "openagenda-59303369-2027-06-17",
+      "title": "DANI LARY EN SPECTACLE",
+      "category": "spectacle-jeunesse",
+      "category_label": "Spectacle jeune public",
+      "date_start": "2027-06-17",
+      "date_end": "2027-06-17",
+      "time": "15:00",
+      "city": "BARBIÈRES",
+      "department": "Drôme",
+      "region": "Auvergne-Rhône-Alpes",
+      "venue": "Les Ateliers Magiques de Dani Lary",
+      "source_url": "https://openagenda.com/seeticket/events/59303369_dani-lary-en-spectacle",
+      "source_label": "Seeticket — Licence Ouverte 2.0 — données mises à jour le 21/12/2026",
+      "verified_at": "2026-12-23",
+      "geo_verified_at": "2026-12-23",
+      "geo_precision": "venue",
+      "lat": 44.955966,
+      "lng": 5.141518
     }
   ]
 }
