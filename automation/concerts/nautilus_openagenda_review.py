@@ -111,17 +111,25 @@ def read_card(card, month_header, today):
         for c in desc.children if c is not meta
         and (not isinstance(c, visible.Node) or not c.hidden)))
     names, hints = bill_names(text)
+    # These are explicit event-format headings, not artist genre assertions.
+    # Preserve their exact genre tag so the existing triage can prioritize
+    # these leads without conferring qualification or approval.
+    explicit_genre = re.fullmatch(
+        r"(?:concert|(?:brunch musical )?labofest) (metal|punk)", visible.key(title))
+    labels = [explicit_genre[1]] if explicit_genre else []
     digest = hashlib.sha256((uid[1] + "|" + date.isoformat()).encode()).hexdigest()[:24]
     return {
         "candidateId": "nautilus-openagenda:" + digest, "source": LABEL,
         "sourcePage": AGENDA, "sourceUrl": url, "eventDetailUrl": url,
-        "sourceEventId": uid[1], "date": date.isoformat(), "name": title,
+        "sourceEventId": uid[1], "date": date.isoformat(),
+        "name": title + " — " + " + ".join(names), "observedEventTitle": title,
         "leadArtist": " + ".join(names), "visibleBillNames": names,
         "visibleBillEvidenceScope": "nautilus_index_artist_annotations_review_only",
         "observedArtistAnnotations": hints,
         "venue": PROFILE["name"], "city": PROFILE["city"], "department": PROFILE["department"],
         "venueAddressToVerify": True, "coordinatesToVerify": True,
-        "localTime": None, "classification": [], "genreToConfirm": True,
+        "localTime": None, "classification": labels, "genreToConfirm": True,
+        "genreEvidenceScope": "official_event_card" if labels else None,
         "lineupToConfirm": True, "structuredPerformerProof": "missing_review_only",
         "officialDetailFound": False,
         "sourceConfidence": "Official concert index; independent artist, genre and place review required",

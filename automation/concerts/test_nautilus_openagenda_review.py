@@ -64,8 +64,22 @@ class NautilusReviewTests(unittest.TestCase):
             self.assertTrue(r["genreToConfirm"])
             self.assertTrue(r["coordinatesToVerify"])
             self.assertFalse(r["officialDetailFound"])
-            self.assertEqual(r["classification"], [])
+            self.assertEqual(r["classification"], ["punk" if r["date"] == "2027-01-15" else "metal"])
             self.assertIsNone(r["localTime"])
+
+    def test_only_explicit_event_heading_prioritizes_genre_review(self):
+        import triage
+        rows = self.read(january())
+        self.assertTrue(all(triage.triage(r)["reviewBucket"] == "genre_tag_review" for r in rows))
+        unknown = self.read(index(card(title="Concert Alpha", bill="Alpha (Punk - France)")))[0]
+        self.assertEqual(unknown["classification"], [])
+        self.assertEqual(triage.triage(unknown)["reviewBucket"], "genre_unknown")
+        # A known support act remains visible to the duplicate triage.
+        catalogue = {"artists": [{"id": "support", "name": "La Reskape"}],
+                     "venues": [{"id": "v", "name": "Le Nautilus", "city": "Perpignan"}],
+                     "events": [{"id": "existing", "date": "2027-01-15", "venueId": "v",
+                                 "artistIds": ["support"], "title": "Another title"}]}
+        self.assertEqual(triage.triage(rows[-1], catalogue)["reviewBucket"], "possible_duplicate")
 
     def test_context_is_not_identity(self):
         self.assertEqual(self.read(index(card(context="a"))), self.read(index(card(context="b"))))
