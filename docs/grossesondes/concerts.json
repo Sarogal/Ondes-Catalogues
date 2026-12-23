@@ -2846,6 +2846,11 @@
       "id": "carnosus",
       "name": "Carnosus",
       "aliases": []
+    },
+    {
+      "id": "the-geat-old-ones",
+      "name": "The Geat Old Ones",
+      "aliases": []
     }
   ],
   "venues": [
@@ -17756,6 +17761,37 @@
       ],
       "status": "confirmed",
       "officialUrl": "https://openagenda.com/fnac-spectacles/events/revocation-defeated-sanity-gorod-carnosus-1184188",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "La Machine du Moulin Rouge",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-23",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-23",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270310-paris-arkona",
+      "title": "Arkona + Seth + The Geat Old Ones",
+      "date": "2027-03-10",
+      "artistIds": [
+        "arkona",
+        "seth",
+        "the-geat-old-ones"
+      ],
+      "venueId": "la-machine-du-moulin-rouge-paris",
+      "genres": [
+        "metal"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://openagenda.com/fnac-spectacles/events/arkona-seth-the-geat-old-ones-9069907",
       "sourceType": "salle",
       "time": null,
       "timeMeaning": "non confirmé",
