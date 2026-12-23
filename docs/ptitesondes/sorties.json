@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-23T19:57:19+01:00",
+  "updated_at": "2026-12-23T21:03:20+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -42559,6 +42559,26 @@
       "lng": 2.277619,
       "age_min": 4,
       "age_label": "Dès 4 ans"
+    },
+    {
+      "id": "openagenda-59303369-2027-06-13",
+      "title": "DANI LARY EN SPECTACLE",
+      "category": "spectacle-jeunesse",
+      "category_label": "Spectacle jeune public",
+      "date_start": "2027-06-13",
+      "date_end": "2027-06-13",
+      "time": "15:00",
+      "city": "BARBIÈRES",
+      "department": "Drôme",
+      "region": "Auvergne-Rhône-Alpes",
+      "venue": "Les Ateliers Magiques de Dani Lary",
+      "source_url": "https://openagenda.com/seeticket/events/59303369_dani-lary-en-spectacle",
+      "source_label": "Seeticket — Licence Ouverte 2.0 — données mises à jour le 21/12/2026",
+      "verified_at": "2026-12-23",
+      "geo_verified_at": "2026-12-23",
+      "geo_precision": "venue",
+      "lat": 44.955966,
+      "lng": 5.141518
     }
   ]
 }
