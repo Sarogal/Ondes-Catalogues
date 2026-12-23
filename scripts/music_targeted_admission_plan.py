@@ -156,6 +156,12 @@ def committed_archive(repo, base):
     baseline = None if oid is None else storage.read_blob(repo, oid)
     supplemental = storage.blob_at(repo, base, storage.MUSIC_HISTORY_PATH)
     merged = merge_archives(baseline, None if supplemental is None else storage.read_blob(repo, supplemental))
+    from automation.concerts.music_editorial_profiles import ADMISSION_FIELD
+    scope.require(merged is None or ADMISSION_FIELD not in merged)
+    manual_oid = storage.blob_at(repo, base, storage.MANUAL_EDITORIAL_ADMISSIONS_PATH)
+    if manual_oid is not None:
+        scope.require(isinstance(merged, dict) and merged.get("schema") == 2)
+        merged = dict(merged, **{ADMISSION_FIELD: storage.read_blob(repo, manual_oid)})
     licensed_oid = storage.blob_at(repo, base, storage.LICENSED_HELLFEST_PATH)
     later_oid = storage.blob_at(repo, base, storage.LICENSED_HELLFEST_2010S_PATH)
     newest_oid = storage.blob_at(repo, base, storage.LICENSED_HELLFEST_2020S_PATH)

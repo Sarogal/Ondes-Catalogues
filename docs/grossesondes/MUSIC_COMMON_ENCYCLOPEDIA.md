@@ -47,3 +47,15 @@ n'écrivent jamais dans ce fichier. La projection privée `manualProfile`
 garde les faits distincts des hypothèses des annuaires et reste stable lors
 des enrichissements automatiques. Une correction humaine se fait dans le
 registre dédié, dont la version Git épinglée est lue lors du prochain cycle.
+
+### Admissions éditoriales indépendantes
+
+Le registre dédié `reviews/grossesondes-music-manual-editorial-admissions.json`
+consigne une appartenance décidée humainement et sourcée, même lorsqu'un artiste
+n'est pas dans une archive Hellfest/Motocultor. La clé nominale stable existante
+est conservée pour la compatibilité des mémoires, sans inventer de festival.
+Les faits sourcés sont tenus dans le registre manuel de profils existant.
+Le retrait d'une admission et de ses faits se fait ensemble par PR.
+Cette appartenance ouvre la recherche des concerts, pas leur publication :
+un homonyme, une date, un lieu, une annulation ou un doublon restent contrôlés
+indépendamment. Aucune cadence ni budget n'est modifié.

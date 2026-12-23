@@ -14,7 +14,7 @@ from scripts import music_publisher_registry_git as storage
 from scripts.music_targeted_admission_plan import committed_archive
 
 
-def current_profiles(repo, base, today):
+def current_profiles(repo, base, today, *, membership_basis=None):
     archive = committed_archive(repo, base)
     if not archive:
         return {}
@@ -24,7 +24,24 @@ def current_profiles(repo, base, today):
         return {}
     members = editorial.membership(archive, today)
     doc = storage.read_blob(repo, oid)
-    return editorial.manual_profiles({"manualEditorialProfiles": doc}, members, today)
+    profiles = editorial.manual_profiles({"manualEditorialProfiles": doc}, members, today)
+    if membership_basis is None:
+        return profiles
+    scope.require(membership_basis in ("validated_festival_archives", "manual_editorial_decision"))
+    # Website uniqueness is global to the admitted universe, not to the
+    # origin of the membership. Keep the official URL as a reviewed fact,
+    # but never let filtering the profiles turn a shared URL into identity
+    # evidence. This marker is derived only from the pinned registry.
+    site_counts = Counter(profile["facts"].get("officialWebsite", {}).get("value")
+                          for profile in profiles.values())
+    selected = {}
+    for key, profile in profiles.items():
+        if members[key]["membership"]["basis"] != membership_basis:
+            continue
+        site = profile["facts"].get("officialWebsite", {}).get("value")
+        selected[key] = (dict(profile, sharedOfficialWebsite=True)
+                         if site and site_counts[site] > 1 else profile)
+    return selected
 
 
 def matched(raw, official_url, profiles, blocked_names, *, blocked_keys=()):
@@ -73,6 +90,7 @@ def matched(raw, official_url, profiles, blocked_names, *, blocked_keys=()):
         if person.get("url") is not None and person["url"] != site:
             continue
         site_match = bool(site and site.startswith("https://") and sites[site] == 1
+                          and not profile.get("sharedOfficialWebsite", False)
                           and person.get("url") == site and urlsplit(site).hostname
                           and urlsplit(site).username is None)
         id_match = any(actual.values())

@@ -40,7 +40,7 @@ class DurableEventPreviewTests(unittest.TestCase):
                           "reviewRequired":True,"possibleExistingConcert":False}
         self.row = (EVENT,self.candidate["date"],VENUE_ID,self.candidate)
 
-    def verify(self, body):
+    def verify(self, body, *, today=TODAY):
         # Both modules must independently read the same official source
         # manifest. The ordinary Publisher imports its own adapter instance.
         with tempfile.TemporaryDirectory() as directory:
@@ -52,7 +52,7 @@ class DurableEventPreviewTests(unittest.TestCase):
                            "url":"https://nouveau-domaine-independant.fr/"}]}),encoding="utf-8")
             with patch.object(shadow.proposals.official_source,"SOURCES",sources), \
                  patch.object(shadow.verified.official_source,"SOURCES",sources):
-                return shadow.check(self.row,self.snapshot,TODAY,fetch=lambda *_:body)
+                return shadow.check(self.row,self.snapshot,today,fetch=lambda *_:body)
 
     def test_historical_admission_reaches_event_rehearsal(self):
         self.assertEqual(self.verify(page(EVENT,names=["Fixture Durable Band"],genres=False)),
@@ -171,3 +171,50 @@ class DurableEventPreviewTests(unittest.TestCase):
         self.snapshot = self.f.load()
         with self.assertRaises(ValueError):
             self.verify(body)
+
+    def test_manual_admission_reaches_rehearsal_without_becoming_identity_proof(self):
+        import datetime as dt
+        storage = shadow.storage.storage
+        path = storage.MANUAL_EDITORIAL_ADMISSIONS_PATH
+        self.f.pub.put(storage.FESTIVAL_HISTORY_PATH, {"schema": 2, "knownFestivals": []})
+        self.f.pub.put(path, json.loads((Path(__file__).resolve().parents[1] / path).read_text()))
+        self.f.public_base = self.f.pub.commit()
+        self.snapshot = self.f.load()
+        today = dt.date(2026, 12, 20)
+        for name in ("UDDU", "ParaVerse", "CVLWR", "Minnesänger"):
+            self.candidate["leadArtist"] = name
+            body = page(EVENT, names=[name, "Unknown Opener"], genres=False)
+            self.assertEqual(self.verify(body, today=today), "editorial_name_match_only")
+            raw = {"@type": "MusicEvent", "url": EVENT,
+                   "performer": [{"@type": "MusicGroup", "name": name}]}
+            report = self.snapshot.durable_scope_for_bill(
+                raw, official_url=EVENT, proposed_event_id="synthetic", today=today)
+            self.assertEqual(report["coveredPerformers"], 0)
+            self.assertEqual(len(report["editorialNameCandidates"]), 1)
+            self.assertEqual(report["archiveNameCandidates"], [])
+            self.assertFalse(report["eventPublicationAllowed"])
+        self.candidate["leadArtist"] = "Minnesänger"
+        body = page(EVENT, names=["Minnesänger"], genres=False)
+        # A reviewed solo performer is also a lead, but not a proven identity.
+        self.assertEqual(self.verify(body.replace('"MusicGroup"', '"Person"'), today=today),
+                         "editorial_name_match_only")
+        self.candidate["leadArtist"] = "UDDU"
+        body = page(EVENT, names=["UDDU"], genres=False)
+        for bad in (body.replace("2027-03-05", "2027-03-06"),
+                    body.replace('"addressCountry": "FR"', '"addressCountry": "BE"'),
+                    body.replace('"eventStatus": ""', '"eventStatus": "EventCancelled"'),
+                    body.replace('"performer":', '"genre": "Jazz", "performer":'),
+                    body.replace('"name": "UDDU"', '"name": "UDDU", "sameAs": "https://www.wikidata.org/wiki/Q8"')):
+            with self.assertRaises(ValueError):
+                self.verify(bad, today=today)
+        self.candidate["leadArtist"] = "Civil War"
+        with self.assertRaises(ValueError):
+            self.verify(page(EVENT, names=["Civil War"], genres=False), today=today)
+        self.assertEqual(self.f.pub.git("status", "--porcelain"), "")
+        self.assertEqual(self.f.priv.git("status", "--porcelain"), "")
+        (self.f.pub.root / path).unlink()
+        self.f.public_base = self.f.pub.commit()
+        self.snapshot = self.f.load()
+        self.candidate["leadArtist"] = "UDDU"
+        with self.assertRaises(ValueError):
+            self.verify(body, today=today)
