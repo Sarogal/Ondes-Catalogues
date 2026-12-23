@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-23T19:52:02+01:00",
+  "updated_at": "2026-12-23T19:57:19+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -41781,7 +41781,7 @@
       "category_label": "Spectacle jeune public",
       "date_start": "2026-12-23",
       "date_end": "2026-12-23",
-      "time": "17:00",
+      "time": "14:00 ; 17:00",
       "city": "VAULX EN VELIN",
       "department": "Rhône",
       "region": "Auvergne-Rhône-Alpes",
