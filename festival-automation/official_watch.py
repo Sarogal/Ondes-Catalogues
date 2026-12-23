@@ -22,7 +22,8 @@ from ticket_status_watch import inspect_ticket_status, stable_ticket_status_obse
 from ticket_candidates import (ticket_proposal, merge_ticket_proposals,
                                withdraw_contradicted_ticket_proposals)
 from official_ticket_links import ticket_link_leads
-from official_ticket_offer_links import structured_offer_links
+from official_ticket_offer_links import structured_offer_links, visible_dated_reservation_links
+from helloasso_visible_review import review_visible_campaign
 from ticket_provider_probe import (provider_edition_location, select_provider_checks, provider_snapshot,
                                    provider_conflict_reason)
 from future_editions import edition_candidate, stable_candidate, merge_edition_candidates
@@ -511,7 +512,16 @@ def run(folder, today, phase="primary", limit=24, download_json=None,
                 # anchors. Both are private leads, never publication proof.
                 exact_offers = structured_offer_links(
                     html, url, live[related_slug], permitted_url)
-                candidates = exact_offers + ticket_links
+                visible_reservations = []
+                if url == live[related_slug].get("officialSite"):
+                    fresh_links = visible_dated_reservation_links(
+                        html, url, live[related_slug], permitted_url)
+                    if len(fresh_links) == 1 and urlsplit(fresh_links[0]).hostname == "www.helloasso.com":
+                        visible_reservations.append({
+                            "ticket_url": fresh_links[0], "provider": "HelloAsso",
+                            "verification_status": "LINK_ONLY", "publication_authorized": False,
+                            "link_origin": "visible_signed_edition_reservation"})
+                candidates = visible_reservations + exact_offers + ticket_links
                 used_ticket_urls = set()
                 for lead in candidates:
                     if lead["ticket_url"] in used_ticket_urls:
@@ -649,6 +659,11 @@ def run(folder, today, phase="primary", limit=24, download_json=None,
         try:
             html = vendor_fetch(lead["ticket_url"])
             snapshot = provider_snapshot(html, edition)
+            if (lead.get("link_origin") == "visible_signed_edition_reservation"
+                    and snapshot.get("result") not in ("CONFLICT", "SENSITIVE_REVIEW")):
+                review = review_visible_campaign(html, edition, lead["ticket_url"])
+                if review is not None:
+                    snapshot["organizer_visible_review_only"] = review
             if snapshot.get("result") in ("MATCHED_NO_STOCK", "EXPLICIT_CATEGORY_HINTS"):
                 location = provider_edition_location(html, edition)
                 if location is not None:

@@ -1,0 +1,32 @@
+name: Grosses Ondes — diagnostic HelloAsso visible
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/festival-helloasso-visible-probe.yml'
+      - 'festival-automation/helloasso_visible_review.py'
+      - 'festival-automation/helloasso_visible_live_probe.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: festival-helloasso-visible-probe
+  cancel-in-progress: false
+
+jobs:
+  visible-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate offline guards
+        run: python -m unittest discover -s festival-automation -p test_helloasso_visible_review.py
+      - name: Read current organizer page and only its exact edition-linked ticket
+        run: python festival-automation/helloasso_visible_live_probe.py
