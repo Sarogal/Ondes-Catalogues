@@ -107,23 +107,24 @@ class AnnualNominationsTests(unittest.TestCase):
         self.assertEqual(len(cutoff), 41)
 
     def test_same_commit_read_and_embedded_archive_rejected(self):
-        with patch.object(storage, "blob_at", side_effect=["base", None, None, None, None, "daily", "annual"]) as blob, \
+        with patch.object(storage, "blob_at", side_effect=["base", None, None, None, None, None, "daily", "annual"]) as blob, \
                 patch.object(storage, "read_blob", side_effect=[BASE, DAILY, REVIEW]) as read:
             merged = planner.committed_archive("repo", "pinned-main")
         self.assertEqual(blob.call_args_list, [
             call("repo", "pinned-main", path) for path in
             (storage.FESTIVAL_HISTORY_PATH, storage.MUSIC_HISTORY_PATH,
+             storage.MANUAL_EDITORIAL_ADMISSIONS_PATH,
              storage.LICENSED_HELLFEST_PATH, storage.LICENSED_HELLFEST_2010S_PATH,
              storage.LICENSED_HELLFEST_2020S_PATH, storage.LICENSED_MOTOCULTOR_PATH,
              storage.LICENSED_MOTOCULTOR_ANNUAL_PATH)])
         self.assertEqual(read.call_args_list, [call("repo", "base"), call("repo", "daily"), call("repo", "annual")])
         self.assertEqual(merged["licensedMotocultorAnnualReview"], REVIEW)
         self.assertEqual(BASE, {"schema": 2, "knownFestivals": []})
-        with patch.object(storage, "blob_at", side_effect=["base", None, None, None, None, None, "annual"]), \
+        with patch.object(storage, "blob_at", side_effect=["base", None, None, None, None, None, None, "annual"]), \
                 patch.object(storage, "read_blob", side_effect=[BASE, {}]):
             with self.assertRaises(ValueError):
                 planner.committed_archive("repo", "pinned-main")
-        with patch.object(storage, "blob_at", side_effect=["base", None, None, None, None, None, None]), \
+        with patch.object(storage, "blob_at", side_effect=["base", None, None, None, None, None, None, None]), \
                 patch.object(storage, "read_blob", return_value=dict(BASE, licensedMotocultorAnnualReview=REVIEW)):
             with self.assertRaises(ValueError):
                 planner.committed_archive("repo", "pinned-main")

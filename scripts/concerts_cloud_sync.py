@@ -7928,6 +7928,45 @@ def merge(reference, current, approvals, today, *, music_snapshot=None):
         from scripts.music_publisher_authenticated_snapshot import Snapshot
         require(isinstance(music_snapshot, Snapshot), 'Invalid musical context')
         music_snapshot.assert_inputs(current, approvals)
+    return _merge_verified_inputs(reference, current, approvals, today,
+                                  music_snapshot=music_snapshot)
+
+
+def replay_unsigned_append_only(reference, current, previous, proposed, today, *,
+                                music_snapshot):
+    """Read-only private preflight, not a publication authorization.
+
+    The current public catalogue and already signed private ledger must be
+    exactly the committed authenticated snapshots. Only a bounded, validated
+    append-only proposal may differ. The public merge entrypoint still
+    refuses EVERY uncommitted approval mutation.
+    """
+    from scripts.music_publisher_authenticated_snapshot import Snapshot
+    from scripts import music_publisher_registry_git as storage
+    from automation.concerts.approval_preflight import check_append_only
+    require(isinstance(music_snapshot, Snapshot), "Invalid musical context")
+    music_snapshot.assert_inputs(current, previous)
+    # Pin the immutable reference too. Never accept a caller's replacement
+    # baseline in a privileged prospective replay.
+    path = "docs/grossesondes/concerts-reference.json"
+    raw = storage.git(music_snapshot.public, "ls-tree", "-z",
+                      music_snapshot.public_base, "--", path)
+    require(raw.endswith(b"\x00") and raw.count(b"\x00") == 1,
+            "Missing committed concert reference")
+    meta, name = raw[:-1].split(b"\t", 1)
+    mode, kind, oid = meta.decode("ascii").split()
+    require(mode == "100644" and kind == "blob" and name.decode() == path
+            and storage.SHA.fullmatch(oid)
+            and storage.read_blob(music_snapshot.public, oid) == reference,
+            "Concert reference differs from authenticated snapshot")
+    check_append_only(previous, proposed, today)
+    result, stats = _merge_verified_inputs(reference, current, proposed, today,
+                                           music_snapshot=music_snapshot)
+    music_snapshot.assert_inputs(current, previous)
+    return result, stats
+
+
+def _merge_verified_inputs(reference, current, approvals, today, *, music_snapshot=None):
     music_options = {'music_snapshot': music_snapshot} if music_snapshot is not None else {}
     require(approvals.get("schema") == SCHEMA and
             isinstance(approvals.get("approvals"), list),
@@ -8317,19 +8356,37 @@ def main():
     parser.add_argument("--mode", choices=("preview", "publish"), required=True)
     parser.add_argument("--output", default="/tmp/grossesondes_concerts")
     parser.add_argument("--music-private-checkout", type=Path,
-                        help="Preview only: fresh authenticated private main checkout")
+                        help="Fresh authenticated private main checkout")
+    parser.add_argument("--authorize-music-publish", action="store_true",
+                        help="Opt in to the guarded encyclopedia publication path")
     args = parser.parse_args()
-    out = Path(args.output)
+    token = os.environ.get("GROSSES_ONDES_INTAKE_READ_TOKEN", "")
+    if args.authorize_music_publish:
+        require(args.mode == "publish" and args.music_private_checkout is not None,
+                "Encyclopedia publication requires publish mode and private checkout")
+        # Independent opt-in: the normal deployment switch must remain enabled
+        # and the musical publication lane must be explicitly activated.
+        require(os.environ.get("CLOUD_ENABLED") == "enabled"
+                and os.environ.get("GROSSES_ONDES_CONCERTS_MUSIC_PUBLISH") == "enabled"
+                and bool(token.strip()), "Encyclopedia publication authorization missing")
+    if args.music_private_checkout is not None:
+        require(args.mode == "preview" or args.authorize_music_publish,
+                "Encyclopedia integration is preview-only without explicit authorization")
+    out = Path(args.output).resolve()
+    if args.music_private_checkout is not None:
+        private = args.music_private_checkout.resolve()
+        require(not out.is_relative_to(ROOT.resolve()) and not out.is_relative_to(private),
+                "Authenticated Publisher output must be outside both checkouts")
+        require(all(not (out / name).is_symlink() for name in
+                    ("rapport.json", "concerts-candidat.json")),
+                "Authenticated Publisher output must not follow symlinks")
     out.mkdir(parents=True, exist_ok=True)
     reference = json.loads(REFERENCE.read_text(encoding="utf-8"))
     current = json.loads(CATALOGUE.read_text(encoding="utf-8"))
-    token = os.environ.get("GROSSES_ONDES_INTAKE_READ_TOKEN", "")
     options = {}
     if args.music_private_checkout is not None:
-        require(args.mode == "preview", "Encyclopedia integration is preview-only")
         from scripts.music_publisher_authenticated_snapshot import Snapshot
         from scripts import music_publisher_registry_git as music_git
-        private = args.music_private_checkout.resolve()
         base = music_git.git(ROOT, "rev-parse", "HEAD").decode().strip()
         private_base = music_git.git(private, "rev-parse", "HEAD").decode().strip()
         snapshot = Snapshot(ROOT, base, private, private_base)
@@ -8347,13 +8404,25 @@ def main():
     stats["publicEventsAfter"] = len(candidate["events"])
     stats["privateApprovalFeedReadable"] = bool(token or options)
     if options:
-        stats["encyclopediaPreview"] = True
+        stats["encyclopediaPreview"] = args.mode == "preview"
+        stats["encyclopediaPublicationAuthorized"] = args.authorize_music_publish
+        # Ephemeral private receipt for a future guarded workflow. Never log
+        # it or attach the detailed report to public Actions artifacts.
+        stats["musicSnapshotPublicBase"] = snapshot.public_base
+        stats["musicSnapshotPrivateBase"] = snapshot.private_base
     (out / "rapport.json").write_text(
         json.dumps(stats, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (out / "concerts-candidat.json").write_text(
         json.dumps(candidate, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     if args.mode == "publish" and (stats["newEvents"] or stats["newVenues"] or stats["correctedEvents"] or stats["correctedVenues"] or stats.get("editorialExclusions", 0) or stats.get("retiredArtists", 0)):
         require(bool(token), "Interdiction de publier sans accès aux validations privées")
+        if options:
+            # The merge can take time and an official-source replay can
+            # coincide with a private revocation. Check again immediately
+            # before changing the local candidate catalogue.
+            snapshot.assert_inputs(current, approvals)
+            require(json.loads(CATALOGUE.read_text(encoding="utf-8")) == current,
+                    "Public catalogue changed before write")
         CATALOGUE.write_text(
             json.dumps(candidate, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("Concerts GitHub:", stats["publicEventsBefore"], "→",

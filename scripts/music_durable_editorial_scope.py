@@ -51,7 +51,7 @@ def evaluate(raw, *, official_url, proposed_event_id, today, current, history,
     _, revoked_q, revoked_m = reciprocal.validate(international_state)
     single.validate(single_state)
     revoked = set(single_state["revoked"])
-    proofs, archive_candidates = [], []
+    proofs, archive_candidates, editorial_candidates = [], [], []
     for person in people:
         name = person["name"]
         result = index.lookup(name)
@@ -74,6 +74,13 @@ def evaluate(raw, *, official_url, proposed_event_id, today, current, history,
                 archive_candidates.append({"identityKey": key,
                                            "archiveFestivals": result["archiveFestivals"],
                                            "requiresIndependentEventIdentity": True})
+            elif key.startswith("editorial:"):
+                # The human decision establishes scope, not the identity of
+                # a performer in this fresh announcement. Keep both solo
+                # artists and groups as research leads, not coverage.
+                scope.require(not person.get("sameAs"))
+                editorial_candidates.append({"identityKey": key,
+                                             "requiresIndependentEventIdentity": True})
             elif key.startswith("catalogue:"):
                 # The historical ledger has no authenticated directory-ID
                 # binding. An asserted external identity must be resolved
@@ -117,6 +124,7 @@ def evaluate(raw, *, official_url, proposed_event_id, today, current, history,
     return {"scope":"artist_music_only",
             "performerScopes":proofs,
             "archiveNameCandidates":archive_candidates,
+            "editorialNameCandidates":editorial_candidates,
             "coveredPerformers":sum(p is not None for p in proofs),
             "allPerformersCovered":all(p is not None for p in proofs),
             "genreMetadataCopied":False,

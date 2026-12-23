@@ -22,7 +22,7 @@ class FestivalArtistEvidence(unittest.TestCase):
         self.assertGreaterEqual(len(rows), 49)
         report = seed.build(ENC, FEST, TODAY, archive=a)
         self.assertGreaterEqual(report["counts"]["festivalNamesWithOfficialFestivalGenre"], 42)
-        self.assertEqual(report["counts"]["editoriallyIncludedFestivalNames"], 1882)
+        self.assertEqual(report["counts"]["editoriallyIncludedFestivalNames"], 1886)
         names = report["festivalNames"]
         benediction = names[seed.stable_name_key("Benediction")]
         self.assertEqual(benediction[evidence.FIELD][0]["genreLabel"], "Death Metal")

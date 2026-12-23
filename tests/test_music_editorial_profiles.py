@@ -10,7 +10,7 @@ from automation.concerts import festival_music_encyclopedia as seed
 from automation.concerts import music_editorial_profiles as editorial
 
 ROOT = Path(__file__).resolve().parents[1]
-TODAY = max(dt.date(2026, 12, 19), dt.datetime.now(ZoneInfo("Europe/Paris")).date())
+TODAY = max(dt.date(2026, 12, 20), dt.datetime.now(ZoneInfo("Europe/Paris")).date())
 ENC = {"schema": seed.ENCYCLOPEDIA, "publicationAllowed": False,
        "approvalsProposed": 0, "artists": {}}
 FEST = {"schema": 1, "festivals": []}
@@ -30,7 +30,8 @@ def archive():
         {"slug": "hellfest", "startDate": "2010-06-01", "endDate": "2010-06-02",
          "source": "https://example.org/", "lineup": ["Unreviewed Example"]}],
         **{k: read(f"reviews/grossesondes-music-{v}-cc-by-sa.json") for k,v in paths.items()},
-        "manualEditorialProfiles": read("reviews/grossesondes-music-manual-editorial-profiles.json")}
+        "manualEditorialProfiles": read("reviews/grossesondes-music-manual-editorial-profiles.json"),
+        "manualEditorialAdmissions": read("reviews/grossesondes-music-manual-editorial-admissions.json")}
 
 
 class EditorialProfiles(unittest.TestCase):
@@ -41,7 +42,12 @@ class EditorialProfiles(unittest.TestCase):
         members = {k for k,v in names.items() if v.get("futureConcertResearchEnabled") is True}
         expected = editorial.membership(a, TODAY)
         self.assertEqual(members, set(expected))
-        self.assertEqual(len(members), 1882)
+        self.assertEqual(len(members), 1886)
+        self.assertEqual(sum(v["membership"]["basis"] == "validated_festival_archives"
+                             for v in expected.values()), 1882)
+        self.assertEqual({v["name"] for v in expected.values()
+                          if v["membership"]["basis"] == "manual_editorial_decision"},
+                         {"ParaVerse", "CVLWR", "UDDU", "Minnesänger"})
         self.assertNotIn(seed.stable_name_key("Unreviewed Example"), members)
         self.assertNotIn(seed.stable_name_key("Temple Of Ball"), members)
         self.assertTrue(all(not names[k]["identityAuthenticated"] and not names[k]["genreAuthenticated"]
@@ -94,11 +100,11 @@ class EditorialProfiles(unittest.TestCase):
         a["manualEditorialProfiles"] = {"schema": editorial.SCHEMA, "profiles": {}}
         report = seed.build(ENC, FEST, TODAY, archive=a, prior=old)
         self.assertEqual(report["counts"]["manuallyEnrichedFestivalNames"], 0)
-        self.assertEqual(report["counts"]["editoriallyIncludedFestivalNames"], 1882)
+        self.assertEqual(report["counts"]["editoriallyIncludedFestivalNames"], 1886)
 
     def test_rotation_covers_all_without_genre_or_identity(self):
         names = editorial.search_names(archive(), TODAY)
-        self.assertEqual(len(names), 1882)
+        self.assertEqual(len(names), 1886)
         seen = set()
         for ordinal in range((len(names)+17)//18):
             for slot in range(3):

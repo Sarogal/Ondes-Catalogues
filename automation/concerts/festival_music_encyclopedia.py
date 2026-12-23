@@ -278,6 +278,16 @@ def build(encyclopedia, festivals, today, *, wikidata=None, prior=None, archive=
         row["lastSeen"] = today.isoformat()
         identity = tuple(observation[k] for k in ("slug", "startDate", "endDate", "source"))
         provenance[fid][identity] = observation
+    for fid, artist in editorial.items():
+        if artist["membership"]["basis"] != "manual_editorial_decision":
+            continue
+        if fid not in names:
+            names[fid] = {"festivalNameId": fid, "observedNames": set(),
+                          "festivalSlugs": set(), "historicalFestivalSlugs": set(),
+                          "firstSeen": today.isoformat(), "lastSeen": today.isoformat(),
+                          "archived": True, "publicationAllowed": False}
+            provenance[fid] = {}
+        names[fid]["observedNames"].add(artist["name"])
     if len(names) > MAX_NAMES:
         raise ValueError("Too many historical names")
     for fid, row in names.items():

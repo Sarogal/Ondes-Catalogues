@@ -1,0 +1,313 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-23",
+  "slot": 2,
+  "source_series_checked": 30,
+  "total_source_series": 348,
+  "before_count": 2012,
+  "after_count": 2054,
+  "source_summary": {
+    "official_new_session_admitted": 7,
+    "official_new_session_held": 3,
+    "official_unchanged": 23
+  },
+  "catalogue_before_sha256": "bbcc9a724e75ff481c1e1280c0c859e305c4cd5af7ccfd7ec6f27d98e33fbc1a",
+  "catalogue_after_sha256": "9b38b71ad067920a46c06654b71fa475708b3d950e319e05f14ac70e19a99454",
+  "operations": [
+    {
+      "id": "openagenda-911639-2026-12-28",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/911639_le-joueur-de-flute-akteon-theatre-paris-paris",
+      "new_event_sha256": "a90efc06128576b666d898c5393800bebce1e79f6453b0af47b402ca23f7973b"
+    },
+    {
+      "id": "openagenda-911639-2026-12-29",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/911639_le-joueur-de-flute-akteon-theatre-paris-paris",
+      "new_event_sha256": "e9e226354577c7647fbe5eaaa1cf5454eb79f253d7c8e22410b5688374a1f17d"
+    },
+    {
+      "id": "openagenda-1460194-2026-12-26",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1460194_chien-pourri-theatre-le-ranelagh-paris",
+      "new_event_sha256": "77d51f1367395f241713c391e5bc535fced265886c692acbeaf2913ba2dc1010"
+    },
+    {
+      "id": "openagenda-1460194-2026-12-29",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1460194_chien-pourri-theatre-le-ranelagh-paris",
+      "new_event_sha256": "b5945b5afac1a27efc31e66b50c0c0b8e98069efe7a1a5029c0b5242081855e5"
+    },
+    {
+      "id": "openagenda-1460194-2027-01-23",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1460194_chien-pourri-theatre-le-ranelagh-paris",
+      "new_event_sha256": "e5a494d9b22ad4d6a456860dc5a8ad7650da78bc5f85f281bbc492c965fcb493"
+    },
+    {
+      "id": "openagenda-1460194-2027-02-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1460194_chien-pourri-theatre-le-ranelagh-paris",
+      "new_event_sha256": "061eed03451d60ecf6d9bfcadb23db79419964b2fc9da1db6611e1713e178bb1"
+    },
+    {
+      "id": "openagenda-1460194-2027-02-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1460194_chien-pourri-theatre-le-ranelagh-paris",
+      "new_event_sha256": "04293c46340b85f15efd4ec732a2cacf65ed90ea7dfd6ecaddf49d070e9f5324"
+    },
+    {
+      "id": "openagenda-1460194-2027-02-11",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1460194_chien-pourri-theatre-le-ranelagh-paris",
+      "new_event_sha256": "36e75e35ff24bc813629a6165e0c19bdde67a4d42a4732d38622c1cc34952f5c"
+    },
+    {
+      "id": "openagenda-1460194-2027-02-12",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1460194_chien-pourri-theatre-le-ranelagh-paris",
+      "new_event_sha256": "80b00e8c610f3b38e749de6bb68976e8784e2aca1c735ed7a4c781219d49d768"
+    },
+    {
+      "id": "openagenda-1460194-2027-02-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1460194_chien-pourri-theatre-le-ranelagh-paris",
+      "new_event_sha256": "08ab8c4f940498b042d1d39399d2a2154c4b8dd5d7ad1ceabc266cee73ef9a96"
+    },
+    {
+      "id": "openagenda-1460194-2027-02-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1460194_chien-pourri-theatre-le-ranelagh-paris",
+      "new_event_sha256": "983bd3286a788c4711557e1eacce60a030b92e08a69988fe122e7bd609c0c545"
+    },
+    {
+      "id": "openagenda-1460194-2027-02-18",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1460194_chien-pourri-theatre-le-ranelagh-paris",
+      "new_event_sha256": "5d93e8dd43c490a43b9062c9e6ac1934f0840c1f77f616e233bf333d1771606b"
+    },
+    {
+      "id": "openagenda-1460194-2027-02-19",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1460194_chien-pourri-theatre-le-ranelagh-paris",
+      "new_event_sha256": "7a1e9654056e2cbc6a0898823ba2e489c61fe2ffbe293b18a12fbe3ac88dafdf"
+    },
+    {
+      "id": "openagenda-1460194-2027-02-20",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1460194_chien-pourri-theatre-le-ranelagh-paris",
+      "new_event_sha256": "db2c3c8b7de41cc5ffc96cea6dad9beb39caa7831fac2e11adffaf5cd0dcfec1"
+    },
+    {
+      "id": "openagenda-1460194-2027-02-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1460194_chien-pourri-theatre-le-ranelagh-paris",
+      "new_event_sha256": "711bd747772a8fc6999139d7f7e14b9c1ee86e5a230f4054874b645675b8a485"
+    },
+    {
+      "id": "openagenda-1460194-2027-03-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1460194_chien-pourri-theatre-le-ranelagh-paris",
+      "new_event_sha256": "008dfba3020193a1e4840d1289874f1276fca82534db834571c3e025b18b0da4"
+    },
+    {
+      "id": "openagenda-1460194-2027-03-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1460194_chien-pourri-theatre-le-ranelagh-paris",
+      "new_event_sha256": "8091a5b66cf2152934f777166c75f42781d4121750eca0437cc46cccd0446b30"
+    },
+    {
+      "id": "openagenda-1460194-2027-03-20",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1460194_chien-pourri-theatre-le-ranelagh-paris",
+      "new_event_sha256": "a8e839277892b839df0b43fc15033ff30f025d11b41ab250f199f7d6a21c0eda"
+    },
+    {
+      "id": "openagenda-1460194-2027-03-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1460194_chien-pourri-theatre-le-ranelagh-paris",
+      "new_event_sha256": "fd111f200f253acf74964d8b8f9b9aefba27524fdb034c6c3a5083a587fa40e3"
+    },
+    {
+      "id": "openagenda-1460194-2027-04-03",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1460194_chien-pourri-theatre-le-ranelagh-paris",
+      "new_event_sha256": "d5382f981f9057b1fc555dbebabdfed6a43e0d995aa5b56ec22e4b0134a173a5"
+    },
+    {
+      "id": "openagenda-1460194-2027-04-07",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1460194_chien-pourri-theatre-le-ranelagh-paris",
+      "new_event_sha256": "44d6de803f509deb3ce882d5af0c91c8cc67b4961c432c0b036223d585c256dd"
+    },
+    {
+      "id": "openagenda-1460194-2027-04-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1460194_chien-pourri-theatre-le-ranelagh-paris",
+      "new_event_sha256": "5c290924926b203f3925c4af7491402af4aa977b25ae085efe7100e623293448"
+    },
+    {
+      "id": "openagenda-1460194-2027-04-14",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1460194_chien-pourri-theatre-le-ranelagh-paris",
+      "new_event_sha256": "fd89aba40e0f5e693d8df076f692065b94681d944dfe1c8a3173e732fae18929"
+    },
+    {
+      "id": "openagenda-1460194-2027-04-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1460194_chien-pourri-theatre-le-ranelagh-paris",
+      "new_event_sha256": "9d7f37c8628fc49a28083482430dd9e376c7d399382de5fa3b2ec209a3a44c04"
+    },
+    {
+      "id": "openagenda-1460194-2027-04-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/1460194_chien-pourri-theatre-le-ranelagh-paris",
+      "new_event_sha256": "ffd084ebd038ac6cc7f73bca3c9e8b6e2ed60fd402ca083eb9736adac9308e2d"
+    },
+    {
+      "id": "openagenda-6509516-2026-12-26",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/6509516_la-maison-hantee-palais-des-glaces-paris",
+      "new_event_sha256": "4142db0656732852b1cdff0fc1c771d0d8e3b330a805d9453edfbc770f7d9c92"
+    },
+    {
+      "id": "openagenda-6509516-2026-12-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/6509516_la-maison-hantee-palais-des-glaces-paris",
+      "new_event_sha256": "f73e34892c8fe5bb46697cd2ab096046767f7aef92e4f59ad5d9e928c98dc316"
+    },
+    {
+      "id": "openagenda-6509516-2026-12-29",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/6509516_la-maison-hantee-palais-des-glaces-paris",
+      "new_event_sha256": "38f6461e3d723195afbc50b906dede3ddcd0ae9a1f7fe0536379730f16fb17b4"
+    },
+    {
+      "id": "openagenda-8598817-2026-12-26",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/8598817_les-aventures-de-noel-a-la-chouette",
+      "new_event_sha256": "7aad3ab09d27034f8359d9b5cd9512b80921cbd179a2ab1dcb760bad102203c2"
+    },
+    {
+      "id": "openagenda-8598817-2026-12-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/8598817_les-aventures-de-noel-a-la-chouette",
+      "new_event_sha256": "044b004741d4d05ef8ae51bfa8e8da40d2b9d27ce6aac765cbbc314ba43b52aa"
+    },
+    {
+      "id": "openagenda-8598817-2026-12-28",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/8598817_les-aventures-de-noel-a-la-chouette",
+      "new_event_sha256": "b755413e2cd6899ed46cfd821b0d57713ba022f3bed77e58c2b468f6f40135d8"
+    },
+    {
+      "id": "openagenda-9055185-2026-12-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/9055185_au-pays-du-pere-noel-theatre-marigny-paris",
+      "new_event_sha256": "d0a9211b4a63568f143d47b9694be9e5d074704952ed70bf17a30007e565e9a6"
+    },
+    {
+      "id": "openagenda-9055185-2026-12-26",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/9055185_au-pays-du-pere-noel-theatre-marigny-paris",
+      "new_event_sha256": "1baba0864a5a76e199d529344c4dd4a37cf9fb313b8dd571b1da9a09896bdca6"
+    },
+    {
+      "id": "openagenda-13995626-2026-12-23",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/13995626_noel-au-cirque-edition-2026-cirque-imagine-vaulx-en-velin",
+      "new_event_sha256": "a058b7c4e3176e77c6be78de3263685073bb6c5d98e449bfea9f9a4e48da9e12"
+    },
+    {
+      "id": "openagenda-13995626-2026-12-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/13995626_noel-au-cirque-edition-2026-cirque-imagine-vaulx-en-velin",
+      "new_event_sha256": "1b9fc553b9f759bf6899d6da93f30a8acfc03f5419e44d3065c14f26742f3973"
+    },
+    {
+      "id": "openagenda-13995626-2026-12-26",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/13995626_noel-au-cirque-edition-2026-cirque-imagine-vaulx-en-velin",
+      "new_event_sha256": "89c8742ac96efec19656f6cd05ed026f5cf0cf8b4b16d9cd29830bd008e3c659"
+    },
+    {
+      "id": "openagenda-13995626-2026-12-31",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/13995626_noel-au-cirque-edition-2026-cirque-imagine-vaulx-en-velin",
+      "new_event_sha256": "90ef70c01d5e7195faaf7d5356c7fe09a1840f02f632b5a7ed0c0ae5aa209b03"
+    },
+    {
+      "id": "openagenda-13995626-2027-01-02",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/13995626_noel-au-cirque-edition-2026-cirque-imagine-vaulx-en-velin",
+      "new_event_sha256": "60e0f560802c1466b1343644a8b55cd4dc6ba6aecccff599e48c8457e2e2f405"
+    },
+    {
+      "id": "openagenda-13995626-2027-01-03",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/13995626_noel-au-cirque-edition-2026-cirque-imagine-vaulx-en-velin",
+      "new_event_sha256": "850c9081ca7afc9d7f84e72af84ad543a36ba33f40754c7f62b53c9335d2095e"
+    },
+    {
+      "id": "openagenda-15923344-2026-12-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/15923344_petit-arc-en-ciel-veut-changer-de-couleur-comedie-tour-eiffel-paris",
+      "new_event_sha256": "482ff5014633b94ac4f5d92602dd2571221767db0dbe73b3d95a842daa9c80f8"
+    },
+    {
+      "id": "openagenda-15923344-2026-12-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/15923344_petit-arc-en-ciel-veut-changer-de-couleur-comedie-tour-eiffel-paris",
+      "new_event_sha256": "bcfe5d8cc7285ba4955d69a427097a6e84edf0749e5a5b3947d87cb4ba01b126"
+    },
+    {
+      "id": "openagenda-15923344-2026-12-28",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/15923344_petit-arc-en-ciel-veut-changer-de-couleur-comedie-tour-eiffel-paris",
+      "new_event_sha256": "c81e6a76c1838a1d284f3799c0ae4664f9aa1abc7186824c8cdcbed6a102c020"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}

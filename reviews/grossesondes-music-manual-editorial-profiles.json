@@ -140,6 +140,27 @@
         }
       }
     },
+    "festival-name-130899c645013b617471106c95603f2c": {
+      "archiveName": "Minnesänger",
+      "facts": {
+        "country": {
+          "reviewedAt": "2026-12-20",
+          "sources": [
+            "https://toutmontpellier.fr/news/montpellier-le-groupe-de-metal-paraverse-se-reforme-pour-ses-20-ans-a"
+          ],
+          "value": "France"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-20",
+          "sources": [
+            "https://toutmontpellier.fr/news/montpellier-le-groupe-de-metal-paraverse-se-reforme-pour-ses-20-ans-a"
+          ],
+          "value": [
+            "black metal acoustique"
+          ]
+        }
+      }
+    },
     "festival-name-324b02397a08e828a2548988d7bc9e18": {
       "archiveName": "Apocalyptica",
       "facts": {
@@ -437,6 +458,42 @@
             "https://www.nuclearblast.com/pages/blind-guardian"
           ],
           "value": "Blind Guardian"
+        }
+      }
+    },
+    "festival-name-6f77cf29fba41b96f2d40147f1d8143a": {
+      "archiveName": "ParaVerse",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-20",
+          "sources": [
+            "https://paraverse.bandcamp.com/track/within-a-show"
+          ],
+          "value": "Montpellier"
+        },
+        "country": {
+          "reviewedAt": "2026-12-20",
+          "sources": [
+            "https://paraverse.bandcamp.com/track/within-a-show"
+          ],
+          "value": "France"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-20",
+          "sources": [
+            "https://paraverse.bandcamp.com/track/within-a-show"
+          ],
+          "value": [
+            "progressive metal",
+            "progressive rock"
+          ]
+        },
+        "officialWebsite": {
+          "reviewedAt": "2026-12-20",
+          "sources": [
+            "https://paraverse.bandcamp.com/track/within-a-show"
+          ],
+          "value": "https://paraverse.bandcamp.com/"
         }
       }
     },
@@ -751,6 +808,70 @@
             "https://www.nuclearblast.com/pages/aborted"
           ],
           "value": "Aborted"
+        }
+      }
+    },
+    "festival-name-a9e07b05adda9b9135cb20e09d838b71": {
+      "archiveName": "CVLWR",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-20",
+          "sources": [
+            "https://www.theatredelarchipel.org/l-archipel-d754af6e/elmediator/mycose-of-you-cvlwr"
+          ],
+          "value": "Perpignan"
+        },
+        "country": {
+          "reviewedAt": "2026-12-20",
+          "sources": [
+            "https://www.theatredelarchipel.org/l-archipel-d754af6e/elmediator/mycose-of-you-cvlwr"
+          ],
+          "value": "France"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-20",
+          "sources": [
+            "https://le-nautilus.org/agenda/le-nautilus/labofest-metal-7215247/"
+          ],
+          "value": [
+            "rock metal",
+            "metal mélodique"
+          ]
+        }
+      }
+    },
+    "festival-name-cb84b9acf6f976fe3478cf48903b4a3c": {
+      "archiveName": "UDDU",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-20",
+          "sources": [
+            "https://uddu.bandcamp.com/"
+          ],
+          "value": "Montpellier"
+        },
+        "country": {
+          "reviewedAt": "2026-12-20",
+          "sources": [
+            "https://uddu.bandcamp.com/"
+          ],
+          "value": "France"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-20",
+          "sources": [
+            "https://uddu.bandcamp.com/"
+          ],
+          "value": [
+            "hard punk"
+          ]
+        },
+        "officialWebsite": {
+          "reviewedAt": "2026-12-20",
+          "sources": [
+            "https://uddu.bandcamp.com/"
+          ],
+          "value": "https://uddu.bandcamp.com/"
         }
       }
     },

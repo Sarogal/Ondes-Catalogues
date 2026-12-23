@@ -465,6 +465,59 @@ def scheduled_review_cohort(eligible, today, scan_slot, limit):
     return [eligible[index] for index in indices]
 
 
+def current_lineups(rows, today):
+    """Schedule a stable extension once, retaining every private observation."""
+    groups = {}
+    fields = ("source", "sourcePage", "sourceUrl", "date", "localTime",
+              "venue", "city", "department", "leadArtist", "reviewBucket")
+    for index, row in enumerate(rows):
+        c = row["candidate"]
+        key = tuple(c.get(field) for field in fields)
+        if (not all(isinstance(v, str) and v.strip() for v in key)
+                or c["source"] not in VERIFIER_SPECS
+                or c.get("officialDetailFound") is not True
+                or c.get("possibleExistingConcert") is not False
+                or c.get("publicationAllowed") is not False
+                or c.get("reviewRequired") is not True
+                or c.get("sameCityArtistCollisionAdvisory")
+                or not isinstance(c.get("name"), str)):
+            continue
+        try:
+            url = urlsplit(c["sourceUrl"])
+            if (url.scheme != "https" or not url.hostname or url.fragment
+                    or not url.path.strip("/")
+                    or url.path.rstrip("/") == urlsplit(c["sourcePage"]).path.rstrip("/")):
+                continue
+            seen = dt.datetime.fromisoformat(row["lastSeenAt"])
+            if seen.tzinfo is None:
+                continue
+            day = seen.astimezone(dt.timezone.utc).date()
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+        bill = tuple(c["name"].split(" + "))
+        if (bill[0] != c["leadArtist"] or not all(p.strip() for p in bill)
+                or len(set(bill)) != len(bill)):
+            continue
+        groups.setdefault(key, []).append((index, bill, day))
+
+    deferred = set()
+    for versions in groups.values():
+        if len(versions) < 2:
+            continue
+        latest, _, day = max(versions, key=lambda item: item[2])
+        row = rows[latest]
+        if (not 0 <= (today - day).days <= 2
+                or row.get("lastStableObservationDay") != day.isoformat()
+                or row.get("stableObservations", 0) < 2):
+            continue
+        # A reversal, split bill or concurrent listing needs independent review.
+        ordered = sorted(versions, key=lambda item: item[2])
+        if all(d1 < d2 and len(a) < len(b) and a == b[:len(a)]
+               for (_, a, d1), (_, b, d2) in zip(ordered, ordered[1:])):
+            deferred.update(i for i, _, _ in ordered[:-1])
+    return [row for i, row in enumerate(rows) if i not in deferred]
+
+
 def process(registry, catalogue, approvals, today, fetch=download_official,
             limit=16, site_fetch=None, scan_slot=0):
     if type(scan_slot) is not int or scan_slot not in (0, 1, 2):
@@ -560,6 +613,8 @@ def process(registry, catalogue, approvals, today, fetch=download_official,
     # source: all remain in the daily rotating cohort. The withheld sources
     # automatically re-enter this queue once their independent generic
     # verifier has been reviewed. No concert, artist or venue ID is hardcoded.
+    before_lineup_review = len(eligible)
+    eligible = current_lineups(eligible, today)
     eligible.sort(key=lambda row: (
         0 if row["candidate"].get("reviewBucket") == "genre_tag_review" else 1,
         str(row["candidate"].get("date") or "9999-12-31"),
@@ -618,6 +673,7 @@ def process(registry, catalogue, approvals, today, fetch=download_official,
             results.append({"candidateId": c.get("candidateId"), "status": "held",
                             "reason": str(ex)[:180]})
     return out, {"evaluated": len(chosen), "totalEligible": len(eligible),
+                 "supersededLineupVersionsDeferred": before_lineup_review - len(eligible),
                  "dailyReviewCapacity": min(len(eligible), 3 * limit),
                  "dailyReviewLimitPerSlot": limit,
                  "scanSlot": scan_slot,

@@ -161,9 +161,18 @@ class Snapshot:
 
 
     def archive_artist_for_bill(self, raw, *, official_url, today):
+        return self._reviewed_artist_for_bill(raw, official_url=official_url, today=today,
+                                             membership_basis="validated_festival_archives")
+
+    def editorial_artist_for_bill(self, raw, *, official_url, today):
+        return self._reviewed_artist_for_bill(raw, official_url=official_url, today=today,
+                                             membership_basis="manual_editorial_decision")
+
+    def _reviewed_artist_for_bill(self, raw, *, official_url, today, membership_basis):
         from scripts import music_archive_performer_scope as archive
         self.check_heads()
-        profiles = archive.current_profiles(self.public, self.public_base, today)
+        profiles = archive.current_profiles(self.public, self.public_base, today,
+                                            membership_basis=membership_basis)
         # A known competing identity or retirement needs a separate binding.
         blocked = {scope.folded(n) for names in self._artists.values() for n in names}
         for state in (self._single, self._international):
