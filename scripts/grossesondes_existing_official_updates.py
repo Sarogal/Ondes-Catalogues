@@ -2299,6 +2299,10 @@ def linked_artist_grid(url, html, row, today):
         parser.feed(html)
         parser.close()
         found = {}
+        grid_path = urlsplit(url).path.rstrip("/")
+        # Some programmes nest profiles under the grid itself. Only a
+        # visible day belonging to the verified calendar may prefix a name.
+        profile = re.compile(re.escape(grid_path) + r"/([a-zA-Z0-9-]+)/?$")
         for href, parts in parser.cards:
             if not isinstance(href, str) or len(href) > 500 or any(c in href for c in ("%", "#", "?", "\\")):
                 continue
@@ -2308,10 +2312,17 @@ def linked_artist_grid(url, html, row, today):
                     or ".." in path.path.split("/")):
                 continue
             match = re.search(r"/(?:artist|artists|artiste|artistes|band|bands|groupe|groupes)/([a-zA-Z0-9-]+)/?$", path.path)
-            if not match:
-                continue
             label = " ".join(" ".join(parts).split())
-            name = good_artist(label)
+            artist_label = label
+            if not match:
+                match = profile.fullmatch(path.path)
+                dated = re.fullmatch(r"([A-Za-z]+) ([0-9]{1,2}) (.+)", label)
+                if (not match or not dated or not any(
+                        d.weekday() == weekdays.get(dated[1].casefold())
+                        and d.day == int(dated[2]) for d in days)):
+                    continue
+                artist_label = dated[3]
+            name = good_artist(artist_label)
             if (not name or key(name) != key(match[1])
                     or key(name) in ("veryspecialguest", "specialguest", "tba", "tobeannounced", "aconfirmer", "invite") 
                     or not re.search(r"(?<![a-z0-9])" + re.escape(fold(label)) + r"(?![a-z0-9])", visible)):
@@ -3046,6 +3057,17 @@ def reconciled_signed_roster_metadata(row, *, counts_only=False):
                 suffix = re.search(r" ; ([1-9][0-9]{0,2}) artistes annoncés\Z", status)
                 if suffix and suffix[1] != str(count):
                     changes["verificationStatus"] = status[:suffix.start(1)] + str(count) + status[suffix.end(1):]
+        # A first confirmed lineup supersedes this exact edition-specific
+        # assertion only. Keep the dated price and venue evidence intact.
+        year = str(row.get("startDate", ""))[:4]
+        if (not matches and re.fullmatch(r"20[2-4]\d", year)
+                and str(row.get("endDate", "")).startswith(year + "-")
+                and "Programmation non annoncée." not in notes):
+            empty = re.compile(r"(?:^|(?<=[.!?] ))Aucun artiste " + year
+                               + r" confirmé sur les sources consultées\.(?=\s|$)")
+            if len(empty.findall(notes)) == 1:
+                changes["notes"] = empty.sub(
+                    f"{count} artistes nommément confirmés dans la programmation publiée.", notes)
     if counts_only:
         return changes
     reported = row.get("reportedLineupUnconfirmed")
