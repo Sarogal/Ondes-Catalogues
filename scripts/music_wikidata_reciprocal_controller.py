@@ -15,6 +15,17 @@ from scripts import music_wikidata_protected_reciprocal as adapter
 scheduler, remote = adapter.scheduler, adapter.remote
 
 
+def durable_admissions_added(before, after, status):
+    """Count only new committed references; never infer progress from a total."""
+    old, new = before["artists"], after["artists"]
+    scope.require(all(k in new and new[k] == v for k,v in old.items())
+                  and {k:v for k,v in before.items() if k != "artists"}
+                      == {k:v for k,v in after.items() if k != "artists"})
+    added = len(new.keys() - old.keys())
+    scope.require(added == int(status == "accepted"))
+    return added
+
+
 def run(public_repo, public_base, private_repo, private_base, *, clock, mode="preview"):
     scope.require(callable(clock) and mode in ("preview", "execute"))
     public, private = Path(public_repo).resolve(), Path(private_repo).resolve()
@@ -88,6 +99,7 @@ def run(public_repo, public_base, private_repo, private_base, *, clock, mode="pr
     status,pairs,plan = selection(at)
     if status != "ready":
         return finish("plan_changed")
+    before = adapter.publisher.load(public,public_base)["admissions"]
     receipt = remote.acquire(private,private_base,"reciprocal_admission",now=at,
                              external_hold_until=plan["nextKnownAllowedAt"])
     if receipt is None:
@@ -110,4 +122,6 @@ def run(public_repo, public_base, private_repo, private_base, *, clock, mode="pr
     else:
         scope.require(pub == public_base)
     return dict(result,status=outcome["status"],reservationWritten=True,
-                admittedArtists=len(state["admissions"]["artists"]))
+                admittedArtists=len(state["admissions"]["artists"]),
+                durableAdmissionsAdded=durable_admissions_added(
+                    before,state["admissions"],outcome["status"]))

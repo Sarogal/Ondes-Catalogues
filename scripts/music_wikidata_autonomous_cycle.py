@@ -217,7 +217,7 @@ def run(public_repo, public_base, private_repo, private_base, *,
         out = reciprocal.run(*args,clock=clock,mode=mode)
         scope.require(out["eventPublicationAllowed"] is False
                       and out["reservationRecovered"] is False)
-        metrics = {"admittedArtists":out["admittedArtists"]} if "admittedArtists" in out else {}
+        metrics = {k:out[k] for k in ("admittedArtists","durableAdmissionsAdded") if k in out}
         return finish(lane,out["status"],reservationWritten=out["reservationWritten"],**metrics)
     scope.require(lane is None and plan["status"]=="not_due")
     return finish("none","not_due")

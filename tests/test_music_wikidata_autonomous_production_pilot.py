@@ -56,15 +56,33 @@ class ProductionReportTests(unittest.TestCase):
                             discoveryOutcome=next(iter(report.discovery.OUTCOMES))),
                        base("name_research","completed",reservationWritten=True,
                             namesChecked=1,serviceHeld=True),
-                       base("reciprocal_admission","accepted",reservationWritten=True,admittedArtists=1),
+                       base("reciprocal_admission","accepted",reservationWritten=True,admittedArtists=1,
+                            durableAdmissionsAdded=1),
                        base("reciprocal_admission","held"),base("discovery","plan_changed")):
             self.assertEqual(report.validate(result),result)
+
+    def test_reciprocal_total_is_not_cycle_delta(self):
+        for status in ("unconfirmed","held","pilot_not_qualified","not_due_or_already_known","accepted"):
+            added = int(status == "accepted")
+            result = base("reciprocal_admission",status,reservationWritten=True,
+                          admittedArtists=483,durableAdmissionsAdded=added)
+            self.assertEqual(report.validate(result),result)
+            for value in (1-added,483,-1,True):
+                with self.assertRaises(ValueError):
+                    report.validate(dict(result,durableAdmissionsAdded=value))
+            without_delta = dict(result)
+            del without_delta["durableAdmissionsAdded"]
+            with self.assertRaises(ValueError):
+                report.validate(without_delta)
+        with self.assertRaises(ValueError):
+            report.validate(base("reciprocal_admission","accepted",reservationWritten=True,
+                                 admittedArtists=0,durableAdmissionsAdded=1))
 
     def test_refuse_arbitrary_information_and_publication(self):
         for result in (base(privateName="secret"),base(eventPublicationAllowed=True),
                        base("discovery","completed",reservationWritten=True,discoveryOutcome="private"),
                        base("reciprocal_admission","accepted",reservationWritten=True,
-                            admittedArtists=1,artist="private")):
+                            admittedArtists=1,durableAdmissionsAdded=1,artist="private")):
             with self.assertRaises(ValueError):
                 report.validate(result)
 

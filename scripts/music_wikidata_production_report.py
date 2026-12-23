@@ -91,11 +91,13 @@ def validate(report):
         scope.require(not any((recovered,written,authenticated))
                       and status in IDLE|{"accepted","unconfirmed","not_due_or_already_known"})
         if reserved:
-            extras = {"admittedArtists"}
+            extras = {"admittedArtists","durableAdmissionsAdded"}
             scope.require(status in ("accepted","unconfirmed","held","pilot_not_qualified",
                                     "not_due_or_already_known")
                           and type(report.get("admittedArtists")) is int
-                          and report["admittedArtists"]>=0)
+                          and type(report.get("durableAdmissionsAdded")) is int
+                          and report["durableAdmissionsAdded"]==int(status=="accepted")
+                          and report["admittedArtists"]>=report["durableAdmissionsAdded"])
         else:
             scope.require(status in IDLE)
     scope.require(set(report)==rehearsal.BASE|extras)
