@@ -279,6 +279,52 @@ class MultiSlotRecheckTests(unittest.TestCase):
         self.assertEqual(report["totalEligible"], 2)
         self.assertEqual(report["newApprovals"], [])
 
+    def lineup(self, i, name, age):
+        row = indexed_row(i)
+        day = (TODAY - dt.timedelta(days=age)).isoformat()
+        row.update(lastSeenAt=day + "T08:30:00+00:00", lastStableObservationDay=day)
+        row["candidate"].update(
+            source="agenda_officiel_ferrailleur_genre", reviewBucket="genre_tag_review",
+            sourcePage="https://example.org/agenda", sourceUrl="https://example.org/show/1",
+            officialDetailFound=True, possibleExistingConcert=False, localTime="20:00",
+            name=name, leadArtist="Alpha")
+        return row
+
+    def test_recent_stable_extension_frees_slots_without_approving_or_deleting(self):
+        items = {"new": self.lineup(3, "Alpha + Beta + Gamma", 0),
+                 "first": self.lineup(1, "Alpha", 5),
+                 "middle": self.lineup(2, "Alpha + Beta", 3)}
+        before = copy.deepcopy(items)
+        out, report = self.process(items, 0)
+        self.assertEqual(items, before)
+        self.assertEqual(out, APPROVALS)
+        self.assertEqual(report["supersededLineupVersionsDeferred"], 2)
+        self.assertEqual(report["evaluated"], 1)
+        self.assertEqual(report["results"][0]["candidateId"],
+                         items["new"]["candidate"]["candidateId"])
+        items["new"]["status"] = "rejected"
+        _, report = self.process(items, 0)
+        self.assertEqual(report["evaluated"], 2)
+        self.assertEqual(report["decidedSkipped"], 1)
+
+    def test_independent_or_uncertain_bills_stay_in_rotation(self):
+        old = self.lineup(1, "Alpha + Beta", 5)
+        new = self.lineup(2, "Alpha + Beta + Gamma", 0)
+        for changes in (dict(localTime="21:00"), dict(venue="Other"),
+                        dict(date="2027-05-18"), dict(officialDetailFound=False),
+                        dict(sourceUrl="https://example.org/show/2"),
+                        dict(possibleExistingConcert=True), dict(name="Alpha + Gamma")):
+            with self.subTest(changes=changes):
+                rows = [old, dict(new, candidate=dict(new["candidate"], **changes))]
+                self.assertEqual(official_recheck.current_lineups(rows, TODAY), rows)
+        for variant in (dict(new, stableObservations=1), dict(new, lastSeenAt="bad"),
+                        self.lineup(3, "Alpha + Beta + Gamma", 5),
+                        self.lineup(3, "Alpha + Beta + Gamma", 3)):
+            rows = [old, variant]
+            self.assertEqual(official_recheck.current_lineups(rows, TODAY), rows)
+        rows = [old, self.lineup(4, "Alpha + Delta", 4), new]
+        self.assertEqual(official_recheck.current_lineups(rows, TODAY), rows)
+
     def test_invalid_slot_rejected_before_any_approval_or_network(self):
         for bad in (-1, 3, "1", True, None):
             with self.subTest(slot=bad), self.assertRaises(ValueError):
