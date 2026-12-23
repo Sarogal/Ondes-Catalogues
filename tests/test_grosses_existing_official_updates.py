@@ -3564,6 +3564,40 @@ class LinkedArtistGridTests(unittest.TestCase):
         self.assertEqual(calls, [])
         self.assertEqual(report["sitemap_checks"], [])
 
+    def test_same_route_dated_profiles_from_official_grid(self):
+        from grossesondes_existing_official_updates import linked_artist_grid
+        site = "https://festival-exemple.fr/"
+        url = site + "line-up"
+        row = dict(festival("festival-exemple-2027", site, dates=("2027-06-04", "2027-06-06")),
+                   name="Festival Exemple 2027", source=site, status="Confirmé",
+                   notes="Tarif inconnu. Aucun artiste 2027 confirmé sur les sources consultées. Lieu vérifié.")
+        root = '<main><h1>Festival Exemple 2027</h1><p>4 au 6 juin 2027</p><a href="/line-up">Line-up</a></main>'
+        # Structure observed on the Heavy Week-End programme, 22 December.
+        groups = [("Vendredi 4", "Amon Amarth"), ("Samedi 5", "Blue Medusa"),
+                  ("Dimanche 6", "Ugly Kid Joe")]
+        cards = "".join(f'<a href="/line-up/{n.lower().replace(" ", "-")}"><div><div>{d}</div>'
+                        f'<h3>{n}</h3></div></a>' for d, n in groups)
+        html = ('<main><h1>Line-up</h1><p>Vendredi 4 juin Samedi 5 juin Dimanche 6 juin</p>'
+                + cards + '<p>Playlist officielle Festival Exemple 2027</p></main>')
+        names = [name for _, name in groups]
+        signed = doc(row)
+        result, _ = apply_independently_verified_updates(
+            signed, signed, DAY, tick=0, fetch={site: root, url: html}.__getitem__,
+            commune_resolver=lambda *_: None)
+        new = result["festivals"][0]
+        self.assertEqual(new["lineup"], names)
+        self.assertEqual(new["bands"], 3)
+        self.assertEqual(new["notes"], "Tarif inconnu. 3 artistes nommément confirmés dans la programmation publiée. Lieu vérifié.")
+        self.assertTrue(_verified_official_update_delta(row, new))
+        self.assertFalse(_verified_official_update_delta(row, dict(new, notes="Complet")))
+        for bad in (html.replace("2027", "2026"), html.replace("4 juin", "3 juin"),
+                    html.replace("Line-up", "Line-up annulé"), html.replace("/line-up/", "/archives/")):
+            self.assertEqual(linked_artist_grid(url, bad, row, DAY), [])
+        for bad in (html.replace("amon-amarth", "other"), html.replace("Vendredi 4<", "Samedi 4<"),
+                    html.replace('href="/line-up/amon', 'hidden href="/line-up/amon'),
+                    html.replace('/line-up/amon', 'https://other.example/line-up/amon')):
+            self.assertEqual(linked_artist_grid(url, bad, row, DAY), names[1:])
+
     def test_current_edition_artist_grid_without_fixed_roster_limit(self):
         from grossesondes_existing_official_updates import linked_artist_grid
         site = "https://festival-exemple.fr/"
