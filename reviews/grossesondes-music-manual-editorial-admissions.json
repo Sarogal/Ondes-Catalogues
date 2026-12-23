@@ -1,0 +1,36 @@
+{
+  "admissions": {
+    "festival-name-130899c645013b617471106c95603f2c": {
+      "name": "Minnesänger",
+      "reviewedAt": "2026-12-20",
+      "sources": [
+        "https://toutmontpellier.fr/news/montpellier-le-groupe-de-metal-paraverse-se-reforme-pour-ses-20-ans-a"
+      ]
+    },
+    "festival-name-6f77cf29fba41b96f2d40147f1d8143a": {
+      "name": "ParaVerse",
+      "reviewedAt": "2026-12-20",
+      "sources": [
+        "https://toutmontpellier.fr/news/montpellier-le-groupe-de-metal-paraverse-se-reforme-pour-ses-20-ans-a",
+        "https://paraverse.bandcamp.com/track/within-a-show"
+      ]
+    },
+    "festival-name-a9e07b05adda9b9135cb20e09d838b71": {
+      "name": "CVLWR",
+      "reviewedAt": "2026-12-20",
+      "sources": [
+        "https://toutmontpellier.fr/news/montpellier-le-groupe-de-metal-paraverse-se-reforme-pour-ses-20-ans-a",
+        "https://www.theatredelarchipel.org/l-archipel-d754af6e/elmediator/mycose-of-you-cvlwr"
+      ]
+    },
+    "festival-name-cb84b9acf6f976fe3478cf48903b4a3c": {
+      "name": "UDDU",
+      "reviewedAt": "2026-12-20",
+      "sources": [
+        "https://toutmontpellier.fr/news/montpellier-le-groupe-de-metal-paraverse-se-reforme-pour-ses-20-ans-a",
+        "https://uddu.bandcamp.com/"
+      ]
+    }
+  },
+  "schema": "grossesondes.music.manual-editorial-admissions.v1"
+}

@@ -110,11 +110,18 @@ jobs:
           GROSSES_ONDES_INTAKE_READ_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
           MODE: ${{ github.event_name != 'workflow_dispatch' && 'publish' || inputs.mode || 'preview' }}
           CLOUD_ENABLED: ${{ vars.GROSSES_ONDES_CONCERTS_CLOUD_SYNC }}
+          GROSSES_ONDES_CONCERTS_MUSIC_PUBLISH: ${{ vars.GROSSES_ONDES_CONCERTS_MUSIC_PUBLISH }}
         run: |
           if [ "$MODE" = "publish" ] && [ "$CLOUD_ENABLED" != "enabled" ]; then
             MODE=preview
           fi
-          python scripts/concerts_cloud_sync.py --mode "$MODE"
+          if [ "$MODE" = "publish" ] && [ "$GROSSES_ONDES_CONCERTS_MUSIC_PUBLISH" = "enabled" ]; then
+            python -m scripts.music_publisher_workflow_guard prepare
+            echo "music_authorized=true" >> "$GITHUB_OUTPUT"
+          else
+            python scripts/concerts_cloud_sync.py --mode "$MODE"
+            echo "music_authorized=false" >> "$GITHUB_OUTPUT"
+          fi
           if git diff --quiet -- docs/grossesondes/concerts.json; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
@@ -122,11 +129,16 @@ jobs:
           fi
 
       - name: Expliquer les approbations intégrées ou retenues
+        env:
+          MUSIC_AUTHORIZED: ${{ steps.sync.outputs.music_authorized }}
         run: |
           python - <<'PY'
           import json, os
           from pathlib import Path
-          d=json.loads(Path("/tmp/grossesondes_concerts/rapport.json").read_text(encoding="utf-8"))
+          report = (Path(os.environ["RUNNER_TEMP"]) / "grossesondes-music-publisher/report/rapport.json"
+                    if os.environ["MUSIC_AUTHORIZED"] == "true"
+                    else Path("/tmp/grossesondes_concerts/rapport.json"))
+          d=json.loads(report.read_text(encoding="utf-8"))
           lines=[
               "### Concerts — synchronisation des approbations",
               f"Catalogue : {d['publicEventsBefore']} → {d['publicEventsAfter']} concerts",
@@ -187,7 +199,14 @@ jobs:
         if: ${{ steps.sync.outputs.changed == 'true' && steps.decision.outputs.deploy == 'true' }}
         env:
           CHECKED_BASE: ${{ steps.checked_base.outputs.sha }}
+          MUSIC_AUTHORIZED: ${{ steps.sync.outputs.music_authorized }}
+          CLOUD_ENABLED: ${{ vars.GROSSES_ONDES_CONCERTS_CLOUD_SYNC }}
+          GROSSES_ONDES_CONCERTS_MUSIC_PUBLISH: ${{ vars.GROSSES_ONDES_CONCERTS_MUSIC_PUBLISH }}
+          GROSSES_ONDES_INTAKE_READ_TOKEN: ${{ steps.sync.outputs.music_authorized == 'true' && secrets.GROSSES_ONDES_INTAKE_READ_TOKEN || '' }}
         run: |
+          if [ "${GROSSES_ONDES_CONCERTS_MUSIC_PUBLISH:-}" = enabled ] && [ "${CLOUD_ENABLED:-}" = enabled ]; then
+            test "${MUSIC_AUTHORIZED:-}" = true
+          fi
           test "$(git rev-parse HEAD)" = "$CHECKED_BASE"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -197,7 +216,8 @@ jobs:
           # A concurrent main commit (e.g. on another catalog or site tooling)
           # must not make publication fail on a simple non-fast-forward. Never
           # rebase across a newer concert catalog, baseline, publisher code or
-          # its security tests: those require a FRESH preflight and workflow run.
+          # its security tests or musical authority (including revocations and
+          # reviewed manual sources): those require a FRESH preflight and run.
           # A second writer can win even between fetch/rebase and push.
           # Retry only against a freshly fetched, independently guarded base.
           # Never force push or reuse a candidate across protected changes.
@@ -211,6 +231,10 @@ jobs:
             if ! git diff --quiet "$CHECKED_BASE" "$REMOTE_HEAD" -- \
               scripts/ \
               automation/concerts/ \
+              automation/music/ \
+              'reviews/grossesondes-music-*' \
+              docs/grossesondes/festival-history.json \
+              docs/grossesondes/festivals.json \
               .github/workflows/grossesondes-concerts-cloud-sync.yml \
               tests/test_concerts_cloud_sync.py \
               docs/grossesondes/concerts.json \
@@ -220,6 +244,11 @@ jobs:
               exit 1
             fi
             git rebase "$REMOTE_HEAD"
+            # Private approval or revocation changed: refuse this candidate.
+            # No retry dispatch from this failure; wait for the natural run.
+            if [ "${MUSIC_AUTHORIZED:-false}" = true ]; then
+              python -m scripts.music_publisher_workflow_guard before-push --checked-base "$CHECKED_BASE"
+            fi
             if git push origin HEAD:main; then
               exit 0
             fi

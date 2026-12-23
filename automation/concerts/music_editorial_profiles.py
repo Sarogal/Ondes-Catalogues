@@ -12,6 +12,8 @@ from automation.concerts.festival_music_encyclopedia import (
 )
 
 SCHEMA = "grossesondes.music.manual-editorial-profiles.v1"
+ADMISSION_SCHEMA = "grossesondes.music.manual-editorial-admissions.v1"
+ADMISSION_FIELD = "manualEditorialAdmissions"
 FIELDS = {"officialName", "genres", "country", "city", "wikidataId", "musicbrainzId",
           "officialWebsite", "activityStatus"}
 
@@ -23,11 +25,42 @@ def membership(archive, today):
         ident = stable_name_key(label)
         sources[ident].add(obs["slug"])
         labels[ident].add(label)
-    return {ident: {"name": sorted(labels[ident])[0],
+    result = {ident: {"name": sorted(labels[ident])[0],
                     "membership": {"status": "included",
                                    "basis": "validated_festival_archives",
                                    "festivals": sorted(sources[ident])}}
             for ident in sorted(labels)}
+    if archive is None or ADMISSION_FIELD not in archive:
+        return result
+    doc = archive[ADMISSION_FIELD]
+    if (not isinstance(doc, dict) or set(doc) != {"schema", "admissions"}
+            or doc["schema"] != ADMISSION_SCHEMA
+            or not isinstance(doc["admissions"], dict)
+            or len(doc["admissions"]) > 50000):
+        raise ValueError("Invalid manual admissions registry")
+    for ident, entry in doc["admissions"].items():
+        if (not isinstance(entry, dict)
+                or set(entry) != {"name", "reviewedAt", "sources"}
+                or not name_key(entry["name"]) or stable_name_key(entry["name"]) != ident
+                or not valid_manual_membership({"status": "included",
+                    "basis": "manual_editorial_decision", "reviewedAt": entry["reviewedAt"],
+                    "sources": entry["sources"]}, today)):
+            raise ValueError("Invalid manual admission")
+        # A reviewed festival already proves membership; never duplicate it.
+        if ident not in result:
+            result[ident] = {"name": entry["name"], "membership": {
+                "status": "included", "basis": "manual_editorial_decision",
+                "reviewedAt": entry["reviewedAt"], "sources": list(entry["sources"])}}
+    return result
+
+
+def valid_manual_membership(value, today):
+    return (isinstance(value, dict)
+            and set(value) == {"status", "basis", "reviewedAt", "sources"}
+            and value["status"] == "included" and value["basis"] == "manual_editorial_decision"
+            and bool(date(value["reviewedAt"])) and value["reviewedAt"] <= today.isoformat()
+            and isinstance(value["sources"], list) and 1 <= len(value["sources"]) <= 10
+            and all(website(url) for url in value["sources"]))
 
 
 def manual_profiles(archive, members, today):

@@ -26,6 +26,10 @@ class CloudPublisherRaceSafetyTests(unittest.TestCase):
             'git diff --quiet "$CHECKED_BASE" "$REMOTE_HEAD" --',
             "scripts/ ",
             "automation/concerts/ ",
+            "automation/music/ ",
+            "'reviews/grossesondes-music-*'",
+            "docs/grossesondes/festival-history.json",
+            "docs/grossesondes/festivals.json",
             ".github/workflows/grossesondes-concerts-cloud-sync.yml",
             'test "$(git rev-parse HEAD)" = "$CHECKED_BASE"',
             "tests/test_concerts_cloud_sync.py",
@@ -49,7 +53,19 @@ class CloudPublisherRaceSafetyTests(unittest.TestCase):
             "      - name: Conserver le nouveau JSON approuvé dans Git", 1
         )[1].split("      - name: Préparer GitHub Pages", 1)[0]
         script = textwrap.dedent(step.split("        run: |\n", 1)[1])
-        for mode in ("unrelated", "protected"):
+        cases = {
+            "unrelated": ("unrelated.txt", False),
+            "unrelated-review": ("reviews/ptitesondes-example.json", False),
+            "catalogue": ("docs/grossesondes/concerts.json", True),
+            "manual-admission": ("reviews/grossesondes-music-manual-editorial-admissions.json", True),
+            "manual-profile": ("reviews/grossesondes-music-manual-editorial-profiles.json", True),
+            "archive": ("reviews/grossesondes-music-hellfest-2010-2019-cc-by-sa.json", True),
+            "international": ("automation/music/international-admissions.json", True),
+            "historical": ("automation/music/publisher-admissions.json", True),
+            "festival-history": ("docs/grossesondes/festival-history.json", True),
+            "festivals": ("docs/grossesondes/festivals.json", True),
+        }
+        for mode, (path, protected) in cases.items():
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as root:
                 root = Path(root)
                 def git(*args, cwd=root):
@@ -71,8 +87,8 @@ class CloudPublisherRaceSafetyTests(unittest.TestCase):
                 concurrent = root / "concurrent"
                 git("config", "user.name", "Test", cwd=concurrent)
                 git("config", "user.email", "test@example.invalid", cwd=concurrent)
-                other = (concurrent / "docs/grossesondes/concerts.json"
-                         if mode == "protected" else concurrent / "unrelated.txt")
+                other = concurrent / path
+                other.parent.mkdir(parents=True, exist_ok=True)
                 other.write_text("concurrent\n")
                 git("add", ".", cwd=concurrent)
                 git("commit", "-m", "concurrent update", cwd=concurrent)
@@ -99,15 +115,17 @@ class CloudPublisherRaceSafetyTests(unittest.TestCase):
                 git("fetch", "origin", "main", cwd=publisher)
                 public = git("show", "FETCH_HEAD:docs/grossesondes/concerts.json",
                              cwd=publisher)
-                if mode == "unrelated":
+                if not protected:
                     self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
                     self.assertEqual(public, "new")
                     self.assertEqual(output.read_text(), "")
-                    self.assertEqual(git("show", "FETCH_HEAD:unrelated.txt",
+                    self.assertEqual(git("show", "FETCH_HEAD:" + path,
                                          cwd=publisher), "concurrent")
                 else:
                     self.assertNotEqual(run.returncode, 0)
-                    self.assertEqual(public, "concurrent")
+                    self.assertEqual(public, "concurrent" if mode == "catalogue" else "old")
+                    self.assertEqual(git("show", "FETCH_HEAD:" + path,
+                                         cwd=publisher), "concurrent")
                     self.assertIn("garde-fous ont changé", run.stdout)
                     self.assertEqual(output.read_text(), "retry_race=true\n")
 

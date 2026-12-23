@@ -76,13 +76,19 @@ class NameIndex:
         # Rebuild from the approved, content-pinned edition readers only.
         # Ordinary festival lineups and private candidate flags never qualify.
         self._festival_sources = {}
+        self._manual_sources = {}
         if reviewed_archive is not None:
             from automation.concerts.music_editorial_profiles import membership
             scope.require(type(today) is dt.date and isinstance(reviewed_archive, dict))
             for fid, artist in membership(reviewed_archive, today).items():
-                key = "archive:" + fid
+                member = artist["membership"]
                 names = [artist["name"]]
-                self._festival_sources[key] = tuple(artist["membership"]["festivals"])
+                if member["basis"] == "manual_editorial_decision":
+                    key = "editorial:" + fid
+                    self._manual_sources[key] = tuple(member["sources"])
+                else:
+                    key = "archive:" + fid
+                    self._festival_sources[key] = tuple(member["festivals"])
                 add(key, names, names, True)
 
     def lookup(self, name):
@@ -110,16 +116,19 @@ class NameIndex:
                 "requiresIndependentEventIdentity":True,
                 "eventPublicationAllowed":False}
 
-        if status == "ambiguous" and any(k in self._festival_sources for k in candidates):
+        if status == "ambiguous" and any(k in self._festival_sources or k in self._manual_sources for k in candidates):
             # Never select an identity here. Permit a separate review of
             # exact admitted references, not folded-only similarities.
             result["ambiguousIdentityHints"] = sorted(candidates & self._accepted)
         if key in self._festival_sources:
             result["archiveFestivals"] = list(self._festival_sources[key])
+        if key in self._manual_sources:
+            result["editorialSources"] = list(self._manual_sources[key])
         return result
 
     def counts(self):
         return {"archiveAdmissionReferences":len(self._festival_sources),
+                "manualAdmissionReferences":len(self._manual_sources),
                 "knownIdentityRecords":len(self._records),
                 "acceptedIdentityRecords":len(self._accepted),
                 "ambiguousFoldedNames":sum(len(v)>1 for v in self._folded.values()),

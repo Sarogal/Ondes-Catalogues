@@ -190,7 +190,8 @@ def check(row, snapshot, today, *, fetch=verified.safe_fetch,
                                                  proposed_event_id=eid, today=today,
                                                  allow_generic_event=generic)
         covered = report["performerScopes"]
-        scope.require(report["coveredPerformers"] > 0 or report["archiveNameCandidates"])
+        scope.require(report["coveredPerformers"] > 0 or report["archiveNameCandidates"]
+                      or report["editorialNameCandidates"])
         # Reusing a local name may not silently mint a different local ID.
         observe_stage("local_identity")
         scope.require(all(p is None or not p["identityKey"].startswith("catalogue:")
@@ -200,7 +201,8 @@ def check(row, snapshot, today, *, fetch=verified.safe_fetch,
                   p["identityBasis"] == "attributed_directory_id" for p in covered)
                   else "durable_exact_name")
         if not report["coveredPerformers"]:
-            status = "archive_name_match_only"
+            status = ("editorial_name_match_only" if report["editorialNameCandidates"]
+                      else "archive_name_match_only")
         elif generic:
             status = "durable_generic_scope"
     observe_stage("existing_event")

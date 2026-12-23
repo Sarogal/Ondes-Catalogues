@@ -62,6 +62,152 @@ class PublisherIntegratedMusicPreviewTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"preview-only"):
                 publisher.main()
 
+    def _run_cli(self, root, mode, name, *, authorize=False, private=True, env=None):
+        import datetime as dt
+        import json
+
+        class FixedDatetime(dt.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls.combine(replay.TODAY, dt.time(12), tzinfo=tz)
+
+        catalogue = self.git.pub.root / snapshot.storage.CATALOGUE_PATH
+        reference = root / "reference.json"
+        reference.write_text(json.dumps(replay.BASE), encoding="utf-8")
+        output = root / name
+        argv = ["publisher", "--mode", mode, "--output", str(output)]
+        if private:
+            argv += ["--music-private-checkout", str(self.git.priv.root)]
+        if authorize:
+            argv.append("--authorize-music-publish")
+        environment = {"GROSSES_ONDES_INTAKE_READ_TOKEN": "fixture",
+                       "CLOUD_ENABLED": "", "GROSSES_ONDES_CONCERTS_MUSIC_PUBLISH": ""}
+        environment.update(env or {})
+        with patch("sys.argv", argv), \
+             patch.object(publisher, "ROOT", self.git.pub.root), \
+             patch.object(publisher, "CATALOGUE", catalogue), \
+             patch.object(publisher, "REFERENCE", reference), \
+             patch.object(publisher.dt, "datetime", FixedDatetime), \
+             patch.dict("os.environ", environment), \
+             patch.object(dynamic.official_source, "official_origin",
+                          return_value="https://nouveau-domaine-independant.fr/"), \
+             patch.object(dynamic, "safe_fetch", return_value=self.f.body):
+            publisher.main()
+        return output
+
+    def test_cli_authenticated_preview_is_read_only_and_fail_closed(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        catalogue = self.git.pub.root / snapshot.storage.CATALOGUE_PATH
+        ledger = self.git.priv.root / "automation/concerts/approved.json"
+        before_catalogue = catalogue.read_bytes()
+        before_ledger = ledger.read_bytes()
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            output = self._run_cli(root, "preview", "preview")
+            report = json.loads((output / "rapport.json").read_text())
+            candidate = json.loads((output / "concerts-candidat.json").read_text())
+            self.assertTrue(report["encyclopediaPreview"])
+            self.assertEqual(report["newEvents"], 1, report.get("held"))
+            self.assertEqual(candidate["events"][-1]["artistIds"], ["new-band"])
+            self.assertEqual(catalogue.read_bytes(), before_catalogue)
+            self.assertEqual(ledger.read_bytes(), before_ledger)
+            with self.assertRaisesRegex(ValueError, "preview-only"):
+                self._run_cli(root, "publish", "publish")
+            self.assertFalse((root / "publish" / "concerts-candidat.json").exists())
+            self.assertEqual(catalogue.read_bytes(), before_catalogue)
+            self.assertEqual(self.git.pub.git("status", "--porcelain"), "")
+            self.assertEqual(self.git.priv.git("status", "--porcelain"), "")
+
+            # A modified checkout must be rejected before producing a candidate.
+            ledger.write_bytes(before_ledger + b" ")
+            with self.assertRaises(ValueError):
+                self._run_cli(root, "preview", "dirty")
+            self.assertFalse((root / "dirty" / "concerts-candidat.json").exists())
+            self.assertEqual(catalogue.read_bytes(), before_catalogue)
+
+    def test_cli_authenticated_publish_requires_all_opt_ins_and_keeps_private_ledger(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        catalogue = self.git.pub.root / snapshot.storage.CATALOGUE_PATH
+        ledger = self.git.priv.root / "automation/concerts/approved.json"
+        before, private_before = catalogue.read_bytes(), ledger.read_bytes()
+        enabled = {"CLOUD_ENABLED": "enabled",
+                   "GROSSES_ONDES_CONCERTS_MUSIC_PUBLISH": "enabled"}
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            for n, (mode, authorize, private, env) in enumerate((
+                    ("publish", False, True, enabled),
+                    ("publish", True, False, enabled),
+                    ("preview", True, True, enabled),
+                    ("publish", True, True, {"CLOUD_ENABLED": "enabled"}),
+                    ("publish", True, True, {"GROSSES_ONDES_CONCERTS_MUSIC_PUBLISH": "enabled"}),
+                    ("publish", True, True, dict(enabled, GROSSES_ONDES_INTAKE_READ_TOKEN="")))):
+                with self.subTest(n=n), self.assertRaises(ValueError):
+                    self._run_cli(root, mode, "refused-"+str(n),
+                                  authorize=authorize, private=private, env=env)
+                self.assertEqual(catalogue.read_bytes(), before)
+                self.assertEqual(ledger.read_bytes(), private_before)
+            output = self._run_cli(root, "publish", "publish", authorize=True, env=enabled)
+            report = json.loads((output / "rapport.json").read_text())
+            self.assertTrue(report["encyclopediaPublicationAuthorized"])
+            self.assertFalse(report["encyclopediaPreview"])
+            self.assertEqual(report["musicSnapshotPublicBase"], self.git.public_base)
+            self.assertEqual(report["musicSnapshotPrivateBase"], self.git.private_base)
+            self.assertEqual(report["newEvents"], 1, report.get("held"))
+            self.assertEqual(json.loads(catalogue.read_bytes())["events"][-1]["artistIds"], ["new-band"])
+            self.assertEqual(catalogue.read_bytes(), (output / "concerts-candidat.json").read_bytes())
+            self.assertEqual(ledger.read_bytes(), private_before)
+            self.assertEqual(self.git.priv.git("status", "--porcelain"), "")
+            self.assertEqual(self.git.pub.git("status", "--porcelain").strip(),
+                             "M " + snapshot.storage.CATALOGUE_PATH)
+
+    def test_cli_authenticated_output_cannot_write_into_either_checkout(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        catalogue = self.git.pub.root / snapshot.storage.CATALOGUE_PATH
+        before = catalogue.read_bytes()
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            for checkout in (self.git.pub.root, self.git.priv.root):
+                target = checkout / "unexpected-output"
+                with self.assertRaisesRegex(ValueError, "outside both checkouts"):
+                    self._run_cli(root, "preview", target)
+                self.assertFalse(target.exists())
+            target = root / "symlink"
+            target.mkdir()
+            (target / "concerts-candidat.json").symlink_to(catalogue)
+            with self.assertRaisesRegex(ValueError, "must not follow symlinks"):
+                self._run_cli(root, "preview", "symlink")
+        self.assertEqual(catalogue.read_bytes(), before)
+        self.assertEqual(self.git.pub.git("status", "--porcelain"), "")
+        self.assertEqual(self.git.priv.git("status", "--porcelain"), "")
+
+    def test_cli_refuses_private_revision_change_after_real_merge(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        catalogue = self.git.pub.root / snapshot.storage.CATALOGUE_PATH
+        before = catalogue.read_bytes()
+        actual_merge = publisher.merge
+        def race(*args, **kwargs):
+            result = actual_merge(*args, **kwargs)
+            # Simulate the independent private main transition after validation.
+            self.git.priv.put("changed.json", {"revocation": True})
+            self.git.priv.commit()
+            return result
+        with TemporaryDirectory() as work, patch.object(publisher, "merge", side_effect=race):
+            with self.assertRaises(ValueError):
+                self._run_cli(Path(work), "publish", "race", authorize=True,
+                              env={"CLOUD_ENABLED": "enabled",
+                                   "GROSSES_ONDES_CONCERTS_MUSIC_PUBLISH": "enabled"})
+        self.assertEqual(catalogue.read_bytes(), before)
+        self.assertEqual(self.git.pub.git("status", "--porcelain"), "")
+        self.assertEqual(self.git.priv.git("status", "--porcelain"), "")
+
     def test_archive_admission_reaches_candidate_catalogue_without_genre(self):
         import json
         from scripts import music_archive_performer_scope as archive
@@ -150,6 +296,21 @@ class PublisherIntegratedMusicPreviewTests(unittest.TestCase):
         profile({"officialWebsite": fact(site), "wikidataId": fact(qid)})
         body(url=site)
         accepted()
+        # Real archive, real private approval, real Publisher CLI; only the
+        # controlled venue response and remote HEAD transport are simulated.
+        from tempfile import TemporaryDirectory
+        catalogue = self.git.pub.root / snapshot.storage.CATALOGUE_PATH
+        before = catalogue.read_bytes()
+        with TemporaryDirectory() as work:
+            output = self._run_cli(Path(work), "preview", "archive")
+            report = json.loads((output / "rapport.json").read_text())
+            candidate = json.loads((output / "concerts-candidat.json").read_text())
+            self.assertEqual(report["newEvents"], 1, report.get("held"))
+            self.assertEqual(candidate["events"][-1]["genres"], [])
+            self.assertEqual(candidate["events"][-1]["artistIds"], ids)
+            self.assertEqual(catalogue.read_bytes(), before)
+            self.assertEqual(self.git.pub.git("status", "--porcelain"), "")
+            self.assertEqual(self.git.priv.git("status", "--porcelain"), "")
         body(url=site, sameAs="https://www.wikidata.org/wiki/Q8")
         held()
         body(sameAs=link)
