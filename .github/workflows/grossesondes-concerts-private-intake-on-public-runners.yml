@@ -123,7 +123,8 @@ on:
         default: '1'
   schedule:
     - cron: '18 7 * * *'
-    - cron: '11 13,20 * * *'
+    - cron: '11 13 * * *'
+    - cron: '11 20 * * *'
 
 # Never run pull_request code with private tokens or Ticketmaster credentials.
 permissions:
@@ -154,6 +155,33 @@ jobs:
             echo "ÉCHEC : veille Concerts non exécutée, accès privé manquant." >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
+
+      - name: Fixer le créneau de rotation Concerts pour tout le cycle
+        if: steps.access.outputs.ready == 'true'
+        shell: bash
+        env:
+          PLANNED_CRON: ${{ github.event.schedule }}
+        run: |
+          set -euo pipefail
+          # Scheduled jobs keep their nominal cohort even after runner delays.
+          # Recovery has no cron payload. Use the latest scheduled UTC boundary.
+          case "$PLANNED_CRON" in
+            '18 7 * * *') slot=0 ;;
+            '11 13 * * *') slot=1 ;;
+            '11 20 * * *') slot=2 ;;
+            '')
+              now=$(date -u +%H%M)
+              if (( 10#$now >= 2011 || 10#$now < 718 )); then
+                slot=2
+              elif (( 10#$now >= 1311 )); then
+                slot=1
+              else
+                slot=0
+              fi ;;
+            *) echo "::error::Créneau de rotation inconnu"; exit 1 ;;
+          esac
+          echo "SCAN_SLOT=$slot" >> "$GITHUB_ENV"
+          echo "Concerts rotation slot=$slot"
 
       - uses: actions/checkout@v4
         if: steps.access.outputs.ready == 'true'
@@ -333,8 +361,6 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/concerts-osm-venues"
-          UTC_HOUR="$(date -u +%H)"
-          SCAN_SLOT=$((10#$UTC_HOUR / 8))
           # Source URL is independently read from each CURRENT named venue's
           # OSM node, not supplied by an approval file or trusted host list.
           # All network fetches are TLS-pinned, robots-aware, redirect-free.
@@ -576,8 +602,6 @@ jobs:
           # Unknown artist/venue names trigger further research, not automatic
           # official source trust, genre inference, cancellation or publishing.
           # Site URLs and private names are NEVER printed to public logs.
-          UTC_HOUR="$(date -u +%H)"
-          SCAN_SLOT=$((10#$UTC_HOUR / 8))
           if ! python public/automation/concerts/open_world_frontier.py \
               --catalogue public/docs/grossesondes/concerts.json \
               --registry "$RUNNER_TEMP/concerts-research-registry.json" \
@@ -620,8 +644,6 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/concerts-open-world"
-          UTC_HOUR="$(date -u +%H)"
-          SCAN_SLOT=$((10#$UTC_HOUR / 8))
           # Candidate site links are untrusted hints, NEVER authority grants.
           # DNS-pinned HTTPS + robots + no redirect, five hosts per cycle.
           # This quarantined archive feeds tomorrow's open-world frontier.
@@ -734,8 +756,6 @@ jobs:
           set -euo pipefail
           # Nom et URL sont des PISTES. DNS/TLS pinned, robots, no redirects.
           # La mémoire reste privée et ne peut PAS signer une approbation.
-          UTC_HOUR="$(date -u +%H)"
-          SCAN_SLOT=$((10#$UTC_HOUR / 8))
           # Rebuild after the intervening open-world archive, so recent real
           # registry entries are not lost. Research overlay never reaches a verifier.
           umask 077
@@ -859,8 +879,6 @@ jobs:
           # individual concert, date and venue, via pinned safe HTTPS.
           # This is EVENT corroboration, not a source ownership attestation.
           if [ -s "$RUNNER_TEMP/concerts-cross-domain-current.json" ]; then
-            UTC_HOUR="$(date -u +%H)"
-            SCAN_SLOT=$((10#$UTC_HOUR / 8))
             if ! python public/automation/concerts/source_cross_domain_live_recheck.py \
                 --input "$RUNNER_TEMP/concerts-cross-domain-current.json" \
                 --output "$RUNNER_TEMP/concerts-cross-domain-fresh-current.json" \
@@ -901,8 +919,6 @@ jobs:
           # Three daily UTC cron windows (07, 13, 20) use nonoverlapping
           # candidate cohorts. Formerly every run on a given day rechecked
           # exactly the same 10 registry rows.
-          UTC_HOUR="$(date -u +%H)"
-          SCAN_SLOT=$((10#$UTC_HOUR / 8))
           # A trusted main push gets one complete bounded review of the
           # currently small eligible queue (22 on 2026-11-21). Regular crons
           # retain the rotating 16-per-slot budget; no candidate gets trust
@@ -969,8 +985,6 @@ jobs:
           CROSS="$RUNNER_TEMP/concerts-cross-domain-fresh-current.json"
           if [ -s "$CROSS" ]; then
             OUTPUT="$RUNNER_TEMP/concerts-new-site-paired-preview.json"
-            UTC_HOUR="$(date -u +%H)"
-            SCAN_SLOT=$((10#$UTC_HOUR / 8))
             if python public/automation/concerts/dynamic_new_site_approval_proposals.py \
                 --cross "$CROSS" \
                 --catalogue public/docs/grossesondes/concerts.json \
@@ -997,8 +1011,6 @@ jobs:
           # replays the actual Publisher, which repeats those network checks.
           # No fixed venue/artist/domain manifest and no second domain needed.
           OUTPUT="$RUNNER_TEMP/concerts-single-osm-approval-preview.json"
-          UTC_HOUR="$(date -u +%H)"
-          SCAN_SLOT=$((10#$UTC_HOUR / 8))
           if python public/automation/concerts/dynamic_osm_official_proposals.py \
               --registry confidential/automation/concerts/intake/registry.json \
               --catalogue public/docs/grossesondes/concerts.json \
@@ -1025,8 +1037,6 @@ jobs:
           # government address + one named OSM site with matching website.
           # Publisher then repeats all network checks before any signing.
           OUTPUT="$RUNNER_TEMP/concerts-self-attributed-new-site-preview.json"
-          UTC_HOUR="$(date -u +%H)"
-          SCAN_SLOT=$((10#$UTC_HOUR / 8))
           if python public/automation/concerts/dynamic_self_attributed_new_site_proposals.py \
               --registry confidential/automation/concerts/intake/registry.json \
               --catalogue public/docs/grossesondes/concerts.json \
@@ -1052,8 +1062,6 @@ jobs:
           # the room. No other event website or guessed city marker is needed.
           # No private proposal is trusted until the actual Publisher replays.
           OUTPUT="$RUNNER_TEMP/concerts-openagenda-new-site-preview.json"
-          UTC_HOUR="$(date -u +%H)"
-          SCAN_SLOT=$((10#$UTC_HOUR / 8))
           if python public/automation/concerts/openagenda_new_site_proposals.py \
               --registry confidential/automation/concerts/intake/registry.json \
               --catalogue public/docs/grossesondes/concerts.json \
@@ -1169,8 +1177,6 @@ jobs:
           # This scans FUTURE published concerts regardless of venue host.
           # HTTPS network is DNS-pinned/robots-aware; exact official bill,
           # date and named site must match. No automatic catalogue mutation.
-          UTC_HOUR="$(date -u +%H)"
-          SCAN_SLOT=$((10#$UTC_HOUR / 8))
           if ! python public/automation/concerts/published_lineup_audit.py \
               --catalogue public/docs/grossesondes/concerts.json \
               --discovery "$RUNNER_TEMP/concerts-discovery/candidates.json" \
@@ -1245,8 +1251,6 @@ jobs:
           REPORT=confidential/automation/concerts/intake/existing-venue-geo-preflight.json
           # Retain the prior private report for fair scheduling. The preflight
           # independently rechecks current evidence and atomically replaces it.
-          UTC_HOUR=$(date -u +%H)
-          SCAN_SLOT=$((10#$UTC_HOUR / 8))
           OPTIONS=()
           if [ "$GROSSES_ONDES_CONCERTS_AUTOREVIEW" = "enabled" ]; then
             OPTIONS+=(--apply)
@@ -1273,8 +1277,6 @@ jobs:
         run: |
           set -euo pipefail
           REPORT=confidential/automation/concerts/intake/existing-venue-geo-preflight.json
-          UTC_HOUR=$(date -u +%H)
-          SCAN_SLOT=$((10#$UTC_HOUR / 8))
           OPTIONS=()
           if [ "$GROSSES_ONDES_CONCERTS_AUTOREVIEW" = "enabled" ]; then
             OPTIONS+=(--apply)
@@ -1299,8 +1301,6 @@ jobs:
           set -euo pipefail
           REPORT=confidential/automation/concerts/intake/editorial-correction-preflight.json
           rm -f "$REPORT"
-          UTC_HOUR=$(date -u +%H)
-          SCAN_SLOT=$((10#$UTC_HOUR / 8))
           OPTIONS=()
           if [ "$GROSSES_ONDES_CONCERTS_AUTOREVIEW" = "enabled" ]; then
             OPTIONS+=(--apply)
@@ -1437,8 +1437,6 @@ jobs:
           # NO redirects, host budget/rotation. Only private proof hints;
           # no dynamic authority registration or publisher/approvals write.
           if [ -s confidential/automation/concerts/intake/source-admission-intake.json ]; then
-            UTC_HOUR="$(date -u +%H)"
-            SCAN_SLOT=$((10#$UTC_HOUR / 8))
             if ! python public/automation/concerts/source_evidence_probe.py \
                 --intake confidential/automation/concerts/intake/source-admission-intake.json \
                 --output confidential/automation/concerts/intake/source-evidence-probe.json \
