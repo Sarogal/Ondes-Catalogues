@@ -305,9 +305,28 @@ def build_inventory(reports, catalogue, today, patch=None, municipal_history=(),
             raise ValueError("Malformed public edition date")
         existing.add((_name(row.get("name")), int(start[:4])))
     referrals = {}
-    for ref in reports["concerts"].get("referrals", []):
-        if not isinstance(ref, dict) or ref.get("dossierId") not in ids:
+    from festival_to_concerts_handoff import MAX_LEADS, SCHEMA as inbox_schema, retained_referral
+    inbox = reports["concerts"]
+    leads = inbox.get("referrals", [])
+    if not isinstance(leads, list) or len(leads) > MAX_LEADS:
+        raise ValueError("Unmatched concert referral")
+    retained = 0
+    seen = set()
+    for ref in leads:
+        if not isinstance(ref, dict):
             raise ValueError("Unmatched concert referral")
+        if "referralId" in ref:
+            key = ref["referralId"]
+            if not isinstance(key, str) or key in seen:
+                raise ValueError("Unmatched concert referral")
+            seen.add(key)
+        if ref.get("dossierId") not in ids:
+            # Pagination and the Concerts inbox have independent lifetimes.
+            # A retained lead neither creates a dossier nor counts as fresh.
+            if inbox.get("schema") != inbox_schema or not retained_referral(ref, today):
+                raise ValueError("Unmatched concert referral")
+            retained += 1
+            continue
         referrals.setdefault(ref["dossierId"], []).append(ref.get("classification"))
     route_checks = route_observations(route_reports or {}, today, set(ids))
     persisted_checks = persistent_openagenda_observations(watch_state, rows, today)
@@ -438,6 +457,7 @@ def build_inventory(reports, catalogue, today, patch=None, municipal_history=(),
                     "FIRST_PARTY_BRAND_EDITION_REVIEW_ONLY")
                 for x in r["recent_persisted_route_attempts_review_only"])
             for r in output),
+        "retained_concert_referrals_outside_queue": retained,
         "unpublished_dossiers_with_tour_referral": sum(
             r["generic_proposal_missing"] and "EXPLICIT_TOURING_CONCERT_STOP" in r["concert_referral_types"]
             for r in output),
