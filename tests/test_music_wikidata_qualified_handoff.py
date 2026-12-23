@@ -206,6 +206,7 @@ class QualifiedHandoffIntegrationTests(unittest.TestCase):
             run.assert_called_once()
         self.assertEqual(result["status"],"unconfirmed")
         self.assertEqual(result["admittedArtists"],0)
+        self.assertEqual(result["durableAdmissionsAdded"],0)
         self.assertTrue(result["reservationWritten"])
         self.assertFalse(result["eventPublicationAllowed"])
 

@@ -124,11 +124,60 @@ class ReciprocalControllerTests(unittest.TestCase):
             result = self.execute("execute")
             run.assert_called_once()
         self.assertEqual(result["status"],"unconfirmed")
+        self.assertEqual(result["admittedArtists"],1)
+        self.assertEqual(result["durableAdmissionsAdded"],0)
         self.assertTrue(result["reservationWritten"])
         self.assertFalse(result["eventPublicationAllowed"])
         for repo,base in ((self.repo,self.base),(self.public,self.pub)):
             head = controller.remote.remote_head(repo)
             self.assertEqual(self.git(repo,"rev-list","--count",base+".."+head).strip(),b"2")
+
+    def test_accepted_cycle_counts_only_one_new_committed_reference(self):
+        self.bootstrap()
+
+        def accepted_process(argv, *, cwd, output, timeout, env):
+            head = controller.remote.remote_head(self.public)
+            reserved = self.adapter.publisher.load(self.public,head)
+            ticket = reserved["reservation"]
+            q,m = controller.scheduler.split_key(ticket["key"])
+
+            class PairTransport:
+                def fetch_pair(self, requested_q, requested_m):
+                    if (requested_q, requested_m) != (q,m):
+                        raise AssertionError("unexpected pair")
+                    wd,mb = copy.deepcopy((admission.WD,admission.MB))
+                    wd["id"] = q
+                    wd["claims"]["P434"][0]["mainsnak"]["datavalue"]["value"] = m
+                    mb["id"] = m
+                    mb["relations"][0]["url"]["resource"] = (
+                        mb["relations"][0]["url"]["resource"].replace(admission.Q,q))
+                    return wd,mb
+
+            updated = admission.complete(reserved,ticket,PairTransport(),
+                                         now=ticket["reservedAt"])
+            self.adapter.publisher.write(self.public,head,updated)
+
+        with patch.object(self.adapter.bounded,"run",side_effect=accepted_process) as run:
+            result = self.execute("execute")
+            run.assert_called_once()
+        self.assertEqual(result["status"],"accepted")
+        self.assertEqual(result["admittedArtists"],2)
+        self.assertEqual(result["durableAdmissionsAdded"],1)
+        self.assertFalse(result["eventPublicationAllowed"])
+        head = controller.remote.remote_head(self.public)
+        self.assertEqual(len(self.adapter.publisher.load(self.public,head)["admissions"]["artists"]),2)
+
+    def test_delta_rejects_replaced_or_mutated_references(self):
+        before = {"artists":{"Q1":{"name":"original"}},"schema":"fixture"}
+        for after in (
+            {"artists":{"Q2":{"name":"new"}},"schema":"fixture"},
+            {"artists":{"Q1":{"name":"changed"},"Q2":{"name":"new"}},"schema":"fixture"},
+            {"artists":{"Q1":{"name":"original"},"Q2":{},"Q3":{}},"schema":"fixture"},
+        ):
+            with self.assertRaises(ValueError):
+                controller.durable_admissions_added(before,after,"accepted")
+        with self.assertRaises(ValueError):
+            controller.durable_admissions_added(before,before,"accepted")
 
     def test_interruption_then_expiry_recovers_without_replay(self):
         self.bootstrap()
