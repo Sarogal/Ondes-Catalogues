@@ -1179,6 +1179,21 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
             first, final = fetch_page(base)
             if not same_host(final, base):
                 raise RuntimeError("redirection hors domaine, examen nécessaire")
+            # This reviewed index carries individual IDs, civil dates and
+            # named artist annotations. Use the already guarded index fetch;
+            # shared ticket links and ephemeral widget context are not probes.
+            import nautilus_openagenda_review
+            if nautilus_openagenda_review.source_matches(source):
+                rows = nautilus_openagenda_review.index_candidates(first, final, source, day)
+                for row in rows:
+                    mark_match(row, known)
+                    collected[row["candidateId"]] = row
+                info.update({"pagesChecked": 1, "candidatesDetected": len(rows),
+                             "eventDetailLinksFound": len(rows),
+                             "eventDetailPagesFetched": 0, "htmlVisibleBillLeads": len(rows),
+                             "nautilusIndexLeads": len(rows)})
+                report.append(info)
+                continue
             parser = EventHtml()
             parser.feed(first)
             pages = [(first, final)]
