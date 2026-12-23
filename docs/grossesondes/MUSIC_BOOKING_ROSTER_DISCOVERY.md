@@ -1,0 +1,9 @@
+# Pilote de découverte par catalogues de booking — #1667
+
+NecroFury Agency est la première source étudiée : [catalogue officiel](https://www.necrofuryagency.com/roster.html), [présentation](https://www.necrofuryagency.com/agency.html). Les versions linguistiques et PDF peuvent diverger : compter les profils réellement observés et conserver la date, sans figer un nombre annoncé.
+
+Les fiches individuelles peuvent comporter une origine, une description musicale, des liens vers l'artiste, des dates et un dossier de presse. Chaque champ reste à qualifier indépendamment, sans copier les biographies ou télécharger les archives graphiques sans contrôle des droits et des budgets.
+
+Lot initial : `scripts/music_booking_roster_discovery.py` accepte des paires nom/URL déjà observées sur le catalogue officiel. Le domaine et le chemin de profil sont strictement bornés, 100 observations au maximum, les doublons URL exacts sont comptés, une divergence de libellé bloque le lot; deux profils portant un même nom passent en revue d'identité. Le résultat de `NameIndex.lookup` reste un indice, jamais une fusion. Aucun accès réseau, aucune modification de registre, aucune admission ni publication.
+
+Prochaines étapes : vérifier le HTML réel, réaliser un adaptateur de collecte dans les créneaux existants et sous les budgets existants (pas de requête par profil pour chaque cycle), intégrer les observations à la mémoire privée, qualifier les preuves de genre/pays/identité et liens graphiques. Utiliser l'autorité éditoriale commune, préserver les faits manuels et traiter les annonces de concerts séparément. N'ajouter les autres producteurs qu'après revue de leurs sources; une présence dans un catalogue généraliste ne démontre pas l'appartenance musicale. Tests de bout en bout et CI avant activation.
