@@ -4,6 +4,22 @@
   "use": "Découverte uniquement. Toute publication exige une confirmation indépendante.",
   "venues": [
     {
+      "id": "official-20261223-nautilus-perpignan",
+      "name": "Le Nautilus",
+      "city": "Perpignan",
+      "department": "66",
+      "priority": "P1",
+      "url": "https://le-nautilus.org/agenda/le-nautilus/",
+      "officialAgendaUrl": "https://le-nautilus.org/agenda/le-nautilus/",
+      "kind": "official_venue_agenda_candidate",
+      "status": "official_calendar_discovery_review_only",
+      "publish_automatically": false,
+      "verifiedOn": "2026-12-23",
+      "maxAgendaPagesPerRun": 1,
+      "maxDetailPagesPerRun": 3,
+      "note": "Agenda recommandé par la salle. Adresse déclarée : 20 rue Jules Verne, 66000 Perpignan. Agenda généraliste : qualification musicale et géolocalisation indépendantes requises. Cas de contrôle : Elgun Stone et La Cartouche en janvier 2027."
+    },
+    {
       "id": "venue-source-001",
       "name": "Warmaudio",
       "city": "Décines-Charpieu",
