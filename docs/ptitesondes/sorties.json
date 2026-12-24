@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-24T08:51:43+01:00",
+  "updated_at": "2026-12-24T11:51:34+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -47571,6 +47571,26 @@
       "category_label": "Ciné-concert",
       "date_start": "2027-01-15",
       "date_end": "2027-01-15",
+      "time": "20:00",
+      "city": "LYON",
+      "department": "Rhône",
+      "region": "Auvergne-Rhône-Alpes",
+      "venue": "AMPHITHEATRE CITE INTERNATIONALE",
+      "source_url": "https://openagenda.com/seeticket/events/70085555_dragons-en-cine-concert",
+      "source_label": "Seeticket — Licence Ouverte 2.0 — données mises à jour le 21/12/2026",
+      "verified_at": "2026-12-24",
+      "geo_verified_at": "2026-12-24",
+      "geo_precision": "venue",
+      "lat": 45.785019,
+      "lng": 4.858091
+    },
+    {
+      "id": "openagenda-70085555-2027-01-16",
+      "title": "DRAGONS EN CINÉ-CONCERT",
+      "category": "cine-concert",
+      "category_label": "Ciné-concert",
+      "date_start": "2027-01-16",
+      "date_end": "2027-01-16",
       "time": "20:00",
       "city": "LYON",
       "department": "Rhône",
