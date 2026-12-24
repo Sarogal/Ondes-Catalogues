@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-23T22:19:00+01:00",
+  "updated_at": "2026-12-24T02:27:02+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -47543,6 +47543,26 @@
       "geo_precision": "venue",
       "lat": 44.955966,
       "lng": 5.141518
+    },
+    {
+      "id": "openagenda-53230192-2027-06-26",
+      "title": "Mes Petits Classiques - Théâtre La Boussole, Paris",
+      "category": "atelier-musical",
+      "category_label": "Atelier musical",
+      "date_start": "2027-06-26",
+      "date_end": "2027-06-26",
+      "time": "14:15",
+      "city": "PARIS",
+      "department": "Paris",
+      "region": "Île-de-France",
+      "venue": "THEATRE LA BOUSSOLE petite salle",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "source_label": "Fnac Spectacles — Licence Ouverte 2.0 — données mises à jour le 17/12/2026",
+      "verified_at": "2026-12-24",
+      "geo_verified_at": "2026-12-24",
+      "geo_precision": "venue",
+      "lat": 48.880221,
+      "lng": 2.352988
     }
   ]
 }

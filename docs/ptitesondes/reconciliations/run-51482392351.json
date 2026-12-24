@@ -1,0 +1,25 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-24",
+  "slot": 0,
+  "source_series_checked": 30,
+  "total_source_series": 340,
+  "before_count": 2331,
+  "after_count": 2332,
+  "source_summary": {
+    "official_new_session_admitted": 1,
+    "official_unchanged": 29
+  },
+  "catalogue_before_sha256": "c9b72f7ecf48d11623bcc1a801b4dcc5ab5df04f3fb841f3984da6a474a8868f",
+  "catalogue_after_sha256": "c7f87317d0197f2a589afa7e4f82d84cbb990f6bd302c29dc10b7426ac8902d4",
+  "operations": [
+    {
+      "id": "openagenda-53230192-2027-06-26",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/53230192_mes-petits-classiques-theatre-la-boussole-paris",
+      "new_event_sha256": "d67d380d727dfc79d9bc30363c6a07b0da72f6a8bec80f1c7a410e2692fd98f9"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}
