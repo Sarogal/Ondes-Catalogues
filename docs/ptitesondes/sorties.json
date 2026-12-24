@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-24T13:25:05+01:00",
+  "updated_at": "2026-12-24T19:51:31+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -47663,6 +47663,28 @@
       "geo_precision": "venue",
       "lat": 44.832259,
       "lng": -0.560313
+    },
+    {
+      "id": "openagenda-81358040-2027-01-13",
+      "title": "Heure du conte à Montoire-sur-le Loir",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2027-01-13",
+      "date_end": "2027-01-13",
+      "time": "16:00",
+      "city": "Montoire-sur-le-Loir",
+      "department": "Loir-et-Cher",
+      "region": "Centre-Val de Loire",
+      "venue": "Médiathèque",
+      "source_url": "https://openagenda.com/vendome-tourisme/events/81358040_heure-du-conte-a-montoire-sur-le-loir-4355568",
+      "source_label": "Vendôme Tourisme — Licence Ouverte 2.0 — données mises à jour le 18/12/2026",
+      "verified_at": "2026-12-24",
+      "geo_verified_at": "2026-12-24",
+      "geo_precision": "venue",
+      "lat": 47.751878,
+      "lng": 0.861203,
+      "age_min": 4,
+      "age_label": "Dès 4 ans"
     }
   ]
 }
