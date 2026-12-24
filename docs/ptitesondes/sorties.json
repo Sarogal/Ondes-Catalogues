@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-24T19:51:31+01:00",
+  "updated_at": "2026-12-24T22:15:38+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -47685,6 +47685,46 @@
       "lng": 0.861203,
       "age_min": 4,
       "age_label": "Dès 4 ans"
+    },
+    {
+      "id": "openagenda-38725615-2027-03-04",
+      "title": "Gourmandine et le Professeur Harry Bus",
+      "category": "conte-musical",
+      "category_label": "Conte musical",
+      "date_start": "2027-03-04",
+      "date_end": "2027-03-04",
+      "time": "11:00",
+      "city": "NANTES",
+      "department": "Loire-Atlantique",
+      "region": "Pays de la Loire",
+      "venue": "Théâtre de Jeanne",
+      "source_url": "https://openagenda.com/seeticket/events/38725615_gourmandine-et-le-professeur-harry-bus-9165361",
+      "source_label": "Seeticket — Licence Ouverte 2.0 — données mises à jour le 24/12/2026",
+      "verified_at": "2026-12-24",
+      "geo_verified_at": "2026-12-24",
+      "geo_precision": "venue",
+      "lat": 47.204547,
+      "lng": -1.575577
+    },
+    {
+      "id": "openagenda-38725615-2027-03-05",
+      "title": "Gourmandine et le Professeur Harry Bus",
+      "category": "conte-musical",
+      "category_label": "Conte musical",
+      "date_start": "2027-03-05",
+      "date_end": "2027-03-05",
+      "time": "11:00",
+      "city": "NANTES",
+      "department": "Loire-Atlantique",
+      "region": "Pays de la Loire",
+      "venue": "Théâtre de Jeanne",
+      "source_url": "https://openagenda.com/seeticket/events/38725615_gourmandine-et-le-professeur-harry-bus-9165361",
+      "source_label": "Seeticket — Licence Ouverte 2.0 — données mises à jour le 24/12/2026",
+      "verified_at": "2026-12-24",
+      "geo_verified_at": "2026-12-24",
+      "geo_precision": "venue",
+      "lat": 47.204547,
+      "lng": -1.575577
     }
   ]
 }
