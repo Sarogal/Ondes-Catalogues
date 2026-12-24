@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-24T11:51:34+01:00",
+  "updated_at": "2026-12-24T13:25:05+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -47603,6 +47603,66 @@
       "geo_precision": "venue",
       "lat": 45.785019,
       "lng": 4.858091
+    },
+    {
+      "id": "openagenda-87509206-2027-01-30",
+      "title": "Quitter son caillou - Élie Blanchard et Victoria Follonier",
+      "category": "spectacle-jeunesse",
+      "category_label": "Spectacle jeune public",
+      "date_start": "2027-01-30",
+      "date_end": "2027-01-30",
+      "time": "11:00",
+      "city": "Bègles",
+      "department": "Gironde",
+      "region": "Nouvelle-Aquitaine",
+      "venue": "Cinéma La Lanterne",
+      "source_url": "https://openagenda.com/ville-de-begles/events/87509206_quitter-son-caillou-elie-blanchard-et-victoria-follonier",
+      "source_label": "Ville de Bègles — Licence Ouverte 2.0 — données mises à jour le 24/08/2026",
+      "verified_at": "2026-12-24",
+      "geo_verified_at": "2026-12-24",
+      "geo_precision": "venue",
+      "lat": 44.813161,
+      "lng": -0.563986
+    },
+    {
+      "id": "openagenda-18874019-2027-01-27",
+      "title": "Kilikili, la lecture d’histoires pour les petits",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2027-01-27",
+      "date_end": "2027-01-27",
+      "time": "10:30",
+      "city": "Lille",
+      "department": "Nord",
+      "region": "Hauts-de-France",
+      "venue": "Médiathèque de Lille-Moulins",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/18874019_kilikili-la-lecture-dhistoires-pour-les-petits-2990958",
+      "source_label": "Bibliothèque municipale de Lille — Licence Ouverte 2.0 — données mises à jour le 09/12/2026",
+      "verified_at": "2026-12-24",
+      "geo_verified_at": "2026-12-24",
+      "geo_precision": "venue",
+      "lat": 50.619663,
+      "lng": 3.071721
+    },
+    {
+      "id": "openagenda-8539960-2027-01-06",
+      "title": "Les petites oreilles : la contrebasse",
+      "category": "conte-musical",
+      "category_label": "Conte musical",
+      "date_start": "2027-01-06",
+      "date_end": "2027-01-06",
+      "time": "15:00",
+      "city": "Bordeaux",
+      "department": "Gironde",
+      "region": "Nouvelle-Aquitaine",
+      "venue": "Bibliothèque du conservatoire",
+      "source_url": "https://openagenda.com/ville-de-bordeaux/events/8539960_les-petites-oreilles-la-contrebasse",
+      "source_label": "Conservatoire de Bordeaux - Jacques Thibaud — Licence Ouverte 2.0 — données mises à jour le 08/12/2026",
+      "verified_at": "2026-12-24",
+      "geo_verified_at": "2026-12-24",
+      "geo_precision": "venue",
+      "lat": 44.832259,
+      "lng": -0.560313
     }
   ]
 }
