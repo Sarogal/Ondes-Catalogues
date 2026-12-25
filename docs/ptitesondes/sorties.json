@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-25T15:48:58+01:00",
+  "updated_at": "2026-12-25T15:51:39+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -47827,6 +47827,26 @@
       "geo_precision": "venue",
       "lat": 47.216597,
       "lng": -1.551453
+    },
+    {
+      "id": "openagenda-11294819-2027-01-19",
+      "title": "Gospel Dream - Eglise St-Germain-des-Prés, Paris",
+      "category": "concert",
+      "category_label": "Concert",
+      "date_start": "2027-01-19",
+      "date_end": "2027-01-19",
+      "time": "20:30",
+      "city": "PARIS",
+      "department": "Paris",
+      "region": "Île-de-France",
+      "venue": "Eglise Saint Germain Des Prés",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/11294819_gospel-dream-eglise-st-germain-des-pres-paris",
+      "source_label": "Fnac Spectacles — Licence Ouverte 2.0 — données mises à jour le 17/12/2026",
+      "verified_at": "2026-12-25",
+      "geo_verified_at": "2026-12-25",
+      "geo_precision": "venue",
+      "lat": 48.853958,
+      "lng": 2.334431
     }
   ]
 }
