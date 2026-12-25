@@ -1,0 +1,25 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-25",
+  "slot": 3,
+  "source_series_checked": 30,
+  "total_source_series": 347,
+  "before_count": 2353,
+  "after_count": 2354,
+  "source_summary": {
+    "official_new_session_admitted": 1,
+    "official_unchanged": 29
+  },
+  "catalogue_before_sha256": "a6ba7eb6cdd7b683a4db6a5681aa221be935f24f46449e9bf6f175fcfd49f90d",
+  "catalogue_after_sha256": "f7dfd21f9766cd1c7fa43784cf1469469414ccd548b6e85c31ba3b164f78ad53",
+  "operations": [
+    {
+      "id": "openagenda-95407441-2026-12-26",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/95407441_la-fee-des-chaussettes-fete-noel-theatre-du-marais-paris",
+      "new_event_sha256": "b9a972befb9a79c3e0030b9c5eb34e6c29c6eb48165a18425c507662bae3cb16"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}
