@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-25T02:18:41+01:00",
+  "updated_at": "2026-12-25T13:12:17+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -47745,6 +47745,68 @@
       "geo_precision": "venue",
       "lat": 48.880221,
       "lng": 2.352988
+    },
+    {
+      "id": "openagenda-3435746-2027-01-08",
+      "title": "Hollywood Symphonic avec l'Orchestre Symphonique Appassionato et Mathieu Herzog",
+      "category": "concert",
+      "category_label": "Concert",
+      "date_start": "2027-01-08",
+      "date_end": "2027-01-08",
+      "time": "20:30",
+      "city": "BOULOGNE BILLANCOURT",
+      "department": "Hauts-de-Seine",
+      "region": "Île-de-France",
+      "venue": "La Seine Musicale - La Grande Seine",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/3435746_hollywood-symphonic-avec-lorchestre-symphonique-appassionato-et-mathieu-herzog",
+      "source_label": "Fnac Spectacles — Licence Ouverte 2.0 — données mises à jour le 17/12/2026",
+      "verified_at": "2026-12-25",
+      "geo_verified_at": "2026-12-25",
+      "geo_precision": "venue",
+      "lat": 48.826134,
+      "lng": 2.232818
+    },
+    {
+      "id": "openagenda-9912828-2027-01-03",
+      "title": "La Maison Hantée - Palais des Glaces, Paris",
+      "category": "spectacle-musical",
+      "category_label": "Spectacle musical",
+      "date_start": "2027-01-03",
+      "date_end": "2027-01-03",
+      "time": "14:00",
+      "city": "PARIS",
+      "department": "Paris",
+      "region": "Île-de-France",
+      "venue": "Palais des Glaces",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/9912828_la-maison-hantee-palais-des-glaces-paris-5849481",
+      "source_label": "Fnac Spectacles — Licence Ouverte 2.0 — données mises à jour le 17/12/2026",
+      "verified_at": "2026-12-25",
+      "geo_verified_at": "2026-12-25",
+      "geo_precision": "venue",
+      "lat": 48.869157,
+      "lng": 2.368204,
+      "age_min": 5,
+      "age_label": "Dès 5 ans"
+    },
+    {
+      "id": "openagenda-28133911-2027-04-01",
+      "title": "Les Jumeaux - Nouveau Spectacle, Tournée",
+      "category": "spectacle-jeunesse",
+      "category_label": "Spectacle jeune public",
+      "date_start": "2027-04-01",
+      "date_end": "2027-04-01",
+      "time": "20:00",
+      "city": "NANTES",
+      "department": "Loire-Atlantique",
+      "region": "Pays de la Loire",
+      "venue": "La Compagnie du Café-Théâtre - Grande Salle",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/28133911_les-jumeaux-nouveau-spectacle-tournee-4824762",
+      "source_label": "Fnac Spectacles — Licence Ouverte 2.0 — données mises à jour le 17/12/2026",
+      "verified_at": "2026-12-25",
+      "geo_verified_at": "2026-12-25",
+      "geo_precision": "venue",
+      "lat": 47.216597,
+      "lng": -1.551453
     }
   ]
 }
