@@ -1,0 +1,53 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-25",
+  "slot": 2,
+  "source_series_checked": 30,
+  "total_source_series": 347,
+  "before_count": 2348,
+  "after_count": 2353,
+  "source_summary": {
+    "official_new_session_admitted": 2,
+    "official_unchanged": 28
+  },
+  "catalogue_before_sha256": "050314c6c63c147c6aa7fd9ee1d67e645b200ded3cb323f1d53fc5e05e1b599d",
+  "catalogue_after_sha256": "a6ba7eb6cdd7b683a4db6a5681aa221be935f24f46449e9bf6f175fcfd49f90d",
+  "operations": [
+    {
+      "id": "openagenda-11294819-2027-03-09",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/11294819_gospel-dream-eglise-st-germain-des-pres-paris",
+      "new_event_sha256": "b0072c5ccda7e324f4b069ce7ad00db1df96ecdb500903591862b791a1d33fad"
+    },
+    {
+      "id": "openagenda-11294819-2027-04-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/11294819_gospel-dream-eglise-st-germain-des-pres-paris",
+      "new_event_sha256": "f366f4b5337de911be399293bd4b39e4704b72bc7cb88e5a2554fca4699bfe44"
+    },
+    {
+      "id": "openagenda-11294819-2027-05-18",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/11294819_gospel-dream-eglise-st-germain-des-pres-paris",
+      "new_event_sha256": "ba898d571bd7690d202554c9fdb626959b92831fa61531fb297c78325d1024dc"
+    },
+    {
+      "id": "openagenda-11294819-2027-06-15",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/11294819_gospel-dream-eglise-st-germain-des-pres-paris",
+      "new_event_sha256": "6d1d15c858a95c72f7c3831d206143b7ccadafc3edda834650fc7c03e64f548a"
+    },
+    {
+      "id": "openagenda-28133911-2027-04-03",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/28133911_les-jumeaux-nouveau-spectacle-tournee-4824762",
+      "new_event_sha256": "ccba169527617a529361e5c68a0b0fec01189dbf9baae1c13602f30bde2797ee"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}
