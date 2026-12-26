@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-26T08:50:35+01:00",
+  "updated_at": "2026-12-26T12:40:07+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -48587,6 +48587,26 @@
       "geo_precision": "venue",
       "lat": 48.899595,
       "lng": 2.361
+    },
+    {
+      "id": "openagenda-65618952-2026-12-29",
+      "title": "Harry Potter et le Prince de Sang-Mêlé en Ciné-concert",
+      "category": "cine-concert",
+      "category_label": "Ciné-concert",
+      "date_start": "2026-12-29",
+      "date_end": "2026-12-29",
+      "time": "20:00",
+      "city": "FLOIRAC",
+      "department": "Gironde",
+      "region": "Nouvelle-Aquitaine",
+      "venue": "Arkéa Arena",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/65618952_harry-potter-et-le-prince-de-sang-mele-en-cine-concert-4154385",
+      "source_label": "Fnac Spectacles — Licence Ouverte 2.0 — données mises à jour le 10/12/2026",
+      "verified_at": "2026-12-26",
+      "geo_verified_at": "2026-12-26",
+      "geo_precision": "venue",
+      "lat": 44.82476,
+      "lng": -0.531631
     }
   ]
 }
