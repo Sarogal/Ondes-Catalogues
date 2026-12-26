@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-26T02:09:37+01:00",
+  "updated_at": "2026-12-26T08:50:35+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -48567,6 +48567,26 @@
       "geo_precision": "venue",
       "lat": 50.61001,
       "lng": 3.054814
+    },
+    {
+      "id": "openagenda-21187386-2027-01-29",
+      "title": "DRAGONS",
+      "category": "cine-concert",
+      "category_label": "Ciné-concert",
+      "date_start": "2027-01-29",
+      "date_end": "2027-01-29",
+      "time": "20:30",
+      "city": "PARIS",
+      "department": "Paris",
+      "region": "Île-de-France",
+      "venue": "Adidas Arena",
+      "source_url": "https://openagenda.com/seeticket/events/21187386_dragons-2966001",
+      "source_label": "Seeticket — Licence Ouverte 2.0 — données mises à jour le 25/12/2026",
+      "verified_at": "2026-12-26",
+      "geo_verified_at": "2026-12-26",
+      "geo_precision": "venue",
+      "lat": 48.899595,
+      "lng": 2.361
     }
   ]
 }
