@@ -1,0 +1,215 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-26",
+  "slot": 0,
+  "source_series_checked": 30,
+  "total_source_series": 347,
+  "before_count": 2354,
+  "after_count": 2382,
+  "source_summary": {
+    "official_new_session_admitted": 9,
+    "official_unchanged": 19,
+    "official_venue_gps_unconfirmed": 2
+  },
+  "catalogue_before_sha256": "f7dfd21f9766cd1c7fa43784cf1469469414ccd548b6e85c31ba3b164f78ad53",
+  "catalogue_after_sha256": "c645681530340e3ec164393501970f09393ea02e5856180d1c6671f70ce61e39",
+  "operations": [
+    {
+      "id": "openagenda-17617813-2027-01-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/17617813_kilikili-la-lecture-dhistoires-pour-les-petits-6983869",
+      "new_event_sha256": "69eb108cd80460c3d6692e2d59f5d69595073e6fd810fe763dd82552440ef2ef"
+    },
+    {
+      "id": "openagenda-17617813-2027-03-31",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/17617813_kilikili-la-lecture-dhistoires-pour-les-petits-6983869",
+      "new_event_sha256": "61d6d93b7b17c7902fd25d71299916a34c6ee01724115b5369bbf5213ad470b9"
+    },
+    {
+      "id": "openagenda-17617813-2027-04-28",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/17617813_kilikili-la-lecture-dhistoires-pour-les-petits-6983869",
+      "new_event_sha256": "c2feabf3c8303006f5140c39fafe4b80cf0fb8ee138495320cd31005f6f9094e"
+    },
+    {
+      "id": "openagenda-18874019-2027-02-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/18874019_kilikili-la-lecture-dhistoires-pour-les-petits-2990958",
+      "new_event_sha256": "0e1b957b60f7530fa54109b266f753e0fa1d99fa915075a4d0c32e8661f94ba9"
+    },
+    {
+      "id": "openagenda-18874019-2027-04-14",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/18874019_kilikili-la-lecture-dhistoires-pour-les-petits-2990958",
+      "new_event_sha256": "faa0c999cad157a9d3345398964c7dba48f2e8fd95cb15b87169e56ea3c6eacb"
+    },
+    {
+      "id": "openagenda-19513302-2027-01-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/19513302_minikili-la-lecture-dhistoires-pour-les-tout-petits-6029310",
+      "new_event_sha256": "940e2cde425309106ddd2ae4969711492b757968dfeb2ce556515c705fc5fb8c"
+    },
+    {
+      "id": "openagenda-19513302-2027-03-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/19513302_minikili-la-lecture-dhistoires-pour-les-tout-petits-6029310",
+      "new_event_sha256": "1405af3d02f57f2335b8e6a4261883a9d9aa526f2bbd660c58ecb6c32e299a61"
+    },
+    {
+      "id": "openagenda-39538927-2027-06-23",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/39538927_minikili-lecture-dhistoires-pour-les-0-3-ans-4877393",
+      "new_event_sha256": "1d4c19c663491a0463d65cab2ac090ee68989a21e6de5e5f5e16187e041fa014"
+    },
+    {
+      "id": "openagenda-42353637-2027-06-23",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/42353637_kilikili-la-lecture-dhistoires-pour-les-petits-4391772",
+      "new_event_sha256": "a64b66f9b2e9f2f9168546684411bb210d584d944fe7a31ff4e4066ca941c6c6"
+    },
+    {
+      "id": "openagenda-45274209-2027-01-02",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/45274209_minikili-la-lecture-dhistoires-pour-les-tout-petits-7184432",
+      "new_event_sha256": "f096f424f1af6b48f1a99e7c964df701e1135c0cfbc643d94f125bddd61de0e8"
+    },
+    {
+      "id": "openagenda-45274209-2027-03-06",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/45274209_minikili-la-lecture-dhistoires-pour-les-tout-petits-7184432",
+      "new_event_sha256": "6aeb154f61b2e573def95ab5f486b7fbb89890dad0417f0bb4cbc8c3dfaf732f"
+    },
+    {
+      "id": "openagenda-45274209-2027-04-03",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/45274209_minikili-la-lecture-dhistoires-pour-les-tout-petits-7184432",
+      "new_event_sha256": "a7081f7e31d0f77feb1092196ccc787c6513df1c6ab3b76a6ed492e5ff46d7df"
+    },
+    {
+      "id": "openagenda-64335343-2027-01-30",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/64335343_minikili-la-lecture-dhistoires-pour-les-tout-petits-2176413",
+      "new_event_sha256": "02734447d8e87cae1ac4cbbad7231fdc38d10ddc9f0b486a17c33f5fa0d17d5e"
+    },
+    {
+      "id": "openagenda-64335343-2027-03-27",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/64335343_minikili-la-lecture-dhistoires-pour-les-tout-petits-2176413",
+      "new_event_sha256": "572f5d78cf749a910fe02b50a32aeabb855e22585fc1a29c60d21e822e6bd0b3"
+    },
+    {
+      "id": "openagenda-64335343-2027-04-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/64335343_minikili-la-lecture-dhistoires-pour-les-tout-petits-2176413",
+      "new_event_sha256": "328e5833cba0088f2dd038dedc89bd9425b97785e4a2dca4db548a73b1f9e5ea"
+    },
+    {
+      "id": "openagenda-68661191-2027-01-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/68661191_minikili-la-lecture-dhistoires-pour-les-tout-petits-7338469",
+      "new_event_sha256": "097931fd28eee7be1adac4712377a572a28d7710cf1cda58fdb7f65c153ccf6e"
+    },
+    {
+      "id": "openagenda-68661191-2027-02-20",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/68661191_minikili-la-lecture-dhistoires-pour-les-tout-petits-7338469",
+      "new_event_sha256": "0113583d0d06ff0dae33f3d3231afca0d47b8d8374b80d3e27c9e12ee87d7b40"
+    },
+    {
+      "id": "openagenda-68661191-2027-03-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/68661191_minikili-la-lecture-dhistoires-pour-les-tout-petits-7338469",
+      "new_event_sha256": "d7ace446e621ab4214872dd924d7ffe1f7f3fdb059e26fe7f72e8d4c046cdde5"
+    },
+    {
+      "id": "openagenda-68661191-2027-04-14",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/68661191_minikili-la-lecture-dhistoires-pour-les-tout-petits-7338469",
+      "new_event_sha256": "4ec3ad1ac7034523b9df92de7160d2cfa348ba1f3f027aedbcbacb6f4d68ce6f"
+    },
+    {
+      "id": "openagenda-68661191-2027-04-17",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/68661191_minikili-la-lecture-dhistoires-pour-les-tout-petits-7338469",
+      "new_event_sha256": "a54ccf754047bc3c5c3570b92aed54d3cd1fc3c7a2583f1cd6b461c933dd3760"
+    },
+    {
+      "id": "openagenda-76742370-2027-01-13",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/76742370_minikili-la-lecture-dhistoires-pour-les-tout-petits-8604369",
+      "new_event_sha256": "ea64f6982a9c854121d92dbda3c0a5a31ff879afa0166dddaf8e6f198fb06b53"
+    },
+    {
+      "id": "openagenda-76742370-2027-03-10",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/76742370_minikili-la-lecture-dhistoires-pour-les-tout-petits-8604369",
+      "new_event_sha256": "10404f0b9dfe96000b2d8c9e8e6de6bb0acb9285bd9bbca32f29db8458316ffe"
+    },
+    {
+      "id": "openagenda-76742370-2027-03-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/76742370_minikili-la-lecture-dhistoires-pour-les-tout-petits-8604369",
+      "new_event_sha256": "9128be01c45a7af5b8ef277be457699e378834e4461b9e7c4238ee38e117667d"
+    },
+    {
+      "id": "openagenda-76742370-2027-04-07",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/76742370_minikili-la-lecture-dhistoires-pour-les-tout-petits-8604369",
+      "new_event_sha256": "63565a78e0828d3fef98bc7353171cf8dac8c66e8585c6d8863e20573bf5ac11"
+    },
+    {
+      "id": "openagenda-76742370-2027-05-05",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/76742370_minikili-la-lecture-dhistoires-pour-les-tout-petits-8604369",
+      "new_event_sha256": "b2c34fd0f874ce1063c150ed09fa0fc2df7d1e980c2c3468bb9c66b7018f856c"
+    },
+    {
+      "id": "openagenda-76742370-2027-05-19",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/76742370_minikili-la-lecture-dhistoires-pour-les-tout-petits-8604369",
+      "new_event_sha256": "db5e4f47dd0a3afea15bce73dd2e58d5b0c301b0f4153763cba63077ee491abf"
+    },
+    {
+      "id": "openagenda-76742370-2027-06-02",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/76742370_minikili-la-lecture-dhistoires-pour-les-tout-petits-8604369",
+      "new_event_sha256": "2361216ec95c17faf4d6060b488437972ed9f77633a7762a1a7a1da242796bbd"
+    },
+    {
+      "id": "openagenda-76742370-2027-06-16",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/la-culture-en-continu/events/76742370_minikili-la-lecture-dhistoires-pour-les-tout-petits-8604369",
+      "new_event_sha256": "70cb8ecd7a37fdd38f49dcfedd21c86881dc51f394dc7aeff9dcdaa6d7472250"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}
