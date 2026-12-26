@@ -17,7 +17,7 @@ import subprocess
 import sys
 import tempfile
 from time import monotonic
-from urllib.parse import parse_qsl, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urljoin, urlsplit, urlunsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "festival-automation"))
 
@@ -115,7 +115,53 @@ def larger_declared_raster(url, srcset):
     return best
 
 
-def candidates(html, site, row, *, prefer_large=False):
+def current_edition_link(site, parsed, row):
+    """Unique same-origin, explicitly current edition navigation; review only."""
+    try:
+        year = str(date.fromisoformat(row["startDate"]).year)
+        if safe_public_url(site) != site:
+            return None
+        found = set()
+        for href, label in parsed.links[:300]:
+            if (not isinstance(href, str) or not 0 < len(href) <= 500
+                    or any(c in href for c in ("%","\\","#","?"))
+                    or not re.fullmatch(r"(?:edition|edition de|edition du) " + year,
+                                        fold(label))):
+                continue
+            url = urljoin(site, href)
+            p = urlsplit(url)
+            if (safe_public_url(url) == url and p.hostname == urlsplit(site).hostname
+                    and url != site and not p.query and not p.fragment
+                    and ".." not in urlsplit(href).path.split("/")
+                    and re.fullmatch(r"(?:edition[-_])?" + year,
+                                     p.path.rstrip("/").rsplit("/", 1)[-1], re.I)
+                    and not (set(re.findall(r"(?<!\d)20[2-4]\d(?!\d)", p.path)) - {year})):
+                found.add(url)
+        return next(iter(found)) if len(found) == 1 else None
+    except (ValueError, KeyError, TypeError, UnicodeError):
+        return None
+
+
+def edition_title_matches(html, row):
+    """The linked page title must identify the signed brand and current year."""
+    try:
+        year = str(date.fromisoformat(row["startDate"]).year)
+        brand = re.sub(r"\s+20[2-4]\d$", "", fold(row["name"]))
+        if len(brand.replace(" ", "")) < 8:
+            return False
+        title = _EditionTitle()
+        title.feed(html)
+        title.close()
+        parts = [fold(p) for p in re.split(r"[|/]", " ".join(title.parts))]
+        return (brand in parts
+                and any(p == "edition " + year or p == "edition de " + year for p in parts)
+                and set(re.findall(r"\b20[2-4]\d\b", " ".join(parts))) == {year}
+                and linked_surface_status(html, row) != "LINK_EDITION_CONFLICT")
+    except (ValueError, KeyError, TypeError, UnicodeError):
+        return False
+
+
+def candidates(html, site, row, *, prefer_large=False, contextual_review=False):
     if not isinstance(html, str) or len(html) > 650_000 or safe_public_url(site) != site:
         return []
     year = date.fromisoformat(row["startDate"]).year
@@ -123,6 +169,7 @@ def candidates(html, site, row, *, prefer_large=False):
     if len("".join(brand)) < 3:
         return []
     host = urlsplit(site).hostname
+    contextual_review = contextual_review is True and edition_title_matches(html, row)
 
     class Images(VisibleText):
         def __init__(self):
@@ -143,7 +190,13 @@ def candidates(html, site, row, *, prefer_large=False):
                     filename = fold(urlsplit(url).path.rsplit("/", 1)[-1])
                     label = fold(" ".join((a.get(k) or "")[:300] for k in ("alt", "title")))
                     years = set(re.findall(r"\b20[2-4]\d\b", filename + " " + label))
-                    if (years == {str(year)} and all(x in filename.split() for x in brand)
+                    named = years == {str(year)} and all(x in filename.split() for x in brand)
+                    # Explicit poster role with a generic filename is allowed solely
+                    # in the contextual research lane, never the Publisher fallback.
+                    editorial = (contextual_review and years <= {str(year)}
+                                 and re.search(r"\b(?:affiche|poster|lineup|line up|programmation)\b",
+                                               filename + " " + label))
+                    if ((named or editorial)
                             and not re.search(r"\b(?:logo|sponsor|partenaire|favicon|icon|thumbnail|thumb)\b", filename + " " + label)):
                         self.urls.add(larger_declared_raster(url, a.get("srcset"))
                                       if prefer_large else url)
@@ -593,19 +646,33 @@ def scan(catalogue, today, tick=0, slug=None, *, fetch=fetch_public_html,
             report["rows"].append({"slug": r["slug"], "candidates": 0, "outcome": outcome})
         if not eligible:
             continue
-        surfaces = [html]
+        surfaces = []
         limited = False
         # Alternate one existing two-link budget between programme and access
         # for signed dated editions without a marker. No extra network requests.
         access_priority = (type(tick) is int and tick % 2 == 0 and any(
             row.get("lat") is None and row.get("lon") is None
             and row.get("showOnMap") is not True for row in eligible))
-        for link in linked_pages(site, parsed, prefer_programme=not access_priority,
-                                 prefer_access=access_priority)[:2]:
+        links = linked_pages(site, parsed, prefer_programme=not access_priority,
+                             prefer_access=access_priority)
+        # Reuse one of the two existing link slots when seeking programming.
+        # Do not displace access priority or follow ambiguous edition navigation.
+        edition_links = {}
+        if not access_priority:
+            for row in eligible:
+                if not row.get("lineup") and row.get("bands") in (None, 0):
+                    link = current_edition_link(site, parsed, row)
+                    if link is not None:
+                        edition_links[row["slug"]] = link
+            choices = set(edition_links.values())
+            if len(choices) == 1:
+                link = next(iter(choices))
+                links = [link] + [u for u in links if u != link]
+        for link in links[:2]:
             if monotonic() >= deadline:
                 break
             try:
-                surfaces.append(fetch(link))
+                surfaces.append((link, fetch(link)))
             except OfficialHTTPStatusError as exc:
                 if exc.status_code == 429:
                     limited = True
@@ -619,7 +686,8 @@ def scan(catalogue, today, tick=0, slug=None, *, fetch=fetch_public_html,
         for row in eligible:
             origins = {u: {"ROOT_EXACT_DATES"} for u in candidates(html, site, row, prefer_large=True)}
             rejected_links = 0
-            for surface in surfaces[1:]:
+            contextual = set()
+            for link, surface in surfaces:
                 try:
                     status = linked_surface_status(surface, row)
                 except (OSError, ValueError, TypeError, UnicodeError, KeyError):
@@ -630,6 +698,15 @@ def scan(catalogue, today, tick=0, slug=None, *, fetch=fetch_public_html,
                     continue
                 for u in candidates(surface, site, row, prefer_large=True):
                     origins.setdefault(u, set()).add(status)
+                if (link == edition_links.get(row["slug"])
+                        and edition_title_matches(surface, row)):
+                    contextual.update(candidates(surface, site, row, prefer_large=True,
+                                                 contextual_review=True))
+            # The existing explicit-image route remains authoritative for
+            # research selection. Only use generic poster filenames when
+            # no ordinary image qualifies. Never combine competing images.
+            if not origins:
+                origins = {u: {"LINK_CONTEXT_ONLY"} for u in contextual}
             urls = sorted(origins)
             report["external_candidates"] += len(urls)
             diagnostic = {"slug": row["slug"], "candidates": len(urls), "outcome": "NO_CANDIDATE",
