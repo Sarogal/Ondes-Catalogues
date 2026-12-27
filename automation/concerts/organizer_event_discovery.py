@@ -180,6 +180,14 @@ def scan(catalogue, today, *, max_detail=6, slot=0,
     for source in sources:
         if source.get("enabled") is not True:
             continue
+        # HelloAsso's event path is an authority for individual rechecks,
+        # not a browseable organizer agenda. Its actual association index
+        # is exclusively collected by the P2 ticket adapter in discover.
+        # Keep authority enabled without a second network budget.
+        if (source.get("host") == "www.helloasso.com"
+                and re.fullmatch(r"/associations/[a-z0-9-]{2,45}/evenements/",
+                                 source.get("eventPathPrefix", ""))):
+            continue
         checked = {"organizerSourceId": source["id"],
                    "listingPageFetched": False, "candidateCount": 0,
                    "individualPagesRead": 0}

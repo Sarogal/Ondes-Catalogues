@@ -1,0 +1,48 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-27",
+  "slot": 3,
+  "source_series_checked": 30,
+  "total_source_series": 348,
+  "before_count": 2386,
+  "after_count": 2390,
+  "source_summary": {
+    "official_future_date_missing": 1,
+    "official_new_session_admitted": 1,
+    "official_new_session_held": 1,
+    "official_unchanged": 28
+  },
+  "catalogue_before_sha256": "572d3b41cce30c9f30424fa81f47b4fb879e7b4d483197688a8abe45b796765f",
+  "catalogue_after_sha256": "e5b88f4f92571864910087b26d7efdd9d7fc7691718b8e1106a61e64228bee51",
+  "operations": [
+    {
+      "id": "openagenda-39678845-2027-01-28",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/seeticket/events/39678845_poucette-dapres-le-conte-dandersen",
+      "new_event_sha256": "9c01c9b7880fed8fa2f97f5d2bdec1ccad424c0b3ee71fb483ae1f3548046be9"
+    },
+    {
+      "id": "openagenda-39678845-2027-01-31",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/seeticket/events/39678845_poucette-dapres-le-conte-dandersen",
+      "new_event_sha256": "8581ab1d33b393251403adaf0e80781d959fa680c10e60fa07a2bb53bd3281d6"
+    },
+    {
+      "id": "openagenda-39678845-2027-02-03",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/seeticket/events/39678845_poucette-dapres-le-conte-dandersen",
+      "new_event_sha256": "1b275099df279da7130772416df5111c3451bdcf7304d61cb69290e8c416232c"
+    },
+    {
+      "id": "openagenda-39678845-2027-02-07",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/seeticket/events/39678845_poucette-dapres-le-conte-dandersen",
+      "new_event_sha256": "d16e0637e5aaad9268bb47408e2966459d1a70b50ccdb89d7f82401b0c0043f1"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}

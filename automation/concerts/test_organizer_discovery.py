@@ -142,6 +142,22 @@ class OrganizerNationalDiscoveryTests(unittest.TestCase):
         self.assertEqual(scope, "official_artist_in_event_detail")
         self.assertEqual(len(bridge.official_named_bill(raw["performer"])[0]), 26)
 
+    def test_helloasso_authority_is_recheck_only_in_generic_scan(self):
+        ticket_source = next(s for s in authority.read_sources()
+                             if s["id"] == "zik-n-monts-helloasso")
+        calls = []
+        def forbidden(*args, **kwargs):
+            calls.append(args[0])
+            raise AssertionError("HelloAsso budget belongs to P2 discovery")
+        report = discovery.scan(
+            CATALOGUE, DAY, sources=[ticket_source],
+            fetch=forbidden, robots=forbidden)
+        self.assertEqual(calls, [])
+        self.assertEqual(report["candidates"], [])
+        self.assertEqual(report["sourceChecks"], [])
+        self.assertTrue(authority.scoped_event_url(
+            ticket_source, ticket_source["url"] + "example-metal-show"))
+
     def test_source_redirect_is_held_before_detail_network(self):
         listing, page = documents()
         calls = []
