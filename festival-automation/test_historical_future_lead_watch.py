@@ -39,11 +39,31 @@ def report(day=TODAY, archive="CONSISTENT"):
 
 
 class HistoricalHomepageTests(unittest.TestCase):
-    def test_twentyfour_approved_historical_roots_valid_and_spread_across_regions(self):
+    def test_twentyfive_approved_historical_roots_valid_and_spread_across_regions(self):
         roster = validated_roster(historical(), TODAY)
-        self.assertEqual(len(roster), 24)
+        self.assertEqual(len(roster), 25)
         self.assertEqual(len({x["region"] for x in roster.values()}), 12)
         self.assertTrue(all(x["url"].startswith("https://") for x in roster.values()))
+
+    def test_hs_fest_future_edition_is_research_only(self):
+        roster = validated_roster(historical(), TODAY)
+        hs = roster["hs-fest"]
+        self.assertEqual(hs["url"], "https://hsfest.fr/")
+        self.assertEqual(hs["region"], "Auvergne-Rhône-Alpes")
+        s = state()
+        checks = scan(s, {"hs-fest": hs}, TODAY, fetch=lambda url:
+                      "<main><h1>HS Fest 2027</h1><p>Prochaine édition à venir.</p></main>")
+        self.assertEqual(checks[0]["status"], "YEAR_MENTION_REVIEW_ONLY")
+        queue = build_queue(s, report(), [], TODAY)
+        self.assertEqual(queue["publications"], 0)
+        self.assertFalse(queue["dossiers"][0]["publication_authorized"])
+
+    def test_hs_fest_social_url_cannot_authorize_fetch(self):
+        doc = historical()
+        row = next(r for r in doc["knownFestivals"] if r["slug"] == "hs-fest")
+        row["officialSite"] = "https://www.facebook.com/people/HS-FEST/61570360487821/"
+        with self.assertRaises(ValueError):
+            validated_roster(doc, TODAY)
 
     def test_history_must_match_both_fixed_public_snapshots(self):
         doc = historical()
@@ -51,7 +71,7 @@ class HistoricalHomepageTests(unittest.TestCase):
         roster, status = load_verified_roster(
             TODAY, fetch_json=lambda url: (visits.append(url), deepcopy(doc))[1])
         self.assertEqual(visits, [HISTORY_PAGES, HISTORY_GIT])
-        self.assertEqual(len(roster), 24)
+        self.assertEqual(len(roster), 25)
         self.assertEqual(status, "CONSISTENT")
         visits.clear()
         def divergent(url):
