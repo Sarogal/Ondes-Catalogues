@@ -33,6 +33,24 @@ def patch(day="2026-11-03"):
 
 
 class OfficialWatchTests(unittest.TestCase):
+    def test_official_workflow_failure_dispatch_is_valid_shell(self):
+        import subprocess
+        workflow = (Path(__file__).resolve().parents[1] /
+                    ".github/workflows/grossesondes-festivals-private-intake-on-public-runners.yml").read_text()
+        # A duplicated or truncated run_private body can leave Python parity
+        # green while Actions refuses to create any job.
+        self.assertEqual(workflow.count("run_private official python"), 1)
+        self.assertEqual(workflow.count("run_private() {"), 1)
+        self.assertIn("grep -oE '^FESTIVALS_OFFICIAL_DIAG=[A-Z_]+$'", workflow)
+        start = workflow.index("          run_private() {")
+        block = []
+        for line in workflow[start:].splitlines():
+            if line.strip() and not line.startswith("          "):
+                break
+            block.append(line[10:])
+        subprocess.run(["bash", "-n"], input="\n".join(block) + "\n",
+                       text=True, check=True, capture_output=True)
+
     def test_public_diagnostic_distinguishes_initial_guards_without_leak(self):
         from official_watch import official_diagnostic
         from unittest.mock import Mock
