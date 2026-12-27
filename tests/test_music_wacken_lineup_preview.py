@@ -43,3 +43,35 @@ class WackenLineupTests(unittest.TestCase):
                        {"observed_on": date(2026, 12, 28)}):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 self.parse(card("one", "One"), **kwargs)
+
+    def test_special_show_badges_are_not_artist_names(self):
+        # Observed live markup 2026-12-27: three secondary h5 elements.
+        # Synthetic labels preserve the structure, not the actual roster.
+        def with_badge(slug, label, badge):
+            return card(slug, label).replace(
+                "FIRST TIME", '<h5 class="card-title special-band-badge">'
+                + badge + '</h5>')
+        html = (with_badge("first", "Example", "Anniversary")
+                + with_badge("second", "Another", "featuring Guest")
+                + with_badge("third", "Third", "Special Show"))
+        report = self.parse(html)
+        self.assertEqual([r["label"] for r in report["rows"]],
+                         ["Example", "Another", "Third"])
+        self.assertFalse(report["publicationAllowed"])
+        self.assertEqual(report["approvalsProposed"], 0)
+
+    def test_rejects_badge_before_primary_or_ambiguous_second_heading(self):
+        badge = '<h5 class="card-title special-band-badge">Special</h5>'
+        good = card("one", "One")
+        for invalid in (
+                good.replace('<h5 class="card-title text-center">', badge + '<h5 class="card-title text-center">'),
+                good.replace("FIRST TIME", badge + badge),
+                good.replace("FIRST TIME", '<h5 class="card-title text-center">Second</h5>'),
+                good.replace("FIRST TIME", '<h5 class="card-title special-band-badge"><em>Special</em></h5>'),
+                good.replace("FIRST TIME", '<h5 class="card-title special-band-badge text-center">Special</h5>')):
+            with self.subTest(html=invalid), self.assertRaises(ValueError):
+                self.parse(invalid)
+
+    def test_malformed_artist_link_does_not_silently_truncate_inventory(self):
+        with self.assertRaises(ValueError):
+            self.parse(card("one", "One") + card("unknown%2Fslug", "Other"))
