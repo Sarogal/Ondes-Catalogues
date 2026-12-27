@@ -5,6 +5,7 @@ from contextlib import redirect_stderr
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -132,6 +133,43 @@ class WorkflowGuardTests(unittest.TestCase):
                     report.write_text(json.dumps({**receipt, key: invalid}))
                     with self.assertRaises(ValueError):
                         guard.verify_receipt(report, base)
+
+    def test_prepare_python_tests_preserve_the_strict_git_snapshot(self):
+        workflow = (guard.ROOT / ".github/workflows/grossesondes-concerts-cloud-sync.yml").read_text()
+        prepare = workflow.split("\n  prepare:\n", 1)[1].split("\n  deploy:\n", 1)[0]
+        self.assertIn("    env:\n      PYTHONDONTWRITEBYTECODE: '1'", prepare)
+        self.assertLess(prepare.index("PYTHONDONTWRITEBYTECODE"),
+                        prepare.index("python -m unittest"))
+        for prevent in (False, True):
+            with self.subTest(prevent_bytecode=prevent), tempfile.TemporaryDirectory() as tmp:
+                repo = Path(tmp)
+                git(repo, "init", "--initial-branch=main")
+                git(repo, "config", "user.name", "Test")
+                git(repo, "config", "user.email", "test@example.invalid")
+                git(repo, "config", "core.excludesFile", os.devnull)
+                (repo / "tests").mkdir()
+                (repo / "tests/test_fixture.py").write_text(
+                    "import unittest\nclass Test(unittest.TestCase):\n"
+                    "    def test_fixture(self): self.assertTrue(True)\n")
+                git(repo, "add", ".")
+                git(repo, "commit", "-m", "fixture")
+                self.assertEqual(git(repo, "status", "--porcelain", "--untracked-files=all"), "")
+                env = dict(os.environ)
+                env.pop("PYTHONPYCACHEPREFIX", None)
+                env.pop("PYTHONDONTWRITEBYTECODE", None)
+                if prevent:
+                    env["PYTHONDONTWRITEBYTECODE"] = "1"
+                subprocess.run([sys.executable, "-m", "unittest", "discover",
+                                "-s", "tests", "-p", "test_fixture.py"],
+                               cwd=repo, env=env, check=True, capture_output=True)
+                dirt = git(repo, "status", "--porcelain", "--untracked-files=all")
+                if prevent:
+                    self.assertEqual(dirt, "")
+                    (repo / "unexpected.json").write_text("{}")
+                    self.assertIn("unexpected.json", git(repo, "status", "--porcelain",
+                                                         "--untracked-files=all"))
+                else:
+                    self.assertIn("__pycache__", dirt)
 
     def test_workflow_opt_in_and_guard_before_every_push(self):
         workflow = (guard.ROOT / ".github/workflows/grossesondes-concerts-cloud-sync.yml").read_text()
