@@ -1,6 +1,6 @@
 """Bounded archive-homepage watch: future-year *research hints*, never editions.
 
-Only twenty-four exact, reviewed homepage URLs are eligible for a network request.
+Only twenty-five exact, reviewed homepage URLs are eligible for a network request.
 The URLs MUST still match both identical public historical snapshots. Nothing
 from HTML, historical free text or private state becomes a request destination.
 An edition year near the visible name is not a verified date or organizer.
@@ -79,6 +79,8 @@ APPROVED = {
                    "https://www.panicfest.fr/"),
     "raismes-fest": ("Raismes Fest", "Hauts-de-France",
                    "https://www.raismesfest.fr/"),
+    "hs-fest": ("HS Fest", "Auvergne-Rhône-Alpes",
+                "https://hsfest.fr/"),
 }
 
 
