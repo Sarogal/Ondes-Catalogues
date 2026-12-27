@@ -56,6 +56,7 @@ import tetris_adapter
 import cargo_adapter
 import bbc_adapter
 import mapado_adapter
+import helloasso_organizer_adapter
 import urllib.robotparser
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -1177,6 +1178,22 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
             if not robots_allow(base, robot_cache):
                 raise RuntimeError("robots.txt indisponible ou accès non autorisé")
             first, final = fetch_page(base)
+            # Organizer ticket indexes are not venues. Consume their existing
+            # P2 detail budget here, never generic navigation or feed probes.
+            if source.get("adapter") == helloasso_organizer_adapter.PROFILE:
+                rows, diag = helloasso_organizer_adapter.scan(
+                    first, final, source, day, scan_slot,
+                    allow=lambda url: robots_allow(url, robot_cache), fetch=fetch_page)
+                for record in rows:
+                    mark_match(record, known)
+                    collected[record["candidateId"]] = record
+                info.update({"adapterDiagnostic": diag,
+                             "pagesChecked": 1 + diag["detailPagesRead"],
+                             "candidatesDetected": len(rows),
+                             "eventDetailLinksFound": diag["eventLinksFound"],
+                             "eventDetailPagesFetched": diag["detailPagesRead"]})
+                report.append(info)
+                continue
             if not same_host(final, base):
                 raise RuntimeError("redirection hors domaine, examen nécessaire")
             # This reviewed index carries individual IDs, civil dates and
