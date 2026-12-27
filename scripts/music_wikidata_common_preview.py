@@ -35,6 +35,7 @@ from scripts import music_international_genre_taxonomy as taxonomy
 from scripts import music_wikidata_qualified_handoff as handoff
 from scripts import music_targeted_admission_plan as targeted
 from scripts import music_logo_backfill as logo_backfill
+from scripts import music_booking_roster_schedule as booking
 from zoneinfo import ZoneInfo
 
 # Same reviewed dated origin as the existing MusicBrainz pilot workflow.
@@ -152,6 +153,11 @@ def run(public_repo, public_base, private_repo, private_base, *, now, archive_sh
                          and not (priority_directory and (now // 7200) % 6 == 0)):
         action = "logo_backfill"
         priority_directory = False
+    priority_booking = not priority_logo and booking.due(
+        private, private_base, now=now, last_transition=state["lastTransitionAt"])
+    if priority_booking:
+        action = "booking_roster"
+        priority_directory = False
     ready = {"discovery": any(g not in pages or not pages[g]["complete"] for g in genres),
              "name_research": action is not None,
              "reciprocal_admission": reciprocal_ticket is not None,
@@ -159,7 +165,8 @@ def run(public_repo, public_base, private_repo, private_base, *, now, archive_sh
     decision = planner.plan(audit, state, batch_state["pilot"], reciprocal, ready,
                             now=now, archive_authenticated=matches,
                             qualified_bootstrap=qualified_bootstrap,
-                            priority_directory=priority_directory, priority_logo=priority_logo)
+                            priority_directory=priority_directory, priority_logo=priority_logo,
+                            priority_booking=priority_booking)
     match.check_checkout(private, private_base)
     preflight.publisher.load(public, public_base)
     scope.require(remote.remote_head(public) == public_base

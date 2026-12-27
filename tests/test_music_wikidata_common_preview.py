@@ -93,3 +93,19 @@ class CommonPreviewTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     preview.verified_archive(tmp,tmp,now=NOW+10*86400)
                 run.assert_not_called()
+
+    def test_weekly_booking_overrides_only_one_existing_name_slot(self):
+        day = dt.datetime.fromtimestamp(NOW,dt.timezone.utc)
+        monday = (day + dt.timedelta(days=(7-day.weekday())%7)).replace(
+            hour=14,minute=49,second=0,microsecond=0)
+        if monday.timestamp() < NOW:
+            monday += dt.timedelta(days=7)
+        at = int(monday.timestamp())
+        result = preview.run(self.public,self.public_base,self.repo,self.base,now=at)
+        self.assertEqual(result["lane"],"name_research")
+        self.assertEqual(result["nameAction"],"booking_roster")
+        self.assertFalse(result["reservationWritten"])
+        self.assertFalse(result["networkQualificationAllowed"])
+        other = preview.run(self.public,self.public_base,self.repo,self.base,now=at+7200)
+        self.assertNotEqual(other["nameAction"],"booking_roster")
+        self.assertEqual(self.g.git("status","--porcelain"),"")
