@@ -8,6 +8,7 @@ import unittest
 
 from scripts import music_wacken_lineup_preview as reader
 from scripts import music_wacken_research_storage as store
+from scripts import music_wacken_rendered_capture as capture
 
 TODAY = date(2026, 12, 27)
 
@@ -104,3 +105,29 @@ class WackenResearchStorageTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_store("bootstrap", b"<h1>404</h1>")
         self.assertFalse(self.target.exists())
+
+    def test_capture_to_private_worktree_is_idempotent(self):
+        class Page:
+            url = reader.SOURCE + "#/bandfilter"
+
+            def evaluate(self, script, args):
+                return {"url": self.url, "html": '<div id="artistlist">'
+                        + card("one").decode() + '</div>',
+                        "hrefs": ["#/bandfilter/one#artistdetail"]}
+
+        page = Page()
+        args = dict(edition=2027, observed_on=TODAY, today=TODAY)
+        preview = capture.capture_and_stage(page, self.repo, self.base, **args)
+        self.assertEqual(preview["capturedCards"], 1)
+        self.assertFalse(self.target.exists())
+        result = capture.capture_and_stage(page, self.repo, self.base, mode="bootstrap", **args)
+        self.assertTrue(result["localWritePerformed"])
+        self.assertFalse(result["committed"])
+        report = next(iter(json.loads(self.target.read_bytes())["snapshots"].values()))
+        self.assertEqual(report["documentSha256"], result["fragmentSha256"])
+        self.assertEqual(report["rows"][0]["sourceArtistSlug"], "one")
+        self.assertFalse(report["sourceAuthenticated"])
+        self.pin()
+        replay = capture.capture_and_stage(page, self.repo, self.base, mode="refresh", **args)
+        self.assertFalse(replay["localWritePerformed"])
+        self.assertEqual(self.git("status", "--porcelain"), "")
