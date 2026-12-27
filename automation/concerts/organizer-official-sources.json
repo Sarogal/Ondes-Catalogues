@@ -12,6 +12,17 @@
       "checkedAt": "2026-11-20",
       "officialEvidenceUrl": "https://slhproductions.fr/le-projet/",
       "notes": "Official Lyon metal concert organizer established 2008; event pages under /agenda/ may represent any named band and any physically attested French venue. Source reviewed once; events need independent recheck and OSM proof."
+    },
+    {
+      "id": "zik-n-monts-helloasso",
+      "name": "Zik'n Monts",
+      "url": "https://www.helloasso.com/associations/zik-n-monts/evenements/",
+      "host": "www.helloasso.com",
+      "eventPathPrefix": "/associations/zik-n-monts/evenements/",
+      "enabled": true,
+      "checkedAt": "2026-12-27",
+      "officialEvidenceUrl": "https://www.helloasso.com/associations/zik-n-monts",
+      "notes": "Association confirms HelloAsso as official ticketing channel. Exact association event path only; no provider-wide authority, no approval from ticket listing, fresh independent event and geographic proof required."
     }
   ]
 }

@@ -1202,6 +1202,21 @@
       "publish_automatically": false,
       "verifiedOn": "2026-12-17",
       "note": "Agenda officiel. Fiche de confrontation : https://www.bataclan.fr/en/event/ministry-die-krupps_2027-04-12/ . Les variantes de langue et anciens chemins de concerts reportés nécessitent une réconciliation. Aucun genre ni horaire musical inféré."
+    },
+    {
+      "id": "official-20261227-zik-n-monts-helloasso",
+      "name": "Zik'n Monts",
+      "city": "Saint-Laurent-de-Chamousset",
+      "department": "69",
+      "priority": "P2",
+      "url": "https://www.helloasso.com/associations/zik-n-monts",
+      "kind": "official_organizer_ticketing_index_review",
+      "status": "source_to_probe",
+      "publish_automatically": false,
+      "adapter": "helloasso_organizer_index_review",
+      "organizerSourceId": "zik-n-monts-helloasso",
+      "verifiedOn": "2026-12-27",
+      "note": "Billetterie confirmée par l'association ; page d'événement distincte obligatoire. Facebook et Instagram déclarés officiels, pas de collecte directe autorisée. Aucune assimilation de l'association à une salle."
     }
   ]
 }

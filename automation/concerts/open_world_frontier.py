@@ -53,6 +53,14 @@ def observed_artists(candidate):
     named = candidate.get("officialArtistNames")
     if isinstance(named, list) and named:
         names = named
+    elif (candidate.get("source") == "organizer_official_event_detail"
+          and candidate.get("reviewRequired") is True
+          and candidate.get("publicationAllowed") is False
+          and isinstance(candidate.get("artistNamesToVerify"), list)
+          and candidate["artistNamesToVerify"]):
+        # A named ticket bill is useful to the identity research queue, not
+        # an official admission or verified performer claim.
+        names = candidate["artistNamesToVerify"]
     else:
         lead = candidate.get("leadArtist")
         if not isinstance(lead, str):

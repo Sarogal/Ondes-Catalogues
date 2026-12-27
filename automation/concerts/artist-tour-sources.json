@@ -1,6 +1,6 @@
 {
   "schema": "grossesondes.concert.artist_tour_sources.v1",
-  "updatedAt": "2026-11-06",
+  "updatedAt": "2026-12-27",
   "policy": "Découverte uniquement : chaque nouvelle fiche nécessite une vérification indépendante de la salle et du concert. Aucune approbation implicite.",
   "sources": [
     {
@@ -146,6 +146,16 @@
       "checkedAt": "2026-11-06",
       "origin": "Page tournée de l'agence officielle Radical Production, dates complètes jour/mois/année avec ville et salle.",
       "note": "Ne retenir qu'une liste pré-identifiée de communes françaises ; écarter dates passées, pays étrangers et festivals. Pistes privées seulement ; pays, GPS, horaires et line-up à confirmer indépendamment."
+    },
+    {
+      "artistId": "sortilege",
+      "url": "https://sortilege.website/concerts/",
+      "sourceRole": "artist_official",
+      "enabled": true,
+      "adapter": "sortilege_official_tour",
+      "checkedAt": "2026-12-27",
+      "origin": "Calendrier officiel confirmé par le management, identité artiste déjà référencée",
+      "note": "Dates FR complètes et fiches individuelles; six détails maximum, liens de billetterie en pistes privées, aucune approbation automatique."
     }
   ]
 }
