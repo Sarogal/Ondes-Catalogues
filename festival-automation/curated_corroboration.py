@@ -5,6 +5,9 @@ relationships are editorially reviewed in this code, never inferred from HTML.
 No public catalogue writer, PR creator, approval or publication hook exists.
 """
 import argparse
+from contextlib import contextmanager
+from http.client import HTTPException
+import sys
 from datetime import date, datetime
 from hashlib import sha256
 import json
@@ -21,6 +24,26 @@ SCHEMA = "grossesondes.curated-corroboration.v1"
 RECORD_STATUS = "UNVERIFIED_SECONDARY_OBSERVATION"
 MAX_CHECKS = 2
 MAX_AGE_DAYS = 7
+CORROBORATION_STAGES = frozenset({
+    "CONFIG", "PAGES_READ", "GIT_READ", "PUBLIC_MISMATCH", "PRIVATE_INPUT",
+    "SOURCE_SCAN", "DOSSIER_BUILD", "PRIVATE_PERSISTENCE",
+})
+
+
+@contextmanager
+def corroboration_stage(stage):
+    try:
+        yield
+    except Exception as exc:
+        exc.corroboration_stage = stage
+        raise
+
+
+def corroboration_diagnostic(exc):
+    stage = getattr(exc, "corroboration_stage", None)
+    if stage not in CORROBORATION_STAGES:
+        stage = "UNKNOWN"
+    return "FESTIVALS_CORROBORATION_DIAG=" + stage
 
 # Exact manually inspected destinations, not links extracted from private state.
 # A co-organizer, its ticketing page, and a repeat of its own press release
@@ -192,7 +215,7 @@ def scan(state, leads, today, fetch=get_page, limit=MAX_CHECKS, sources=SOURCES)
                                 else "NO_CURRENT_DATE_CLAIM")
             if proof["possible_cancellation"]:
                 result["status"] = "POSSIBLE_CANCELLATION_REVIEW"
-        except (OSError, ValueError, UnicodeError, TypeError):
+        except (OSError, HTTPException, ValueError, UnicodeError, TypeError):
             observed.pop(sid, None)  # failure must not preserve prior positive evidence
         attempts[sid] = today
         outcomes.append(result)
@@ -312,31 +335,40 @@ def main():
     parser.add_argument("--limit", type=int, default=MAX_CHECKS)
     args = parser.parse_args()
     today = datetime.now(ZoneInfo("Europe/Paris")).date().isoformat()
-    leads = load_leads(json.loads(Path(__file__).with_name(
-        "curated_future_leads.json").read_text(encoding="utf-8")))
-    pages, git = get_json(PAGES), get_json(GIT)
-    if pages != git:
-        raise ValueError("catalogue public divergent, corroboration interrompue")
-    state_path = args.intake / "source-watch-state.json"
-    state = json.loads(state_path.read_text(encoding="utf-8"))
-    report = json.loads(args.report.read_text(encoding="utf-8"))
-    if (report.get("schema") != "grossesondes.source-watch-report.v1"
-            or report.get("date") != today):
-        raise ValueError("rapport d'exécution incohérent")
-    outcomes = scan(state, leads, today, limit=args.limit)
-    dossier = build_report(leads, state, git, today)
-    # Purely private append-only research state; no public catalogue edits.
-    (args.intake / "curated-multi-source-review.json").write_text(
-        json.dumps(dossier, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    state_path.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n",
-                          encoding="utf-8")
-    report["curated_corroboration_attempts_private"] = len(outcomes)
-    report["curated_corroboration_independent_private"] = dossier[
-        "independently_corroborated_count"]
-    report["curated_corroboration_results_private"] = outcomes
-    report["curated_corroboration_publications"] = 0
-    args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n",
-                           encoding="utf-8")
+    with corroboration_stage("CONFIG"):
+        leads = load_leads(json.loads(Path(__file__).with_name(
+            "curated_future_leads.json").read_text(encoding="utf-8")))
+    with corroboration_stage("PAGES_READ"):
+        pages = get_json(PAGES)
+    with corroboration_stage("GIT_READ"):
+        git = get_json(GIT)
+    with corroboration_stage("PUBLIC_MISMATCH"):
+        if pages != git:
+            raise ValueError("catalogue public divergent, corroboration interrompue")
+    with corroboration_stage("PRIVATE_INPUT"):
+        state_path = args.intake / "source-watch-state.json"
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        report = json.loads(args.report.read_text(encoding="utf-8"))
+        if (report.get("schema") != "grossesondes.source-watch-report.v1"
+                or report.get("date") != today):
+            raise ValueError("rapport d'exécution incohérent")
+    with corroboration_stage("SOURCE_SCAN"):
+        outcomes = scan(state, leads, today, limit=args.limit)
+    with corroboration_stage("DOSSIER_BUILD"):
+        dossier = build_report(leads, state, git, today)
+    with corroboration_stage("PRIVATE_PERSISTENCE"):
+        # Purely private append-only research state; no public catalogue edits.
+        (args.intake / "curated-multi-source-review.json").write_text(
+            json.dumps(dossier, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        state_path.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n",
+                              encoding="utf-8")
+        report["curated_corroboration_attempts_private"] = len(outcomes)
+        report["curated_corroboration_independent_private"] = dossier[
+            "independently_corroborated_count"]
+        report["curated_corroboration_results_private"] = outcomes
+        report["curated_corroboration_publications"] = 0
+        args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+                               encoding="utf-8")
     print("CORROBORATION_FESTIVALS_PRIVEE:", json.dumps({
         "attempts": len(outcomes), "independent": dossier[
             "independently_corroborated_count"], "published": 0,
@@ -345,4 +377,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as exc:
+        print(corroboration_diagnostic(exc), file=sys.stderr)
+        raise

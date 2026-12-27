@@ -38,6 +38,34 @@ def html(lead, date_text=None):
 
 
 class CorroborationTests(unittest.TestCase):
+    def test_incomplete_secondary_response_invalidates_only_that_source(self):
+        from http.client import IncompleteRead
+        s = state()
+        scan(s, LEADS, TODAY, fetch=lambda _: html(LEADS[0]), limit=1,
+             sources=(SOURCES[0],))
+        self.assertIn(SOURCES[0]["id"], s["curated_corroboration_observations"])
+        def broken(_):
+            raise IncompleteRead(b"partial")
+        result = scan(s, LEADS, "2026-11-07", fetch=broken, limit=1,
+                      sources=(SOURCES[0],))
+        self.assertEqual(result[0]["status"], "INACCESSIBLE")
+        self.assertNotIn(SOURCES[0]["id"], s["curated_corroboration_observations"])
+        self.assertFalse(result[0]["publication_authorized"])
+
+    def test_corroboration_diagnostic_has_only_fixed_vocabulary(self):
+        from curated_corroboration import corroboration_stage, corroboration_diagnostic
+        with self.assertRaises(ValueError) as failure:
+            with corroboration_stage("PUBLIC_MISMATCH"):
+                raise ValueError("private URL or content")
+        self.assertEqual(corroboration_diagnostic(failure.exception),
+                         "FESTIVALS_CORROBORATION_DIAG=PUBLIC_MISMATCH")
+        failure.exception.corroboration_stage = "private URL"
+        self.assertEqual(corroboration_diagnostic(failure.exception),
+                         "FESTIVALS_CORROBORATION_DIAG=UNKNOWN")
+        workflow = (Path(__file__).resolve().parents[1] /
+                    ".github/workflows/grossesondes-festivals-private-intake-on-public-runners.yml").read_text()
+        self.assertIn("grep -oE '^FESTIVALS_CORROBORATION_DIAG=[A-Z_]+$'", workflow)
+
     def test_registry_has_only_bounded_https_destinations(self):
         self.assertTrue(validate_sources(SOURCES, LEADS))
         self.assertEqual(len(SOURCES), 6)

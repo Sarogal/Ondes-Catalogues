@@ -234,6 +234,13 @@ jobs:
                   FESTIVALS_OFFICIAL_DIAG=PAGES_READ|FESTIVALS_OFFICIAL_DIAG=GIT_READ|FESTIVALS_OFFICIAL_DIAG=ORIGIN_VERIFICATION|FESTIVALS_OFFICIAL_DIAG=PUBLIC_REFERENCE_MISMATCH|FESTIVALS_OFFICIAL_DIAG=SOURCE_INVENTORY|FESTIVALS_OFFICIAL_DIAG=PRIVATE_STATE|FESTIVALS_OFFICIAL_DIAG=COLLECTION_OR_PERSISTENCE)
                     echo "::error::$diagnostic" ;;
                 esac
+              elif [[ "$name" == "corroboration" ]]; then
+                local diagnostic
+                diagnostic="$(grep -oE '^FESTIVALS_CORROBORATION_DIAG=[A-Z_]+$' "/tmp/grossesondes-private-logs/$name.log" | tail -n 1 || true)"
+                case "$diagnostic" in
+                  FESTIVALS_CORROBORATION_DIAG=CONFIG|FESTIVALS_CORROBORATION_DIAG=PAGES_READ|FESTIVALS_CORROBORATION_DIAG=GIT_READ|FESTIVALS_CORROBORATION_DIAG=PUBLIC_MISMATCH|FESTIVALS_CORROBORATION_DIAG=PRIVATE_INPUT|FESTIVALS_CORROBORATION_DIAG=SOURCE_SCAN|FESTIVALS_CORROBORATION_DIAG=DOSSIER_BUILD|FESTIVALS_CORROBORATION_DIAG=PRIVATE_PERSISTENCE|FESTIVALS_CORROBORATION_DIAG=UNKNOWN)
+                    echo "::error::$diagnostic" ;;
+                esac
               elif [[ "$name" == "blocker_inventory" ]]; then
                 # Only a closed-vocabulary diagnostic category is ever public.
                 local diagnostic
