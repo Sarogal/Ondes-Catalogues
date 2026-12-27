@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-26T12:40:07+01:00",
+  "updated_at": "2026-12-27T16:22:00+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -48607,6 +48607,46 @@
       "geo_precision": "venue",
       "lat": 44.82476,
       "lng": -0.531631
+    },
+    {
+      "id": "openagenda-81826305-2027-06-23",
+      "title": "Le voyage des comptines à la maison des 1000 premiers jours du 18ème",
+      "category": "eveil-musical",
+      "category_label": "Éveil musical",
+      "date_start": "2027-06-23",
+      "date_end": "2027-06-23",
+      "time": "11:00",
+      "city": "Paris",
+      "department": "Paris",
+      "region": "Île-de-France",
+      "venue": "Maison des 1000 premiers jours du 18ème arrondissement",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "source_label": "Que faire à Paris — Licence Ouverte 2.0 — données mises à jour le 01/12/2026",
+      "verified_at": "2026-12-27",
+      "geo_verified_at": "2026-12-27",
+      "geo_precision": "venue",
+      "lat": 48.886808,
+      "lng": 2.3548
+    },
+    {
+      "id": "openagenda-81826305-2027-06-24",
+      "title": "Le voyage des comptines à la maison des 1000 premiers jours du 18ème",
+      "category": "eveil-musical",
+      "category_label": "Éveil musical",
+      "date_start": "2027-06-24",
+      "date_end": "2027-06-24",
+      "time": "11:00",
+      "city": "Paris",
+      "department": "Paris",
+      "region": "Île-de-France",
+      "venue": "Maison des 1000 premiers jours du 18ème arrondissement",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "source_label": "Que faire à Paris — Licence Ouverte 2.0 — données mises à jour le 01/12/2026",
+      "verified_at": "2026-12-27",
+      "geo_verified_at": "2026-12-27",
+      "geo_precision": "venue",
+      "lat": 48.886808,
+      "lng": 2.3548
     }
   ]
 }

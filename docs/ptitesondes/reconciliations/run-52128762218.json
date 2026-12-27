@@ -1,0 +1,33 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-27",
+  "slot": 2,
+  "source_series_checked": 30,
+  "total_source_series": 348,
+  "before_count": 2384,
+  "after_count": 2386,
+  "source_summary": {
+    "official_new_session_admitted": 1,
+    "official_new_session_held": 1,
+    "official_unchanged": 29
+  },
+  "catalogue_before_sha256": "87cc78246240fb3077026f85b5225e9ec3477f7a83ce2ebbab3464c91cb82b3b",
+  "catalogue_after_sha256": "572d3b41cce30c9f30424fa81f47b4fb879e7b4d483197688a8abe45b796765f",
+  "operations": [
+    {
+      "id": "openagenda-81826305-2027-06-23",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "872aec6dea7f10be881645281aec9555bf9547cf4e8e93ecc8fc7661f7e35131"
+    },
+    {
+      "id": "openagenda-81826305-2027-06-24",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "new_event_sha256": "e34f072549617c11575b9445ca268c1524739ac9b2fa80f51583c10b25c02b37"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}
