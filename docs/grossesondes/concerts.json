@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "edition": "v0.6+cloud — vérifications officielles",
   "mode": "preview-public-unlisted",
-  "updatedAt": "2026-12-23",
+  "updatedAt": "2026-12-27",
   "source": "Catalogue v0.5 intégral + nouvelles dates sourcées des agendas officiels des salles, Ticketmaster en couche discovery future",
   "artists": [
     {
@@ -2851,6 +2851,26 @@
       "id": "the-geat-old-ones",
       "name": "The Geat Old Ones",
       "aliases": []
+    },
+    {
+      "id": "frozen-soul",
+      "name": "Frozen Soul",
+      "aliases": []
+    },
+    {
+      "id": "ultra-vomit-tournee",
+      "name": "Ultra Vomit - Tournée",
+      "aliases": []
+    },
+    {
+      "id": "ocean-grove",
+      "name": "OCEAN GROVE",
+      "aliases": []
+    },
+    {
+      "id": "the-locos-ex-ska-p",
+      "name": "The Locos (ex-Ska-P)",
+      "aliases": []
     }
   ],
   "venues": [
@@ -3050,17 +3070,17 @@
       "geoSource": "Géolocalisation indicative par commune"
     },
     {
-      "id": "le-rocher-de-palmer-cenon",
-      "name": "Le Rocher de Palmer",
       "address": "1 rue Aristide Briand",
-      "postalCode": "33150",
       "city": "Cenon",
       "department": "33",
-      "region": "Nouvelle-Aquitaine",
+      "geoPrecision": "named-site-area",
+      "geoSource": "https://www.openstreetmap.org/way/177290860",
+      "id": "le-rocher-de-palmer-cenon",
       "latitude": 44.862268659259264,
       "longitude": -0.5243637666666666,
-      "geoPrecision": "named-site-area",
-      "geoSource": "https://www.openstreetmap.org/way/177290860"
+      "name": "Le Rocher de Palmer",
+      "postalCode": "33150",
+      "region": "Nouvelle-Aquitaine"
     },
     {
       "id": "warehouse-nantes",
@@ -3089,17 +3109,17 @@
       "geoSource": "https://theblacklab.fr/adresse/"
     },
     {
-      "id": "la-cigale-paris",
-      "name": "La Cigale",
       "address": "120 boulevard Marguerite de Rochechouart",
-      "postalCode": "75018",
       "city": "Paris",
       "department": "75",
-      "region": "Île-de-France",
+      "geoPrecision": "named-site-point",
+      "geoSource": "https://www.openstreetmap.org/node/701428639",
+      "id": "la-cigale-paris",
       "latitude": 48.8824754,
       "longitude": 2.3401302,
-      "geoPrecision": "named-site-point",
-      "geoSource": "https://www.openstreetmap.org/node/701428639"
+      "name": "La Cigale",
+      "postalCode": "75018",
+      "region": "Île-de-France"
     },
     {
       "id": "rockstore-montpellier",
@@ -4114,6 +4134,19 @@
       "longitude": 1.5972932777777777,
       "geoPrecision": "named-site-area",
       "id": "go-site-0e2dd9a47a5a3a289de7"
+    },
+    {
+      "address": "1 avenue de la Résistance",
+      "city": "MONTREUIL",
+      "department": "93",
+      "geoPrecision": "named-site-point",
+      "geoSource": "https://www.openstreetmap.org/node/13901662403",
+      "id": "go-site-5b2ca3dda5aca1b41f29",
+      "latitude": 48.8587026,
+      "longitude": 2.4359643,
+      "name": "Bal Chavaux",
+      "postalCode": "93100",
+      "region": "Île-de-France"
     }
   ],
   "events": [
@@ -17804,6 +17837,152 @@
       "history": [
         {
           "date": "2026-12-23",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270209-montreuil-frozen-soul",
+      "title": "Frozen Soul",
+      "date": "2027-02-09",
+      "artistIds": [
+        "frozen-soul"
+      ],
+      "venueId": "go-site-5b2ca3dda5aca1b41f29",
+      "genres": [
+        "metal"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://openagenda.com/fnac-spectacles/events/frozen-soul",
+      "sourceType": "organisateur",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "Bal Chavaux",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-24",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-27",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270219-roubaix-ultra-vomit-tournee",
+      "title": "Ultra Vomit - Tournée",
+      "date": "2027-02-19",
+      "artistIds": [
+        "ultra-vomit-tournee"
+      ],
+      "venueId": "go-site-3cd862e28529bcb1d84d",
+      "genres": [
+        "metal"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://openagenda.com/fnac-spectacles/events/ultra-vomit-tournee-3024449",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "La Condition Publique",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-26",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-27",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270228-paris-ocean-grove",
+      "title": "OCEAN GROVE",
+      "date": "2027-02-28",
+      "artistIds": [
+        "ocean-grove"
+      ],
+      "venueId": "petit-bain-paris",
+      "genres": [
+        "metal",
+        "hardcore"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://openagenda.com/seeticket/events/ocean-grove",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "Petit Bain",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-26",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-27",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270227-nantes-the-locos-ex-ska-p",
+      "title": "The Locos (ex-Ska-P)",
+      "date": "2027-02-27",
+      "artistIds": [
+        "the-locos-ex-ska-p"
+      ],
+      "venueId": "warehouse-nantes",
+      "genres": [
+        "punk"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://openagenda.com/fnac-spectacles/events/the-locos-ex-ska-p-1598010",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "Warehouse",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-26",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-27",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20271009-paris-no-one-is-innocent",
+      "title": "No One Is Innocent",
+      "date": "2027-10-09",
+      "artistIds": [
+        "no-one-is-innocent"
+      ],
+      "venueId": "la-cigale-paris",
+      "genres": [
+        "metal"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://openagenda.com/fnac-spectacles/events/no-one-is-innocent-840478",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "La Cigale",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-27",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-27",
           "change": "Ajout après revue des preuves officielles"
         }
       ]
