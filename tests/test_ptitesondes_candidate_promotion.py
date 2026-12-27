@@ -14,6 +14,7 @@ from ptitesondes_candidate_promotion import (
     permitted, reconciled_openagenda_url, registry_location, scheduled,
     covered_by_published_range, public_run_summary,
     admission_failure_group, private_admission_diagnostics, safe_preflight_failure,
+    load_local_backlog,
 )
 from merge_policy import ORIGIN, merge
 from venue_registry import VENUES, verified_location
@@ -64,6 +65,33 @@ def base():
 
 
 class CandidatePromotionTests(unittest.TestCase):
+    def test_large_private_checkout_retains_all_rows_and_rejects_overflow(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "backlog.json"
+            rows = [{"external_id": str(i), "description": "x" * 450}
+                    for i in range(3985)]
+            path.write_text(json.dumps(rows), encoding="utf-8")
+            self.assertGreater(path.stat().st_size, 1_000_000)
+            self.assertEqual(load_local_backlog(path), rows)
+            path.write_text(json.dumps([{}] * 4001), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_local_backlog(path)
+            path.write_bytes(b" " * 8_000_001)
+            with self.assertRaises(ValueError):
+                load_local_backlog(path)
+
+    def test_preview_uses_read_only_sparse_private_checkout(self):
+        workflow = (Path(__file__).resolve().parents[1] /
+                    ".github/workflows/ptitesondes-evidence-preview.yml").read_text()
+        self.assertIn("repository: Sarogal/PtitesOndes", workflow)
+        self.assertIn("ref: automation/ptitesondes-intake", workflow)
+        self.assertIn("token: ${{ secrets.PRIVATE_INTAKE_READ_TOKEN }}", workflow)
+        self.assertIn("sparse-checkout-cone-mode: false", workflow)
+        self.assertIn("--backlog-file private-preview-intake/automation-intake/ptitesondes/backlog.json",
+                      workflow)
+        self.assertNotIn("PRIVATE_INTAKE_READ_TOKEN:", workflow)
+        self.assertIn("if: ${{ github.event_name != 'pull_request' }}", workflow)
+
     def test_open_license_attribution_is_bound_to_same_oa_event(self):
         item = lead()
         row = record()

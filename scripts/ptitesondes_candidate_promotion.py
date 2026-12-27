@@ -35,6 +35,20 @@ FIELDS = ("uid,title_fr,description_fr,canonicalurl,timings,status,"
           "age_min,age_max,conditions_fr")
 MAX_ROWS = 10
 MAX_FETCH = 15
+MAX_LOCAL_BACKLOG_BYTES = 8_000_000
+MAX_BACKLOG_ROWS = 4000
+
+
+def load_local_backlog(path):
+    """Read a bounded private Git checkout without the Contents API limit."""
+    with path.open("rb") as handle:
+        raw = handle.read(MAX_LOCAL_BACKLOG_BYTES + 1)
+    if len(raw) > MAX_LOCAL_BACKLOG_BYTES:
+        raise ValueError("Backlog local trop volumineux")
+    leads = json.loads(raw.decode("utf-8"))
+    if not isinstance(leads, list) or len(leads) > MAX_BACKLOG_ROWS:
+        raise ValueError("Backlog local malformé")
+    return leads
 
 # ODS can encode French overseas departments by territory codes instead of
 # "FR". Require matching region AND department; never admit foreign countries.
@@ -74,7 +88,7 @@ def official_leads(token):
     if len(blob) > 1_000_000:
         raise ValueError("Backlog privé trop volumineux")
     entries = json.loads(blob)
-    if not isinstance(entries, list) or len(entries) > 4000:
+    if not isinstance(entries, list) or len(entries) > MAX_BACKLOG_ROWS:
         raise ValueError("Backlog privé malformé ou trop volumineux")
     return entries
 
@@ -905,9 +919,7 @@ def main(phase_callback=lambda phase: None):
     today = args.date or datetime.now(ZoneInfo("Europe/Paris")).date()
     phase_callback("backlog")
     if args.backlog_file is not None:
-        leads = json.loads(args.backlog_file.read_text(encoding="utf-8"))
-        if not isinstance(leads, list) or len(leads) > 4000:
-            raise ValueError("Backlog local malformé")
+        leads = load_local_backlog(args.backlog_file)
     else:
         leads = official_leads(os.environ.get("PRIVATE_INTAKE_READ_TOKEN", ""))
     phase_callback("reference")
