@@ -23,34 +23,47 @@ class _Cards(HTMLParser):
         self.slug = None
         self.title = None
         self.in_title = False
+        self.in_badge = False
+        self.badge_seen = False
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
+        if self.in_title or self.in_badge:
+            raise ValueError("Unexpected markup inside artist heading")
         if tag == "a":
             if self.slug is not None:
                 raise ValueError("Nested artist link")
-            match = CARD.fullmatch(attrs.get("href") or "")
+            href = attrs.get("href") or ""
+            match = CARD.fullmatch(href)
+            if href.startswith("#/bandfilter/") and not match:
+                raise ValueError("Unexpected artist link format")
             if match:
                 self.slug = match.group(1)
                 self.title = None
+                self.badge_seen = False
         elif self.slug is not None and tag == "h5":
-            if self.title is not None or not {"card-title", "text-center"} <= set(
-                    (attrs.get("class") or "").split()):
+            classes = set((attrs.get("class") or "").split())
+            # Rendered cards may have one explicitly marked special-show badge
+            # AFTER the primary name. It is not a second artist identity.
+            if classes == {"card-title", "special-band-badge"}:
+                if self.title is None or self.badge_seen:
+                    raise ValueError("Unexpected special-show badge")
+                self.badge_seen = self.in_badge = True
+            elif self.title is None and {"card-title", "text-center"} <= classes and "special-band-badge" not in classes:
+                self.title = []
+                self.in_title = True
+            else:
                 raise ValueError("Unexpected artist heading")
-            self.title = []
-            self.in_title = True
-        elif self.in_title:
-            raise ValueError("Unexpected markup inside artist heading")
 
     def handle_data(self, data):
         if self.in_title:
             self.title.append(data)
 
     def handle_endtag(self, tag):
-        if self.in_title:
+        if self.in_title or self.in_badge:
             if tag != "h5":
                 raise ValueError("Unclosed artist heading")
-            self.in_title = False
+            self.in_title = self.in_badge = False
         elif tag == "a" and self.slug is not None:
             label = "".join(self.title or []).strip()
             key = name_key(label)
