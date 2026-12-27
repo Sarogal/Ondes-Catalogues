@@ -115,6 +115,36 @@ class FunnelTests(unittest.TestCase):
         self.assertEqual(out["publicEventsTotal"], 0)
         self.assertEqual((r, a, c), saved)
 
+    def test_registered_mirror_reports_actual_route_and_exact_public_match(self):
+        source = "https://le-nautilus.org/agenda/le-nautilus/concert-punk-4955913"
+        canonical = "https://openagenda.com/le-nautilus-perpignan/events/95867768_concert-punk-4955913"
+        r, a, c = fixtures(row("mirror", source="nautilus_openagenda_index_review",
+            sourcePage="https://le-nautilus.org/agenda/le-nautilus/", sourceUrl=source,
+            eventDetailUrl=source, sourceEventId="95867768", venue="Le Nautilus",
+            city="Perpignan", department="66", name="Concert Punk", leadArtist="A + B",
+            visibleBillNames=["A", "B"], officialDetailFound=False,
+            visibleBillEvidenceScope="nautilus_index_artist_annotations_review_only"))
+        c.update(venues=[], artists=[])
+        day = dt.date(2026, 11, 9)
+        pristine = copy.deepcopy((r, a, c))
+        out = f.build(r, a, c, day)
+        self.assertEqual(out["dynamicIndependentRecheck"]["eligibleByRoute"], {"openAgendaNewSite": 1})
+        self.assertEqual(out["exclusiveBlockingReasons"], {"ready_for_dynamic_independent_recheck": 1})
+        self.assertEqual(out["publicEventsTotal"], 0)
+        self.assertEqual((r, a, c), pristine)
+        c["venues"].append({"id": "test-nautilus", "name": "Le Nautilus",
+                            "city": "Perpignan", "department": "66"})
+        out = f.build(r, a, c, day)
+        self.assertEqual(out["dynamicIndependentRecheck"]["eligibleByRoute"], {"existingOfficialSite": 1})
+        self.assertEqual(out["exclusiveBlockingReasons"], {"ready_for_dynamic_independent_recheck": 1})
+        c["events"].append({"id": "test-event", "officialUrl": canonical,
+                            "date": "2027-03-11", "venueId": "test-nautilus"})
+        out = f.build(r, a, c, day)
+        self.assertEqual(out["exactPublishedUrlDateInRegistry"], 1)
+        self.assertEqual(out["exclusiveBlockingReasons"], {"already_published_exact_url_date": 1})
+        self.assertFalse(out["publicationAllowed"])
+        self.assertNotIn(canonical, str(out))
+
     def test_unlisted_outdoor_places_are_reported_without_granting_trust(self):
         r, a, c = fixtures(
             row("synthetic-unlisted-place", source="artist_official_tour",

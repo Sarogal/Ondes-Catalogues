@@ -121,7 +121,10 @@ def eligible(registry, catalogue, today, *, diagnostics=None):
                 entry.get("candidate"), dict):
             held("malformed_candidate")
             continue
-        c = entry["candidate"]
+        c = oa_aliases.registered_mirror_candidate(entry["candidate"])
+        if c is None:
+            held("unverified_registered_mirror")
+            continue
         if entry.get("status") != "pending_review":
             held("not_pending_review")
             continue
@@ -331,6 +334,11 @@ def propose(row, catalogue, today, *, fetch=verified.safe_fetch, music_snapshot=
                         encyclopedia = verified.EDITORIAL_SOURCE
     except (ValueError, TypeError, KeyError) as exc:
         raise ValueError("official_event_content: " + str(exc)) from exc
+    if "mirrorObservedBill" in candidate:
+        require(official_export and
+                [intake.normalized(n) for n in candidate["mirrorObservedBill"]] ==
+                [intake.normalized(n) for n in names],
+                "mirror and original complete bill differ")
     lead = candidate.get("leadArtist")
     require(isinstance(lead, str) and bool(lead.strip()),
             "missing named lead in original observation")
