@@ -223,6 +223,71 @@ class OpenAgendaNewNamedSitePublisherTests(unittest.TestCase):
         held, report = producer.build(wrong, base, previous, TODAY, fetch=fetch)
         self.assertEqual(held, previous, report)
 
+    def test_compact_annotated_concert_roster_replays_through_publisher(self):
+        names = ["La Cartouche", "La Reskape", "Les 6phonés"]
+        changes = {
+            "title": {"fr": "Concert Punk"}, "keywords": None,
+            "description": {"fr": "La Cartouche (Punk - Berre l'étang) + "
+                            "La Reskape (Rock Alter - Perpi.) + Les 6phonés (Punk - Perpi.)"},
+            "longDescription": {}, "tags": [{"label": "Concert", "slug": "concert"}],
+        }
+        base = geo_fixture.test_catalogue()
+        previous = geo_fixture.before()
+        registry = observation(name="Concert Punk", leadArtist="Concert Punk")
+        fetch, _ = official_get(changes=changes)
+        proposed, report = producer.build(registry, base, previous, TODAY, fetch=fetch)
+        self.assertEqual(len(proposed["approvals"]), 1, report)
+        event = proposed["approvals"][0]
+        self.assertEqual(event["officialEvidence"][1]["officialArtistNames"], names)
+        self.assertEqual([oa.normalized(g) for g in event["event"]["genres"]], ["punk"])
+        with mock.patch.object(signer.probe, "safe_fetch", side_effect=fetch):
+            self.assertEqual(len(approval_preflight.check_append_only(
+                previous, proposed, TODAY)), 1)
+            published, stats = publisher.merge(base, base, proposed, TODAY)
+        self.assertEqual(stats["newEvents"], 1, stats)
+        self.assertEqual(published["events"][-1]["title"], " + ".join(names))
+        for bad in (
+                {"tags": []},
+                {"description": {"fr": "La Cartouche (Folk) + La Reskape (Americana)"}},
+                {"description": {"fr": "Punk Paradise (Folk)"}},
+                {"description": {"fr": "La Cartouche (Punk) + description without credit"}},
+                {"longDescription": {"fr": "Contradictory programme"}},
+                {"title": {"fr": "Brunch Musical Labofest Métal"},
+                 "description": {"fr": "Elgun Stone (Perpignan)"},
+                 "longDescription": {"fr": "Elgun Stone joue de la folk américaine."}},
+        ):
+            with self.subTest(bad=bad):
+                fetch, _ = official_get(changes={**changes, **bad})
+                held, report = producer.build(registry, base, previous, TODAY, fetch=fetch)
+                self.assertEqual(held, previous, report)
+
+    def test_nautilus_mirror_is_only_a_pinned_uid_review_route(self):
+        source = "https://le-nautilus.org/agenda/le-nautilus/concert-punk-4955913"
+        names = ["La Cartouche", "La Reskape", "Les 6phonés"]
+        registry = observation(
+            source="nautilus_openagenda_index_review",
+            sourcePage="https://le-nautilus.org/agenda/le-nautilus/",
+            sourceUrl=source, eventDetailUrl=source, sourceEventId="95867768",
+            venue="Le Nautilus", city="Perpignan", leadArtist=" + ".join(names),
+            visibleBillNames=names,
+            visibleBillEvidenceScope="nautilus_index_artist_annotations_review_only")
+        pristine = copy.deepcopy(registry)
+        rows = producer.eligible(registry, geo_fixture.test_catalogue(), TODAY)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(registry, pristine)
+        date, url, candidate = rows[0]
+        self.assertEqual(url, "https://openagenda.com/le-nautilus-perpignan/events/95867768_concert-punk-4955913")
+        self.assertEqual(candidate["openAgendaUid"], "64371698")
+        self.assertEqual(candidate["openAgendaEventUid"], "95867768")
+        self.assertEqual(candidate["mirrorObservedBill"], names)
+        self.assertFalse(candidate["publicationAllowed"])
+        for bad in ({"sourceEventId": "not-a-uid"}, {"eventDetailUrl": None},
+                    {"sourcePage": "https://example.org/"}, {"leadArtist": "Other"},
+                    {"venue": "Different Venue"}):
+            tampered = copy.deepcopy(registry)
+            tampered["items"]["new"]["candidate"].update(bad)
+            self.assertEqual(producer.eligible(tampered, geo_fixture.test_catalogue(), TODAY), [])
+
     def test_city_suffix_is_not_a_new_artist_at_new_venue(self):
         reference = geo_fixture.test_catalogue()
         base = copy.deepcopy(reference)

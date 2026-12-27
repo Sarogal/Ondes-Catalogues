@@ -445,6 +445,57 @@ def observed_export_bill_matches(observed, names, raw_json, *, city=None):
         return False
 
 
+def _annotated_concert_bill(record):
+    """Read an explicit complete annotated roster on a typed concert export.
+
+    A generic headline is not an artist. An empty long description is common
+    on compact agendas; only a Concert tag and a fully delimited roster of
+    named acts with individual parenthetical credits can replace the heading
+    corroboration. A genre must be an exact artist credit, never the headline
+    or a place name. An existing detailed description always uses the older
+    independent-heading path instead.
+    """
+    title = record.get("title")
+    title = (title.get("fr") or title.get("en")) if isinstance(title, dict) else None
+    if not re.fullmatch(r"(?:concert|soiree) (?:punk|metal|hardcore)", normalized(title)):
+        return None
+    tags = record.get("tags")
+    if not isinstance(tags, list) or not any(
+            isinstance(tag, dict) and normalized(tag.get("label")) == "concert"
+            and tag.get("slug") == "concert" for tag in tags):
+        return None
+    long = record.get("longDescription")
+    if long is not None and (not isinstance(long, dict)
+                             or any(v for v in long.values())):
+        return None
+    short = record.get("description")
+    short = (short.get("fr") or short.get("en")) if isinstance(short, dict) else None
+    if not isinstance(short, str) or not 4 <= len(short) <= 900 or re.search(r"[<>\r\n]", short):
+        return None
+    from automation.concerts.artist_official_bio import BIO_GENRES
+    supported = {normalized(g): g for g in set(BIO_GENRES) | {"punk", "metal", "hardcore punk"}
+                 if contract.relevant_genres([g]) and normalized(g) != "hardcore"}
+    names, genres = [], []
+    for part in re.split(r"\s+\+\s+", short):
+        match = re.fullmatch(r"([^()+]{2,120}?)\s*\(([^()]{1,160})\)", part.strip())
+        if not match:
+            return None
+        name, credit = match[1].strip(), match[2].strip()
+        n = normalized(name)
+        if not n or n in PLACEHOLDERS or bridge.is_unnamed_performer(name):
+            return None
+        names.append(name)
+        # Exact leading musical style, optionally followed by origin.
+        style = normalized(re.split(r"\s+[-–—]\s+", credit, maxsplit=1)[0])
+        if style in supported and supported[style] not in genres:
+            genres.append(supported[style])
+    if not names or len({normalized(n) for n in names}) != len(names):
+        return None
+    # Do not let a generic event title or keyword qualify a non-musical
+    # or explicitly unrelated roster through this new proof format.
+    return (names, genres) if genres else None
+
+
 def _generic_export_bill(record):
     """A generic headline is not an act. Recover only an explicit complete bill.
 
@@ -453,6 +504,9 @@ def _generic_export_bill(record):
     introduce every act as a matching ordered Markdown heading. Do not
     infer names from narrative text, incidental mentions or hidden HTML.
     """
+    annotated = _annotated_concert_bill(record)
+    if annotated is not None:
+        return annotated[0]
     short = record.get("description")
     long = record.get("longDescription")
     short = (short.get("fr") or short.get("en")) if isinstance(short, dict) else None
@@ -877,7 +931,11 @@ def verified_export(raw_json, url, when, venue, *, agenda_uid, event_uid,
                if isinstance(x, str) and contract.relevant_genres([x])]
               if isinstance(raw_genres, list) else [])
     genres = list(dict.fromkeys(genres))
-    if not genres:
+    annotated = _annotated_concert_bill(record)
+    if annotated is not None:
+        # The compact roster has its own exact artist-scoped evidence.
+        genres = annotated[1]
+    elif not genres:
         genres = _described_official_genres(record)
     if not genres:
         # Use exactly the same named bill as the final identity verification.
