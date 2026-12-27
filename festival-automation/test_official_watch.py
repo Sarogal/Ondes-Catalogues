@@ -33,6 +33,37 @@ def patch(day="2026-11-03"):
 
 
 class OfficialWatchTests(unittest.TestCase):
+    def test_public_diagnostic_distinguishes_initial_guards_without_leak(self):
+        from official_watch import official_diagnostic
+        from unittest.mock import Mock
+        doc = catalogue()
+        for failing_url, expected in ((PAGES, "PAGES_READ"), (GIT, "GIT_READ"),
+                                      (ORIGIN, "ORIGIN_VERIFICATION")):
+            with self.subTest(stage=expected), tempfile.TemporaryDirectory() as tmp:
+                def load(url):
+                    if url == failing_url:
+                        raise ValueError("confidential detail")
+                    return doc
+                page = Mock()
+                with self.assertRaises(ValueError) as failed:
+                    run(tmp, "2026-12-27", download_json=load, download_page=page)
+                self.assertEqual(official_diagnostic(failed.exception),
+                                 "FESTIVALS_OFFICIAL_DIAG=" + expected)
+                page.assert_not_called()
+                self.assertEqual(list(Path(tmp).iterdir()), [])
+        with tempfile.TemporaryDirectory() as tmp:
+            different = copy.deepcopy(doc)
+            different["generatedAt"] = "2026-12-26"
+            page = Mock()
+            with self.assertRaises(ValueError) as failed:
+                run(tmp, "2026-12-27",
+                    download_json=lambda url: different if url == GIT else doc,
+                    download_page=page)
+            self.assertEqual(official_diagnostic(failed.exception),
+                             "FESTIVALS_OFFICIAL_DIAG=PUBLIC_REFERENCE_MISMATCH")
+            page.assert_not_called()
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+
     def test_rejects_private_urls_and_plain_http(self):
         for url in ("http://festival.fr/", "https://127.0.0.1/", "https://localhost/", "https://metal.local/", "https://a.test/", "https://user:pass@metal.fr/", "https://metal.fr:8080/"):
             self.assertFalse(permitted_url(url), url)
