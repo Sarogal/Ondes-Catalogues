@@ -29,6 +29,7 @@ import tagada_jones_tour_adapter
 import tournee_du_coeur_adapter
 import stranglers_tour_adapter
 import stranglers_linked_tour_adapter
+import sortilege_tour_adapter
 import artist_tour_venue_hints
 import cross_artist_tour_review
 
@@ -231,6 +232,16 @@ def scan(catalogue, config, day, max_sources=4, slot=0,
             for raw in raw_events:
                 retain(event_candidate(
                     raw, source, artists[source["artistId"]], catalogue, day))
+
+            if source.get("adapter") == "sortilege_official_tour":
+                if final_url != source["url"]:
+                    raise ValueError("redirection de la tournée officielle")
+                tour_rows = sortilege_tour_adapter.candidates(
+                    body, source, artists[source["artistId"]], catalogue, day,
+                    fetch=fetch, robots=lambda url: robots(url, robot_cache), slot=slot)
+                report["officialTourEntries"] = len(tour_rows)
+                for row in tour_rows:
+                    retain(row)
 
             if source.get("adapter") == "seven_weeks_official_tour":
                 tour_rows = seven_weeks_tour_adapter.candidates(
