@@ -5,6 +5,7 @@ collection budget. A private revision change stops the existing run.
 """
 import argparse
 import base64
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import subprocess
@@ -19,6 +20,36 @@ ROOT = Path(__file__).resolve().parents[1]
 ORIGIN = "https://github.com/Sarogal/GrossesOndes.git"
 PATHS = ("automation/concerts/approved.json",
          "automation/concerts/intake/music-single-source-admissions.json")
+STAGES = frozenset({"authorization", "runner_workspace", "private_clone",
+                    "private_sparse", "private_checkout", "publisher_cli",
+                    "receipt", "private_checkout_check", "private_remote_check"})
+
+
+@contextmanager
+def stage(name):
+    """Preserve the original exception but attach a fixed, non-private stage."""
+    try:
+        yield
+    except Exception as exc:
+        exc.publisher_stage = name
+        raise
+
+
+def diagnostic(exc):
+    name = getattr(exc, "publisher_stage", None)
+    if name not in STAGES:
+        name = "unknown"
+    if isinstance(exc, subprocess.TimeoutExpired):
+        kind = "timeout"
+    elif isinstance(exc, subprocess.CalledProcessError):
+        kind = "subprocess_failed"
+    elif isinstance(exc, OSError):
+        kind = "os_error"
+    elif isinstance(exc, ValueError):
+        kind = "validation_refused"
+    else:
+        kind = "unexpected_error"
+    return f"MUSIC_PUBLISHER_DIAG={name}:{kind}"
 
 
 def authorized_environment():
@@ -50,17 +81,23 @@ def run(args, cwd, env):
 
 
 def prepare():
-    env = authorized_environment()
-    job, private, report = paths()
-    job.mkdir(mode=0o700)  # No reuse of an old receipt or checkout.
-    run(["git", "clone", "--filter=blob:none", "--no-checkout", "--no-tags",
-         "--single-branch", "--branch", "main", ORIGIN, str(private)], job, env)
-    run(["git", "sparse-checkout", "set", "--no-cone", "--",
-         *("/" + p for p in PATHS)], private, env)
-    run(["git", "checkout", "main"], private, env)
-    run([sys.executable, "scripts/concerts_cloud_sync.py", "--mode", "publish",
-         "--music-private-checkout", str(private), "--authorize-music-publish",
-         "--output", str(report)], ROOT, env)
+    with stage("authorization"):
+        env = authorized_environment()
+    with stage("runner_workspace"):
+        job, private, report = paths()
+        job.mkdir(mode=0o700)  # No reuse of an old receipt or checkout.
+    with stage("private_clone"):
+        run(["git", "clone", "--filter=blob:none", "--no-checkout", "--no-tags",
+             "--single-branch", "--branch", "main", ORIGIN, str(private)], job, env)
+    with stage("private_sparse"):
+        run(["git", "sparse-checkout", "set", "--no-cone", "--",
+             *("/" + p for p in PATHS)], private, env)
+    with stage("private_checkout"):
+        run(["git", "checkout", "main"], private, env)
+    with stage("publisher_cli"):
+        run([sys.executable, "scripts/concerts_cloud_sync.py", "--mode", "publish",
+             "--music-private-checkout", str(private), "--authorize-music-publish",
+             "--output", str(report)], ROOT, env)
 
 
 def verify_receipt(report, checked_base):
@@ -79,16 +116,21 @@ def verify_receipt(report, checked_base):
 
 
 def before_push(checked_base):
-    env = authorized_environment()
-    job, private, report = paths()
-    require(job.is_dir() and private.is_dir() and not private.is_symlink()
-            and report.is_dir() and not report.is_symlink())
-    base = verify_receipt(report / "rapport.json", checked_base)
+    with stage("authorization"):
+        env = authorized_environment()
+    with stage("runner_workspace"):
+        job, private, report = paths()
+        require(job.is_dir() and private.is_dir() and not private.is_symlink()
+                and report.is_dir() and not report.is_symlink())
+    with stage("receipt"):
+        base = verify_receipt(report / "rapport.json", checked_base)
     # This process is disposable; only the private scoped auth is needed
     # by the existing read-only Git helpers. No credential persistence.
     os.environ.update(env)
-    match.check_checkout(private, base)
-    require(remote.remote_head(private) == base)
+    with stage("private_checkout_check"):
+        match.check_checkout(private, base)
+    with stage("private_remote_check"):
+        require(remote.remote_head(private) == base)
 
 
 def main():
@@ -102,7 +144,8 @@ def main():
             prepare()
         else:
             before_push(args.checked_base or "")
-    except Exception:
+    except Exception as exc:
+        print("::error::" + diagnostic(exc), file=sys.stderr)
         print("::error::Publication musicale authentifiée refusée ; attendre le prochain passage.",
               file=sys.stderr)
         return 1

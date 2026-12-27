@@ -1,5 +1,7 @@
 """Authenticated Publisher gating, no GitHub token or production runner."""
 import json
+import io
+from contextlib import redirect_stderr
 import os
 from pathlib import Path
 import subprocess
@@ -84,6 +86,34 @@ class WorkflowGuardTests(unittest.TestCase):
                 git(writer, "push", "origin", "main")
                 with self.assertRaises(ValueError):
                     guard.before_push(public_base)
+
+    def test_prepare_failure_reports_stage_without_private_data(self):
+        for index, name in enumerate(("private_clone", "private_sparse",
+                                      "private_checkout", "publisher_cli")):
+            with self.subTest(stage=name), tempfile.TemporaryDirectory() as tmp, \
+                    patch.dict(os.environ, {**ENV, "RUNNER_TEMP": tmp}), \
+                    patch.object(guard.sys, "argv", ["guard", "prepare"]), \
+                    patch.object(guard, "run") as run:
+                failure = subprocess.CalledProcessError(
+                    1, ["private-command"], output=b"private-output",
+                    stderr=b"private-error")
+                run.side_effect = [None] * index + [failure]
+                output = io.StringIO()
+                with redirect_stderr(output):
+                    self.assertEqual(guard.main(), 1)
+                self.assertIn(f"MUSIC_PUBLISHER_DIAG={name}:subprocess_failed",
+                              output.getvalue())
+                self.assertNotIn("private-command", output.getvalue())
+                self.assertNotIn("private-output", output.getvalue())
+                self.assertNotIn("private-error", output.getvalue())
+                self.assertNotIn("fixture-token", output.getvalue())
+                self.assertEqual(run.call_count, index + 1)
+
+    def test_diagnostic_rejects_non_allowlisted_stage(self):
+        failure = ValueError("private-error")
+        failure.publisher_stage = "private-path"
+        self.assertEqual(guard.diagnostic(failure),
+                         "MUSIC_PUBLISHER_DIAG=unknown:validation_refused")
 
     def test_receipt_requires_authorized_publish(self):
         with tempfile.TemporaryDirectory() as tmp:
