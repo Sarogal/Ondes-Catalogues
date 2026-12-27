@@ -6,6 +6,7 @@ already configured by the trusted workflow. No force, rebase or retry on
 conflict. A refusal after a push may leave a committed lease: recover by
 expiry, never replay. This module is not wired to live consumers yet.
 """
+from datetime import datetime, timezone
 from pathlib import Path
 
 from scripts import concert_artist_scope_contract as scope
@@ -14,6 +15,7 @@ from scripts import musicbrainz_match_storage as match
 from scripts import music_wikidata_shared_gate_storage as storage
 from scripts import music_wikidata_shared_gate as gate
 from scripts import music_pilot_memory_bootstrap as memories
+from scripts import music_booking_roster_memory as booking
 
 
 def remote_head(repo):
@@ -38,15 +40,45 @@ def validate_single_addition(previous, payload):
     return new
 
 
+def booking_prior(repo, base, *, today):
+    """Refuse a deleted or malformed committed roster; never silently reset it."""
+    path = match.BOOKING_ROSTER_TARGET
+    raw = match.committed_bytes(repo, base, path)
+    if raw is None:
+        scope.require(not git_store.git(repo, "log", "--first-parent", "--full-history",
+                                        "--no-renames", "-1", "--format=%H", base,
+                                        "--", path).strip())
+        return raw, booking.empty()
+    scope.require(len(raw) <= 16_000_000)
+    prior = git_store.decode(raw)
+    booking.validate(prior, today=today)
+    scope.require(bool(prior["snapshots"]))
+    return raw, prior
+
+
+def validate_booking_addition(repo, base, payload, *, today):
+    raw, old = booking_prior(repo, base, today=today)
+    scope.require(type(payload) is bytes and 0 < len(payload) <= 16_000_000)
+    new = git_store.decode(payload)
+    booking.validate(new, today=today)
+    before, after = old["snapshots"], new["snapshots"]
+    added = set(after) - set(before)
+    scope.require(len(added) == 1
+                  and all(after.get(k) == v for k, v in before.items())
+                  and all(after[k]["observedOn"] == today.isoformat() for k in added))
+    return raw
+
+
 def commit_transition(repo, base, *, discovery_payload=None, name_payload=None,
-                      single_payload=None):
+                      single_payload=None, booking_payload=None):
     """Commit gate, optionally its fixed discovery checkpoint, atomically."""
     scope.require(remote_head(repo) == base)
     scope.require(git_store.git(repo, "rev-parse", "HEAD").decode().strip() == base)
     paths = [storage.TARGET]
-    scope.require(sum(p is not None for p in (discovery_payload, name_payload, single_payload)) <= 1)
-    payload = next((p for p in (discovery_payload, name_payload, single_payload) if p is not None), None)
-    checkpoint_path = (memories.SINGLE_TARGET if single_payload is not None else
+    scope.require(sum(p is not None for p in (discovery_payload, name_payload, single_payload, booking_payload)) <= 1)
+    payload = next((p for p in (discovery_payload, name_payload, single_payload, booking_payload) if p is not None), None)
+    checkpoint_path = (match.BOOKING_ROSTER_TARGET if booking_payload is not None else
+                       memories.SINGLE_TARGET if single_payload is not None else
                        match.SOURCE if discovery_payload is not None else match.NAME_RESEARCH)
     lane = "discovery" if discovery_payload is not None else "name_research"
     if single_payload is not None:
@@ -58,9 +90,17 @@ def commit_transition(repo, base, *, discovery_payload=None, name_payload=None,
         gate.validate(old_gate)
         scope.require(old_gate["reservation"] is not None
                       and old_gate["reservation"]["lane"] == lane)
+    created = None
+    if booking_payload is not None:
+        today = datetime.fromtimestamp(old_gate["reservation"]["reservedAt"], timezone.utc).date()
+        if validate_booking_addition(repo, base, booking_payload, today=today) is None:
+            created = checkpoint_path
     paths.sort()
-    expected_status = "".join(" M " + p + "\n" for p in paths).encode()
-    expected_diff = "".join("M\t" + p + "\n" for p in paths).encode()
+    # Porcelain lists tracked paths first, then untracked paths.
+    expected_status = ("".join(" M " + p + "\n" for p in paths if p != created)
+                       + ("?? " + created + "\n" if created else "")).encode()
+    expected_diff = "".join(("A\t" if p == created else "M\t") + p + "\n"
+                            for p in paths).encode()
     scope.require(git_store.git(repo, "status", "--porcelain", "--untracked-files=all")
                   == expected_status)
     target = repo / storage.TARGET
@@ -104,7 +144,7 @@ class Lease:
         self._used = False
 
     def execute(self, operation, *, clock, discovery_checkpoint=None, name_checkpoint=None,
-                single_checkpoint=None, targeted_checkpoint=None):
+                single_checkpoint=None, targeted_checkpoint=None, booking_report=False):
         """One callback in the acquiring process; failures leave lease held.
 
         The trusted caller supplies a bounded operation and its retry delay
@@ -120,18 +160,38 @@ class Lease:
                            self._ticket["lane"] == "name_research" and callable(single_checkpoint))
                       and (targeted_checkpoint is None or
                            self._ticket["lane"] == "name_research" and callable(targeted_checkpoint))
+                      and type(booking_report) is bool
+                      and (not booking_report or self._ticket["lane"] == "name_research")
                       and sum(x is not None for x in (discovery_checkpoint, name_checkpoint,
-                                                      single_checkpoint, targeted_checkpoint)) <= 1)
+                                                      single_checkpoint, targeted_checkpoint))
+                          + int(booking_report) <= 1)
         self._used = True
         now = clock()
         scope.require(self._ticket["reservedAt"] <= now < self._ticket["reservedAt"] + gate.TTL)
         scope.require(remote_head(self._repo) == self._base)
         state, _ = storage.load(self._repo, self._base)
         scope.require(state["reservation"] == self._ticket)
+        booking_payload = None
+        if booking_report:
+            today = datetime.fromtimestamp(self._ticket["reservedAt"], timezone.utc).date()
+            previous_booking, prior_booking = booking_prior(self._repo, self._base, today=today)
+            scope.require(len(prior_booking["snapshots"]) < booking.MAX_SNAPSHOTS)
+            booking_target = match.check_target(self._repo, previous_booking, match.BOOKING_ROSTER_TARGET)
         # Recheck after remote I/O, not only before it.
         now = clock()
         scope.require(self._ticket["reservedAt"] <= now < self._ticket["reservedAt"] + gate.TTL)
         result, retry_after = operation()
+        if booking_report:
+            scope.require((result is None and type(retry_after) is int and retry_after > 0)
+                          or (result is not None and type(retry_after) is int and retry_after == 0))
+            if result is not None:
+                _, snapshot = booking.observation(result, today=today)
+                scope.require(snapshot["observedOn"] == today.isoformat())
+                updated = booking.observe(prior_booking, result, today=today)
+                if updated != prior_booking:
+                    booking_payload = git_store.encode(updated)
+                    scope.require(0 < len(booking_payload) <= 16_000_000)
+            match.check_target(self._repo, previous_booking, match.BOOKING_ROSTER_TARGET)
         if targeted_checkpoint is not None:
             kind, callback = targeted_checkpoint(result)
             scope.require(kind in (None, "name", "single")
@@ -165,10 +225,13 @@ class Lease:
                        now=clock(), retry_after=retry_after)
         if payload is not None:
             match.write_atomic(target, payload)
+        if booking_payload is not None:
+            match.write_atomic(booking_target, booking_payload)
         commit_transition(self._repo, self._base,
                           discovery_payload=payload if discovery_checkpoint is not None else None,
                           name_payload=payload if name_checkpoint is not None else None,
-                          single_payload=payload if single_checkpoint is not None else None)
+                          single_payload=payload if single_checkpoint is not None else None,
+                          **({"booking_payload": booking_payload} if booking_payload is not None else {}))
         return result
 
 
@@ -192,3 +255,4 @@ def recover(repo, base, *, now):
     scope.require(remote_head(repo) == base)
     storage.abandon(repo, base, now=now)
     return commit_transition(repo, base)
+
