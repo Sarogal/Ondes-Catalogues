@@ -28,6 +28,7 @@ from scripts import musicbrainz_match_history as history
 
 SOURCE = "automation/concerts/intake/music-encyclopedia-research.json"
 TARGET = "automation/concerts/intake/musicbrainz-match-history.json"
+BOOKING_ROSTER_TARGET = "automation/concerts/intake/music-necrofury-roster-research.json"
 GENRE_TARGET = "automation/concerts/intake/musicbrainz-genre-screen.json"
 NAME_RESEARCH = "automation/concerts/intake/wikidata-research.json"
 ENCYCLOPEDIA = "automation/concerts/intake/artist-encyclopedia.json"
@@ -62,7 +63,8 @@ def check_checkout(repo, base):
 
 
 def committed_bytes(repo, base, path):
-    scope.require(path in (SOURCE, TARGET, GENRE_TARGET, NAME_RESEARCH, ENCYCLOPEDIA, INTAKE_REGISTRY))
+    scope.require(path in (SOURCE, TARGET, GENRE_TARGET, NAME_RESEARCH, ENCYCLOPEDIA, INTAKE_REGISTRY,
+                           BOOKING_ROSTER_TARGET))
     row = git_store.git(repo, "ls-tree", "-z", base, "--", path)
     if not row:
         return None
@@ -79,7 +81,7 @@ def committed_bytes(repo, base, path):
 
 
 def check_target(repo, previous, path=TARGET):
-    scope.require(path in (TARGET, GENRE_TARGET))
+    scope.require(path in (TARGET, GENRE_TARGET, BOOKING_ROSTER_TARGET))
     target = repo / path
     for part in reversed(target.parents):
         if part == repo or repo not in part.parents:
@@ -182,3 +184,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
