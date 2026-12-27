@@ -85,6 +85,8 @@ jobs:
           assert "ptitesondes_national_openworld_research_cycle.py" in s
           assert 'automation-intake/ptitesondes/national-observation/research' in s
           assert 'archive_args+=(--archive-expired)' in s
+          assert 'archive_args+=(--archive-published)' in s
+          assert s.index('archive_args+=(--archive-expired)') < s.index('archive_args+=(--archive-published)')
           assert s.rindex('cp "$OUT/backlog-archive/"*.json') < s.rindex('cp "$OUT/backlog.json"')
           assert s.rindex('git -C state add -- "automation-intake/ptitesondes/backlog-archive"') < s.rindex("push_private 'data(ptitesondes): collecter")
           # The recent ODS cursor is private state, never part of public Pages.
@@ -290,8 +292,14 @@ jobs:
           archive_args=()
           if python src/automation/outings_intake.py --help | grep -q -- '--archive-expired'; then
             archive_args+=(--archive-expired)
+            if python src/automation/outings_intake.py --help | grep -q -- '--archive-published'; then
+              archive_args+=(--archive-published)
+            fi
           fi
           if ! python src/automation/outings_intake.py --config src/automation/sources.json --patch-dir "$STATE" --output-dir "$OUT" "${archive_args[@]}" > "$LOG/collecte-sorties.log" 2>&1; then
+            if grep -Fxq 'ValueError: Capacité de backlog atteinte, aucune écriture' "$LOG/collecte-sorties.log"; then
+              echo "::error::PTITESONDES_INTAKE_DIAG=BACKLOG_CAPACITY"
+            fi
             echo "::error::Collecte sorties échouée ; journal confidentiel non exposé."
             exit 1
           fi
