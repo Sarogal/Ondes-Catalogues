@@ -2,6 +2,7 @@
 Only writes to the private intake branch. No published JSON is modified.
 """
 import argparse
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from hashlib import sha256
 from html.parser import HTMLParser
@@ -32,6 +33,28 @@ GIT = "https://raw.githubusercontent.com/Sarogal/Ondes-Catalogues/main/docs/gros
 ORIGIN = "https://grosses-ondes.fr/data/festivals.json"
 MAX_HTML = 650_000
 MAX_JSON = 2_000_000
+
+
+OFFICIAL_DIAGNOSTICS = frozenset({
+    "PAGES_READ", "GIT_READ", "ORIGIN_VERIFICATION", "PUBLIC_REFERENCE_MISMATCH",
+    "SOURCE_INVENTORY", "PRIVATE_STATE", "COLLECTION_OR_PERSISTENCE",
+})
+
+
+@contextmanager
+def official_stage(code):
+    try:
+        yield
+    except Exception as exc:
+        exc.festivals_official_stage = code
+        raise
+
+
+def official_diagnostic(exc):
+    code = getattr(exc, "festivals_official_stage", None)
+    if code not in OFFICIAL_DIAGNOSTICS:
+        code = "COLLECTION_OR_PERSISTENCE"
+    return "FESTIVALS_OFFICIAL_DIAG=" + code
 
 
 def permitted_url(url):
@@ -413,24 +436,31 @@ def run(folder, today, phase="primary", limit=24, download_json=None,
             download_origin = load_verified_origin
     # Explicit fixture loaders remain offline. The production path checks both
     # deployed files against the same immutable manifest as the Publisher.
-    pages, git = (download_json(u) for u in (PAGES, GIT))
-    origin = download_origin() if download_origin else download_json(ORIGIN)
-    reference = verify_references(pages, git, origin)
-    inventory, without_source = source_inventory(pages, date.fromisoformat(today))
+    with official_stage("PAGES_READ"):
+        pages = download_json(PAGES)
+    with official_stage("GIT_READ"):
+        git = download_json(GIT)
+    with official_stage("ORIGIN_VERIFICATION"):
+        origin = download_origin() if download_origin else download_json(ORIGIN)
+    with official_stage("PUBLIC_REFERENCE_MISMATCH"):
+        reference = verify_references(pages, git, origin)
+    with official_stage("SOURCE_INVENTORY"):
+        inventory, without_source = source_inventory(pages, date.fromisoformat(today))
     scripts = str(Path(__file__).resolve().parents[1] / "scripts")
     if scripts not in sys.path:
         sys.path.insert(0, scripts)
     from grossesondes_linked_edition_leads import linked_edition_leads
     from grossesondes_linked_edition_detail import qualify_linked_edition
     leads = source_leads(pages, date.fromisoformat(today))
-    statefile = folder / "source-watch-state.json"
-    state = json.loads(statefile.read_text(encoding="utf-8")) if statefile.exists() else {"schema": "grossesondes.source-watch.v1", "sources": {}}
-    if state.get("schema") != "grossesondes.source-watch.v1" or not isinstance(state.get("sources"), dict):
-        raise ValueError("état de veille non reconnu")
-    rotation_tick = resumable_rotation_tick(state, date.fromisoformat(today), phase)
-    vendor_history = state.setdefault("ticket_provider_last_checked", {})
-    if not isinstance(vendor_history, dict):
-        raise ValueError("historique des vérifications prestataires invalide")
+    with official_stage("PRIVATE_STATE"):
+        statefile = folder / "source-watch-state.json"
+        state = json.loads(statefile.read_text(encoding="utf-8")) if statefile.exists() else {"schema": "grossesondes.source-watch.v1", "sources": {}}
+        if state.get("schema") != "grossesondes.source-watch.v1" or not isinstance(state.get("sources"), dict):
+            raise ValueError("état de veille non reconnu")
+        rotation_tick = resumable_rotation_tick(state, date.fromisoformat(today), phase)
+        vendor_history = state.setdefault("ticket_provider_last_checked", {})
+        if not isinstance(vendor_history, dict):
+            raise ValueError("historique des vérifications prestataires invalide")
     report = {"schema": "grossesondes.source-watch-report.v1", "date": today,
               "phase": phase, "rotationTick": rotation_tick,
               "references": reference, "scanned": [], "changed": [],
@@ -745,7 +775,12 @@ def main():
     if not (1 <= args.limit <= 48):
         parser.error("limit doit être entre 1 et 48")
     today = datetime.now(ZoneInfo("Europe/Paris")).date().isoformat()
-    report = run(args.intake, today, args.phase, args.limit)
+    try:
+        report = run(args.intake, today, args.phase, args.limit)
+    except Exception as exc:
+        # The detailed traceback remains in the confidential runner log.
+        print(official_diagnostic(exc), file=sys.stderr)
+        raise
     out = Path("/tmp/grossesondes-official-watch")
     out.mkdir(parents=True, exist_ok=True)
     (out / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
