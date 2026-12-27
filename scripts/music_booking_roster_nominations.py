@@ -1,0 +1,95 @@
+"""Fresh roster observations nominate unknown identities, not admissions.
+
+Only the latest unambiguous observation is eligible. The authoritative name
+index blocks existing references, known but unaccepted identities, revocations
+and homonyms. No metadata or logo hint is passed as qualification evidence.
+"""
+from datetime import date
+from collections import Counter
+
+from scripts import concert_artist_scope_contract as scope
+from scripts import music_booking_roster_memory as memory
+from scripts import music_booking_roster_discovery as discovery
+
+MAX_AGE_DAYS = 30
+MAX_PER_DIRECTORY = 2
+
+
+def latest(state, *, today):
+    memory.validate(state, today=today)
+    rows = list(state["snapshots"].values())
+    if not rows:
+        return None
+    day = max(row["observedOn"] for row in rows)
+    if (today - date.fromisoformat(day)).days > MAX_AGE_DAYS:
+        return None
+    current = [row for row in rows if row["observedOn"] == day]
+    # No time-of-day in this schema. Different same-day inventories cannot
+    # be ordered reliably; don't guess or union an ambiguous observation.
+    if any(row["profileHints"] != current[0]["profileHints"] for row in current):
+        return None
+    return current[0]
+
+
+def names(state, *, today, name_index):
+    snapshot = latest(state, today=today)
+    if snapshot is None:
+        return []
+    plan = memory.current_plan(snapshot, today=today, name_index=name_index)
+    selected = []
+    for row in plan["candidates"]:
+        if row["status"] != "qualification_candidate":
+            continue
+        # The discovery preview also proposes known-but-unaccepted names.
+        # Exclude them here: an agency observation cannot revive a rejection.
+        match = name_index.lookup(row["name"])
+        if match["status"] == "unknown":
+            selected.append(row["name"])
+    return sorted(selected, key=scope.exact)
+
+
+def committed_names(public, public_base, private, private_base, *, today, archive):
+    """Parent-only, pinned authority; no remote music request or writes."""
+    from scripts import music_wikidata_remote_lease as remote
+    from scripts import music_publisher_registry_git as git_store
+    from scripts import music_pilot_memory_bootstrap as memories
+    from scripts import music_wikidata_lane_preflight as preflight
+    from scripts import music_common_name_index as common
+    from scripts.concerts_cloud_sync import generic_publisher_genre_attested as genre
+
+    _, state = remote.booking_prior(private, private_base, today=today)
+    if latest(state, today=today) is None:
+        return []
+    envelope = git_store.prepare(public, public_base, genre_attested=genre)
+    oid = git_store.blob_at(public, public_base, git_store.CATALOGUE_PATH)
+    scope.require(oid is not None)
+    catalogue = git_store.read_blob(public, oid)
+    single, _ = memories.single_load(private, private_base)
+    international = preflight.publisher.load(public, public_base)["admissions"]
+    index = common.NameIndex(catalogue, envelope["registry"], single, international,
+                             genre_attested=genre, today=today, reviewed_archive=archive)
+    return names(state, today=today, name_index=index)
+
+
+def directory_tasks(labels, existing, *, exact):
+    """Keep distinct booking-only names; existing higher-priority tasks win."""
+    scope.require(isinstance(labels, list) and len(labels) <= discovery.MAX_ROWS
+                  and all(scope.exact(n) and scope.folded(n) for n in labels)
+                  and callable(exact) and isinstance(existing, dict))
+    counts = Counter(scope.folded(n) for n in labels)
+    blocked = {scope.folded(row[2]) for row in existing.values()}
+    return {exact(n): (4, 0, n) for n in labels
+            if counts[scope.folded(n)] == 1 and scope.folded(n) not in blocked}
+
+
+def split_queue(ordered, tasks):
+    return ([r for r in ordered if r[3] not in tasks],
+            [r for r in ordered if r[3] in tasks])
+
+
+def insert_queue(ordinary, booking, *, limit):
+    """At most two names from the existing 24-name budget; no extra requests."""
+    budget = min(MAX_PER_DIRECTORY, max(1, limit//12))
+    if limit == 1 and ordinary:
+        return ordinary
+    return ordinary[:1] + booking[:budget] + ordinary[1:]
