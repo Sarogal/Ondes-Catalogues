@@ -127,24 +127,42 @@ def build(registry, approvals, catalogue, as_of, artist_preflight=None):
     status_counts = Counter()
     date_counts = Counter()
     # Reuse the actual network-free dynamic admission selectors, not a second
-    # list of supported venue names. Their rows are references to the original
-    # candidate dictionaries; object identities are transient, never serialized.
+    # list of supported venue names. Registered mirrors are projected once
+    # for the selectors and mapped back to their unchanged private observation.
+    # Object identities are transient, never serialized.
     dynamic_candidates = set()
     dynamic_queue_counts = Counter()
+    projected_candidates = {}
+    original_candidate_ids = {}
     dynamic_available = all(isinstance(catalogue.get(k), list)
                             for k in ("venues", "artists"))
     if dynamic_available:
         import dynamic_osm_official_proposals as existing
         import openagenda_new_site_proposals as new_site
+        from automation.concerts.openagenda_discovery_identity import registered_mirror_candidate
+        projected_items = {}
+        for key, entry in registry["items"].items():
+            if not isinstance(entry, dict) or not isinstance(entry.get("candidate"), dict):
+                projected_items[key] = entry
+                continue
+            original = entry["candidate"]
+            projected = registered_mirror_candidate(original)
+            if projected is None:
+                projected_items[key] = entry
+                continue
+            projected_candidates[id(original)] = projected
+            original_candidate_ids[id(projected)] = id(original)
+            projected_items[key] = {**entry, "candidate": projected}
+        routing_registry = {**registry, "items": projected_items}
         for label, rows, position in (
-            ("existingOfficialSite", existing.eligible(registry, catalogue, as_of), 3),
-            ("openAgendaNewSite", new_site.eligible(registry, catalogue, as_of), 2),
+            ("existingOfficialSite", existing.eligible(routing_registry, catalogue, as_of), 3),
+            ("openAgendaNewSite", new_site.eligible(routing_registry, catalogue, as_of), 2),
         ):
             for row in rows:
                 candidate = row[position]
                 if _pair(candidate.get("sourceUrl"), candidate.get("date")) in approved_pairs:
                     continue
-                dynamic_candidates.add(id(candidate))
+                dynamic_candidates.add(original_candidate_ids.get(id(candidate), id(candidate)))
                 dynamic_queue_counts[label] += 1
     dynamic_genre_unknown = 0
     dispositions = Counter()
@@ -184,6 +202,14 @@ def build(registry, approvals, catalogue, as_of, artist_preflight=None):
             signature_missing += 1
 
         pair = _pair(item.get("sourceUrl"), item.get("date"))
+        projected = projected_candidates.get(id(item), item)
+        projected_pair = _pair(projected.get("sourceUrl"), item.get("date"))
+        # Reconcile a registered mirror only to an exact pinned UID URL/date,
+        # not a guessed title or artist name. Preserve historical original URLs.
+        if (pair not in published_pairs and
+                (projected_pair in published_pairs
+                 or (pair not in approved_pairs and projected_pair in approved_pairs))):
+            pair = projected_pair
         published = pair in published_pairs
         approved = pair in approved_pairs
         # Derived reporting states only. Never edit the permanent private
@@ -263,10 +289,10 @@ def build(registry, approvals, catalogue, as_of, artist_preflight=None):
         elif (source in DISCOVERY_DETAIL_FLAG_REQUIRED_SOURCES
               and not official_detail):
             disposition = "missing_first_party_detail_evidence"
-        elif not first_party:
-            disposition = "first_party_status_not_established"
         elif dynamic_ready:
             disposition = "ready_for_dynamic_independent_recheck"
+        elif not first_party:
+            disposition = "first_party_status_not_established"
         elif not observed:
             disposition = "observation_identity_missing"
         elif source_compatible:
@@ -412,7 +438,7 @@ def build(registry, approvals, catalogue, as_of, artist_preflight=None):
             "All source data and this diagnostic stay private.",
             "Textual identity collisions are advisory, never deduplicated for publication.",
             "Approved/published totals are full snapshots, not a single-cohort funnel.",
-            "Effective candidate states reconcile exact source URL+date only and never edit registry status.",
+            "Effective candidate states reconcile exact source URL+date (including pinned registered mirror routes) and never edit registry status.",
             "Discovery-to-history lag is an approximate subset, not actual GitHub Pages deployment time.",
             "Public first-history-date metric is not the cloud sync event delta.",
             "Official detail flags and genre tags are discovery claims, not independent proof.",

@@ -90,6 +90,69 @@ class OpenAgendaFirstPartyExportContract(unittest.TestCase):
         alias["candidate"]["openAgendaEventUid"]="87654322"
         self.assertEqual(len(producer.eligible(reg,self.catalogue,TODAY)),2)
 
+    def test_registered_mirror_remains_reviewable_after_venue_publication(self):
+        from automation.concerts import openagenda_new_site_proposals as new_site
+        venue = next(v for v in self.catalogue["venues"] if v["id"] == fixture.VENUE_ID)
+        venue.update(name="Le Nautilus", city="Perpignan", department="66",
+                     address="20 rue Jules Verne", postalCode="66000",
+                     latitude=42.690069, longitude=2.893606,
+                     geoPrecision="synthetic existing-site point for test")
+        names = ["La Cartouche", "La Reskape", "Les 6phonés"]
+        source = "https://le-nautilus.org/agenda/le-nautilus/concert-punk-4955913"
+        url = "https://openagenda.com/le-nautilus-perpignan/events/95867768_concert-punk-4955913"
+        export = oa.official_export_url("64371698", "95867768")
+        reg = registry()
+        candidate = reg["items"]["from-openagenda"]["candidate"]
+        candidate.update(source="nautilus_openagenda_index_review",
+                         sourcePage="https://le-nautilus.org/agenda/le-nautilus/",
+                         sourceUrl=source, eventDetailUrl=source, sourceEventId="95867768",
+                         venue="Le Nautilus", city="Perpignan", department="66",
+                         name="Concert Punk", leadArtist=" + ".join(names),
+                         visibleBillNames=names,
+                         visibleBillEvidenceScope="nautilus_index_artist_annotations_review_only")
+        candidate.pop("openAgendaUid")
+        candidate.pop("openAgendaEventUid")
+        pristine = copy.deepcopy(reg)
+        unmapped = copy.deepcopy(self.catalogue)
+        unmapped["venues"] = [v for v in unmapped["venues"] if v["id"] != venue["id"]]
+        self.assertEqual(len(new_site.eligible(reg, unmapped, TODAY)), 1)
+        self.assertEqual(producer.eligible(reg, unmapped, TODAY), [])
+        self.assertEqual(new_site.eligible(reg, self.catalogue, TODAY), [])
+        rows = producer.eligible(reg, self.catalogue, TODAY)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0][0], url)
+        self.assertEqual(reg, pristine)
+        raw = {
+            "uid": 95867768, "slug": "concert-punk-4955913",
+            "origin": {"uid": 64371698, "slug": "le-nautilus-perpignan"},
+            "status": 1, "firstDate": DAY, "lastDate": DAY,
+            "title": {"fr": "Concert Punk"}, "keywords": None,
+            "description": {"fr": "La Cartouche (Punk - Berre l'étang) + "
+                            "La Reskape (Rock Alter - Perpi.) + Les 6phonés (Punk - Perpi.)"},
+            "longDescription": {}, "tags": [{"label": "Concert", "slug": "concert"}],
+            "location": {"name": venue["name"], "city": venue["city"],
+                         "postalCode": "66000", "countryCode": "fr",
+                         "address": venue["address"]},
+        }
+        def get(target, cache):
+            self.assertEqual(target, export)
+            return json.dumps({"total": 1, "events": [raw]})
+        before = {"schema": publisher.SCHEMA, "approvals": []}
+        with mock.patch.object(identity, "safe_fetch", side_effect=get):
+            proposed, report = producer.build(reg, self.catalogue, before, TODAY, fetch=get)
+            self.assertEqual(report["stateCounts"], {"independently_verified_proposal": 1}, report)
+            self.assertEqual(proposed["approvals"][0]["event"]["title"], " + ".join(names))
+            published, stats = publisher.merge(self.catalogue, self.catalogue, proposed, TODAY)
+            self.assertEqual(stats["newEvents"], 1, stats)
+            self.assertEqual(published["events"][-1]["officialUrl"], url)
+        # Exact lead alone is not enough for this mirror's complete roster.
+        raw["description"]["fr"] = "La Cartouche (Punk) + Other Act (Punk)"
+        with self.assertRaisesRegex(ValueError, "mirror and original complete bill differ"):
+            producer.propose(rows[0], self.catalogue, TODAY, fetch=get)
+        raw["status"] = 0
+        with self.assertRaisesRegex(ValueError, "not currently scheduled"):
+            producer.propose(rows[0], self.catalogue, TODAY, fetch=get)
+
     def test_promotional_titles_do_not_create_false_artist_identities(self):
         venue = next(v for v in self.catalogue["venues"] if v["id"] == fixture.VENUE_ID)
         cases = (
