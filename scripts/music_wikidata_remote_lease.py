@@ -16,6 +16,7 @@ from scripts import music_wikidata_shared_gate_storage as storage
 from scripts import music_wikidata_shared_gate as gate
 from scripts import music_pilot_memory_bootstrap as memories
 from scripts import music_booking_roster_memory as booking
+from scripts import music_wacken_research_storage as wacken
 
 
 def remote_head(repo):
@@ -70,14 +71,16 @@ def validate_booking_addition(repo, base, payload, *, today):
 
 
 def commit_transition(repo, base, *, discovery_payload=None, name_payload=None,
-                      single_payload=None, booking_payload=None):
+                      single_payload=None, booking_payload=None, wacken_payload=None):
     """Commit gate, optionally its fixed discovery checkpoint, atomically."""
     scope.require(remote_head(repo) == base)
     scope.require(git_store.git(repo, "rev-parse", "HEAD").decode().strip() == base)
     paths = [storage.TARGET]
-    scope.require(sum(p is not None for p in (discovery_payload, name_payload, single_payload, booking_payload)) <= 1)
-    payload = next((p for p in (discovery_payload, name_payload, single_payload, booking_payload) if p is not None), None)
-    checkpoint_path = (match.BOOKING_ROSTER_TARGET if booking_payload is not None else
+    candidates = (discovery_payload, name_payload, single_payload, booking_payload, wacken_payload)
+    scope.require(sum(p is not None for p in candidates) <= 1)
+    payload = next((p for p in candidates if p is not None), None)
+    checkpoint_path = (wacken.TARGET if wacken_payload is not None else
+                       match.BOOKING_ROSTER_TARGET if booking_payload is not None else
                        memories.SINGLE_TARGET if single_payload is not None else
                        match.SOURCE if discovery_payload is not None else match.NAME_RESEARCH)
     lane = "discovery" if discovery_payload is not None else "name_research"
@@ -94,6 +97,10 @@ def commit_transition(repo, base, *, discovery_payload=None, name_payload=None,
     if booking_payload is not None:
         today = datetime.fromtimestamp(old_gate["reservation"]["reservedAt"], timezone.utc).date()
         if validate_booking_addition(repo, base, booking_payload, today=today) is None:
+            created = checkpoint_path
+    if wacken_payload is not None:
+        today = datetime.fromtimestamp(old_gate["reservation"]["reservedAt"], timezone.utc).date()
+        if wacken.validate_addition(repo, base, wacken_payload, today=today) is None:
             created = checkpoint_path
     paths.sort()
     # Porcelain lists tracked paths first, then untracked paths.
@@ -132,6 +139,7 @@ def commit_transition(repo, base, *, discovery_payload=None, name_payload=None,
     scope.require(committed == state)
     if payload is not None:
         committed_payload = (memories.single_load(repo, head)[1] if single_payload is not None
+                             else wacken.committed(repo, head) if wacken_payload is not None
                              else match.committed_bytes(repo, head, checkpoint_path))
         scope.require(committed_payload == payload)
     return head
@@ -144,7 +152,8 @@ class Lease:
         self._used = False
 
     def execute(self, operation, *, clock, discovery_checkpoint=None, name_checkpoint=None,
-                single_checkpoint=None, targeted_checkpoint=None, booking_report=False):
+                single_checkpoint=None, targeted_checkpoint=None, booking_report=False,
+                wacken_capture=False):
         """One callback in the acquiring process; failures leave lease held.
 
         The trusted caller supplies a bounded operation and its retry delay
@@ -162,9 +171,11 @@ class Lease:
                            self._ticket["lane"] == "name_research" and callable(targeted_checkpoint))
                       and type(booking_report) is bool
                       and (not booking_report or self._ticket["lane"] == "name_research")
+                      and type(wacken_capture) is bool
+                      and (not wacken_capture or self._ticket["lane"] == "name_research")
                       and sum(x is not None for x in (discovery_checkpoint, name_checkpoint,
                                                       single_checkpoint, targeted_checkpoint))
-                          + int(booking_report) <= 1)
+                          + int(booking_report) + int(wacken_capture) <= 1)
         self._used = True
         now = clock()
         scope.require(self._ticket["reservedAt"] <= now < self._ticket["reservedAt"] + gate.TTL)
@@ -177,6 +188,12 @@ class Lease:
             previous_booking, prior_booking = booking_prior(self._repo, self._base, today=today)
             scope.require(len(prior_booking["snapshots"]) < booking.MAX_SNAPSHOTS)
             booking_target = match.check_target(self._repo, previous_booking, match.BOOKING_ROSTER_TARGET)
+        wacken_payload = None
+        if wacken_capture:
+            today = datetime.fromtimestamp(self._ticket["reservedAt"], timezone.utc).date()
+            previous_wacken, prior_wacken = wacken.prior(self._repo, self._base, today=today)
+            scope.require(len(prior_wacken["snapshots"]) < wacken.memory.MAX_SNAPSHOTS)
+            wacken_target = wacken.target_at(self._repo, previous_wacken)
         # Recheck after remote I/O, not only before it.
         now = clock()
         scope.require(self._ticket["reservedAt"] <= now < self._ticket["reservedAt"] + gate.TTL)
@@ -192,6 +209,20 @@ class Lease:
                     booking_payload = git_store.encode(updated)
                     scope.require(0 < len(booking_payload) <= 16_000_000)
             match.check_target(self._repo, previous_booking, match.BOOKING_ROSTER_TARGET)
+        if wacken_capture:
+            scope.require((result is None and type(retry_after) is int and retry_after > 0)
+                          or (isinstance(result, dict) and set(result) == {"edition", "document"}
+                              and type(retry_after) is int and retry_after == 0))
+            if result is not None:
+                # Parse the bounded bytes in the trusted parent; no worker-supplied
+                # observations, date, hash, admission or source authority are accepted.
+                updated = wacken.memory.observe(prior_wacken, source=wacken.memory.reader.SOURCE,
+                    edition=result["edition"], observed_on=today, today=today,
+                    document=result["document"])
+                if updated != prior_wacken:
+                    wacken_payload = git_store.encode(updated)
+                    scope.require(0 < len(wacken_payload) <= wacken.MAX_BYTES)
+            wacken.target_at(self._repo, previous_wacken)
         if targeted_checkpoint is not None:
             kind, callback = targeted_checkpoint(result)
             scope.require(kind in (None, "name", "single")
@@ -227,11 +258,14 @@ class Lease:
             match.write_atomic(target, payload)
         if booking_payload is not None:
             match.write_atomic(booking_target, booking_payload)
+        if wacken_payload is not None:
+            match.write_atomic(wacken_target, wacken_payload)
         commit_transition(self._repo, self._base,
                           discovery_payload=payload if discovery_checkpoint is not None else None,
                           name_payload=payload if name_checkpoint is not None else None,
                           single_payload=payload if single_checkpoint is not None else None,
-                          **({"booking_payload": booking_payload} if booking_payload is not None else {}))
+                          **({"booking_payload": booking_payload} if booking_payload is not None else {}),
+                          **({"wacken_payload": wacken_payload} if wacken_payload is not None else {}))
         return result
 
 
