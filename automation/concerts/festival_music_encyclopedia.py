@@ -143,9 +143,13 @@ def archive_observations(archive, today):
     yield from licensed_archive_observations(archive, today)
     # Wacken is research-only: do not route it through licensed editorial
     # membership (which currently authorizes Hellfest and Motocultor).
-    from automation.concerts.music_wacken_historical_nominations import FIELD, review_artifact
+    from automation.concerts.music_wacken_historical_nominations import FIELD, RECENT_FIELD, review_artifact, review_recent_artifact
     if FIELD in archive:
         yield from archive_observations({"schema": 2, "knownFestivals": review_artifact(archive[FIELD])}, today)
+    if RECENT_FIELD in archive:
+        if FIELD not in archive:
+            raise ValueError("Wacken continuation requires historical base")
+        yield from archive_observations({"schema": 2, "knownFestivals": review_recent_artifact(archive[RECENT_FIELD])}, today)
 
 
 def licensed_archive_observations(archive, today):
