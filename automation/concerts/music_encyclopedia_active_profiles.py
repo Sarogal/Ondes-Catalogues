@@ -20,11 +20,12 @@ from scripts import music_publisher_admission_registry as history
 from scripts import music_international_admission_scheduler as scheduler
 from scripts import music_international_admission_registry as registry
 from scripts import music_international_genre_taxonomy as taxonomy
+from scripts import music_logo_backfill as backfill
 
 SCHEMA = "grossesondes.music.active-profiles.v1"
 
 
-def build(encyclopedia, admissions, discovery, *, today):
+def build(encyclopedia, admissions, discovery, *, today, names=None):
     scheduler.validate(admissions)
     international = admissions["admissions"]
     if (type(today) is not dt.date or encyclopedia.get("asOf") != today.isoformat()
@@ -44,6 +45,19 @@ def build(encyclopedia, admissions, discovery, *, today):
     _, _, revoked_events, revoked_artists = history.unpack(document["registry"])
     projection = authority.build(encyclopedia, research, active, today=today,
                                  revoked_events=revoked_events, revoked_artists=revoked_artists)
+    origins = {}
+    origin_outcome = "unavailable"
+    if names is not None:
+        try:
+            if (names.get("schema") != "grossesondes.concert.wikidata-research.v1"
+                    or names.get("publicationAllowed") is not False
+                    or names.get("approvalsProposed") != 0):
+                raise ValueError("Invalid origin source memory")
+            origins = backfill.read(names, today=today)["groups"]
+            origin_outcome = "read"
+        except (ValueError, TypeError, KeyError, AttributeError):
+            # Optional enrichment may fail closed without losing the admission audit.
+            origin_outcome = "invalid"
     profiles = {}
     for q, artist in sorted(current.items()):
         sources = artist.get("genreEvidenceBySource", {})
@@ -60,17 +74,20 @@ def build(encyclopedia, admissions, discovery, *, today):
             if isinstance(urls, list) and len(urls) <= 30:
                 hints = sorted({url for url in urls if isinstance(url, str)
                                 and len(url) <= 1000 and sites.valid_https(url)})
+        origin = backfill.country_origin(origins.get(q), artist, today=today)
         profiles[q] = {"wikidataId": q, "musicbrainzId": artist["musicbrainzId"],
                        "name": artist["name"], "artistType": artist["artistType"],
                        "admittedAt": artist["admittedAt"], "wikidataGenreQids": sorted(genre_ids),
                        "wikidataGenres": sorted(taxonomy.GENRES[g] for g in genre_ids),
+                       **({"countryOriginHint": origin} if origin else {}),
                        "websiteHints": hints, "officialWebsiteAuthenticated": False,
                        "scope": "artist_music_only", "eventPublicationAllowed": False}
     return {"schema": SCHEMA, "asOf": today.isoformat(), "internationalProfiles": profiles,
-            "admissionAudit": projection,
+            "admissionAudit": projection, "countryOriginMemoryOutcome": origin_outcome,
             "nameIndex": index, "counts": {"internationalProfiles": len(profiles),
                 "groups": sum(p["artistType"] == "Group" for p in profiles.values()),
                 "withCC0Genre": sum(bool(p["wikidataGenres"]) for p in profiles.values()),
+                "withCountryOriginHint": sum("countryOriginHint" in p for p in profiles.values()),
                 "groupsWithWebsiteHints": sum(p["artistType"] == "Group" and bool(p["websiteHints"])
                                               for p in profiles.values())},
             "publicationAllowed": False, "eventPublicationAllowed": False}

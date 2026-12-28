@@ -108,6 +108,56 @@ class LogoBackfillTests(unittest.TestCase):
         self.assertEqual(backfill.select(held,a,today=later),[])
         self.assertEqual(backfill.select(held,a,today=later+dt.timedelta(days=1)),[Q])
 
+    def test_country_origin_uses_exact_claim_without_changing_logo(self):
+        a = state()
+        raw = copy.deepcopy(WD)
+        raw["claims"]["P154"] = [logo("Example logo.svg")]
+        raw["claims"]["P495"] = [item("P495", "Q142")]
+        raw["claims"]["P27"] = [item("P27", "Q30")]
+        result = backfill.apply({}, a, [Q], {Q: raw}, today=DAY)
+        row = backfill.read(result, today=DAY)["groups"][Q]
+        self.assertEqual(row["commonsFilenames"], ["Example logo.svg"])
+        self.assertEqual(row[backfill.ORIGIN], {"Q142": DAY.isoformat()})
+        self.assertEqual(backfill.country_origin(row, a["artists"][Q], today=DAY),
+                         {"countryWikidataId": "Q142", "observedOn": DAY.isoformat(),
+                          "sourceProperty": "P495", "sourceLicense": "CC0-1.0"})
+        self.assertEqual(backfill.select(result, a, today=DAY+dt.timedelta(days=100)), [])
+
+    def test_country_origin_conflict_preserves_first_observation(self):
+        a = state()
+        raw = copy.deepcopy(WD)
+        raw["claims"]["P495"] = [item("P495", "Q142")]
+        first = backfill.apply({}, a, [Q], {Q: raw}, today=DAY)
+        next_day = DAY + dt.timedelta(days=90)
+        raw["claims"]["P495"] = [item("P495", "Q30")]
+        second = backfill.apply(first, a, [Q], {Q: raw}, today=next_day)
+        row = backfill.read(second, today=next_day)["groups"][Q]
+        self.assertEqual(row[backfill.ORIGIN], {"Q142": DAY.isoformat(), "Q30": next_day.isoformat()})
+        self.assertIsNone(backfill.country_origin(row, a["artists"][Q], today=next_day))
+
+    def test_country_bad_claim_and_unconfirmed_identity_do_not_leak(self):
+        a = state()
+        raw = copy.deepcopy(WD)
+        raw["claims"]["P154"] = [logo("Example logo.svg")]
+        raw["claims"]["P495"] = [item("P495", "Q142"), {"rank": "normal"}]
+        row = backfill.apply({}, a, [Q], {Q: raw}, today=DAY)[backfill.FIELD]["groups"][Q]
+        self.assertEqual(row["status"], "found")
+        self.assertNotIn(backfill.ORIGIN, row)
+        raw["claims"]["P495"] = [item("P495", "Q142")]
+        raw["claims"]["P434"] = []
+        row = backfill.apply({}, a, [Q], {Q: raw}, today=DAY)[backfill.FIELD]["groups"][Q]
+        self.assertNotIn(backfill.ORIGIN, row)
+        self.assertIsNone(backfill.country_origin(row, a["artists"][Q], today=DAY))
+
+    def test_country_multiple_claims_not_projected_and_legacy_memory_valid(self):
+        a = state()
+        legacy = backfill.apply({}, a, [Q], {Q: WD}, today=DAY)
+        self.assertNotIn(backfill.ORIGIN, backfill.read(legacy)["groups"][Q])
+        raw = copy.deepcopy(WD)
+        raw["claims"]["P495"] = [item("P495", "Q142"), item("P495", "Q30")]
+        row = backfill.apply({}, a, [Q], {Q: raw}, today=DAY)[backfill.FIELD]["groups"][Q]
+        self.assertIsNone(backfill.country_origin(row, a["artists"][Q], today=DAY))
+
     def test_partial_or_unadmitted_response_refused(self):
         for selected,response in (([Q],{}),(["Q999"],{"Q999":WD})):
             with self.assertRaises(ValueError):
