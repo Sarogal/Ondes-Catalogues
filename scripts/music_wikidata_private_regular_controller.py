@@ -16,6 +16,7 @@ from scripts import music_wikidata_protected_targeted as targeted
 from scripts import music_targeted_review_attempts as attempts
 from scripts import music_wikidata_protected_logo_backfill as logos
 from scripts import music_logo_backfill as logo_backfill
+from scripts import music_wikidata_protected_booking as booking
 
 LANES = ("discovery", "name_research")
 
@@ -60,7 +61,7 @@ def run(public_repo, public_base, private_repo, private_base, *,
         return dict(result,status="plan_changed")
     action = plan.get("nameAction") if lane == "name_research" else None
     if lane == "name_research":
-        scope.require(action in ("directory", "targeted", "logo_backfill"))
+        scope.require(action in ("directory", "targeted", "logo_backfill", "booking_roster"))
     if mode == "preview":
         heads(private_base)
         return dict(result,status="would_execute",lane=lane)
@@ -86,12 +87,15 @@ def run(public_repo, public_base, private_repo, private_base, *,
         return result
     scope.require(recovery.remote.remote_head(public) == public_base)
     adapter = (discovery if lane == "discovery" else targeted if action == "targeted"
-               else logos if action == "logo_backfill" else names)
+               else logos if action == "logo_backfill" else booking if action == "booking_roster" else names)
     outcome = adapter.execute(receipt, public, public_base, clock=clock)
     scope.require(outcome["eventPublicationAllowed"] is False)
     if lane == "discovery":
         scope.require(outcome["status"] in discovery.OUTCOMES)
         metrics = {"discoveryOutcome":outcome["status"]}
+    elif action == "booking_roster":
+        booking.validate_metrics(outcome)
+        metrics = {k: outcome[k] for k in ("bookingProfilesObserved", "bookingSnapshotsAdded", "serviceHeld")}
     elif action == "logo_backfill":
         checked, found = outcome["logoBackfillChecked"], outcome["logoBackfillFound"]
         scope.require(type(checked) is int and type(found) is int

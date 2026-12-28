@@ -145,3 +145,20 @@ class PrivateRegularControllerTests(unittest.TestCase):
             self.assertEqual(self.execute("execute")["status"],"plan_changed")
             acquire.assert_not_called()
         self.assert_unchanged()
+
+    def test_booking_uses_one_existing_name_lease_never_directory_fallback(self):
+        plan = dict(self.plan("name_research"), nameAction="booking_roster")
+        def adapter(receipt, public, public_base, *, clock):
+            self.assertEqual(receipt._ticket["lane"], "name_research")
+            return receipt.execute(lambda: ({"bookingProfilesObserved":0,
+                "bookingSnapshotsAdded":0,"serviceHeld":True,
+                "eventPublicationAllowed":False},7200), clock=clock)
+        with patch.object(controller.preview,"run",return_value=plan), \
+             patch.object(controller.booking,"execute",side_effect=adapter) as run, \
+             patch.object(controller.names,"execute") as unused:
+            result = self.execute("execute")
+            run.assert_called_once()
+            unused.assert_not_called()
+        self.assertTrue(result["reservationWritten"])
+        self.assertTrue(result["serviceHeld"])
+        self.assertEqual(result["bookingSnapshotsAdded"],0)
