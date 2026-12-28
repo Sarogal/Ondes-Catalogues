@@ -286,6 +286,26 @@ class AutonomousCycleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(dict(report,wackenCardsObserved=15))
 
+    def test_country_only_report_keeps_aggregate_without_logo_or_admission_inflation(self):
+        from datetime import datetime, timezone
+        from scripts.music_wikidata_production_report import validate
+        now = int(datetime(2026,12,8,14,49,tzinfo=timezone.utc).timestamp())
+        answer = {"eventPublicationAllowed":False,"reservationWritten":True,
+                  "status":"completed","logoBackfillChecked":0,
+                  "logoBackfillFound":0,"countryOnlyChecked":7,"serviceHeld":False}
+        with patch.object(cycle.bundle,"fetch") as fetch, \
+             patch.object(cycle.regular,"run",return_value=answer) as regular:
+            report = self.execute("execute",True,now)
+            fetch.assert_not_called()
+            regular.assert_called_once()
+        self.assertEqual(validate(report),report)
+        self.assertEqual(report["action"],"name_research")
+        self.assertEqual(report["countryOnlyChecked"],7)
+        self.assertEqual(report["logoBackfillFound"],0)
+        self.assertNotIn("admittedArtists",report)
+        self.assertFalse(report["archiveAuthenticated"])
+        self.assertFalse(report["eventPublicationAllowed"])
+
     def test_summer_breeze_regular_slot_report_is_aggregate_and_not_admission(self):
         from datetime import datetime, timezone
         from scripts.music_wikidata_production_report import validate
