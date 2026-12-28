@@ -26,7 +26,7 @@ def entry(name, qid, links=(), genres=("Q38848",), **updates):
                      "genreAuthenticated": False, "eventPublicationAllowed": False}}, **updates)
 
 
-def run(leads, entries, *, ss=None, rs=None, limit=24, festivals=None, archive=None):
+def run(leads, entries, *, ss=None, rs=None, limit=24, festivals=None, archive=None, booking_names=None):
     intake = {"schema": "grossesondes.concert.intake.v1",
               "items": {str(i): v for i, v in enumerate(leads)}}
     memory = {"schema": planner.NAME_SCHEMA, "publicationAllowed": False,
@@ -34,7 +34,7 @@ def run(leads, entries, *, ss=None, rs=None, limit=24, festivals=None, archive=N
     ss = single.empty() if ss is None else ss
     rs = international.empty() if rs is None else rs
     before = copy.deepcopy((intake, memory, ss, rs, festivals, archive))
-    result = planner.plan(intake, memory, ss, rs, festivals, archive, today=DAY, limit=limit)
+    result = planner.plan(intake, memory, ss, rs, festivals, archive, booking_names, today=DAY, limit=limit)
     assert (intake, memory, ss, rs, festivals, archive) == before
     return result
 
@@ -297,3 +297,31 @@ class HistoricalMusicSupplementTests(unittest.TestCase):
             call("repo", "pinned-main", storage.LICENSED_MOTOCULTOR_ANNUAL_PATH)])
         self.assertEqual(read.call_args_list,[call("repo","base-blob"),call("repo","extra-blob")])
         self.assertEqual(merged,planner.merge_archives(base,extra))
+
+class BookingTargetedAdmissionPlanTests(unittest.TestCase):
+    def test_exact_fresh_roster_only_after_existing_priorities(self):
+        rows = [entry("A Booking", "Q1"), entry("Z History", "Q2"),
+                entry("Z Festival", "Q3"), entry("Z Concert", "Q4")]
+        result = run([lead("Z Concert")], rows,
+                     festivals=festival_catalogue("Z Festival"),
+                     archive=historical_catalogue("Z History"), booking_names=["A Booking"])
+        self.assertEqual([r["artistNameHint"] for r in result["candidates"]],
+                         ["Z Concert", "Z Festival", "Z History", "A Booking"])
+        candidate = result["candidates"][-1]
+        self.assertTrue(candidate["bookingNomination"])
+        self.assertEqual(candidate["distinctBlockedDates"], 0)
+        self.assertFalse(result["admissionAllowed"])
+        self.assertFalse(result["eventPublicationAllowed"])
+
+    def test_roster_cannot_override_stale_missing_genre_revocation_or_collision(self):
+        ss = single.empty()
+        ss["revoked"] = ["wikidata:Q4"]
+        rows = [entry("Stale", "Q1", checkedAt="2026-10-01"),
+                entry("No Genre", "Q2", genres=()), entry("Collision", "Q3"),
+                entry("Revoked", "Q4"), entry("Exact", "Q5"),
+                entry("Reciprocal", "Q6", links=[MB], genres=())]
+        names = ["Stale", "No Genre", "Collision", "Collisión", "Revoked",
+                 "Éxact", "Reciprocal"]
+        result = run([], rows, ss=ss, booking_names=names)
+        self.assertEqual([r["artistNameHint"] for r in result["candidates"]], ["Reciprocal"])
+        self.assertEqual(result["candidates"][0]["route"], "reciprocal")

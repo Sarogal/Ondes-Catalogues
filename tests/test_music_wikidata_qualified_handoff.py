@@ -285,3 +285,19 @@ class FestivalReciprocalNominationTests(unittest.TestCase):
         self.state["admissions"]["revokedWikidataIds"] = []
         self.names["entries"]["one"]["checkedAt"] = (self.day-handoff.dt.timedelta(days=31)).isoformat()
         self.assertEqual(self.nominations(archive=self.archive),[])
+
+    def test_booking_only_pair_uses_existing_scheduler_and_never_bootstraps(self):
+        def nominate(state):
+            return handoff.nominated_hints(self.discovery, None, self.names, self.single,
+                    state, None, None, today=self.day, booking_names=[self.name])
+        rows = nominate(self.state)
+        self.assertEqual(len(rows), 1)
+        self.assertTrue(rows[0]["bookingNomination"])
+        self.assertEqual(rows[0]["blockedDates"], 0)
+        self.assertEqual(nominate(S.empty()), [])
+        selected, qualified = handoff.choose(rows, handoff.store.empty(), self.state, now=NOW)
+        self.assertFalse(qualified)
+        _, ticket = S.reserve(self.state, selected, now=NOW)
+        self.assertEqual(ticket["key"], S.pair_key(*self.pair.values()))
+        self.state["admissions"]["revokedWikidataIds"] = [self.pair["wikidataId"]]
+        self.assertEqual(nominate(self.state), [])

@@ -16,6 +16,7 @@ from scripts import music_international_admission_registry as international
 from scripts import music_private_single_source_registry as single
 from scripts import music_wikidata_name_review_hints as hints
 from scripts import music_targeted_review_attempts as attempts
+from scripts import music_booking_roster_nominations as booking
 
 NAME_SCHEMA = "grossesondes.concert.wikidata-research.v1"
 MAX_LIMIT = 24
@@ -222,7 +223,7 @@ def historical_dates(archive, today, current_names):
             if len(spellings[scope.folded(key)]) == 1}
 
 
-def plan(intake, memory, single_state, international_state, festivals=None, archive=None, *,
+def plan(intake, memory, single_state, international_state, festivals=None, archive=None, booking_names=None, *,
          today, limit=MAX_LIMIT, route=None):
     """Prioritize distinct future blocked dates, not duplicate observations.
 
@@ -253,6 +254,8 @@ def plan(intake, memory, single_state, international_state, festivals=None, arch
     dates = blocked_dates(intake, today)
     festival = festival_dates(festivals, today)
     historical = historical_dates(archive, today, set(dates) | set(festival))
+    # A roster only nominates an exact, collision-free name for review.
+    roster = booking.nomination_keys(booking_names)
     candidates = []
     name_counts, q_counts, m_counts = Counter(), Counter(), Counter()
     for entry in memory["entries"].values():
@@ -278,7 +281,7 @@ def plan(intake, memory, single_state, international_state, festivals=None, arch
         mbid = links[0] if links else None
         if mbid:
             m_counts[mbid] += 1
-        if (key not in dates and key not in festival and key not in historical) or not folded or folded in known_names:
+        if (key not in dates and key not in festival and key not in historical and key not in roster) or not folded or folded in known_names:
             continue
         try:
             observed = dt.date.fromisoformat(entry["checkedAt"])
@@ -299,6 +302,8 @@ def plan(intake, memory, single_state, international_state, festivals=None, arch
                            "earliestFestivalDate": min(festival[key]).isoformat() if key in festival else None,
                            "historicalNomination": key in historical,
                            "latestHistoricalDate": max(historical[key]).isoformat() if key in historical else None})
+        if key in roster:
+            candidates[-1]["bookingNomination"] = True
     eligible = [row for row in candidates
                 if name_counts[scope.folded(row["artistNameHint"])] == 1
                 and q_counts[row["wikidataIdHint"]] == 1
@@ -312,6 +317,8 @@ def plan(intake, memory, single_state, international_state, festivals=None, arch
                                  r["earliestBlockedDate"] or r["earliestFestivalDate"] or "",
                                  -dt.date.fromisoformat(r["latestHistoricalDate"]).toordinal()
                                  if r["latestHistoricalDate"] else 0,
+                                 r.get("bookingNomination", False) and not (r["distinctBlockedDates"] or
+                                     r["festivalNomination"] or r["historicalNomination"]),
                                  scope.exact(r["artistNameHint"]), r["wikidataIdHint"]))
     return {"eligibleCandidates": len(eligible), "candidates": eligible[:limit],
             "networkQualificationAllowed": False, "admissionAllowed": False,

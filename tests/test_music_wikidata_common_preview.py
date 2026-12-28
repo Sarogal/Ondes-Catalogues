@@ -109,3 +109,17 @@ class CommonPreviewTests(unittest.TestCase):
         other = preview.run(self.public,self.public_base,self.repo,self.base,now=at+7200)
         self.assertNotEqual(other["nameAction"],"booking_roster")
         self.assertEqual(self.g.git("status","--porcelain"),"")
+
+    def test_roster_wakes_directory_with_zero_previous_due_count(self):
+        from test_music_targeted_admission_plan import entry
+        names = {"schema": preview.targeted.NAME_SCHEMA, "publicationAllowed": False,
+                 "approvalsProposed": 0, "entries": {}, "dueNames": 0}
+        registry = {"schema": "grossesondes.concert.intake.v1", "items": {}}
+        single = preview.memories.single.empty()
+        reciprocal = preview.targeted.international.empty()
+        day = preview.store.pilot.scheduler.day_for(NOW)
+        args = (registry, names, single, reciprocal)
+        self.assertIsNone(preview.name_action(*args, now=NOW))
+        self.assertEqual(preview.name_action(*args, now=NOW, booking_names=["New"]), "directory")
+        names["entries"]["new"] = entry("New", "Q1", checkedAt=day.isoformat())
+        self.assertEqual(preview.name_action(*args, now=NOW, booking_names=["New"]), "targeted")

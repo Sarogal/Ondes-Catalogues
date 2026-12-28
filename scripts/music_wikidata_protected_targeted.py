@@ -24,12 +24,13 @@ from scripts import music_wikidata_bounded_process as bounded
 from scripts import music_publisher_registry_git as git_store
 from scripts import musicbrainz_match_storage as match
 from scripts import music_pilot_memory_bootstrap as memories
+from scripts import music_booking_roster_nominations as booking
 from scripts.concerts_cloud_sync import generic_publisher_genre_attested as genre
 
 MAX_TRANSCRIPT = 3_000_000
 
 
-def inputs(public, public_base, private, private_base):
+def inputs(public, public_base, private, private_base, *, today=None):
     match.check_checkout(private, private_base)
     scope.require(public != private and git_store.git(public, "remote", "get-url", "origin")
                   .decode().strip() in preflight.PUBLIC_ORIGINS
@@ -41,9 +42,11 @@ def inputs(public, public_base, private, private_base):
         raw = match.committed_bytes(private, private_base, path)
         scope.require(raw is not None)
         return git_store.decode(raw)
+    archive = planner.committed_archive(public, public_base)
+    labels = booking.committed_names(public, public_base, private, private_base,
+                                     today=today, archive=archive) if today is not None else []
     return (read(match.INTAKE_REGISTRY), read(match.NAME_RESEARCH), single, reciprocal,
-            planner.committed_festivals(public, public_base),
-            planner.committed_archive(public, public_base))
+            planner.committed_festivals(public, public_base), archive, labels)
 
 
 def collect(args, *, today, request):
@@ -104,9 +107,9 @@ def replay(args, transcript, *, today, target, now):
 def execute(receipt, public_repo, public_base, *, clock):
     scope.require(receipt._ticket["lane"] == "name_research")
     public, private, base = Path(public_repo).resolve(), receipt._repo, receipt._base
-    args = inputs(public, public_base, private, base)
     today = dt.datetime.fromtimestamp(receipt._ticket["reservedAt"],
                                       ZoneInfo("Europe/Paris")).date()
+    args = inputs(public, public_base, private, base, today=today)
     report = planner.plan(*args, today=today, limit=1, route="wikidata_only")
     scope.require(len(report["candidates"]) == 1)
     target = report["candidates"][0]
