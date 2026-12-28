@@ -15,7 +15,8 @@ from pathlib import Path
 import re
 from zoneinfo import ZoneInfo
 
-from curated_future_lead_watch import load_leads, published_duplicate, visible_text
+from curated_future_lead_watch import (load_leads, published_duplicate, visible_text,
+                                       RAGE_ID, RAGE_INSTITUTION, checked_curated_fetch)
 from curated_future_review import valid_observation
 from official_watch import get_page, get_json, PAGES, GIT, permitted_url
 from source_qualification import normalized
@@ -74,7 +75,21 @@ SOURCES = (
      "role": "FESTIVAL_SITE", "publisher": "colombin-organizer",
      "independence_verified": False},
 )
+OPTIONAL_SOURCES = (
+    {"id": "ragefest-tourism", "lead": RAGE_ID,
+     "url": RAGE_INSTITUTION, "role": "INSTITUTION", "publisher": "vendee-marais-poitevin-tourism",
+     "independence_verified": False},
+)
+
+
+def configured_sources(leads):
+    """Optional reviewed routes are dormant until the private lead is activated."""
+    ids = {lead["id"] for lead in leads}
+    return SOURCES + tuple(src for src in OPTIONAL_SOURCES if src["lead"] in ids)
+
+
 PRIMARY_PUBLISHERS = {
+    RAGE_ID: "ragefest-rage-tour",
     "draigfest-2027": "draig-production",
     "mozhell-open-air-2027": "mozhell-prod",
     "festibarock-in-2027": "festibarock-organizer",
@@ -178,7 +193,8 @@ def valid_secondary(src, row, today):
         return False
 
 
-def scan(state, leads, today, fetch=get_page, limit=MAX_CHECKS, sources=SOURCES):
+def scan(state, leads, today, fetch=checked_curated_fetch, limit=MAX_CHECKS, sources=None):
+    sources = configured_sources(leads) if sources is None else sources
     validate_sources(sources, leads)
     if not isinstance(state, dict) or state.get("schema") != "grossesondes.source-watch.v1":
         raise ValueError("état privé invalide")
@@ -222,8 +238,9 @@ def scan(state, leads, today, fetch=get_page, limit=MAX_CHECKS, sources=SOURCES)
     return outcomes
 
 
-def build_report(leads, state, published, today, sources=SOURCES):
+def build_report(leads, state, published, today, sources=None):
     """Per-field source attribution, independent publisher groups, no approval."""
+    sources = configured_sources(leads) if sources is None else sources
     validate_sources(sources, leads)
     if (not isinstance(state, dict)
             or state.get("schema") != "grossesondes.source-watch.v1"

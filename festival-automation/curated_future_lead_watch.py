@@ -11,6 +11,7 @@ from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
+import sys
 from zoneinfo import ZoneInfo
 
 from official_watch import get_page, get_json, PAGES, GIT, permitted_url
@@ -18,7 +19,11 @@ from source_qualification import normalized
 
 SCHEMA = "grossesondes.curated-future-leads.v1"
 MAX_CHECKS = 2
-MAX_LEADS = 6
+MAX_LEADS = 7
+RAGE_ID = "ragefest-2027"
+RAGE_TICKET = "https://shotgun.live/fr/festivals/ragefest-2027"
+RAGE_INSTITUTION = ("https://www.vendee-maraispoitevin.com/animations-on-sait-faire-la-fete/"
+                    "grands-evenements/festival-ragefest-on-na-plus-20-ans/")
 DRAIG_ID = "draigfest-2027"
 DRAIG_TICKET = "https://www.helloasso.com/associations/draig-production/evenements/draigfest-2027"
 DRAIG_HOME = "https://draigfest.com/"
@@ -26,6 +31,7 @@ DRAIG_HOME = "https://draigfest.com/"
 # scraped HTML never supply destinations to the HTTP client.
 ALLOWED = {
     DRAIG_ID: (DRAIG_TICKET, DRAIG_HOME),
+    RAGE_ID: (RAGE_TICKET, RAGE_TICKET),
     "mozhell-open-air-2027":
         ("https://www.mozhell.fr/fr/le-mozhell-est-de-retour-pour-une-nouvelle-edition-en-2027",
          "https://www.mozhell.fr/fr/"),
@@ -88,6 +94,13 @@ def load_leads(data):
                 or row["city_hint"] != "La Roche-Maurice"
                 or row["region_hint"] != "Bretagne"):
             raise ValueError("piste DraigFest non conforme")
+        if key == RAGE_ID and (
+                row["name"] != "Ragefest"
+                or row["date_phrase"] != "26 et 27 mars 2027"
+                or (start, end) != ("2027-03-26", "2027-03-27")
+                or row["city_hint"] != "Fontenay-le-Comte"
+                or row["region_hint"] != "Pays de la Loire"):
+            raise ValueError("piste Ragefest non conforme")
         result.append(dict(row))
     return result
 
@@ -108,6 +121,10 @@ def published_duplicate(lead, published):
         title = re.sub(r"\s+2027$", "", normalized(row.get("name", "")))
         if title == expected or (lead["id"] == DRAIG_ID and
                                  title in {"draigfest", "draig fest"}):
+            return True
+        # A reviewed current-edition rename is a duplicate warning only.
+        if (lead["id"] == RAGE_ID and title == "on n a plus 20 ans"
+                and first == lead["start_date"]):
             return True
         if (row.get("officialSite") == lead["official_home_candidate"]
                 and title and expected in title):
@@ -195,7 +212,28 @@ def inspect_primary(lead, html):
     return matched_name, matched_date, sha256(text.encode("utf-8")).hexdigest()
 
 
-def scan(report, state, leads, published, today, fetch=get_page, limit=MAX_CHECKS):
+def checked_curated_fetch(url, *, robots_check=None, page_fetch=None):
+    """New reviewed routes: exact URL, same-agent robots, no redirects.
+    Existing curated routes retain their established transport.
+    """
+    if url not in (RAGE_TICKET, RAGE_INSTITUTION):
+        return get_page(url)
+    # Reuse the production pinned transport and origin-bound robots gate.
+    scripts = str(Path(__file__).resolve().parents[1] / "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    if robots_check is None:
+        from grossesondes_artist_event_pair_review import robots_verdict, read_robots_status
+        robots_check = lambda target: robots_verdict(target, read_robots_status)
+    if not robots_check(url).get("allowed"):
+        raise ValueError("reviewed source held by robots policy")
+    if page_fetch is None:
+        from dns_pinned_https import fetch_public_html
+        page_fetch = fetch_public_html
+    return page_fetch(url, max_redirects=0)
+
+
+def scan(report, state, leads, published, today, fetch=checked_curated_fetch, limit=MAX_CHECKS):
     if (not isinstance(report, dict)
             or report.get("schema") != "grossesondes.source-watch-report.v1"
             or report.get("date") != today
@@ -273,7 +311,7 @@ def scan(report, state, leads, published, today, fetch=get_page, limit=MAX_CHECK
 
 
 def scan_if_catalogues_agree(report, state, leads, pages, git, today,
-                             fetch=get_page, limit=MAX_CHECKS):
+                             fetch=checked_curated_fetch, limit=MAX_CHECKS):
     """Skip only this optional research stream while Pages and Git disagree.
 
     An outdated Pages snapshot is not negative evidence and must never stop
