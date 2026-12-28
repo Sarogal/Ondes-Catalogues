@@ -10,6 +10,7 @@ from datetime import date
 
 from automation.concerts.festival_music_encyclopedia import name_key
 from scripts import music_wacken_lineup_preview as reader
+from scripts import music_wacken_ticket_preview as ticket
 
 SCHEMA = "grossesondes.music.wacken-private-research.v1"
 MAX_SNAPSHOTS = 64
@@ -44,8 +45,10 @@ def validate(state, *, today):
             and len(state["snapshots"]) <= MAX_SNAPSHOTS)
     for key, report in state["snapshots"].items():
         require(isinstance(report, dict) and set(report) == FIELDS
-                and report["schema"] == "grossesondes.music.wacken-lineup-preview.v1"
-                and report["source"] == reader.SOURCE
+                and ((report["schema"] == "grossesondes.music.wacken-lineup-preview.v1"
+                      and report["source"] == reader.SOURCE)
+                     or (report["schema"] == ticket.SCHEMA and report["source"] == ticket.SOURCE
+                         and report["declaredEdition"] == ticket.EDITION))
                 and report["slug"] == "wacken-open-air"
                 and type(report["declaredEdition"]) is int
                 and 1990 <= report["declaredEdition"] <= today.year + 2
@@ -64,18 +67,31 @@ def validate(state, *, today):
         day = date.fromisoformat(report["observedOn"])
         require(day.isoformat() == report["observedOn"] and day <= today
                 and key == snapshot_key(report))
-        seen = set()
-        for row in report["rows"]:
-            require(isinstance(row, dict) and set(row) == ROW_FIELDS
-                    and isinstance(row["sourceArtistSlug"], str)
-                    and reader.CARD.fullmatch("#/bandfilter/" + row["sourceArtistSlug"] + "#artistdetail")
-                    and isinstance(row["label"], str)
-                    and row["label"] == row["label"].strip()
-                    and bool(name_key(row["label"]))
-                    and row["nameKey"] == name_key(row["label"])
-                    and row["requiresIdentityReview"] is True
-                    and row["sourceArtistSlug"] not in seen)
-            seen.add(row["sourceArtistSlug"])
+        if report["schema"] == ticket.SCHEMA:
+            seen = set()
+            headliners = 0
+            for row in report["rows"]:
+                require(isinstance(row, dict) and set(row) == ticket.ROW_FIELDS
+                        and row["observedIn"] in ("band_text", "headliner_alt")
+                        and isinstance(row["label"], str)
+                        and row == ticket.label_row(row["label"], row["observedIn"])
+                        and row["nameKey"] not in seen)
+                seen.add(row["nameKey"])
+                headliners += row["observedIn"] == "headliner_alt"
+            require(headliners == sum(ticket.GRIDS.values()) and len(seen) > headliners)
+        else:
+            seen = set()
+            for row in report["rows"]:
+                require(isinstance(row, dict) and set(row) == ROW_FIELDS
+                        and isinstance(row["sourceArtistSlug"], str)
+                        and reader.CARD.fullmatch("#/bandfilter/" + row["sourceArtistSlug"] + "#artistdetail")
+                        and isinstance(row["label"], str)
+                        and row["label"] == row["label"].strip()
+                        and bool(name_key(row["label"]))
+                        and row["nameKey"] == name_key(row["label"])
+                        and row["requiresIdentityReview"] is True
+                        and row["sourceArtistSlug"] not in seen)
+                seen.add(row["sourceArtistSlug"])
 
 
 def observe(prior, *, source, edition, observed_on, today, document):
@@ -85,7 +101,9 @@ def observe(prior, *, source, edition, observed_on, today, document):
     the same date and bytes is rejected. At capacity refuse rather than evict.
     """
     validate(prior, today=today)
-    report = reader.preview_lineup(source, edition, observed_on, today, document)
+    report = (ticket.preview(source, edition, observed_on, today, document)
+              if source == ticket.SOURCE else
+              reader.preview_lineup(source, edition, observed_on, today, document))
     key = snapshot_key(report)
     old = prior["snapshots"].get(key)
     if old is not None:

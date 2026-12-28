@@ -211,12 +211,15 @@ class Lease:
             match.check_target(self._repo, previous_booking, match.BOOKING_ROSTER_TARGET)
         if wacken_capture:
             scope.require((result is None and type(retry_after) is int and retry_after > 0)
-                          or (isinstance(result, dict) and set(result) == {"edition", "document"}
+                          or (isinstance(result, dict) and (set(result) == {"edition", "document"}
+                              or (set(result) == {"edition", "document", "source"}
+                                  and result["source"] == wacken.memory.ticket.SOURCE))
                               and type(retry_after) is int and retry_after == 0))
             if result is not None:
                 # Parse the bounded bytes in the trusted parent; no worker-supplied
                 # observations, date, hash, admission or source authority are accepted.
-                updated = wacken.memory.observe(prior_wacken, source=wacken.memory.reader.SOURCE,
+                updated = wacken.memory.observe(prior_wacken,
+                    source=result.get("source", wacken.memory.reader.SOURCE),
                     edition=result["edition"], observed_on=today, today=today,
                     document=result["document"])
                 if updated != prior_wacken:
