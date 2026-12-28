@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 from curated_future_lead_watch import (load_leads, published_duplicate, visible_text,
                                        RAGE_ID, RAGE_INSTITUTION, checked_curated_fetch)
 from curated_future_review import valid_observation
+from curated_ticket_pair import institution_day_bill, matching_day_bills
 from official_watch import get_page, get_json, PAGES, GIT, permitted_url
 from source_qualification import normalized
 
@@ -226,6 +227,12 @@ def scan(state, leads, today, fetch=checked_curated_fetch, limit=MAX_CHECKS, sou
                 "observed_at": today, **proof,
                 "publication_authorized": False,
             }
+            # Only the reviewed institutional route can supply this additional
+            # evidence; reuse the same fetched HTML and the same request budget.
+            if source in OPTIONAL_SOURCES and source["role"] == "INSTITUTION":
+                hint = institution_day_bill(lead_by_id[source["lead"]], source["url"], html)
+                if hint is not None and not proof["possible_cancellation"]:
+                    entry["institution_day_bill_review_only"] = hint
             observed[sid] = entry
             result["status"] = ("DATE_CLAIM_VISIBLE" if proof["date_seen"]
                                 else "NO_CURRENT_DATE_CLAIM")
@@ -265,6 +272,7 @@ def build_report(leads, state, published, today, sources=None):
         same_publisher, independent = [], []
         possible_cancellation = False
         checked = 0
+        day_bill_match = None
         for src in sources:
             if src["lead"] != pid:
                 continue
@@ -273,6 +281,11 @@ def build_report(leads, state, published, today, sources=None):
                 continue
             checked += 1
             possible_cancellation |= row["possible_cancellation"]
+            if (primary_ok and row["date_seen"] and row["city_seen"]
+                    and src in OPTIONAL_SOURCES and src["role"] == "INSTITUTION"):
+                day_bill_match = matching_day_bills(
+                    lead, src["url"], first.get("day_bill_review_only"),
+                    row.get("institution_day_bill_review_only"))
             if not row["date_seen"] or not dated:
                 continue
             witness = {"url": src["url"], "publisher": src["publisher"],
@@ -316,6 +329,8 @@ def build_report(leads, state, published, today, sources=None):
             "same_publisher_date_repeats": len(same_publisher),
             "secondary_sources_observed": checked,
             "potential_cancellation": possible_cancellation,
+            "matching_day_bill_review_only": (
+                day_bill_match if not duplicate and not possible_cancellation else None),
             "field_provenance": {
                 "name": {"status": "PRIMARY_ONLY" if primary_ok else "UNCONFIRMED",
                          "sources": primary_provenance},
@@ -399,3 +414,4 @@ if __name__ == "__main__":
     except Exception as exc:
         print(corroboration_diagnostic(exc), file=sys.stderr)
         raise
+
