@@ -353,3 +353,61 @@ class RagefestReviewedRouteTests(unittest.TestCase):
             self.assertEqual(checked_curated_fetch(
                 url, robots_check=lambda _: {"allowed": True}, page_fetch=fetch), self.page)
             self.assertEqual(calls, [(url, {"max_redirects": 0})])
+
+class VisibleDayBillTests(unittest.TestCase):
+    def setUp(self):
+        fixture = RagefestReviewedRouteTests()
+        fixture.setUp()
+        self.lead = fixture.lead
+        self.html = (
+            "<main><h1>Ragefest 2027</h1><h2>À propos</h2>"
+            "<p>Le Ragefest (ex-On n’a plus 20 ans) reste à Fontenay-le-Comte "
+            "les 26 et 27 mars 2027 pour deux jours de concerts. "
+            "programmation VENDREDI : ULTRA VOMIT - CRISIX - RESOLVE - REVNOIR - SPLEEN "
+            "programmation SAMEDI : TAGADA JONES - CACHEMIRE - CELKILT - LA P'TITE FUMÉE - STROLLAD</p>"
+            "<h2>Line up</h2><ul><li>Tagada Jones</li><li>Ultra Vomit</li><li>Crisix</li>"
+            "<li>Revnoir</li><li>La petite fumée</li><li>Celkilt</li></ul></main>")
+
+    def test_description_retains_ten_not_six_without_approval(self):
+        from curated_future_lead_watch import visible_day_bill
+        from curated_future_review import build_dossiers
+        hint = visible_day_bill(self.lead, self.html)
+        self.assertEqual([len(d["artist_names"]) for d in hint["days"]], [5, 5])
+        self.assertIn("LA P'TITE FUMÉE", hint["days"][1]["artist_names"])
+        self.assertFalse(hint["publication_authorized"])
+        s = state()
+        scan(report(), s, [self.lead], {"festivals": []}, DAY,
+             fetch=lambda _: self.html)
+        dossier = build_dossiers([self.lead], s, {"festivals": []}, DAY)
+        self.assertEqual(dossier["dossiers"][0]["day_bill_review_only"], hint)
+        self.assertFalse(dossier["dossiers"][0]["lineup_verified"])
+        self.assertIsNone(dossier["proposed_additions_review_only"][0]["candidate_fields"]["lineup"])
+        self.assertFalse(dossier["safe_to_publish"])
+
+    def test_hidden_wrong_days_wrong_city_and_unbounded_prose_rejected(self):
+        from curated_future_lead_watch import visible_day_bill
+        for bad in (
+            self.html.replace("VENDREDI", "JEUDI"),
+            self.html.replace("Fontenay-le-Comte", "Chemillé-en-Anjou"),
+            self.html.replace("26 et 27 mars 2027", "26 et 27 mars 2026"),
+            self.html.replace("programmation SAMEDI", "<span hidden>programmation SAMEDI</span>"),
+            self.html.replace("<h2>Line up</h2>", "<h2>Suggestions</h2>"),
+            self.html.replace("STROLLAD", "STROLLAD - Billetterie ouverte"),
+            self.html.replace("deux jours de concerts", "festival annulé"),
+        ):
+            with self.subTest(bad=bad):
+                self.assertIsNone(visible_day_bill(self.lead, bad))
+
+    def test_latest_read_replaces_hint_and_bad_private_state_is_ignored(self):
+        from curated_future_review import build_dossiers
+        s = state()
+        scan(report(), s, [self.lead], {"festivals": []}, DAY, fetch=lambda _: self.html)
+        record = s["curated_future_lead_observations"][RAGE_ID]
+        record["day_bill_review_only"]["publication_authorized"] = True
+        out = build_dossiers([self.lead], s, {"festivals": []}, DAY)
+        self.assertIsNone(out["dossiers"][0]["day_bill_review_only"])
+        tomorrow = "2026-11-06"
+        scan(report(tomorrow), s, [self.lead], {"festivals": []}, tomorrow,
+             fetch=lambda _: self.html.replace("<h2>Line up</h2>", "<h2>Suggestions</h2>"))
+        out = build_dossiers([self.lead], s, {"festivals": []}, tomorrow)
+        self.assertIsNone(out["dossiers"][0]["day_bill_review_only"])

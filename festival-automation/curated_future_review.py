@@ -11,7 +11,8 @@ from pathlib import Path
 import re
 from zoneinfo import ZoneInfo
 
-from curated_future_lead_watch import load_leads, published_duplicate, PRIVATE_STATUS, MAX_LEADS
+from curated_future_lead_watch import (load_leads, published_duplicate, PRIVATE_STATUS,
+                                       MAX_LEADS, validated_day_bill)
 from official_watch import get_json, PAGES, GIT
 
 SCHEMA = "grossesondes.curated-future-editorial-review.v1"
@@ -108,6 +109,8 @@ def build_dossiers(leads, state, published, today):
             "venue_for_edition_verified": False,
             "independent_date_confirmation": False,
             "lineup_verified": False,
+            "day_bill_review_only": validated_day_bill(lead, previous.get("day_bill_review_only"))
+                if has_primary and not duplicate else None,
             "ticketing_verified": False,
             "coordinates_verified": False,
             "editorial_review_required": True,
