@@ -10,9 +10,11 @@ from collections import Counter
 from scripts import concert_artist_scope_contract as scope
 from scripts import music_booking_roster_memory as memory
 from scripts import music_booking_roster_discovery as discovery
+from scripts import music_wacken_lineup_preview as wacken_reader
 
 MAX_AGE_DAYS = 30
 MAX_PER_DIRECTORY = 2
+MAX_COMBINED_ROWS = discovery.MAX_ROWS + wacken_reader.MAX_ROWS
 
 
 def latest(state, *, today):
@@ -51,24 +53,50 @@ def names(state, *, today, name_index):
 def committed_names(public, public_base, private, private_base, *, today, archive):
     """Parent-only, pinned authority; no remote music request or writes."""
     from scripts import music_wikidata_remote_lease as remote
+
+    _, state = remote.booking_prior(private, private_base, today=today)
+    if latest(state, today=today) is None:
+        return []
+    index = committed_index(public, public_base, private, private_base, today=today, archive=archive)
+    return names(state, today=today, name_index=index)
+
+
+def committed_index(public, public_base, private, private_base, *, today, archive):
+    """One read-only authority shared by independent roster sources."""
     from scripts import music_publisher_registry_git as git_store
     from scripts import music_pilot_memory_bootstrap as memories
     from scripts import music_wikidata_lane_preflight as preflight
     from scripts import music_common_name_index as common
     from scripts.concerts_cloud_sync import generic_publisher_genre_attested as genre
 
-    _, state = remote.booking_prior(private, private_base, today=today)
-    if latest(state, today=today) is None:
-        return []
     envelope = git_store.prepare(public, public_base, genre_attested=genre)
     oid = git_store.blob_at(public, public_base, git_store.CATALOGUE_PATH)
     scope.require(oid is not None)
     catalogue = git_store.read_blob(public, oid)
     single, _ = memories.single_load(private, private_base)
     international = preflight.publisher.load(public, public_base)["admissions"]
-    index = common.NameIndex(catalogue, envelope["registry"], single, international,
-                             genre_attested=genre, today=today, reviewed_archive=archive)
-    return names(state, today=today, name_index=index)
+    return common.NameIndex(catalogue, envelope["registry"], single, international,
+                            genre_attested=genre, today=today, reviewed_archive=archive)
+
+
+def combined_labels(booking_names, wacken_names):
+    """Deduplicate exact labels across sources; withhold folded collisions.
+
+    Individual source collisions remain excluded. A combined roster does
+    not increase the shared two-name review budget.
+    """
+    sources = []
+    blocked = set()
+    for labels, cap in ((booking_names, discovery.MAX_ROWS),
+                        (wacken_names, wacken_reader.MAX_ROWS)):
+        labels = [] if labels is None else labels
+        scope.require(isinstance(labels, list) and len(labels) <= cap)
+        tasks = directory_tasks(labels, {}, exact=scope.exact)
+        blocked.update(k for k, count in Counter(scope.folded(n) for n in labels).items() if count > 1)
+        sources.append({row[2] for row in tasks.values()})
+    labels = sorted(sources[0] | sources[1], key=lambda n: (scope.exact(n), n))
+    return [row[2] for row in directory_tasks(labels, {}, exact=scope.exact).values()
+            if scope.folded(row[2]) not in blocked]
 
 
 def nomination_keys(labels):
@@ -105,7 +133,7 @@ def directory_due(labels, prior, *, today):
 
 def directory_tasks(labels, existing, *, exact):
     """Keep distinct booking-only names; existing higher-priority tasks win."""
-    scope.require(isinstance(labels, list) and len(labels) <= discovery.MAX_ROWS
+    scope.require(isinstance(labels, list) and len(labels) <= MAX_COMBINED_ROWS
                   and all(scope.exact(n) and scope.folded(n) for n in labels)
                   and callable(exact) and isinstance(existing, dict))
     counts = Counter(scope.folded(n) for n in labels)

@@ -16,6 +16,7 @@ from scripts import music_international_admission_scheduler as scheduler
 from scripts import music_blocker_priorities as priority
 from scripts import music_targeted_admission_plan as targeted
 from scripts import music_booking_roster_nominations as booking
+from scripts import music_wacken_roster_nominations as wacken
 
 
 def current_hints(history, discovery, single, *, today, intake=None):
@@ -28,14 +29,14 @@ def current_hints(history, discovery, single, *, today, intake=None):
             and memories.single.identity("musicbrainz", row["musicbrainzId"]) not in bound]
 
 
-def nominated_hints(discovery, intake, names, single, state, festivals, archive, *, today, booking_names=None):
+def nominated_hints(discovery, intake, names, single, state, festivals, archive, *, today, booking_names=None, wacken_names=None):
     """Bounded name-research nominations; never qualify or bootstrap a pair."""
     if names is None or not state["admissions"]["artists"]:
         return []
     if intake is None:
         intake = {"schema": "grossesondes.concert.intake.v1", "items": {}}
     report = targeted.plan(intake, names, single, state["admissions"],
-                           festivals, archive, booking_names, today=today, route="reciprocal")
+                           festivals, archive, booking_names, wacken_names, today=today, route="reciprocal")
     candidates = discovery["research"]["wikidataCandidates"]
     result = []
     for row in report["candidates"]:
@@ -59,14 +60,16 @@ def nominated_hints(discovery, intake, names, single, state, festivals, archive,
                        "historicalNomination": row["historicalNomination"]})
         if row.get("bookingNomination"):
             result[-1]["bookingNomination"] = True
+        if row.get("wackenNomination"):
+            result[-1]["wackenNomination"] = True
     return result
 
 
 def combined_hints(history, discovery, single, state, *, today, intake=None,
-                   names=None, festivals=None, archive=None, booking_names=None):
+                   names=None, festivals=None, archive=None, booking_names=None, wacken_names=None):
     existing = current_hints(history, discovery, single, today=today, intake=intake)
     nominations = nominated_hints(discovery, intake, names, single, state,
-                                  festivals, archive, today=today, booking_names=booking_names)
+                                  festivals, archive, today=today, booking_names=booking_names, wacken_names=wacken_names)
     # Merge only exact ID pairs; conflicting pairs remain visible to choose.
     rows = {(r["wikidataId"], r["musicbrainzId"]): r for r in existing}
     for r in nominations:
@@ -115,7 +118,7 @@ def choose(hints, envelope, state, *, now):
         count = row.get("blockedDates", 0)
         scope.require(type(count) is int and 0 <= count <= 100_000
                       and all(type(row.get(k, False)) is bool for k in (
-                          "festivalNomination", "historicalNomination", "bookingNomination")))
+                          "festivalNomination", "historicalNomination", "bookingNomination", "wackenNomination")))
     if state["admissions"]["artists"]:
         targeted = [row for row in unique if row.get("blockedDates",0)>0]
         _, ticket = scheduler.reserve(state,targeted,now=now)
@@ -146,7 +149,7 @@ def choose(hints, envelope, state, *, now):
     if ticket is not None:
         return proven,True
     if state["admissions"]["artists"]:
-        roster = [row for row in unique if row.get("bookingNomination", False)]
+        roster = [row for row in unique if row.get("bookingNomination", False) or row.get("wackenNomination", False)]
         _, ticket = scheduler.reserve(state, roster, now=now)
         if ticket is not None:
             return roster, False
@@ -170,11 +173,13 @@ def committed(repo, base, state, *, now, public=None, public_base=None):
     day = scheduler.day_for(now)
     labels = booking.committed_names(public, public_base, repo, base, today=day,
                                      archive=archive) if public is not None else []
+    festival_labels = wacken.committed_names(public, public_base, repo, base, today=day,
+                                             archive=archive) if public is not None else []
     hints = combined_hints(read(match.TARGET), read(match.SOURCE), single, state,
                            today=scheduler.day_for(now),
                            intake=git_store.decode(raw) if raw is not None else None,
                            names=read(match.NAME_RESEARCH) if public is not None else None,
                            festivals=targeted.committed_festivals(public, public_base)
                            if public is not None else None,
-                           archive=archive, booking_names=labels)
+                           archive=archive, booking_names=labels, wacken_names=festival_labels)
     return choose(hints,envelope,state,now=now)

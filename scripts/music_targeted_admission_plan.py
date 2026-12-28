@@ -223,7 +223,7 @@ def historical_dates(archive, today, current_names):
             if len(spellings[scope.folded(key)]) == 1}
 
 
-def plan(intake, memory, single_state, international_state, festivals=None, archive=None, booking_names=None, *,
+def plan(intake, memory, single_state, international_state, festivals=None, archive=None, booking_names=None, wacken_names=None, *,
          today, limit=MAX_LIMIT, route=None):
     """Prioritize distinct future blocked dates, not duplicate observations.
 
@@ -255,7 +255,9 @@ def plan(intake, memory, single_state, international_state, festivals=None, arch
     festival = festival_dates(festivals, today)
     historical = historical_dates(archive, today, set(dates) | set(festival))
     # A roster only nominates an exact, collision-free name for review.
-    roster = booking.nomination_keys(booking_names)
+    roster = booking.nomination_keys(booking.combined_labels(booking_names, wacken_names))
+    agency = booking.nomination_keys(booking_names) & roster
+    wacken = booking.nomination_keys(wacken_names) & roster
     candidates = []
     name_counts, q_counts, m_counts = Counter(), Counter(), Counter()
     for entry in memory["entries"].values():
@@ -302,8 +304,10 @@ def plan(intake, memory, single_state, international_state, festivals=None, arch
                            "earliestFestivalDate": min(festival[key]).isoformat() if key in festival else None,
                            "historicalNomination": key in historical,
                            "latestHistoricalDate": max(historical[key]).isoformat() if key in historical else None})
-        if key in roster:
+        if key in agency:
             candidates[-1]["bookingNomination"] = True
+        if key in wacken:
+            candidates[-1]["wackenNomination"] = True
     eligible = [row for row in candidates
                 if name_counts[scope.folded(row["artistNameHint"])] == 1
                 and q_counts[row["wikidataIdHint"]] == 1
@@ -317,7 +321,7 @@ def plan(intake, memory, single_state, international_state, festivals=None, arch
                                  r["earliestBlockedDate"] or r["earliestFestivalDate"] or "",
                                  -dt.date.fromisoformat(r["latestHistoricalDate"]).toordinal()
                                  if r["latestHistoricalDate"] else 0,
-                                 r.get("bookingNomination", False) and not (r["distinctBlockedDates"] or
+                                 (r.get("bookingNomination", False) or r.get("wackenNomination", False)) and not (r["distinctBlockedDates"] or
                                      r["festivalNomination"] or r["historicalNomination"]),
                                  scope.exact(r["artistNameHint"]), r["wikidataIdHint"]))
     return {"eligibleCandidates": len(eligible), "candidates": eligible[:limit],

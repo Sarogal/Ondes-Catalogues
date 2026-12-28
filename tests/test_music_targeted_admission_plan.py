@@ -26,7 +26,7 @@ def entry(name, qid, links=(), genres=("Q38848",), **updates):
                      "genreAuthenticated": False, "eventPublicationAllowed": False}}, **updates)
 
 
-def run(leads, entries, *, ss=None, rs=None, limit=24, festivals=None, archive=None, booking_names=None):
+def run(leads, entries, *, ss=None, rs=None, limit=24, festivals=None, archive=None, booking_names=None, wacken_names=None):
     intake = {"schema": "grossesondes.concert.intake.v1",
               "items": {str(i): v for i, v in enumerate(leads)}}
     memory = {"schema": planner.NAME_SCHEMA, "publicationAllowed": False,
@@ -34,7 +34,7 @@ def run(leads, entries, *, ss=None, rs=None, limit=24, festivals=None, archive=N
     ss = single.empty() if ss is None else ss
     rs = international.empty() if rs is None else rs
     before = copy.deepcopy((intake, memory, ss, rs, festivals, archive))
-    result = planner.plan(intake, memory, ss, rs, festivals, archive, booking_names, today=DAY, limit=limit)
+    result = planner.plan(intake, memory, ss, rs, festivals, archive, booking_names, wacken_names, today=DAY, limit=limit)
     assert (intake, memory, ss, rs, festivals, archive) == before
     return result
 
@@ -325,3 +325,20 @@ class BookingTargetedAdmissionPlanTests(unittest.TestCase):
         result = run([], rows, ss=ss, booking_names=names)
         self.assertEqual([r["artistNameHint"] for r in result["candidates"]], ["Reciprocal"])
         self.assertEqual(result["candidates"][0]["route"], "reciprocal")
+
+    def test_wacken_keeps_independent_source_and_withholds_cross_source_collisions(self):
+        rows = [entry("Shared","Q1"),entry("Accent","Q2"),entry("Wacken","Q3"),
+                entry("Agency","Q4"),entry("Event","Q5")]
+        result = run([lead("Event")],rows,booking_names=["Shared","Accént","Agency"],
+                     wacken_names=["Shared","Accent","Wacken"])
+        candidates = result["candidates"]
+        self.assertEqual(candidates[0]["artistNameHint"],"Event")
+        by_name = {r["artistNameHint"]:r for r in candidates}
+        self.assertNotIn("Accent",by_name)
+        self.assertTrue(by_name["Shared"]["bookingNomination"])
+        self.assertTrue(by_name["Shared"]["wackenNomination"])
+        self.assertTrue(by_name["Agency"]["bookingNomination"])
+        self.assertNotIn("wackenNomination",by_name["Agency"])
+        self.assertTrue(by_name["Wacken"]["wackenNomination"])
+        self.assertNotIn("bookingNomination",by_name["Wacken"])
+        self.assertFalse(result["admissionAllowed"])
