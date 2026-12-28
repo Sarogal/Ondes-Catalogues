@@ -119,3 +119,44 @@ def resolve(index, concerts, festivals, revoked_events, today):
                        "sources": [source, *sources], "reason": reason}
     return {"reviewedLinks": linked, "unresolvedNames": pending,
             "eventPublicationAllowed": False}
+
+
+def shared_festival_metadata(identity_review, festivals, today):
+    """Reuse official metadata only for the precise edition of a reviewed pair.
+
+    These are source observations, not a new identity, admission, effective
+    genre, logo clearance or event approval. Manual facts stay in their owner.
+    """
+    from automation.concerts.festival_artist_evidence import validate_row
+    from festival_music_encyclopedia import stable_name_key
+
+    editions = {name_key(label): (fid, "motocultor-festival", 2025)
+                for label, _, fid, *_ in REVIEWS}
+    editions.update({name_key(label): (fid, "hellfest", int(start[:4]))
+                     for label, _, fid, _, start, *_ in HELLFEST})
+    result = {}
+    for key, link in identity_review["reviewedLinks"].items():
+        if key not in editions:
+            continue
+        fid, slug, year = editions[key]
+        archive = festivals[fid]
+        facts = []
+        for raw in archive.get("festivalArtistEvidence", []):
+            try:
+                row = validate_row(raw, today)
+            except (TypeError, ValueError, KeyError):
+                continue
+            if (stable_name_key(row["artistName"]) != fid
+                    or row["festivalSlug"] != slug or row["editionYear"] != year):
+                continue
+            # A logo URL is not visual clearance; don't transfer it here.
+            fact = {k: v for k, v in row.items() if k != "logoUrls"}
+            if "genreLabel" in fact or "countryLabel" in fact:
+                facts.append(fact)
+        if facts:
+            result[link["identityKey"]] = {
+                "references": [dict(ref) for ref in link["references"]],
+                "identityReviewedAt": link["reviewedAt"],
+                "observations": sorted(facts, key=lambda row: row["sourceUrl"]),
+                "eventPublicationAllowed": False}
+    return result

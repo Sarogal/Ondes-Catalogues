@@ -1,3 +1,4 @@
+import copy
 import datetime as dt
 import unittest
 
@@ -53,8 +54,76 @@ class ReviewedLinksTests(unittest.TestCase):
                                      dt.date(2026, 12, 19))
 
             self.assertEqual(read()["reviewedLinks"][key]["sources"], [source, *urls])
+            fact = {"festivalSlug": "hellfest", "editionYear": int(start[:4]),
+                    "artistName": label, "genreLabel": "Festival style",
+                    "sourceUrl": "https://hellfest.fr/artists/example",
+                    "observedOn": "2026-12-19"}
+            archive["festivalArtistEvidence"] = [dict(fact, editionYear=2000), fact]
+            day = dt.date(2026, 12, 19)
+            shared = links.shared_festival_metadata(read(), {fid: archive}, day)
+            self.assertEqual(shared["catalogue:" + aid]["observations"], [fact])
+            self.assertFalse(links.shared_festival_metadata(read({eid}), {fid: archive}, day))
             self.assertIn(key, read({eid})["unresolvedNames"])
             obs["source"] = "other"
             self.assertIn(key, read()["unresolvedNames"])
             obs.update(source=source, startDate="2001-01-01")
             self.assertIn(key, read()["unresolvedNames"])
+
+
+class SharedFestivalMetadataTests(unittest.TestCase):
+    def test_authority_shares_only_reviewed_edition_and_keeps_source_facts(self):
+        import music_admission_authority as authority
+        day = dt.date(2026, 12, 28)
+        for label, aid, fid, eid, country, genre, _, _ in links.REVIEWS:
+            source = links.FESTIVAL.replace("/en_en/", "/")
+            fact = {"festivalSlug": "motocultor-festival", "editionYear": 2025,
+                    "artistName": label, "countryLabel": country, "genreLabel": genre,
+                    "sourceUrl": source, "observedOn": day.isoformat(),
+                    "logoUrls": ["https://example.org/logo.png"]}
+            archive = {"festivalNameId": fid, "observedNames": [label],
+                       "publicationAllowed": False, "archived": True,
+                       "manualProfile": {"facts": {"genres": {"value": ["Reviewed style"]}}},
+                       "festivalArtistEvidence": [fact, dict(fact, editionYear=2024),
+                         dict(fact, observedOn="2027-01-01"),
+                         dict(fact, sourceUrl="https://invalid.example/festival")],
+                       "universeMembership": {"status": "included",
+                            "basis": "validated_festival_archives",
+                            "festivals": ["motocultor-festival"]},
+                       "archiveObservations": [{"slug": "motocultor-festival", "source": "archive",
+                           "startDate": "2025-08-14", "endDate": "2025-08-17"}]}
+            artist = {"artistId": aid, "name": label, "aliases": [],
+                      "publicationAllowed": False, "status": "catalogue_identity",
+                      "editorialEligibility": {"status": "accepted",
+                          "scope": "artist_music_only", "eventPublicationAllowed": False,
+                          "basis": ["confirmed_published_solo_bill"],
+                          "publishedSoloEventIds": [eid]}}
+            local = {"schema": "grossesondes.concert.artist-encyclopedia.v1",
+                     "publicationAllowed": False, "approvalsProposed": 0,
+                     "artists": {aid: artist}}
+            research = {"schema": "grossesondes.music.festival-wikidata-research.v1",
+                        "publicationAllowed": False, "approvalsProposed": 0,
+                        "festivalNames": {fid: archive}}
+            active = {"schema": "grossesondes.music.international-admissions.v1",
+                      "eventPublicationAllowed": False, "artists": {},
+                      "revokedWikidataIds": [], "revokedMusicBrainzIds": []}
+            before = copy.deepcopy((local, research, active))
+
+            def build(revoked_events=(), revoked_artists=()):
+                return authority.build(local, research, active, today=day,
+                    revoked_events=set(revoked_events), revoked_artists=set(revoked_artists))
+
+            result = build()
+            shared = result["sharedFestivalMetadata"]["catalogue:" + aid]
+            expected = {k: v for k, v in fact.items() if k != "logoUrls"}
+            self.assertEqual(shared["observations"], [expected])
+            self.assertFalse(shared["eventPublicationAllowed"])
+            self.assertFalse(result["publicationAllowed"])
+            self.assertEqual(result["counts"]["admittedReferences"], 2)
+            self.assertEqual(result["counts"]["referencesWithGenre"], 1)
+            self.assertEqual(result["counts"]["referencesWithCountry"], 1)
+            self.assertEqual(result["counts"]["reviewedIdentitiesWithSharedFestivalMetadata"], 1)
+            self.assertEqual((local, research, active), before)
+            self.assertFalse(build(revoked_events=[eid])["sharedFestivalMetadata"])
+            self.assertFalse(build(revoked_artists=[aid])["sharedFestivalMetadata"])
+            local["artists"]["homonym"] = dict(artist, artistId="homonym")
+            self.assertFalse(build()["sharedFestivalMetadata"])
