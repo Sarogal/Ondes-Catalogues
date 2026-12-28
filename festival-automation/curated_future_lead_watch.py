@@ -8,6 +8,7 @@ import argparse
 from datetime import date, timedelta, datetime
 from hashlib import sha256
 from html.parser import HTMLParser
+from http.client import HTTPException
 import json
 from pathlib import Path
 import re
@@ -335,6 +336,36 @@ def checked_curated_fetch(url, *, robots_check=None, page_fetch=None):
     return page_fetch(url, max_redirects=0)
 
 
+
+DIAGNOSTIC_CODES = frozenset({
+    "ROBOTS_HELD", "HTTP_INCOMPLETE", "TLS_HANDSHAKE", "DNS_RESOLUTION",
+    "NETWORK_TIMEOUT", "URL_REJECTED", "DNS_REJECTED", "DNS_NO_SAFE_ANSWER",
+    "REDIRECT_REJECTED", "REDIRECT_OTHER_HOST", "REDIRECT_LIMIT", "HTTP_NON_200",
+    "CONTENT_ENCODING_REJECTED", "CONTENT_TYPE_REJECTED", "BODY_TOO_LARGE",
+    "BODY_INVALID", "CHARSET_REJECTED", "VALIDATION_REJECTED", "NETWORK_IO",
+    "UNCLASSIFIED", "BODY_OR_VISIBLE_TEXT_UNUSABLE", "IDENTITY_NOT_VISIBLE",
+    "DATE_NOT_VISIBLE", "PRIMARY_VISIBLE", "PRIMARY_BILL_VISIBLE", "ALREADY_PUBLISHED",
+})
+
+
+def valid_diagnostic_code(code):
+    return isinstance(code, str) and (code in DIAGNOSTIC_CODES or
+                                      re.fullmatch(r"HTTP_[1-5][0-9]{2}", code) is not None)
+
+
+def primary_fetch_failure_code(exc):
+    """Reuse transport vocabulary, never retain exception messages or HTML."""
+    if isinstance(exc, HTTPException):
+        return "HTTP_INCOMPLETE"
+    if isinstance(exc, ValueError) and str(exc) == "reviewed source held by robots policy":
+        return "ROBOTS_HELD"
+    # Lazy import keeps the source-reader independent of the geo modules
+    # until a failure actually needs classification.
+    from future_geo_preflight import safe_fetch_failure_code
+    code = safe_fetch_failure_code(exc)
+    return code if valid_diagnostic_code(code) else "UNCLASSIFIED"
+
+
 def scan(report, state, leads, published, today, fetch=checked_curated_fetch, limit=MAX_CHECKS):
     if (not isinstance(report, dict)
             or report.get("schema") != "grossesondes.source-watch-report.v1"
@@ -344,6 +375,12 @@ def scan(report, state, leads, published, today, fetch=checked_curated_fetch, li
         raise ValueError("rapport ou etat de veille non conforme")
     checked = state.setdefault("curated_future_lead_last_checked", {})
     observations = state.setdefault("curated_future_lead_observations", {})
+    diagnostics = state.setdefault("curated_future_lead_diagnostics", {})
+    if not isinstance(diagnostics, dict):
+        raise ValueError("diagnostics prives non conformes")
+    for key in list(diagnostics):
+        if key not in ALLOWED:
+            del diagnostics[key]
     if not isinstance(checked, dict) or not isinstance(observations, dict):
         raise ValueError("observations privees non conformes")
     # Private state is never trusted as a fetch list or public data source.
@@ -362,15 +399,18 @@ def scan(report, state, leads, published, today, fetch=checked_curated_fetch, li
                  "editor_review_required": True}
         if published_duplicate(lead, published):
             entry["status"] = "ALREADY_PUBLISHED"
+            diagnostics[key] = {"observed_at": today, "code": "ALREADY_PUBLISHED"}
             checked[key] = today
             outcomes.append(entry)
             continue
+        failure = None
         try:
             html = fetch(url)
             name_seen, date_seen, digest = inspect_primary(lead, html)
-        except (OSError, ValueError, UnicodeError, TypeError):
+        except (OSError, HTTPException, ValueError, UnicodeError, TypeError) as exc:
             name_seen = date_seen = False
             digest = ""
+            failure = primary_fetch_failure_code(exc)
         entry["name_seen"], entry["date_seen"] = name_seen, date_seen
         if name_seen and date_seen:
             before = observations.get(key, {})
@@ -404,6 +444,20 @@ def scan(report, state, leads, published, today, fetch=checked_curated_fetch, li
             # inconclusive, not proof that an old positive claim still holds.
             # Never carry stale positive evidence into editorial proposals.
             observations.pop(key, None)
+        if failure is not None:
+            code = failure
+        elif not digest:
+            code = "BODY_OR_VISIBLE_TEXT_UNUSABLE"
+        elif not name_seen:
+            code = "IDENTITY_NOT_VISIBLE"
+        elif not date_seen:
+            code = "DATE_NOT_VISIBLE"
+        elif entry.get("day_bill_names_review_only"):
+            code = "PRIMARY_BILL_VISIBLE"
+        else:
+            code = "PRIMARY_VISIBLE"
+        diagnostics[key] = {"observed_at": today, "code": code}
+        entry["private_diagnostic_code"] = code
         checked[key] = today
         outcomes.append(entry)
     report["curated_future_leads_configured_review_only"] = len(leads)
@@ -489,3 +543,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
