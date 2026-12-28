@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-28T02:03:37+01:00",
+  "updated_at": "2026-12-28T19:57:01+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -48747,6 +48747,26 @@
       "geo_precision": "venue",
       "lat": 48.886808,
       "lng": 2.3548
+    },
+    {
+      "id": "openagenda-3004135-2027-01-15",
+      "title": "En Apparence - Tony Melvil / Marie Levavasseur",
+      "category": "spectacle-musical",
+      "category_label": "Spectacle musical",
+      "date_start": "2027-01-15",
+      "date_end": "2027-01-15",
+      "time": "19:30",
+      "city": "DRAGUIGNAN",
+      "department": "Var",
+      "region": "Provence-Alpes-Côte d'Azur",
+      "venue": "Théâtre de l'Esplanade - Grande Salle",
+      "source_url": "https://openagenda.com/var-tourisme/events/3004135_en-apparence-tony-melvil-marie-levavasseur",
+      "source_label": "Fnac Spectacles — Licence Ouverte 2.0 — données mises à jour le 16/12/2026",
+      "verified_at": "2026-12-28",
+      "geo_verified_at": "2026-12-28",
+      "geo_precision": "venue",
+      "lat": 43.536844,
+      "lng": 6.463547
     }
   ]
 }
