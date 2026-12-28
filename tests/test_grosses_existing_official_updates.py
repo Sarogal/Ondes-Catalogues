@@ -4035,6 +4035,31 @@ class PartialRosterPriorityTests(unittest.TestCase):
         self.assertFalse(partial_lineup_pending(dict(row, bands=7)))
         self.assertTrue(partial_lineup_pending(dict(row, notes="Premiers noms annoncés.")))
 
+    def test_announced_programme_subject_to_completion_is_prioritized(self):
+        from grossesondes_existing_official_updates import partial_lineup_pending
+        site = "https://partial.example.fr/"
+        row = dict(festival("partial-fest", site,
+                            lineup=["First Band", "Second Band"]),
+                   notes="Artistes annoncés ; programmation susceptible d’être complétée.")
+        self.assertTrue(partial_lineup_pending(row))
+        self.assertFalse(partial_lineup_pending(dict(
+            row, notes="Programmation susceptible d’être complétée. 2 groupes au total.")))
+        self.assertFalse(partial_lineup_pending(dict(
+            row, notes="Programmation complète ; billetterie susceptible d’être complétée.")))
+        self.assertFalse(partial_lineup_pending(dict(
+            row, notes="Programmation non susceptible d’être complétée.")))
+        ordinary = [festival("ordinary-" + str(i),
+                             f"https://ordinary-{i}.example.fr/") for i in range(12)]
+        signed = doc(row, *ordinary)
+        seen = set()
+        for tick in range(4):
+            urls = [url for url, _ in signed_rotation(
+                signed, DAY, limit=4, tick=tick, prioritize_partial=True)]
+            self.assertIn(site, urls)
+            self.assertEqual(len(set(urls)), 4)
+            seen.update(urls)
+        self.assertEqual(seen, {r["officialSite"] for r in [row, *ordinary]})
+
     def test_partial_priority_is_bounded_and_ordinary_pool_remains_exhaustive(self):
         rows = [festival("ordinary-" + str(i), f"https://ordinary-{i}.example.fr/")
                 for i in range(72)]
