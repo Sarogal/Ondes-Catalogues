@@ -24,11 +24,14 @@ TICKET = ("<main><h1>Ragefest 2027</h1><h2>À propos</h2>"
 def institution(friday=FRIDAY, saturday=SATURDAY):
     return ("<main><h1>Ragefest (ex-On n’a plus 20 ans)</h1>"
             "<p>26 et 27 mars 2027 à Fontenay-le-Comte, Espace René Cassin.</p>"
-            "<p>10 groupes de metal et punk</p>"
+            "<p>Festival metal et punk.</p>"
             '<a href="' + RAGE_TICKET + '">Billetterie</a>'
-            "<h2>Vendredi 26 mars 2027</h2><ul>"
+            "<h2>Programmation 2027</h2><p>10 groupes annoncés.</p>"
+            "<h2>Vendredi 26 mars 2027</h2>"
+            "<h3>Ultra Vomit en tête d’affiche</h3>"
+            "<p>Quatre groupes accompagnent la tête d'affiche.</p><ul>"
             + "".join("<li>" + name + "</li>" for name in friday)
-            + "</ul><h2>Samedi 27 mars 2027</h2><ul>"
+            + "</ul><h2>Samedi 27 mars 2027</h2><h3>Tagada Jones</h3><p>Deuxième journée.</p><ul>"
             + "".join("<li>" + name + "</li>" for name in saturday) + "</ul></main>")
 
 
@@ -39,6 +42,18 @@ class ReviewedTicketPairTests(unittest.TestCase):
         self.assertEqual([r["artist_names"] for r in result["days"]], [FRIDAY, SATURDAY])
         self.assertFalse(result["publication_authorized"])
         self.assertFalse(result["independent_publisher_verified"])
+
+    def test_total_is_in_program_intro_not_daily_narrative(self):
+        actual_shape = institution().replace("10 groupes", "Dix groupes")
+        self.assertIsNotNone(paired_day_bill(LEAD, RAGE_INSTITUTION, TICKET, actual_shape))
+        for alternative in (
+            actual_shape.replace("Dix groupes", "Des groupes"),
+            actual_shape.replace("<h2>Programmation 2027</h2>", "<h2>Autres informations</h2>"),
+            actual_shape.replace("<h3>Tagada Jones</h3>", "<h2>Autre événement</h2>"),
+            actual_shape.replace("</ul></main>", "</ul><h2>Dimanche 28 mars 2027</h2><ul><li>Extra</li></ul></main>"),
+            actual_shape.replace("<li>Spleen</li>", "<li>Spleen</li></ul><ul><li>Extra</li>"),
+        ):
+            self.assertIsNone(paired_day_bill(LEAD, RAGE_INSTITUTION, TICKET, alternative))
 
     def test_missing_swapped_or_changed_artists_never_unioned(self):
         for alternative in (institution(FRIDAY[:-1]), institution(SATURDAY, FRIDAY),
