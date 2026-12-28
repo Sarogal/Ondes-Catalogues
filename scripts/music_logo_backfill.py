@@ -15,6 +15,7 @@ from scripts import music_autonomous_slot_guard as slots
 
 FIELD = "logoBackfill"
 ORIGIN = "countryOriginObservations"
+ORIGIN_CHECK = "countryOriginCheck"
 LIMIT = 50
 INTERVAL_DAYS = 2
 HELD_INTERVAL_DAYS = 1
@@ -41,7 +42,7 @@ def read(memory, *, today=None):
         scope.require(today is None or last <= today)
     for q, row in state["groups"].items():
         scope.require(contract.qid(q) and isinstance(row, dict)
-                      and set(row) - {ORIGIN} == {"musicbrainzId", "observedOn", "status", "commonsFilenames"}
+                      and set(row) - {ORIGIN, ORIGIN_CHECK} == {"musicbrainzId", "observedOn", "status", "commonsFilenames"}
                       and contract.mbid(row["musicbrainzId"]))
         day = registry.observed_date(row["observedOn"])
         scope.require(last is not None and day <= last
@@ -50,10 +51,17 @@ def read(memory, *, today=None):
         scope.require(isinstance(files, list) and len(files) <= claims.MAX_LOGOS
                       and all(claims.valid_filename(n) for n in files)
                       and files == sorted(set(files)) and bool(files) == (row["status"] == "found"))
+        origin_day = day
+        if ORIGIN_CHECK in row:
+            checked = row[ORIGIN_CHECK]
+            scope.require(isinstance(checked, dict) and set(checked) == {"observedOn", "identityConfirmed"}
+                          and type(checked["identityConfirmed"]) is bool)
+            origin_day = registry.observed_date(checked["observedOn"])
+            scope.require(day <= origin_day <= last)
         if ORIGIN in row:
             origins = row[ORIGIN]
             scope.require(isinstance(origins, dict) and len(origins) <= 100
-                          and all(contract.qid(qid) and registry.observed_date(when) <= day
+                          and all(contract.qid(qid) and registry.observed_date(when) <= origin_day
                                   for qid, when in origins.items()))
     return state
 
@@ -65,6 +73,7 @@ def country_origin(row, artist, *, today):
     Multiple historical claims remain in memory but never become a single hint.
     """
     if (row is None or row["status"] == "identity_unconfirmed"
+            or not row.get(ORIGIN_CHECK, {"identityConfirmed": True})["identityConfirmed"]
             or artist["artistType"] != "Group"
             or row["musicbrainzId"] != artist["musicbrainzId"]):
         return None
@@ -82,46 +91,66 @@ def attempt_due(state, *, today):
     """Distinguish a service hold from a completed observation.
 
     Every successful response records at least one group on lastAttempt.
-    A hold records no group. Reuse that existing invariant, without a new
-    checkpoint field or extra request; the common lease and Retry-After
-    remain mandatory. Never repeat an attempt on the same UTC day.
+    A hold records no group or country check. Reuse the same lease and
+    Retry-After without an extra request. Never repeat on the same UTC day.
     """
     last = state["lastAttempt"]
     if last is None:
         return True
-    observed = any(row["observedOn"] == last for row in state["groups"].values())
+    observed = any(row["observedOn"] == last or row.get(ORIGIN_CHECK, {}).get("observedOn") == last
+                   for row in state["groups"].values())
     interval = INTERVAL_DAYS if observed else HELD_INTERVAL_DAYS
     return (today-registry.observed_date(last)).days >= interval
 
 
-def select(memory, international, *, today, batch=None):
+def plan(memory, international, *, today, batch=None):
+    """Logo work first; only spare places can fill missing origin checks.
+
+    An origin-only check never resets the old logo timestamp or status.
+    Legacy origin observations count as already checked. The same shared
+    interval, fixed request and overall 50-QID cap cover both purposes.
+    """
     registry.validate(international)
     state = read(memory, today=today)
     if not attempt_due(state, today=today):
-        return []
+        return [], []
     known = {(h["wikidataId"], h["musicbrainzId"])
              for report in (batch or {}).get("reports", {}).values()
              for h in report.get("logoFileHints", [])}
-    due = []
+    due, origins = [], []
     for q, row in international["artists"].items():
         m = row["musicbrainzId"]
-        if row["artistType"] != "Group" or registry.observed_date(row["admittedAt"]) > today or (q,m) in known:
+        if row["artistType"] != "Group" or registry.observed_date(row["admittedAt"]) > today:
             continue
         old = state["groups"].get(q)
-        if old and old["musicbrainzId"] == m:
-            if old["status"] == "found" or (today-registry.observed_date(old["observedOn"])).days < RETRY_DAYS:
-                continue
-        due.append((row["admittedAt"], q))
-    return sorted(q for _,q in sorted(due)[:LIMIT])
+        same = old is not None and old["musicbrainzId"] == m
+        if (q,m) not in known and (not same or (
+                old["status"] != "found" and
+                (today-registry.observed_date(old["observedOn"])).days >= RETRY_DAYS)):
+            due.append((row["admittedAt"], q))
+        elif (same and old["status"] in ("found", "no_logo")
+                and ORIGIN_CHECK not in old and ORIGIN not in old
+                and (today-registry.observed_date(old["observedOn"])).days >= INTERVAL_DAYS):
+            origins.append((row["admittedAt"], q))
+    logo_ids = sorted(q for _,q in sorted(due)[:LIMIT])
+    origin_ids = sorted(q for _,q in sorted(origins)[:LIMIT-len(logo_ids)])
+    return logo_ids, origin_ids
 
 
-def apply(memory, international, selected, response, *, today):
+def select(memory, international, *, today, batch=None):
+    logos, origins = plan(memory, international, today=today, batch=batch)
+    return sorted(logos + origins)
+
+
+def apply(memory, international, selected, response, *, today, batch=None):
     """Parent replays raw fixed-QID response; no fuzzy matching or scope change."""
     registry.validate(international)
     old = read(memory, today=today)
     scope.require(isinstance(selected, list) and 1 <= len(selected) <= LIMIT
                   and selected == sorted(set(selected))
                   and attempt_due(old, today=today))
+    logos, country_only = plan(memory, international, today=today, batch=batch)
+    scope.require(set(selected) <= set(logos + country_only))
     scope.require(response is None or isinstance(response, dict) and set(response) == set(selected))
     result = copy.deepcopy(memory)
     state = copy.deepcopy(old)
@@ -135,6 +164,7 @@ def apply(memory, international, selected, response, *, today):
         entity = response[q]
         files = []
         status = "identity_unconfirmed"
+        identity = False
         prior = old["groups"].get(q)
         origins = copy.deepcopy(prior.get(ORIGIN, {})) if (
             prior and prior["musicbrainzId"] == artist["musicbrainzId"]) else {}
@@ -142,13 +172,15 @@ def apply(memory, international, selected, response, *, today):
             if (isinstance(entity, dict) and entity.get("id") == q and "missing" not in entity
                     and contract.claim_values(entity, "P434", "external-id") == {artist["musicbrainzId"]}
                     and contract.claim_values(entity, "P31", "wikibase-item") == {"Q215380"}):
-                files = claims.filenames(entity)
-                status = "found" if files else "no_logo"
+                identity = True
+                if q not in country_only:
+                    files = claims.filenames(entity)
+                    status = "found" if files else "no_logo"
         except (ValueError, TypeError, KeyError):
             pass
         # P495 is country of origin, not citizenship (P27), country (P17)
         # or place of formation (P740). Invalid claims must not affect logos.
-        if status != "identity_unconfirmed":
+        if identity:
             try:
                 countries = contract.claim_values(entity, "P495", "wikibase-item")
                 # A bounded history prevents silent replacement of a prior claim.
@@ -156,9 +188,25 @@ def apply(memory, international, selected, response, *, today):
                     origins[country] = today.isoformat()
             except (ValueError, TypeError, KeyError):
                 pass
-        state["groups"][q] = {"musicbrainzId": artist["musicbrainzId"], "observedOn": today.isoformat(),
-                              "status": status, "commonsFilenames": files,
-                              **({ORIGIN: origins} if origins else {})}
+        # A country-only response must not erase or redate the logo already held.
+        row = copy.deepcopy(prior) if q in country_only else {
+            "musicbrainzId": artist["musicbrainzId"], "observedOn": today.isoformat(),
+            "status": status, "commonsFilenames": files}
+        row[ORIGIN_CHECK] = {"observedOn": today.isoformat(), "identityConfirmed": identity}
+        if origins:
+            row[ORIGIN] = origins
+        state["groups"][q] = row
     result[FIELD] = state
     read(result, today=today)
     return result
+
+
+def metric_keys(report):
+    """Validate old aggregate reports and new disjoint logo/origin counts."""
+    checked, found = report.get("logoBackfillChecked"), report.get("logoBackfillFound")
+    origins = report.get("countryOnlyChecked", 0)
+    scope.require(type(checked) is int and type(found) is int and type(origins) is int
+                  and 0 <= found <= checked and 0 <= origins and checked + origins <= LIMIT
+                  and report.get("serviceHeld") is (checked + origins == 0))
+    return {"logoBackfillChecked", "logoBackfillFound", "serviceHeld"} | (
+        {"countryOnlyChecked"} if "countryOnlyChecked" in report else set())

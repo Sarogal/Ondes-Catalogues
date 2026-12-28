@@ -27,7 +27,8 @@ def execute(receipt, public_repo, public_base, *, clock):
     memory = git_store.decode(raw)
     envelope, _ = store.load(private, base)
     today = dt.datetime.fromtimestamp(receipt._ticket["reservedAt"], dt.timezone.utc).date()
-    selected = backfill.select(memory, admissions, today=today, batch=envelope)
+    logo_ids, origin_ids = backfill.plan(memory, admissions, today=today, batch=envelope)
+    selected = sorted(logo_ids + origin_ids)
     scope.require(bool(selected))
     with tempfile.TemporaryDirectory(prefix="music-logos-") as folder:
         root = Path(folder)
@@ -49,15 +50,16 @@ def execute(receipt, public_repo, public_base, *, clock):
             scope.require(set(response) == {"entities", "retryAfter"}
                           and type(response["retryAfter"]) is int and response["retryAfter"] >= 0
                           and (response["entities"] is None) == (response["retryAfter"] > 0))
-            updated = backfill.apply(memory, admissions, selected, response["entities"], today=today)
+            updated = backfill.apply(memory, admissions, selected, response["entities"], today=today, batch=envelope)
             return (updated, response["entities"] is None), response["retryAfter"]
         def checkpoint(prior, result):
             scope.require(prior == raw and remote.remote_head(public) == public_base)
             return git_store.encode(result[0])
         updated, held = receipt.execute(operation, clock=clock, name_checkpoint=checkpoint)
     rows = updated[backfill.FIELD]["groups"]
-    return {"logoBackfillChecked": 0 if held else len(selected),
-            "logoBackfillFound": 0 if held else sum(rows[q]["status"] == "found" for q in selected),
+    return {"logoBackfillChecked": 0 if held else len(logo_ids),
+            "logoBackfillFound": 0 if held else sum(rows[q]["status"] == "found" for q in logo_ids),
+            "countryOnlyChecked": 0 if held else len(origin_ids),
             "serviceHeld": held, "eventPublicationAllowed": False}
 
 

@@ -81,11 +81,7 @@ def validate(report):
                 extras = {"summerBreezeCardsObserved", "summerBreezeSnapshotsAdded", "serviceHeld"}
                 summer_breeze.validate_metrics(report)
             elif "logoBackfillChecked" in report:
-                extras = {"logoBackfillChecked", "logoBackfillFound", "serviceHeld"}
-                checked, found = report["logoBackfillChecked"], report.get("logoBackfillFound")
-                scope.require(type(checked) is int and type(found) is int
-                              and 0 <= found <= checked <= logo_backfill.LIMIT
-                              and report.get("serviceHeld") is (checked == 0))
+                extras = logo_backfill.metric_keys(report)
             elif "targetedOutcome" in report:
                 extras = {"targetedOutcome","admissionsAdded","serviceHeld"}
                 outcome = report["targetedOutcome"]

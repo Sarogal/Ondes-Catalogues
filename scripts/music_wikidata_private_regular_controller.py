@@ -111,11 +111,7 @@ def run(public_repo, public_base, private_repo, private_base, *,
                       and type(outcome["admissionsAdded"]) is int and outcome["admissionsAdded"] == 0)
         metrics = {k: outcome[k] for k in ("summerBreezeCardsObserved", "summerBreezeSnapshotsAdded", "serviceHeld")}
     elif action == "logo_backfill":
-        checked, found = outcome["logoBackfillChecked"], outcome["logoBackfillFound"]
-        scope.require(type(checked) is int and type(found) is int
-                      and 0 <= found <= checked <= logo_backfill.LIMIT
-                      and outcome["serviceHeld"] is (checked == 0))
-        metrics = {k: outcome[k] for k in ("logoBackfillChecked", "logoBackfillFound", "serviceHeld")}
+        metrics = {k: outcome[k] for k in logo_backfill.metric_keys(outcome)}
     elif action == "targeted":
         status = outcome["targetedOutcome"]
         scope.require(status in attempts.OUTCOMES | {"admission_proposed", "service_held"}

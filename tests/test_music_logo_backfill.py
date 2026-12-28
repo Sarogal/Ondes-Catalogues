@@ -158,6 +158,89 @@ class LogoBackfillTests(unittest.TestCase):
         row = backfill.apply({}, a, [Q], {Q: raw}, today=DAY)[backfill.FIELD]["groups"][Q]
         self.assertIsNone(backfill.country_origin(row, a["artists"][Q], today=DAY))
 
+    def test_spare_country_only_check_preserves_existing_logo_and_timestamp(self):
+        a = state()
+        for status, files in (("found", ["Stored logo.svg"]), ("no_logo", [])):
+            old = {"musicbrainzId": M, "observedOn": DAY.isoformat(),
+                   "status": status, "commonsFilenames": files}
+            memory = {backfill.FIELD: {"lastAttempt": DAY.isoformat(), "groups": {Q: old}},
+                      "entries": {"unrelated": {"name": "kept"}}}
+            before = copy.deepcopy(memory)
+            later = DAY + dt.timedelta(days=2)
+            self.assertEqual(backfill.plan(memory,a,today=DAY+dt.timedelta(days=1)), ([], []))
+            self.assertEqual(backfill.plan(memory,a,today=later), ([], [Q]))
+            raw = copy.deepcopy(WD)
+            raw["claims"]["P154"] = [logo("Different logo.svg")]
+            raw["claims"]["P495"] = [item("P495", "Q142")]
+            updated = backfill.apply(memory,a,[Q],{Q:raw},today=later)
+            row = backfill.read(updated,today=later)["groups"][Q]
+            self.assertEqual({k: row[k] for k in old}, old)
+            self.assertEqual(memory, before)
+            self.assertEqual(updated["entries"], memory["entries"])
+            self.assertEqual(backfill.country_origin(row,a["artists"][Q],today=later)["countryWikidataId"], "Q142")
+            self.assertFalse(backfill.attempt_due(backfill.read(updated), today=later+dt.timedelta(days=1)))
+            self.assertEqual(backfill.plan(updated,a,today=later+dt.timedelta(days=2)), ([], []))
+            if status == "no_logo":
+                self.assertEqual(backfill.plan(updated,a,today=DAY+dt.timedelta(days=90)), ([Q], []))
+
+    def test_country_only_hold_and_invalid_identity_do_not_change_logo(self):
+        a = state()
+        old = {"musicbrainzId": M, "observedOn": DAY.isoformat(),
+               "status": "found", "commonsFilenames": ["Stored logo.svg"]}
+        memory = {backfill.FIELD: {"lastAttempt": DAY.isoformat(), "groups": {Q: old}}}
+        later = DAY + dt.timedelta(days=2)
+        held = backfill.apply(memory,a,[Q],None,today=later)
+        self.assertEqual(held[backfill.FIELD]["groups"][Q], old)
+        next_day = later + dt.timedelta(days=1)
+        self.assertEqual(backfill.plan(held,a,today=next_day), ([], [Q]))
+        raw = copy.deepcopy(WD)
+        raw["claims"]["P434"] = []
+        raw["claims"]["P495"] = [item("P495", "Q142")]
+        updated = backfill.apply(held,a,[Q],{Q:raw},today=next_day)
+        row = backfill.read(updated,today=next_day)["groups"][Q]
+        self.assertEqual({k: row[k] for k in old}, old)
+        self.assertFalse(row[backfill.ORIGIN_CHECK]["identityConfirmed"])
+        self.assertIsNone(backfill.country_origin(row,a["artists"][Q],today=next_day))
+        self.assertEqual(backfill.plan(updated,a,today=next_day+dt.timedelta(days=2)), ([], []))
+
+    def test_logo_priority_and_joint_budget_are_not_exceeded(self):
+        a = state()
+        old = {"musicbrainzId": M, "observedOn": DAY.isoformat(),
+               "status": "found", "commonsFilenames": ["Stored logo.svg"]}
+        memory = {backfill.FIELD: {"lastAttempt": DAY.isoformat(), "groups": {Q: old}}}
+        later = DAY + dt.timedelta(days=2)
+        for i in range(50):
+            q = "Q" + str(90000+i)
+            a["artists"][q] = {**a["artists"][Q], "wikidataId": q,
+                "musicbrainzId": "12345678-1234-4234-8234-%012d" % i, "name": "Band %d" % i}
+        logos, country = backfill.plan(memory,a,today=later)
+        self.assertEqual(len(logos),50)
+        self.assertEqual(country,[])
+        del a["artists"]["Q90049"]
+        logos, country = backfill.plan(memory,a,today=later)
+        self.assertEqual(len(logos),49)
+        self.assertEqual(country,[Q])
+        self.assertEqual(len(backfill.select(memory,a,today=later)),50)
+
+    def test_production_metrics_separate_country_only_work_from_found_logos(self):
+        from scripts import music_wikidata_production_report as prod
+        base = {"mode":"execute","action":"name_research","status":"completed",
+                "archiveAuthenticated":False,"reservationWritten":True,"historyWritten":False,
+                "reservationRecovered":False,"eventPublicationAllowed":False}
+        for metrics in (
+                {"logoBackfillChecked":0,"logoBackfillFound":0,"countryOnlyChecked":50,"serviceHeld":False},
+                {"logoBackfillChecked":49,"logoBackfillFound":2,"countryOnlyChecked":1,"serviceHeld":False},
+                {"logoBackfillChecked":0,"logoBackfillFound":0,"countryOnlyChecked":0,"serviceHeld":True},
+                {"logoBackfillChecked":1,"logoBackfillFound":1,"serviceHeld":False}):
+            self.assertEqual(prod.validate({**base, **metrics}), {**base, **metrics})
+        for metrics in (
+                {"logoBackfillChecked":50,"logoBackfillFound":0,"countryOnlyChecked":1,"serviceHeld":False},
+                {"logoBackfillChecked":0,"logoBackfillFound":1,"countryOnlyChecked":1,"serviceHeld":False},
+                {"logoBackfillChecked":0,"logoBackfillFound":0,"countryOnlyChecked":1,"serviceHeld":True},
+                {"logoBackfillChecked":0,"logoBackfillFound":0,"countryOnlyChecked":True,"serviceHeld":False}):
+            with self.assertRaises(ValueError):
+                prod.validate({**base, **metrics})
+
     def test_partial_or_unadmitted_response_refused(self):
         for selected,response in (([Q],{}),(["Q999"],{"Q999":WD})):
             with self.assertRaises(ValueError):

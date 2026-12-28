@@ -180,6 +180,25 @@ class PrivateRegularControllerTests(unittest.TestCase):
         self.assertTrue(result["serviceHeld"])
         self.assertEqual(result["wackenSnapshotsAdded"],0)
 
+    def test_country_only_uses_one_existing_logo_lease_and_separate_metrics(self):
+        plan = dict(self.plan("name_research"), nameAction="logo_backfill")
+        def adapter(receipt, public, public_base, *, clock):
+            self.assertEqual(receipt._ticket["lane"], "name_research")
+            return receipt.execute(lambda: ({"logoBackfillChecked":0,
+                "logoBackfillFound":0,"countryOnlyChecked":7,"serviceHeld":False,
+                "eventPublicationAllowed":False},0), clock=clock)
+        with patch.object(controller.preview,"run",return_value=plan), \
+             patch.object(controller.logos,"execute",side_effect=adapter) as run, \
+             patch.object(controller.names,"execute") as unused:
+            result = self.execute("execute")
+            run.assert_called_once()
+            unused.assert_not_called()
+        self.assertTrue(result["reservationWritten"])
+        self.assertFalse(result["serviceHeld"])
+        self.assertEqual(result["countryOnlyChecked"],7)
+        self.assertEqual(result["logoBackfillFound"],0)
+        self.assertFalse(result["eventPublicationAllowed"])
+
     def test_summer_breeze_uses_one_existing_name_lease_never_directory_fallback(self):
         plan = dict(self.plan("name_research"), nameAction="summer_breeze")
         def adapter(receipt, public, public_base, *, clock):
