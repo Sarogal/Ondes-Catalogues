@@ -69,7 +69,8 @@ def build(local, research, active, *, today, revoked_events, revoked_artists):
                                       concerts[key].get("individualGenreEvidence", []))
         else:
             coverage["genres"] += bool(active["artists"][key].get("genreQids"))
-    identities = links.resolve(index, concerts, festivals, revoked_events, today)
+    identities = links.resolve(index, concerts, festivals, revoked_events, today,
+                               international=active)
     # Match the Concerts research-priority rule: a singleton bucket or a
     # reviewed link covering the entire bucket. This is not global identity
     # authentication or event eligibility. A reference with a usable alias
@@ -86,6 +87,18 @@ def build(local, research, active, *, today, revoked_events, revoked_artists):
         by_source[ref[0]]["referencesWithoutResearchableName"] += int(ref not in reachable)
     shared = links.shared_festival_metadata(identities, festivals, today)
     unresolved = identities["unresolvedNames"]
+    # Count distinct identity reductions, not simply the number of reviewed
+    # name buckets: a three-reference identity removes two duplicate refs.
+    # Overlapping reviewed buckets must not subtract the same ref twice.
+    components = []
+    for link in identities["reviewedLinks"].values():
+        group = {(r["source"], r["reference"]) for r in link["references"]}
+        overlapping = [g for g in components if g & group]
+        for g in overlapping:
+            group |= g
+            components.remove(g)
+        components.append(group)
+    reductions = sum(len(g) - 1 for g in components)
     return {"identityReview": identities, "sharedFestivalMetadata": shared,
             "schema": "grossesondes.music.admission-authority.v1",
             "asOf": today.isoformat(), "nameIndex": index,
@@ -93,12 +106,14 @@ def build(local, research, active, *, today, revoked_events, revoked_artists):
                                              for source, counts in by_source.items()},
             "publicationAllowed": False, "approvalsProposed": 0,
             "counts": {"admittedReferences": len(refs),
-                       "reviewedEquivalentPairs": len(identities["reviewedLinks"]),
+                       "reviewedEquivalentPairs": sum(len(g) == 2 for g in components),
+                       "reviewedIdentityGroups": len(components),
+                       "reviewedReferenceReductions": reductions,
                        "reviewedIdentitiesWithSharedFestivalMetadata": len(shared),
                        "unresolvedNameCount": len(unresolved),
                        "referencesInUnresolvedNames": len({(r["source"], r["reference"])
                            for rows in unresolved.values() for r in rows}),
-                       "uniqueAdmittedArtists": None if unresolved else len(refs) - len(identities["reviewedLinks"]),
+                       "uniqueAdmittedArtists": None if unresolved else len(refs) - reductions,
                        "concertResearchEligibleReferences": len(refs),
                        "referencesWithResearchableName": len(reachable),
                        "referencesWithoutResearchableName": len(refs - reachable),

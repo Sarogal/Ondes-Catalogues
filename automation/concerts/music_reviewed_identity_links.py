@@ -122,7 +122,16 @@ def dated_hellfest_reviews():
             yield reviewed_at, review
 
 
-def resolve(index, concerts, festivals, revoked_events, today):
+# Additional identity reviewed separately; never infer a third reference from
+# the shared spelling or a genre. The original two-reference review survives.
+INTERNATIONAL_EXTENSIONS = {
+    "pleymo": ("2026-12-28", "Q2004676", "71280101-265e-48ad-a1b4-983f386ef2e8",
+               ["https://musicbrainz.org/artist/71280101-265e-48ad-a1b4-983f386ef2e8",
+                "https://teamnowhere.org/pleymo", "https://hellfest.fr/artiste/pleymo"]),
+}
+
+
+def resolve(index, concerts, festivals, revoked_events, today, *, international=None):
     buckets = index["nameBuckets"]
     pending = {key: refs for key, refs in buckets.items() if len(refs) > 1}
     linked = {}
@@ -157,8 +166,36 @@ def resolve(index, concerts, festivals, revoked_events, today):
         label, aid, fid, eid, start, end, source, sources, reason = review
         key = name_key(label)
         pair = {("concert", aid), ("festival_name", fid)}
-        if (today.isoformat() < reviewed_at or eid in revoked_events
-                or {(r["source"], r["reference"]) for r in pending.get(key, [])} != pair):
+        bucket = {(r["source"], r["reference"]) for r in pending.get(key, [])}
+        extension = INTERNATIONAL_EXTENSIONS.get(aid)
+        pair_reviewed_at = reviewed_at
+        extra = {}
+        if bucket != pair:
+            if not extension or not isinstance(international, dict):
+                continue
+            extended_on, qid, mbid, extra_sources = extension
+            artists = international.get("artists")
+            row = artists.get(qid) if isinstance(artists, dict) else None
+            if (not isinstance(row, dict)
+                    or bucket != pair | {("international", qid)}
+                    or today.isoformat() < extended_on
+                    or qid in international.get("revokedWikidataIds", [])
+                    or mbid in international.get("revokedMusicBrainzIds", [])
+                    or row.get("status") != "accepted"
+                    or row.get("scope") != "artist_music_only"
+                    or row.get("eventPublicationAllowed") is not False
+                    or row.get("artistType") != "Group"
+                    or name_key(row.get("name")) != key
+                    or row.get("wikidataId") != qid or row.get("musicbrainzId") != mbid):
+                continue
+            from festival_music_encyclopedia import date
+            if not date(row.get("admittedAt")) or row["admittedAt"] > today.isoformat():
+                continue
+            reviewed_at = extended_on
+            sources = [*sources, *extra_sources]
+            extra = {"basePairReviewedAt": pair_reviewed_at,
+                     "internationalIdentity": {"wikidataId": qid, "musicbrainzId": mbid}}
+        if today.isoformat() < reviewed_at or eid in revoked_events:
             continue
         artist, archive = concerts[aid], festivals[fid]
         if (name_key(artist["name"]) != key
@@ -170,7 +207,7 @@ def resolve(index, concerts, festivals, revoked_events, today):
             continue
         linked[key] = {"identityKey": "catalogue:" + aid, "references": pending.pop(key),
                        "reviewedAt": reviewed_at, "eventId": eid,
-                       "sources": [source, *sources], "reason": reason}
+                       "sources": [source, *sources], "reason": reason, **extra}
     return {"reviewedLinks": linked, "unresolvedNames": pending,
             "eventPublicationAllowed": False}
 
