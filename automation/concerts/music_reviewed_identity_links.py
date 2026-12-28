@@ -69,6 +69,37 @@ HELLFEST = (
 )
 
 
+HELLFEST_20261228 = (
+    ("Burning Heads", "burning-heads", "festival-name-78fc9d91ba479228433426f729b45d64",
+     "go-c-20270320-paris-burning-heads", "2022-06-17", "2022-06-19",
+     "https://fr.wikipedia.org/w/index.php?oldid=242136769",
+     ["https://www.unitedrocknations.com/live-reports.php?voir=2606",
+      "https://hellfest.fr/artiste/burning-heads",
+      "https://billetterie.seetickets.fr/burning-heads-concert-la-maroquinerie-paris-20-mars-2027-css5-billetterie3ctour-pg101-ri11794851.html"],
+     "Groupe punk rock orléanais, Hellfest 2022 et date parisienne des quarante ans."),
+    ("Tagada Jones", "tagada-jones", "festival-name-4e5e5bb54846a5893a68eef2a7c07a71",
+     "go-c-20270515-rouen-tagada-jones", "2017-06-16", "2017-06-18",
+     "https://fr.wikipedia.org/w/index.php?oldid=241679087",
+     ["https://www.unitedrocknations.com/live-report-tagada-jones-au-hellfest-2017-990",
+      "https://hellfest.fr/artiste/tagada-jones",
+      "https://le106.com/agenda/tagada-jones"],
+     "Formation punk hardcore bretonne menée par Niko, Hellfest 2017 et Rouen 2027."),
+    ("Mass Hysteria", "mass-hysteria", "festival-name-1b2ef9abdb7b99cb3eb7fd01ec37dc5a",
+     "go-c-20261113-strasbourg-mass-hysteria", "2024-06-27", "2024-06-30",
+     "https://fr.wikipedia.org/w/index.php?oldid=242136769",
+     ["https://verygroup.fr/verycords/artists/mass-hysteria/",
+      "https://www.artefact.org/la-laiterie/evenements/mass-hysteria-sans-detour/"],
+     "Groupe français de metal, tournée Tenace et Hellfest 2024 confirmés par le label et la salle."),
+)
+
+
+def dated_hellfest_reviews():
+    for reviewed_at, reviews in (("2026-12-19", HELLFEST),
+                                 ("2026-12-28", HELLFEST_20261228)):
+        for review in reviews:
+            yield reviewed_at, review
+
+
 def resolve(index, concerts, festivals, revoked_events, today):
     buckets = index["nameBuckets"]
     pending = {key: refs for key, refs in buckets.items() if len(refs) > 1}
@@ -100,10 +131,11 @@ def resolve(index, concerts, festivals, revoked_events, today):
         linked[key] = {"identityKey": "catalogue:" + aid, "references": pending.pop(key),
                        "reviewedAt": "2026-12-19", "eventId": eid,
                        "sources": sources, "reason": reason}
-    for label, aid, fid, eid, start, end, source, sources, reason in HELLFEST:
+    for reviewed_at, review in dated_hellfest_reviews():
+        label, aid, fid, eid, start, end, source, sources, reason = review
         key = name_key(label)
         pair = {("concert", aid), ("festival_name", fid)}
-        if (today.isoformat() < "2026-12-19" or eid in revoked_events
+        if (today.isoformat() < reviewed_at or eid in revoked_events
                 or {(r["source"], r["reference"]) for r in pending.get(key, [])} != pair):
             continue
         artist, archive = concerts[aid], festivals[fid]
@@ -115,7 +147,7 @@ def resolve(index, concerts, festivals, revoked_events, today):
                            for o in archive.get("archiveObservations", []))):
             continue
         linked[key] = {"identityKey": "catalogue:" + aid, "references": pending.pop(key),
-                       "reviewedAt": "2026-12-19", "eventId": eid,
+                       "reviewedAt": reviewed_at, "eventId": eid,
                        "sources": [source, *sources], "reason": reason}
     return {"reviewedLinks": linked, "unresolvedNames": pending,
             "eventPublicationAllowed": False}
@@ -133,7 +165,7 @@ def shared_festival_metadata(identity_review, festivals, today):
     editions = {name_key(label): (fid, "motocultor-festival", 2025)
                 for label, _, fid, *_ in REVIEWS}
     editions.update({name_key(label): (fid, "hellfest", int(start[:4]))
-                     for label, _, fid, _, start, *_ in HELLFEST})
+                     for _, (label, _, fid, _, start, *_) in dated_hellfest_reviews()})
     result = {}
     for key, link in identity_review["reviewedLinks"].items():
         if key not in editions:
