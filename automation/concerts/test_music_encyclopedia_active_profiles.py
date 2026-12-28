@@ -1,6 +1,7 @@
 """Private profile projection, with real admission schema and independent hints."""
 import copy
 import datetime as dt
+import json
 import unittest
 
 import music_encyclopedia_active_profiles as view
@@ -51,6 +52,56 @@ class ActiveProfileTests(unittest.TestCase):
         e,a,d = data()
         a["admissions"]["artists"][Q]["admittedAt"] = "2027-01-01"
         self.assertEqual(view.build(e,a,d,today=DAY)["internationalProfiles"], {})
+
+    def test_origin_projection_requires_matching_current_group_and_unambiguous_claim(self):
+        e,a,d = data()
+        names = {"schema": "grossesondes.concert.wikidata-research.v1",
+                 "publicationAllowed": False, "approvalsProposed": 0,
+                 "logoBackfill": {"lastAttempt": DAY.isoformat(), "groups": {
+                     Q: {"musicbrainzId": M, "observedOn": DAY.isoformat(),
+                         "status": "no_logo", "commonsFilenames": [],
+                         "countryOriginObservations": {"Q142": DAY.isoformat()}}}}}
+        before = copy.deepcopy(names)
+        result = view.build(e,a,d,today=DAY,names=names)
+        self.assertEqual(result["counts"]["withCountryOriginHint"], 1)
+        self.assertEqual(result["internationalProfiles"][Q]["countryOriginHint"]["countryWikidataId"], "Q142")
+        self.assertEqual(result["admissionAudit"], view.build(e,a,d,today=DAY)["admissionAudit"])
+        self.assertEqual(names, before)
+        for changes in ({"musicbrainzId": "11111111-1111-4111-8111-111111111111"},
+                        {"status": "identity_unconfirmed"},
+                        {"countryOriginObservations": {"Q142": DAY.isoformat(), "Q30": DAY.isoformat()}},
+                        {"countryOriginObservations": {"Q142": "2027-01-01"}}):
+            modified = copy.deepcopy(names)
+            modified["logoBackfill"]["groups"][Q].update(changes)
+            self.assertNotIn("countryOriginHint", view.build(e,a,d,today=DAY,names=modified)["internationalProfiles"][Q])
+        a["admissions"]["artists"] = {}
+        self.assertEqual(view.build(e,a,d,today=DAY,names=names)["internationalProfiles"], {})
+
+    def test_raw_logo_cycle_country_observation_roundtrips_to_private_profile(self):
+        e,a,d = data()
+        def claim(prop, value, datatype, value_type):
+            return {"rank": "normal", "mainsnak": {"property": prop, "snaktype": "value",
+                    "datatype": datatype, "datavalue": {"type": value_type, "value": value}}}
+
+        def item(prop, qid):
+            return claim(prop, {"entity-type": "item", "id": qid},
+                         "wikibase-item", "wikibase-entityid")
+
+        raw = {"id": Q, "claims": {
+            "P434": [claim("P434", M, "external-id", "string")],
+            "P31": [item("P31", "Q215380")],
+            "P495": [item("P495", "Q142")],
+            "P154": [claim("P154", "Group logo.svg", "commonsMedia", "string")]}}
+        names = {"schema": "grossesondes.concert.wikidata-research.v1",
+                 "publicationAllowed": False, "approvalsProposed": 0}
+        stored = view.backfill.apply(names, a["admissions"], [Q], {Q: raw}, today=DAY)
+        restored = json.loads(json.dumps(stored))
+        result = view.build(e,a,d,today=DAY,names=restored)
+        self.assertEqual(result["counts"]["withCountryOriginHint"], 1)
+        self.assertEqual(result["internationalProfiles"][Q]["countryOriginHint"]["countryWikidataId"], "Q142")
+        self.assertFalse(result["publicationAllowed"])
+        self.assertFalse(result["eventPublicationAllowed"])
+        self.assertEqual(restored["logoBackfill"]["groups"][Q]["commonsFilenames"], ["Group logo.svg"])
 
     def test_legacy_genres_do_not_claim_cc0_provenance(self):
         e,a,d = data()

@@ -14,6 +14,7 @@ from scripts import music_logo_claims as claims
 from scripts import music_autonomous_slot_guard as slots
 
 FIELD = "logoBackfill"
+ORIGIN = "countryOriginObservations"
 LIMIT = 50
 INTERVAL_DAYS = 2
 HELD_INTERVAL_DAYS = 1
@@ -40,7 +41,7 @@ def read(memory, *, today=None):
         scope.require(today is None or last <= today)
     for q, row in state["groups"].items():
         scope.require(contract.qid(q) and isinstance(row, dict)
-                      and set(row) == {"musicbrainzId", "observedOn", "status", "commonsFilenames"}
+                      and set(row) - {ORIGIN} == {"musicbrainzId", "observedOn", "status", "commonsFilenames"}
                       and contract.mbid(row["musicbrainzId"]))
         day = registry.observed_date(row["observedOn"])
         scope.require(last is not None and day <= last
@@ -49,7 +50,32 @@ def read(memory, *, today=None):
         scope.require(isinstance(files, list) and len(files) <= claims.MAX_LOGOS
                       and all(claims.valid_filename(n) for n in files)
                       and files == sorted(set(files)) and bool(files) == (row["status"] == "found"))
+        if ORIGIN in row:
+            origins = row[ORIGIN]
+            scope.require(isinstance(origins, dict) and len(origins) <= 100
+                          and all(contract.qid(qid) and registry.observed_date(when) <= day
+                                  for qid, when in origins.items()))
     return state
+
+
+def country_origin(row, artist, *, today):
+    """Single consistent P495 observation, bound to an active admitted group.
+
+    These are CC0 source claims, not verified country labels or editorial facts.
+    Multiple historical claims remain in memory but never become a single hint.
+    """
+    if (row is None or row["status"] == "identity_unconfirmed"
+            or artist["artistType"] != "Group"
+            or row["musicbrainzId"] != artist["musicbrainzId"]):
+        return None
+    origins = row.get(ORIGIN, {})
+    if len(origins) != 1:
+        return None
+    qid, observed = next(iter(origins.items()))
+    if not registry.observed_date(artist["admittedAt"]) <= registry.observed_date(observed) <= today:
+        return None
+    return {"countryWikidataId": qid, "observedOn": observed,
+            "sourceProperty": "P495", "sourceLicense": "CC0-1.0"}
 
 
 def attempt_due(state, *, today):
@@ -109,6 +135,9 @@ def apply(memory, international, selected, response, *, today):
         entity = response[q]
         files = []
         status = "identity_unconfirmed"
+        prior = old["groups"].get(q)
+        origins = copy.deepcopy(prior.get(ORIGIN, {})) if (
+            prior and prior["musicbrainzId"] == artist["musicbrainzId"]) else {}
         try:
             if (isinstance(entity, dict) and entity.get("id") == q and "missing" not in entity
                     and contract.claim_values(entity, "P434", "external-id") == {artist["musicbrainzId"]}
@@ -117,8 +146,19 @@ def apply(memory, international, selected, response, *, today):
                 status = "found" if files else "no_logo"
         except (ValueError, TypeError, KeyError):
             pass
+        # P495 is country of origin, not citizenship (P27), country (P17)
+        # or place of formation (P740). Invalid claims must not affect logos.
+        if status != "identity_unconfirmed":
+            try:
+                countries = contract.claim_values(entity, "P495", "wikibase-item")
+                # A bounded history prevents silent replacement of a prior claim.
+                for country in sorted(countries - set(origins))[:100-len(origins)]:
+                    origins[country] = today.isoformat()
+            except (ValueError, TypeError, KeyError):
+                pass
         state["groups"][q] = {"musicbrainzId": artist["musicbrainzId"], "observedOn": today.isoformat(),
-                              "status": status, "commonsFilenames": files}
+                              "status": status, "commonsFilenames": files,
+                              **({ORIGIN: origins} if origins else {})}
     result[FIELD] = state
     read(result, today=today)
     return result

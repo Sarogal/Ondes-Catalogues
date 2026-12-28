@@ -351,7 +351,8 @@ def main():
         try:
             import music_encyclopedia_active_profiles as profiles
             report["commonProfiles"] = profiles.build(report, read(args.international),
-                                                       read(args.music_research), today=today)
+                                                       read(args.music_research), today=today,
+                                                       names=optional(args.visual_names))
             report["commonProfilesOutcome"] = "refreshed"
         except (OSError, ValueError, TypeError, KeyError, RecursionError, AttributeError):
             report["commonProfilesOutcome"] = "held"
