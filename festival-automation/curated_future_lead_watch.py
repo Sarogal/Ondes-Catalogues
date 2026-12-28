@@ -11,6 +11,7 @@ from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
+import sys
 from zoneinfo import ZoneInfo
 
 from official_watch import get_page, get_json, PAGES, GIT, permitted_url
@@ -18,7 +19,11 @@ from source_qualification import normalized
 
 SCHEMA = "grossesondes.curated-future-leads.v1"
 MAX_CHECKS = 2
-MAX_LEADS = 6
+MAX_LEADS = 7
+RAGE_ID = "ragefest-2027"
+RAGE_TICKET = "https://shotgun.live/fr/festivals/ragefest-2027"
+RAGE_INSTITUTION = ("https://www.vendee-maraispoitevin.com/animations-on-sait-faire-la-fete/"
+                    "grands-evenements/festival-ragefest-on-na-plus-20-ans/")
 DRAIG_ID = "draigfest-2027"
 DRAIG_TICKET = "https://www.helloasso.com/associations/draig-production/evenements/draigfest-2027"
 DRAIG_HOME = "https://draigfest.com/"
@@ -26,6 +31,7 @@ DRAIG_HOME = "https://draigfest.com/"
 # scraped HTML never supply destinations to the HTTP client.
 ALLOWED = {
     DRAIG_ID: (DRAIG_TICKET, DRAIG_HOME),
+    RAGE_ID: (RAGE_TICKET, RAGE_TICKET),
     "mozhell-open-air-2027":
         ("https://www.mozhell.fr/fr/le-mozhell-est-de-retour-pour-une-nouvelle-edition-en-2027",
          "https://www.mozhell.fr/fr/"),
@@ -88,6 +94,13 @@ def load_leads(data):
                 or row["city_hint"] != "La Roche-Maurice"
                 or row["region_hint"] != "Bretagne"):
             raise ValueError("piste DraigFest non conforme")
+        if key == RAGE_ID and (
+                row["name"] != "Ragefest"
+                or row["date_phrase"] != "26 et 27 mars 2027"
+                or (start, end) != ("2027-03-26", "2027-03-27")
+                or row["city_hint"] != "Fontenay-le-Comte"
+                or row["region_hint"] != "Pays de la Loire"):
+            raise ValueError("piste Ragefest non conforme")
         result.append(dict(row))
     return result
 
@@ -108,6 +121,10 @@ def published_duplicate(lead, published):
         title = re.sub(r"\s+2027$", "", normalized(row.get("name", "")))
         if title == expected or (lead["id"] == DRAIG_ID and
                                  title in {"draigfest", "draig fest"}):
+            return True
+        # A reviewed current-edition rename is a duplicate warning only.
+        if (lead["id"] == RAGE_ID and title == "on n a plus 20 ans"
+                and first == lead["start_date"]):
             return True
         if (row.get("officialSite") == lead["official_home_candidate"]
                 and title and expected in title):
@@ -195,7 +212,130 @@ def inspect_primary(lead, html):
     return matched_name, matched_date, sha256(text.encode("utf-8")).hexdigest()
 
 
-def scan(report, state, leads, published, today, fetch=get_page, limit=MAX_CHECKS):
+# Explicit day headings are research evidence, not a claim of full billing.
+WEEKDAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+DAY_BILL_MARKER = re.compile(
+    r"\bprogrammation\s+(" + "|".join(WEEKDAYS) + r")\s*:\s*", re.I)
+DAY_BILL_NAME = re.compile(r"[\wÀ-ÿ&.'’+() -]{2,100}", re.UNICODE)
+
+
+def _day_bill_names(names):
+    if (not isinstance(names, list) or not 1 <= len(names) <= 40
+            or any(not isinstance(n, str) or not DAY_BILL_NAME.fullmatch(n)
+                   or n != " ".join(n.split()) or len(n.split()) > 8
+                   or not any(c.isalpha() for c in n)
+                   or re.search(r"\b(?:programmation|billetterie|artistes|groupes|horaires|"
+                                r"concerts?|festival|tarif|reserve[zr]?|surprises|"
+                                r"tba|a venir|a confirmer)\b", normalized(n))
+                   for n in names)):
+        return False
+    keys = [normalized(n) for n in names]
+    return all(keys) and len(set(keys)) == len(keys)
+
+
+def _day_bill_dates(lead):
+    try:
+        start, end = (date.fromisoformat(lead[k]) for k in ("start_date", "end_date"))
+        if start.year != end.year or not 1 <= (end-start).days <= 6:
+            return []
+        return [start + timedelta(days=n) for n in range((end-start).days+1)]
+    except (ValueError, KeyError, TypeError):
+        return []
+
+
+def validated_day_bill(lead, hint):
+    """Treat private state as untrusted; no URLs, authority or inferred names."""
+    days = _day_bill_dates(lead)
+    if (not days or not isinstance(hint, dict)
+            or set(hint) != {"source_url", "days", "review_only", "publication_authorized"}
+            or hint["source_url"] != lead["source_url"]
+            or hint["review_only"] is not True or hint["publication_authorized"] is not False
+            or not isinstance(hint["days"], list) or len(hint["days"]) != len(days)):
+        return None
+    for actual, expected in zip(hint["days"], days):
+        if (not isinstance(actual, dict) or set(actual) != {"date_hint", "artist_names"}
+                or actual["date_hint"] != expected.isoformat()
+                or not _day_bill_names(actual["artist_names"])):
+            return None
+    return {"source_url": hint["source_url"], "review_only": True, "publication_authorized": False,
+            "days": [{"date_hint": day["date_hint"], "artist_names": list(day["artist_names"])}
+                     for day in hint["days"]]}
+
+
+def visible_day_bill(lead, html):
+    """Strict visible description list, before the separate artist profile grid.
+
+    The list is retained only as an unverified hint. In particular, its size
+    is NOT a completeness or musical admission decision. No additional read.
+    """
+    days = _day_bill_dates(lead)
+    if not days or not isinstance(html, str) or len(html) > 650_000:
+        return None
+    try:
+        class DescriptionBody(_VisibleBody):
+            def handle_starttag(self, tag, attrs):
+                if tag in ("nav", "footer", "aside", "header"):
+                    attrs = list(attrs) + [("hidden", "")]
+                super().handle_starttag(tag, attrs)
+        parser = DescriptionBody()
+        parser.feed(html)
+        parser.close()
+        if len(parser.parts) >= 16000:
+            return None
+        text = " ".join(" ".join(parser.parts).split())
+        # A distinct visible description followed by the structured profile
+        # grid. Never fill gaps from navigation or recommendation cards.
+        sections = re.findall(r"\b(?:à propos|a propos)\b\s*(.*?)\bline[ -]*up\b",
+                              text, re.I)
+        if len(sections) != 1 or len(sections[0]) > 12000:
+            return None
+        section = sections[0]
+        markers = list(DAY_BILL_MARKER.finditer(section))
+        if len(markers) != len(days):
+            return None
+        context = normalized(section[:markers[0].start()])
+        for phrase in (normalized(lead["name"]), lead["date_phrase"], normalized(lead["city_hint"])):
+            if not phrase or not re.search(r"(?<![a-z0-9])" + re.escape(phrase) + r"(?![a-z0-9])", context):
+                return None
+        if re.search(r"\b(?:annule|annulee|reporte|reportee|cancelled|postponed)\b", normalized(section)):
+            return None
+        result = []
+        for i, (day, match) in enumerate(zip(days, markers)):
+            if match[1].casefold() != WEEKDAYS[day.weekday()]:
+                return None
+            stop = markers[i+1].start() if i+1 < len(markers) else len(section)
+            names = [n.strip() for n in re.split(r"\s+[-–—]\s+", section[match.end():stop].strip())]
+            if not _day_bill_names(names):
+                return None
+            result.append({"date_hint": day.isoformat(), "artist_names": names})
+        return validated_day_bill(lead, {"source_url": lead["source_url"], "days": result,
+                                          "review_only": True, "publication_authorized": False})
+    except (KeyError, ValueError, TypeError, UnicodeError, RecursionError):
+        return None
+
+
+def checked_curated_fetch(url, *, robots_check=None, page_fetch=None):
+    """New reviewed routes: exact URL, same-agent robots, no redirects.
+    Existing curated routes retain their established transport.
+    """
+    if url not in (RAGE_TICKET, RAGE_INSTITUTION):
+        return get_page(url)
+    # Reuse the production pinned transport and origin-bound robots gate.
+    scripts = str(Path(__file__).resolve().parents[1] / "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    if robots_check is None:
+        from grossesondes_artist_event_pair_review import robots_verdict, read_robots_status
+        robots_check = lambda target: robots_verdict(target, read_robots_status)
+    if not robots_check(url).get("allowed"):
+        raise ValueError("reviewed source held by robots policy")
+    if page_fetch is None:
+        from dns_pinned_https import fetch_public_html
+        page_fetch = fetch_public_html
+    return page_fetch(url, max_redirects=0)
+
+
+def scan(report, state, leads, published, today, fetch=checked_curated_fetch, limit=MAX_CHECKS):
     if (not isinstance(report, dict)
             or report.get("schema") != "grossesondes.source-watch-report.v1"
             or report.get("date") != today
@@ -253,6 +393,10 @@ def scan(report, state, leads, published, today, fetch=get_page, limit=MAX_CHECK
                           lead["date_phrase"], url],
                 "publication_authorized": False,
             }
+            bill = visible_day_bill(lead, html)
+            if bill is not None:
+                observations[key]["day_bill_review_only"] = bill
+                entry["day_bill_names_review_only"] = sum(len(day["artist_names"]) for day in bill["days"])
         else:
             if digest:
                 entry["status"] = "VISIBLE_EVIDENCE_INSUFFICIENT"
@@ -273,7 +417,7 @@ def scan(report, state, leads, published, today, fetch=get_page, limit=MAX_CHECK
 
 
 def scan_if_catalogues_agree(report, state, leads, pages, git, today,
-                             fetch=get_page, limit=MAX_CHECKS):
+                             fetch=checked_curated_fetch, limit=MAX_CHECKS):
     """Skip only this optional research stream while Pages and Git disagree.
 
     An outdated Pages snapshot is not negative evidence and must never stop

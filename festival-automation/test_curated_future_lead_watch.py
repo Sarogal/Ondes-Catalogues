@@ -11,6 +11,7 @@ from curated_future_lead_watch import (
     load_leads, published_duplicate, select_leads, inspect_primary, scan,
     scan_if_catalogues_agree,
     SCHEMA, ALLOWED, DRAIG_ID, DRAIG_TICKET, DRAIG_HOME, MAX_LEADS,
+    RAGE_ID, RAGE_TICKET, RAGE_INSTITUTION, checked_curated_fetch,
 )
 
 DAY = "2026-11-05"
@@ -42,9 +43,9 @@ def html(lead=SAMPLE, date_phrase=None):
 
 class CuratedFutureLeadTests(unittest.TestCase):
     def test_configuration_fixed_primary_urls_only(self):
-        self.assertIn(len(LEADS), (5, MAX_LEADS))
-        self.assertEqual(set(ALLOWED) - {DRAIG_ID},
-                         {row["id"] for row in LEADS} - {DRAIG_ID})
+        self.assertIn(len(LEADS), (5, 6, MAX_LEADS))
+        self.assertEqual(set(ALLOWED) - {DRAIG_ID, RAGE_ID},
+                         {row["id"] for row in LEADS} - {DRAIG_ID, RAGE_ID})
         self.assertEqual(sum(x["start_date"] is None for x in LEADS), 1)
         self.assertEqual([x["id"] for x in LEADS if x["start_date"] is None], ["esqui-riot-2027"])
         for lead in LEADS:
@@ -271,7 +272,7 @@ if __name__ == "__main__":
     def test_draig_ticket_is_exact_review_only_and_one_day(self):
         data = copy.deepcopy(DATA)
         data["leads"] = [r for r in data["leads"] if r["id"] != DRAIG_ID] + [dict(DRAIG)]
-        self.assertEqual(len(load_leads(data)), MAX_LEADS)
+        self.assertEqual(len(load_leads(data)), 6 + int(any(r['id'] == RAGE_ID for r in data['leads'])))
         page = ("<main><h1>DraigFest 2027</h1><p>Draig Production</p>"
                 "<p>Du 29 au 30 mai 2027, de 16h à 02h.</p>"
                 "<p>Quatrième édition. Samedi 29 mai 2027, terrain de Kermeur. 5 groupes.</p></main>")
@@ -296,3 +297,117 @@ if __name__ == "__main__":
         self.assertTrue(published_duplicate(DRAIG, {"festivals": [{
             "slug": "another-slug", "name": "Draig Fest 2027",
             "startDate": "2027-05-29"}]}))
+
+class RagefestReviewedRouteTests(unittest.TestCase):
+    def setUp(self):
+        self.lead = dict(id=RAGE_ID, name="Ragefest", source_url=RAGE_TICKET,
+                         official_home_candidate=RAGE_TICKET,
+                         date_phrase="26 et 27 mars 2027",
+                         start_date="2027-03-26", end_date="2027-03-27",
+                         city_hint="Fontenay-le-Comte", region_hint="Pays de la Loire",
+                         genre_hint="metal punk")
+        self.page = ("<main><h1>Ragefest 2027</h1><p>Ex On n’a plus 20 ans. "
+                     "Les 26 et 27 mars 2027 à Fontenay-le-Comte.</p></main>")
+
+    def test_exact_route_and_old_location_refused(self):
+        self.assertEqual(load_leads({"schema": SCHEMA, "leads": [self.lead]}), [self.lead])
+        for bad in (dict(self.lead, city_hint="Chemillé-en-Anjou"),
+                    dict(self.lead, source_url=RAGE_TICKET + "?redirect=x"),
+                    dict(self.lead, end_date="2027-03-28")):
+            with self.assertRaises(ValueError):
+                load_leads({"schema": SCHEMA, "leads": [bad]})
+
+    def test_alias_dedup_and_private_evidence(self):
+        self.assertTrue(published_duplicate(self.lead, {"festivals": [
+            {"name": "On n’a plus 20 ans 2027", "startDate": "2027-03-26"}]}))
+        self.assertFalse(published_duplicate(self.lead, {"festivals": [
+            {"name": "On n’a plus 20 ans 2026", "startDate": "2026-03-26"}]}))
+        result = scan(report(), state(), [self.lead], {"festivals": []}, DAY,
+                      fetch=lambda url: self.page, limit=1)
+        self.assertEqual(result[0]["status"], "FIRST_PRIMARY_OBSERVATION_PRIVATE")
+        self.assertFalse(result[0]["publication_authorized"])
+
+    def test_corroboration_optional_and_never_approval(self):
+        from curated_corroboration import configured_sources, scan as corroborate, build_report
+        self.assertNotIn(RAGE_INSTITUTION, [x["url"] for x in configured_sources(
+            [x for x in LEADS if x["id"] != RAGE_ID])])
+        sources = configured_sources([self.lead])
+        source = next(x for x in sources if x["lead"] == RAGE_ID)
+        self.assertEqual(source["url"], RAGE_INSTITUTION)
+        self.assertFalse(source["independence_verified"])
+        s = state()
+        scan(report(), s, [self.lead], {"festivals": []}, DAY, fetch=lambda _: self.page)
+        corroborate(s, [self.lead], DAY, fetch=lambda _: self.page, sources=(source,))
+        result = build_report([self.lead], s, {"festivals": []}, DAY, sources=(source,))
+        self.assertEqual(result["independently_corroborated_count"], 0)
+
+    def test_new_routes_hold_robots_and_never_follow_redirect(self):
+        for url in (RAGE_TICKET, RAGE_INSTITUTION):
+            with self.assertRaises(ValueError):
+                checked_curated_fetch(url, robots_check=lambda _: {"allowed": False},
+                                      page_fetch=lambda *a, **k: self.fail("no page read"))
+            calls = []
+            def fetch(target, **kw):
+                calls.append((target, kw))
+                return self.page
+            self.assertEqual(checked_curated_fetch(
+                url, robots_check=lambda _: {"allowed": True}, page_fetch=fetch), self.page)
+            self.assertEqual(calls, [(url, {"max_redirects": 0})])
+
+class VisibleDayBillTests(unittest.TestCase):
+    def setUp(self):
+        fixture = RagefestReviewedRouteTests()
+        fixture.setUp()
+        self.lead = fixture.lead
+        self.html = (
+            "<main><h1>Ragefest 2027</h1><h2>À propos</h2>"
+            "<p>Le Ragefest (ex-On n’a plus 20 ans) reste à Fontenay-le-Comte "
+            "les 26 et 27 mars 2027 pour deux jours de concerts. "
+            "programmation VENDREDI : ULTRA VOMIT - CRISIX - RESOLVE - REVNOIR - SPLEEN "
+            "programmation SAMEDI : TAGADA JONES - CACHEMIRE - CELKILT - LA P'TITE FUMÉE - STROLLAD</p>"
+            "<h2>Line up</h2><ul><li>Tagada Jones</li><li>Ultra Vomit</li><li>Crisix</li>"
+            "<li>Revnoir</li><li>La petite fumée</li><li>Celkilt</li></ul></main>")
+
+    def test_description_retains_ten_not_six_without_approval(self):
+        from curated_future_lead_watch import visible_day_bill
+        from curated_future_review import build_dossiers
+        hint = visible_day_bill(self.lead, self.html)
+        self.assertEqual([len(d["artist_names"]) for d in hint["days"]], [5, 5])
+        self.assertIn("LA P'TITE FUMÉE", hint["days"][1]["artist_names"])
+        self.assertFalse(hint["publication_authorized"])
+        s = state()
+        scan(report(), s, [self.lead], {"festivals": []}, DAY,
+             fetch=lambda _: self.html)
+        dossier = build_dossiers([self.lead], s, {"festivals": []}, DAY)
+        self.assertEqual(dossier["dossiers"][0]["day_bill_review_only"], hint)
+        self.assertFalse(dossier["dossiers"][0]["lineup_verified"])
+        self.assertIsNone(dossier["proposed_additions_review_only"][0]["candidate_fields"]["lineup"])
+        self.assertFalse(dossier["safe_to_publish"])
+
+    def test_hidden_wrong_days_wrong_city_and_unbounded_prose_rejected(self):
+        from curated_future_lead_watch import visible_day_bill
+        for bad in (
+            self.html.replace("VENDREDI", "JEUDI"),
+            self.html.replace("Fontenay-le-Comte", "Chemillé-en-Anjou"),
+            self.html.replace("26 et 27 mars 2027", "26 et 27 mars 2026"),
+            self.html.replace("programmation SAMEDI", "<span hidden>programmation SAMEDI</span>"),
+            self.html.replace("<h2>Line up</h2>", "<h2>Suggestions</h2>"),
+            self.html.replace("STROLLAD", "STROLLAD - Billetterie ouverte"),
+            self.html.replace("deux jours de concerts", "festival annulé"),
+        ):
+            with self.subTest(bad=bad):
+                self.assertIsNone(visible_day_bill(self.lead, bad))
+
+    def test_latest_read_replaces_hint_and_bad_private_state_is_ignored(self):
+        from curated_future_review import build_dossiers
+        s = state()
+        scan(report(), s, [self.lead], {"festivals": []}, DAY, fetch=lambda _: self.html)
+        record = s["curated_future_lead_observations"][RAGE_ID]
+        record["day_bill_review_only"]["publication_authorized"] = True
+        out = build_dossiers([self.lead], s, {"festivals": []}, DAY)
+        self.assertIsNone(out["dossiers"][0]["day_bill_review_only"])
+        tomorrow = "2026-11-06"
+        scan(report(tomorrow), s, [self.lead], {"festivals": []}, tomorrow,
+             fetch=lambda _: self.html.replace("<h2>Line up</h2>", "<h2>Suggestions</h2>"))
+        out = build_dossiers([self.lead], s, {"festivals": []}, tomorrow)
+        self.assertIsNone(out["dossiers"][0]["day_bill_review_only"])

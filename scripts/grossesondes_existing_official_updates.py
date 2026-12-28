@@ -3166,7 +3166,8 @@ def partial_lineup_pending(row):
         return count < next(iter(totals)) <= 350
     return bool(re.search(
         r"\b(?:programmation|affiche)\s+(?:reste\s+)?(?:donc\s+)?"
-        r"(?:potentiellement\s+)?(?:partielle|incomplete|a completer)\b|"
+        r"(?:potentiellement\s+)?(?:partielle|incomplete|a completer|"
+        r"susceptible\s+d\s+etre\s+completee)\b|"
         r"\bpremiers?\s+(?:noms|groupes|artistes)\b", words))
 
 

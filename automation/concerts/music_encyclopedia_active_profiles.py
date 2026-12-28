@@ -21,6 +21,7 @@ from scripts import music_international_admission_scheduler as scheduler
 from scripts import music_international_admission_registry as registry
 from scripts import music_international_genre_taxonomy as taxonomy
 from scripts import music_logo_backfill as backfill
+from scripts import music_country_reference as country_reference
 
 SCHEMA = "grossesondes.music.active-profiles.v1"
 
@@ -75,11 +76,16 @@ def build(encyclopedia, admissions, discovery, *, today, names=None):
                 hints = sorted({url for url in urls if isinstance(url, str)
                                 and len(url) <= 1000 and sites.valid_https(url)})
         origin = backfill.country_origin(origins.get(q), artist, today=today)
+        country = (country_reference.resolve(origin["countryWikidataId"])
+                   if origin and today >= dt.date.fromisoformat(country_reference.REFERENCE_AS_OF) else None)
+        resolved_origin = ({**origin, **country, "originEvidenceStatus": "wikidata_claim_only"}
+                           if country else None)
         profiles[q] = {"wikidataId": q, "musicbrainzId": artist["musicbrainzId"],
                        "name": artist["name"], "artistType": artist["artistType"],
                        "admittedAt": artist["admittedAt"], "wikidataGenreQids": sorted(genre_ids),
                        "wikidataGenres": sorted(taxonomy.GENRES[g] for g in genre_ids),
                        **({"countryOriginHint": origin} if origin else {}),
+                       **({"countryOriginResolved": resolved_origin} if resolved_origin else {}),
                        "websiteHints": hints, "officialWebsiteAuthenticated": False,
                        "scope": "artist_music_only", "eventPublicationAllowed": False}
     return {"schema": SCHEMA, "asOf": today.isoformat(), "internationalProfiles": profiles,
@@ -88,6 +94,9 @@ def build(encyclopedia, admissions, discovery, *, today, names=None):
                 "groups": sum(p["artistType"] == "Group" for p in profiles.values()),
                 "withCC0Genre": sum(bool(p["wikidataGenres"]) for p in profiles.values()),
                 "withCountryOriginHint": sum("countryOriginHint" in p for p in profiles.values()),
+                "withCountryOriginLabel": sum("countryOriginResolved" in p for p in profiles.values()),
+                "withUnresolvedCountryOriginHint": sum("countryOriginHint" in p and "countryOriginResolved" not in p
+                                                       for p in profiles.values()),
                 "groupsWithWebsiteHints": sum(p["artistType"] == "Group" and bool(p["websiteHints"])
                                               for p in profiles.values())},
             "publicationAllowed": False, "eventPublicationAllowed": False}
