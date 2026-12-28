@@ -159,6 +159,14 @@ def committed_archive(repo, base):
     merged = merge_archives(baseline, None if supplemental is None else storage.read_blob(repo, supplemental))
     from automation.concerts.music_editorial_profiles import ADMISSION_FIELD
     scope.require(merged is None or ADMISSION_FIELD not in merged)
+    from automation.concerts.music_wacken_historical_nominations import FIELD, review_artifact
+    scope.require(merged is None or FIELD not in merged)
+    wacken_oid = storage.blob_at(repo, base, storage.WACKEN_HISTORICAL_RESEARCH_PATH)
+    if wacken_oid is not None:
+        scope.require(isinstance(merged, dict) and merged.get("schema") == 2)
+        research = storage.read_blob(repo, wacken_oid)
+        review_artifact(research)
+        merged = dict(merged, **{FIELD: research})
     manual_oid = storage.blob_at(repo, base, storage.MANUAL_EDITORIAL_ADMISSIONS_PATH)
     if manual_oid is not None:
         scope.require(isinstance(merged, dict) and merged.get("schema") == 2)
