@@ -211,7 +211,8 @@ def run(public_repo, public_base, private_repo, private_base, *,
         scope.require(out["eventPublicationAllowed"] is False)
         metrics = {k:out[k] for k in ("namesChecked","serviceHeld","discoveryOutcome","targetedOutcome","admissionsAdded",
                                       "logoBackfillChecked","logoBackfillFound","bookingProfilesObserved","bookingSnapshotsAdded",
-                                      "wackenCardsObserved","wackenSnapshotsAdded") if k in out}
+                                      "wackenCardsObserved","wackenSnapshotsAdded",
+                                      "summerBreezeCardsObserved","summerBreezeSnapshotsAdded") if k in out}
         return finish(lane,out["status"],reservationWritten=out["reservationWritten"],**metrics)
     if lane=="reciprocal_admission":
         mark("reciprocal_admission")

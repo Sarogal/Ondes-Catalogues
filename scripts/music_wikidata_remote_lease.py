@@ -17,6 +17,7 @@ from scripts import music_wikidata_shared_gate as gate
 from scripts import music_pilot_memory_bootstrap as memories
 from scripts import music_booking_roster_memory as booking
 from scripts import music_wacken_research_storage as wacken
+from scripts import music_summer_breeze_research_storage as summer_breeze
 
 
 def remote_head(repo):
@@ -71,15 +72,16 @@ def validate_booking_addition(repo, base, payload, *, today):
 
 
 def commit_transition(repo, base, *, discovery_payload=None, name_payload=None,
-                      single_payload=None, booking_payload=None, wacken_payload=None):
+                      single_payload=None, booking_payload=None, wacken_payload=None, summer_breeze_payload=None):
     """Commit gate, optionally its fixed discovery checkpoint, atomically."""
     scope.require(remote_head(repo) == base)
     scope.require(git_store.git(repo, "rev-parse", "HEAD").decode().strip() == base)
     paths = [storage.TARGET]
-    candidates = (discovery_payload, name_payload, single_payload, booking_payload, wacken_payload)
+    candidates = (discovery_payload, name_payload, single_payload, booking_payload, wacken_payload, summer_breeze_payload)
     scope.require(sum(p is not None for p in candidates) <= 1)
     payload = next((p for p in candidates if p is not None), None)
-    checkpoint_path = (wacken.TARGET if wacken_payload is not None else
+    checkpoint_path = (summer_breeze.TARGET if summer_breeze_payload is not None else
+                       wacken.TARGET if wacken_payload is not None else
                        match.BOOKING_ROSTER_TARGET if booking_payload is not None else
                        memories.SINGLE_TARGET if single_payload is not None else
                        match.SOURCE if discovery_payload is not None else match.NAME_RESEARCH)
@@ -101,6 +103,10 @@ def commit_transition(repo, base, *, discovery_payload=None, name_payload=None,
     if wacken_payload is not None:
         today = datetime.fromtimestamp(old_gate["reservation"]["reservedAt"], timezone.utc).date()
         if wacken.validate_addition(repo, base, wacken_payload, today=today) is None:
+            created = checkpoint_path
+    if summer_breeze_payload is not None:
+        today = datetime.fromtimestamp(old_gate["reservation"]["reservedAt"], timezone.utc).date()
+        if summer_breeze.validate_addition(repo, base, summer_breeze_payload, today=today) is None:
             created = checkpoint_path
     paths.sort()
     # Porcelain lists tracked paths first, then untracked paths.
@@ -140,6 +146,7 @@ def commit_transition(repo, base, *, discovery_payload=None, name_payload=None,
     if payload is not None:
         committed_payload = (memories.single_load(repo, head)[1] if single_payload is not None
                              else wacken.committed(repo, head) if wacken_payload is not None
+                             else summer_breeze.committed(repo, head) if summer_breeze_payload is not None
                              else match.committed_bytes(repo, head, checkpoint_path))
         scope.require(committed_payload == payload)
     return head
@@ -153,7 +160,7 @@ class Lease:
 
     def execute(self, operation, *, clock, discovery_checkpoint=None, name_checkpoint=None,
                 single_checkpoint=None, targeted_checkpoint=None, booking_report=False,
-                wacken_capture=False):
+                wacken_capture=False, summer_breeze_capture=False):
         """One callback in the acquiring process; failures leave lease held.
 
         The trusted caller supplies a bounded operation and its retry delay
@@ -173,9 +180,11 @@ class Lease:
                       and (not booking_report or self._ticket["lane"] == "name_research")
                       and type(wacken_capture) is bool
                       and (not wacken_capture or self._ticket["lane"] == "name_research")
+                      and type(summer_breeze_capture) is bool
+                      and (not summer_breeze_capture or self._ticket["lane"] == "name_research")
                       and sum(x is not None for x in (discovery_checkpoint, name_checkpoint,
                                                       single_checkpoint, targeted_checkpoint))
-                          + int(booking_report) + int(wacken_capture) <= 1)
+                          + int(booking_report) + int(wacken_capture) + int(summer_breeze_capture) <= 1)
         self._used = True
         now = clock()
         scope.require(self._ticket["reservedAt"] <= now < self._ticket["reservedAt"] + gate.TTL)
@@ -194,6 +203,12 @@ class Lease:
             previous_wacken, prior_wacken = wacken.prior(self._repo, self._base, today=today)
             scope.require(len(prior_wacken["snapshots"]) < wacken.memory.MAX_SNAPSHOTS)
             wacken_target = wacken.target_at(self._repo, previous_wacken)
+        summer_breeze_payload = None
+        if summer_breeze_capture:
+            today = datetime.fromtimestamp(self._ticket["reservedAt"], timezone.utc).date()
+            previous_summer, prior_summer = summer_breeze.prior(self._repo, self._base, today=today)
+            scope.require(len(prior_summer["snapshots"]) < summer_breeze.memory.MAX_SNAPSHOTS)
+            summer_target = summer_breeze.target_at(self._repo, previous_summer)
         # Recheck after remote I/O, not only before it.
         now = clock()
         scope.require(self._ticket["reservedAt"] <= now < self._ticket["reservedAt"] + gate.TTL)
@@ -226,6 +241,19 @@ class Lease:
                     wacken_payload = git_store.encode(updated)
                     scope.require(0 < len(wacken_payload) <= wacken.MAX_BYTES)
             wacken.target_at(self._repo, previous_wacken)
+        if summer_breeze_capture:
+            scope.require((result is None and type(retry_after) is int and retry_after > 0)
+                          or (isinstance(result, dict) and set(result) == {"edition", "document", "source"}
+                              and result["source"] == summer_breeze.memory.reader.SOURCE
+                              and type(retry_after) is int and retry_after == 0))
+            if result is not None:
+                updated = summer_breeze.memory.observe(prior_summer,
+                    source=result["source"], edition=result["edition"],
+                    observed_on=today, today=today, document=result["document"])
+                if updated != prior_summer:
+                    summer_breeze_payload = git_store.encode(updated)
+                    scope.require(0 < len(summer_breeze_payload) <= summer_breeze.MAX_BYTES)
+            summer_breeze.target_at(self._repo, previous_summer)
         if targeted_checkpoint is not None:
             kind, callback = targeted_checkpoint(result)
             scope.require(kind in (None, "name", "single")
@@ -263,12 +291,15 @@ class Lease:
             match.write_atomic(booking_target, booking_payload)
         if wacken_payload is not None:
             match.write_atomic(wacken_target, wacken_payload)
+        if summer_breeze_payload is not None:
+            match.write_atomic(summer_target, summer_breeze_payload)
         commit_transition(self._repo, self._base,
                           discovery_payload=payload if discovery_checkpoint is not None else None,
                           name_payload=payload if name_checkpoint is not None else None,
                           single_payload=payload if single_checkpoint is not None else None,
                           **({"booking_payload": booking_payload} if booking_payload is not None else {}),
-                          **({"wacken_payload": wacken_payload} if wacken_payload is not None else {}))
+                          **({"wacken_payload": wacken_payload} if wacken_payload is not None else {}),
+                          **({"summer_breeze_payload": summer_breeze_payload} if summer_breeze_payload is not None else {}))
         return result
 
 
