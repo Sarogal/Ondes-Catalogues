@@ -268,6 +268,7 @@ jobs:
           run_private future python "$ENGINE/curated_future_lead_watch.py" --intake "$INTAKE" --report "$REPORT" --limit 2
           run_private future_review python "$ENGINE/curated_future_review.py" --intake "$INTAKE" --report "$REPORT"
           run_private corroboration python "$ENGINE/curated_corroboration.py" --intake "$INTAKE" --report "$REPORT" --limit 2
+          run_private reviewed_ticket_pairs python "$ENGINE/national_reviewed_ticket_preflight.py" --intake "$INTAKE" --catalog application/docs/grossesondes/festivals.json --history application/docs/grossesondes/festival-history.json
           run_private secondary python "$ENGINE/curated_secondary_discovery.py" --intake "$INTAKE" --report "$REPORT" --limit 2 --detail-limit 1
           run_private targeted python "$ENGINE/curated_targeted_secondary.py" --intake "$INTAKE" --report "$REPORT" --limit 2 --detail-limit 1
           run_private history_homepages python "$ENGINE/historical_future_lead_watch.py" --intake "$INTAKE" --report "$REPORT" --limit 4
@@ -446,3 +447,4 @@ jobs:
             echo "États conservés exclusivement dans le dépôt privé."
           fi
           echo "Veille Festivals exécutée sur runner public ; aucune publication directe." >> "$GITHUB_STEP_SUMMARY"
+
