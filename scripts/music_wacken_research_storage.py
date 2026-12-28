@@ -45,30 +45,47 @@ def target_at(repo, raw):
     return target
 
 
+def prior(repo, base, *, today):
+    """Read an existing committed history, refusing deleted or empty memory."""
+    raw = committed(repo, base)
+    if raw is None:
+        scope.require(not git_store.git(repo, "log", "--first-parent", "--full-history",
+                                        "--no-renames", "-1", "--format=%H", base,
+                                        "--", TARGET).strip())
+        state = memory.empty()
+    else:
+        state = git_store.decode(raw)
+        memory.validate(state, today=today)
+        scope.require(bool(state["snapshots"]))
+    return raw, state
+
+
+def validate_addition(repo, base, payload, *, today):
+    """Only one same-day observation may be added per committed checkpoint."""
+    raw, old = prior(repo, base, today=today)
+    scope.require(type(payload) is bytes and 0 < len(payload) <= MAX_BYTES)
+    new = git_store.decode(payload)
+    memory.validate(new, today=today)
+    before, after = old["snapshots"], new["snapshots"]
+    added = set(after) - set(before)
+    scope.require(len(added) == 1 and all(after.get(k) == v for k, v in before.items())
+                  and all(after[k]["observedOn"] == today.isoformat() for k in added))
+    return raw
+
+
 def run(repo, base, *, source, edition, observed_on, today, document, mode="preview"):
     """Read pinned private state, prepare exact observations, optionally write locally."""
     scope.require(mode in ("preview", "bootstrap", "refresh"))
     repo = Path(repo).resolve()
     match.check_checkout(repo, base)
-    raw = committed(repo, base)
+    raw, previous = prior(repo, base, today=today)
     target_at(repo, raw)
-    if raw is None:
-        scope.require(mode != "refresh")
-        scope.require(not git_store.git(repo, "log", "--first-parent", "--full-history",
-                                        "--no-renames", "-1", "--format=%H", base,
-                                        "--", TARGET).strip())
-        prior = memory.empty()
-    else:
-        scope.require(mode != "bootstrap")
-        prior = git_store.decode(raw)
-        memory.validate(prior, today=today)
-        # This store never writes an empty snapshot registry.
-        scope.require(bool(prior["snapshots"]))
-    updated = memory.observe(prior, source=source, edition=edition,
+    scope.require((raw is None or mode != "bootstrap") and (raw is not None or mode != "refresh"))
+    updated = memory.observe(previous, source=source, edition=edition,
                              observed_on=observed_on, today=today, document=document)
     payload = git_store.encode(updated)
     scope.require(0 < len(payload) <= MAX_BYTES)
-    changed = updated != prior
+    changed = updated != previous
     # Recheck the pinned, clean worktree immediately before a possible write.
     match.check_checkout(repo, base)
     scope.require(committed(repo, base) == raw)
@@ -77,7 +94,7 @@ def run(repo, base, *, source, edition, observed_on, today, document, mode="prev
     if written:
         match.write_atomic(target, payload)
         scope.require(target.read_bytes() == payload)
-    return {"mode": mode, "snapshotsBefore": len(prior["snapshots"]),
+    return {"mode": mode, "snapshotsBefore": len(previous["snapshots"]),
             "snapshotsAfter": len(updated["snapshots"]), "memoryChanged": changed,
             "localWritePerformed": written, "committed": False,
             "sourceAuthenticated": False, "admissionsAdded": 0,

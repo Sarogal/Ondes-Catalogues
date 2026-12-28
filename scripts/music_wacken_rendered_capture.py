@@ -69,3 +69,51 @@ def capture_and_stage(page, repo, base, *, edition, observed_on, today, mode="pr
                          observed_on=observed_on, today=today, document=document, mode=mode)
     return dict(result, capturedCards=len(report["rows"]),
                 fragmentSha256=report["documentSha256"])
+
+
+def capture_under_lease(receipt, *, edition, clock, render):
+    """Trusted adapter for a future isolated browser provider.
+
+    render(timeout_seconds) must be a context manager whose entry opens an
+    isolated, hard-time-limited page, with only allowlisted network resources.
+    It must enforce the timeout for navigation, rendering and teardown.
+    This adapter never launches a browser, schedules work or grants authority.
+    """
+    from datetime import datetime, timezone
+    from scripts import music_wikidata_remote_lease as remote
+    from scripts import music_wikidata_bounded_process as bounded
+    from scripts import music_wacken_research_storage as storage
+    from scripts.music_international_admission_client import ServiceHeld
+
+    require(receipt._ticket["lane"] == "name_research" and callable(render) and callable(clock))
+    today = datetime.fromtimestamp(receipt._ticket["reservedAt"], timezone.utc).date()
+    require(type(edition) is int and 1990 <= edition <= today.year + 2)
+    repo, base = receipt._repo, receipt._base
+    _, prior = storage.prior(repo, base, today=today)
+    observed = 0
+
+    def operation():
+        nonlocal observed
+        timeout = bounded.budget("name_research", remaining=(
+            receipt._ticket["reservedAt"] + remote.gate.TTL - clock()))
+        try:
+            with render(timeout) as page:
+                document, report = capture(page, edition=edition, observed_on=today, today=today)
+        except ServiceHeld as exc:
+            require(type(exc.retry_after) is int and exc.retry_after > 0)
+            return None, exc.retry_after
+        observed = len(report["rows"])
+        return {"edition": edition, "document": document}, 0
+
+    result = receipt.execute(operation, clock=clock, wacken_capture=True)
+    head = remote.remote_head(repo)
+    _, after = storage.prior(repo, head, today=today)
+    expected = (prior if result is None else storage.memory.observe(prior,
+        source=reader.SOURCE, edition=edition, observed_on=today, today=today,
+        document=result["document"]))
+    require(after == expected)
+    added = len(after["snapshots"]) - len(prior["snapshots"])
+    require(added in (0, 1))
+    return {"wackenCardsObserved": observed, "wackenSnapshotsAdded": added,
+            "serviceHeld": result is None, "sourceAuthenticated": False,
+            "admissionsAdded": 0, "eventPublicationAllowed": False}
