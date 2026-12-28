@@ -40,7 +40,9 @@ class ReviewedLinksTests(unittest.TestCase):
             self.assertFalse(read()["reviewedLinks"])
 
     def test_hellfest_review_is_bound_to_the_exact_edition_and_source(self):
-        for label, aid, fid, eid, start, end, source, urls, reason in links.HELLFEST:
+        for reviewed_at, review in links.dated_hellfest_reviews():
+            label, aid, fid, eid, start, end, source, urls, reason = review
+            day = dt.date.fromisoformat(reviewed_at)
             key = links.name_key(label)
             index = {"nameBuckets": {key: [{"source": "concert", "reference": aid},
                                            {"source": "festival_name", "reference": fid}]}}
@@ -49,17 +51,20 @@ class ReviewedLinksTests(unittest.TestCase):
             archive = {"universeMembership": {"festivals": ["hellfest"]},
                        "archiveObservations": [obs]}
 
-            def read(revoked=()):
-                return links.resolve(index, {aid: artist}, {fid: archive}, revoked,
-                                     dt.date(2026, 12, 19))
+            def read(revoked=(), observed=day):
+                return links.resolve(index, {aid: artist}, {fid: archive}, revoked, observed)
 
             self.assertEqual(read()["reviewedLinks"][key]["sources"], [source, *urls])
+            self.assertEqual(read()["reviewedLinks"][key]["reviewedAt"], reviewed_at)
+            self.assertFalse(read(observed=day - dt.timedelta(days=1))["reviewedLinks"])
+            index["nameBuckets"][key].append({"source": "international", "reference": "Q1"})
+            self.assertFalse(read()["reviewedLinks"])
+            index["nameBuckets"][key].pop()
             fact = {"festivalSlug": "hellfest", "editionYear": int(start[:4]),
                     "artistName": label, "genreLabel": "Festival style",
                     "sourceUrl": "https://hellfest.fr/artists/example",
                     "observedOn": "2026-12-19"}
             archive["festivalArtistEvidence"] = [dict(fact, editionYear=2000), fact]
-            day = dt.date(2026, 12, 19)
             shared = links.shared_festival_metadata(read(), {fid: archive}, day)
             self.assertEqual(shared["catalogue:" + aid]["observations"], [fact])
             self.assertFalse(links.shared_festival_metadata(read({eid}), {fid: archive}, day))
