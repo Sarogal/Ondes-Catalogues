@@ -21,6 +21,7 @@ from curated_future_lead_watch import (
 )
 from curated_ticket_pair import _Article, _contains, CANCEL, paired_day_bill
 from source_qualification import normalized
+from grossesondes_structured_roster import JsonLD, walk, edition_name, ALLOWED_EVENT_TYPES
 from grossesondes_structured_edition import (
     ROW_KEYS, PRIVATE_KEYS, no_same_edition_jsonld_contradiction,
     conflicts_with_existing,
@@ -152,6 +153,133 @@ def fresh_names(spec, ticket_html, institution_html):
         return None
 
 
+def signed_pair(row):
+    """Match immutable edition/source identity, not private claim or platform."""
+    if not isinstance(row, dict):
+        return None
+    key = row.get("slug")
+    if not isinstance(key, str):
+        return None
+    spec = REVIEWED.get(key)
+    if spec is None:
+        return None
+    lead = spec["lead"]
+    expected = {
+        "name": lead["name"] + " " + lead["start_date"][:4],
+        "startDate": lead["start_date"], "endDate": lead["end_date"],
+        "officialSite": lead["source_url"], "source": spec["institution"],
+    }
+    if (any(row.get(k) != v for k, v in expected.items())
+            or row.get("status") in ("Annulé", "Reporté", "Dates à venir")
+            or row.get("cancelled") is True
+            or (row.get("city") and normalized(row["city"]) != normalized(lead["city_hint"]))):
+        return None
+    return spec
+
+
+def _structured_city_agrees(html, spec):
+    """Structured exact-edition location may veto, never create a city."""
+    parser = JsonLD()
+    parser.feed(html)
+    parser.close()
+    lead = spec["lead"]
+    year = lead["start_date"][:4]
+    for document in parser.documents[:30]:
+        for event in walk(document):
+            types = event.get("@type", [])
+            types = types if isinstance(types, list) else [types]
+            if not {str(t).rsplit("/", 1)[-1].casefold() for t in types}.intersection(ALLOWED_EVENT_TYPES):
+                continue
+            title = event.get("name")
+            if (not isinstance(title, str) or edition_name(title) != edition_name(lead["name"])
+                    or year not in re.findall(r"\b20[2-4]\d\b", title)):
+                continue
+            location = event.get("location")
+            if location is None:
+                continue
+            if not isinstance(location, dict):
+                return False
+            address = location.get("address")
+            if address is None:
+                continue
+            if not isinstance(address, dict):
+                return False
+            if address.get("addressLocality") and normalized(address["addressLocality"]) != normalized(lead["city_hint"]):
+                return False
+            country = address.get("addressCountry")
+            if isinstance(country, dict):
+                country = country.get("name") or country.get("identifier")
+            if country and normalized(country) not in ("fr", "fra", "france"):
+                return False
+    return True
+
+
+def _nearby(text, *phrases, window=450):
+    """Every phrase must occur around one exact edition anchor."""
+    anchor = normalized(phrases[0])
+    for m in re.finditer(r"(?<![a-z0-9])" + re.escape(anchor) + r"(?![a-z0-9])", text):
+        fragment = text[max(0, m.start()-window):m.end()+window]
+        if all(_contains(fragment, normalized(phrase)) for phrase in phrases[1:]):
+            return True
+    return False
+
+
+def fresh_city(spec, ticket_html, institution_html):
+    """Fresh, localized city agreement independently of music/roster updates.
+
+    No coordinates or map permission here. Both exact sources must identify
+    the current edition, exact dates, municipality and same reviewed venue.
+    The public admin registry must later resolve the unique French commune.
+    """
+    lead = spec["lead"]
+    try:
+        start, end = (date.fromisoformat(lead[k]) for k in ("start_date", "end_date"))
+        title = lead["name"] + " " + str(start.year)
+        for is_institution, html in ((False, ticket_html), (True, institution_html)):
+            page = _article(html)
+            if page is None:
+                return None
+            text = normalized(" ".join(page.parts))
+            if CANCEL.search(text) or TOUR.search(text):
+                return None
+            if not any(kind in ("h1", "h2") and _contains(normalized(label), normalized(title))
+                       for kind, label in page.blocks):
+                return None
+            if not _nearby(text, lead["name"], lead["date_phrase"], lead["city_hint"]):
+                return None
+            if not _nearby(text, spec["venue"], lead["city_hint"], window=120):
+                return None
+            if not _contains(text, normalized(spec["organizer"])):
+                return None
+            if not no_same_edition_jsonld_contradiction(html, title, start, end):
+                return None
+            if not _structured_city_agrees(html, spec):
+                return None
+            if is_institution and not any(
+                    href == lead["source_url"] and
+                    _contains(normalized(label), normalized(spec["organizer"]))
+                    for href, label in page.links):
+                return None
+        return lead["city_hint"]
+    except (ValueError, KeyError, TypeError, UnicodeError, RecursionError):
+        return None
+
+
+def independently_verify_city(row, fetch=checked_curated_fetch):
+    spec = signed_pair(row)
+    if spec is None:
+        return None
+    try:
+        institution_html = fetch(spec["institution"])
+        ticket_html = fetch(spec["lead"]["source_url"])
+    except HTTPException as exc:
+        # Keep the existing private observer's transport-failure semantics;
+        # a partial response must not be interpreted as contrary evidence.
+        raise OSError("Reviewed pair HTTP response unavailable") from exc
+    city = fresh_city(spec, ticket_html, institution_html)
+    return {"slug": row["slug"], "city": city, "source": row["officialSite"]} if city else None
+
+
 def _verified_row(proposal, names):
     return dict({key: proposal[key] for key in ROW_KEYS},
                 lineup=list(names), bands=len(names), notes=PUBLISHED_NOTES,
@@ -189,3 +317,4 @@ def conflicts_with_catalogue(proposal, rows, history):
         return True
     lead = spec["lead"]
     return published_duplicate(lead, {"festivals": list(rows) + list(history)})
+
