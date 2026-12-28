@@ -11,10 +11,11 @@ from scripts import concert_artist_scope_contract as scope
 from scripts import music_booking_roster_memory as memory
 from scripts import music_booking_roster_discovery as discovery
 from scripts import music_wacken_lineup_preview as wacken_reader
+from scripts import music_summer_breeze_preview as summer_reader
 
 MAX_AGE_DAYS = 30
 MAX_PER_DIRECTORY = 2
-MAX_COMBINED_ROWS = discovery.MAX_ROWS + wacken_reader.MAX_ROWS
+MAX_COMBINED_ROWS = discovery.MAX_ROWS + wacken_reader.MAX_ROWS + summer_reader.MAX_ROWS
 
 
 def latest(state, *, today):
@@ -79,7 +80,7 @@ def committed_index(public, public_base, private, private_base, *, today, archiv
                             genre_attested=genre, today=today, reviewed_archive=archive)
 
 
-def combined_labels(booking_names, wacken_names):
+def combined_labels(booking_names, wacken_names, summer_breeze_names=None):
     """Deduplicate exact labels across sources; withhold folded collisions.
 
     Individual source collisions remain excluded. A combined roster does
@@ -88,13 +89,14 @@ def combined_labels(booking_names, wacken_names):
     sources = []
     blocked = set()
     for labels, cap in ((booking_names, discovery.MAX_ROWS),
-                        (wacken_names, wacken_reader.MAX_ROWS)):
+                        (wacken_names, wacken_reader.MAX_ROWS),
+                        (summer_breeze_names, summer_reader.MAX_ROWS)):
         labels = [] if labels is None else labels
         scope.require(isinstance(labels, list) and len(labels) <= cap)
         tasks = directory_tasks(labels, {}, exact=scope.exact)
         blocked.update(k for k, count in Counter(scope.folded(n) for n in labels).items() if count > 1)
         sources.append({row[2] for row in tasks.values()})
-    labels = sorted(sources[0] | sources[1], key=lambda n: (scope.exact(n), n))
+    labels = sorted(set().union(*sources), key=lambda n: (scope.exact(n), n))
     return [row[2] for row in directory_tasks(labels, {}, exact=scope.exact).values()
             if scope.folded(row[2]) not in blocked]
 

@@ -26,6 +26,7 @@ from scripts import musicbrainz_match_storage as match
 from scripts import music_pilot_memory_bootstrap as memories
 from scripts import music_booking_roster_nominations as booking
 from scripts import music_wacken_roster_nominations as wacken
+from scripts import music_summer_breeze_roster_nominations as summer_breeze
 from scripts.concerts_cloud_sync import generic_publisher_genre_attested as genre
 
 MAX_TRANSCRIPT = 3_000_000
@@ -48,8 +49,10 @@ def inputs(public, public_base, private, private_base, *, today=None):
                                      today=today, archive=archive) if today is not None else []
     festival_labels = wacken.committed_names(public, public_base, private, private_base,
                                              today=today, archive=archive) if today is not None else []
+    summer_labels = summer_breeze.committed_names(public, public_base, private, private_base,
+                                                 today=today, archive=archive) if today is not None else []
     return (read(match.INTAKE_REGISTRY), read(match.NAME_RESEARCH), single, reciprocal,
-            planner.committed_festivals(public, public_base), archive, labels, festival_labels)
+            planner.committed_festivals(public, public_base), archive, labels, festival_labels, summer_labels)
 
 
 def collect(args, *, today, request):

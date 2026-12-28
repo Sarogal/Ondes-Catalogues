@@ -24,6 +24,7 @@ from scripts import music_targeted_review_attempts as review_attempts
 from scripts import music_logo_backfill as logo_backfill
 from scripts import music_booking_roster_nominations as booking
 from scripts import music_wacken_roster_nominations as wacken
+from scripts import music_summer_breeze_roster_nominations as summer_breeze
 
 MAX_NAMES = 24
 
@@ -112,6 +113,8 @@ def execute(receipt, public_repo, public_base, *, clock):
                                             today=today, archive=history)
     wacken_names = wacken.committed_names(public_repo, public_base, private_repo, base,
                                          today=today, archive=history)
+    summer_names = summer_breeze.committed_names(public_repo, public_base, private_repo, base,
+                                                  today=today, archive=history)
     scope.require(remote.remote_head(public_repo) == public_base)
     with tempfile.TemporaryDirectory(prefix="music-name-") as folder:
         root = Path(folder)
@@ -129,6 +132,9 @@ def execute(receipt, public_repo, public_base, *, clock):
         if wacken_names:
             (root / "wacken-names.json").write_bytes(git_store.encode(wacken_names))
             argv += ["--wacken-names", str(root / "wacken-names.json")]
+        if summer_names:
+            (root / "summer-breeze-names.json").write_bytes(git_store.encode(summer_names))
+            argv += ["--summer-breeze-names", str(root / "summer-breeze-names.json")]
         env = {"PATH": os.defpath, "HOME": str(root), "LC_ALL": "C.UTF-8",
                "PYTHONDONTWRITEBYTECODE": "1"}
         def read_result():
