@@ -70,12 +70,15 @@ def build(local, research, active, *, today, revoked_events, revoked_artists):
         else:
             coverage["genres"] += bool(active["artists"][key].get("genreQids"))
     identities = links.resolve(index, concerts, festivals, revoked_events, today)
+    shared = links.shared_festival_metadata(identities, festivals, today)
     unresolved = identities["unresolvedNames"]
-    return {"identityReview": identities, "schema": "grossesondes.music.admission-authority.v1",
+    return {"identityReview": identities, "sharedFestivalMetadata": shared,
+            "schema": "grossesondes.music.admission-authority.v1",
             "asOf": today.isoformat(), "nameIndex": index,
             "publicationAllowed": False, "approvalsProposed": 0,
             "counts": {"admittedReferences": len(refs),
                        "reviewedEquivalentPairs": len(identities["reviewedLinks"]),
+                       "reviewedIdentitiesWithSharedFestivalMetadata": len(shared),
                        "unresolvedNameCount": len(unresolved),
                        "referencesInUnresolvedNames": len({(r["source"], r["reference"])
                            for rows in unresolved.values() for r in rows}),
