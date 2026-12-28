@@ -150,6 +150,9 @@ def archive_observations(archive, today):
         if FIELD not in archive:
             raise ValueError("Wacken continuation requires historical base")
         yield from archive_observations({"schema": 2, "knownFestivals": review_recent_artifact(archive[RECENT_FIELD])}, today)
+    from automation.concerts import music_graspop_historical_nominations as graspop
+    if graspop.FIELD in archive:
+        yield from archive_observations({"schema": 2, "knownFestivals": graspop.review_artifact(archive[graspop.FIELD])}, today)
 
 
 def licensed_archive_observations(archive, today):

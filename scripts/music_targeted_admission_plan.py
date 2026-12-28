@@ -173,6 +173,14 @@ def committed_archive(repo, base):
             recent_research = storage.read_blob(repo, recent_oid)
             review_recent_artifact(recent_research)
             merged = dict(merged, **{RECENT_FIELD: recent_research})
+    from automation.concerts import music_graspop_historical_nominations as graspop
+    scope.require(merged is None or graspop.FIELD not in merged)
+    graspop_oid = storage.blob_at(repo, base, storage.GRASPOP_HISTORICAL_RESEARCH_PATH)
+    if graspop_oid is not None:
+        scope.require(isinstance(merged, dict) and merged.get("schema") == 2)
+        research = storage.read_blob(repo, graspop_oid)
+        graspop.review_artifact(research)
+        merged = dict(merged, **{graspop.FIELD: research})
     manual_oid = storage.blob_at(repo, base, storage.MANUAL_EDITORIAL_ADMISSIONS_PATH)
     if manual_oid is not None:
         scope.require(isinstance(merged, dict) and merged.get("schema") == 2)
