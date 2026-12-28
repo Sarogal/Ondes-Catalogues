@@ -155,3 +155,21 @@ class CommonPreviewTests(unittest.TestCase):
         names["entries"]["new"] = entry("New", "Q1", checkedAt=day.isoformat())
         self.assertEqual(preview.name_action(*args, now=NOW, wacken_names=["New"]), "targeted")
 
+
+    def test_weekly_summer_breeze_overrides_only_one_existing_name_slot(self):
+        day = dt.datetime.fromtimestamp(NOW,dt.timezone.utc)
+        wednesday = (day + dt.timedelta(days=(2-day.weekday())%7)).replace(
+            hour=14,minute=49,second=0,microsecond=0)
+        if wednesday.timestamp() < NOW:
+            wednesday += dt.timedelta(days=7)
+        at = int(wednesday.timestamp())
+        result = preview.run(self.public,self.public_base,self.repo,self.base,now=at)
+        self.assertEqual(result["lane"],"name_research")
+        self.assertEqual(result["nameAction"],"summer_breeze")
+        self.assertFalse(result["reservationWritten"])
+        self.assertFalse(result["networkQualificationAllowed"])
+        other = preview.run(self.public,self.public_base,self.repo,self.base,now=at+7200)
+        self.assertNotEqual(other["nameAction"],"summer_breeze")
+        self.assertEqual(self.g.git("status","--porcelain"),"")
+
+

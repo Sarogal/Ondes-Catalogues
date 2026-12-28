@@ -21,7 +21,7 @@ REGULAR = ("discovery", "name_research", "reciprocal_admission")
 def plan(report, state, batch_state, reciprocal_state, readiness, *,
          now, archive_authenticated, scheduled=True, qualified_bootstrap=False,
          priority_directory=False, priority_logo=False, priority_booking=False,
-         priority_wacken=False):
+         priority_wacken=False, priority_summer_breeze=False):
     gate.validate(state)
     batch.validate(batch_state)
     reciprocal.validate(reciprocal_state)
@@ -30,6 +30,7 @@ def plan(report, state, batch_state, reciprocal_state, readiness, *,
                   and type(qualified_bootstrap) is bool
                   and type(priority_directory) is bool and type(priority_logo) is bool
                   and type(priority_booking) is bool and type(priority_wacken) is bool
+                  and type(priority_summer_breeze) is bool
                   and isinstance(readiness, dict) and set(readiness) == gate.LANES
                   and all(type(v) is bool for v in readiness.values()))
     observed = preflight.decision(report, "discovery", now=now)
@@ -81,7 +82,7 @@ def plan(report, state, batch_state, reciprocal_state, readiness, *,
     # while preserving the original rotation on the other half. Archive
     # qualification remains first when its authenticated opportunity is due.
     slot = now // 7200
-    if (priority_logo or priority_booking or priority_wacken) and ready["name_research"]:
+    if (priority_logo or priority_booking or priority_wacken or priority_summer_breeze) and ready["name_research"]:
         regular = ("name_research",) + tuple(
             lane for lane in regular if lane != "name_research")
     elif priority_directory and ready["name_research"] and slot % 6 == 0:

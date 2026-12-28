@@ -8,6 +8,7 @@ from scripts import music_targeted_review_attempts as attempts
 from scripts import music_logo_backfill as logo_backfill
 from scripts import music_wikidata_protected_booking as booking
 from scripts import music_wikidata_protected_wacken as wacken
+from scripts import music_wikidata_protected_summer_breeze as summer_breeze
 
 IDLE = {"held","not_due","other_lane","other_recovery","plan_changed",
         "pilot_not_qualified","would_recover","requires_separate_recovery"}
@@ -76,6 +77,9 @@ def validate(report):
             elif "wackenCardsObserved" in report:
                 extras = {"wackenCardsObserved", "wackenSnapshotsAdded", "serviceHeld"}
                 wacken.validate_metrics(report)
+            elif "summerBreezeCardsObserved" in report:
+                extras = {"summerBreezeCardsObserved", "summerBreezeSnapshotsAdded", "serviceHeld"}
+                summer_breeze.validate_metrics(report)
             elif "logoBackfillChecked" in report:
                 extras = {"logoBackfillChecked", "logoBackfillFound", "serviceHeld"}
                 checked, found = report["logoBackfillChecked"], report.get("logoBackfillFound")

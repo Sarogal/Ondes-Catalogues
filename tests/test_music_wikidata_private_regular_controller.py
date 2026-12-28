@@ -179,3 +179,20 @@ class PrivateRegularControllerTests(unittest.TestCase):
         self.assertTrue(result["reservationWritten"])
         self.assertTrue(result["serviceHeld"])
         self.assertEqual(result["wackenSnapshotsAdded"],0)
+
+    def test_summer_breeze_uses_one_existing_name_lease_never_directory_fallback(self):
+        plan = dict(self.plan("name_research"), nameAction="summer_breeze")
+        def adapter(receipt, public, public_base, *, clock):
+            self.assertEqual(receipt._ticket["lane"], "name_research")
+            return receipt.execute(lambda: ({"summerBreezeCardsObserved":0,
+                "summerBreezeSnapshotsAdded":0,"serviceHeld":True,
+                "eventPublicationAllowed":False,"sourceAuthenticated":False,"admissionsAdded":0},7200), clock=clock)
+        with patch.object(controller.preview,"run",return_value=plan), \
+             patch.object(controller.summer_breeze,"execute",side_effect=adapter) as run, \
+             patch.object(controller.names,"execute") as unused:
+            result = self.execute("execute")
+            run.assert_called_once()
+            unused.assert_not_called()
+        self.assertTrue(result["reservationWritten"])
+        self.assertTrue(result["serviceHeld"])
+        self.assertEqual(result["summerBreezeSnapshotsAdded"],0)

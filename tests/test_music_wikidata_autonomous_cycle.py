@@ -285,3 +285,27 @@ class AutonomousCycleTests(unittest.TestCase):
             validate(dict(report,admissionsAdded=95))
         with self.assertRaises(ValueError):
             validate(dict(report,wackenCardsObserved=15))
+
+    def test_summer_breeze_regular_slot_report_is_aggregate_and_not_admission(self):
+        from datetime import datetime, timezone
+        from scripts.music_wikidata_production_report import validate
+        now = int(datetime(2026,12,9,14,49,tzinfo=timezone.utc).timestamp())
+        answer = {"eventPublicationAllowed":False,"reservationWritten":True,
+                  "status":"completed","summerBreezeCardsObserved":91,
+                  "summerBreezeSnapshotsAdded":1,"serviceHeld":False}
+        with patch.object(cycle.bundle,"fetch") as fetch, \
+             patch.object(cycle.regular,"run",return_value=answer) as regular:
+            report = self.execute("execute",True,now)
+            fetch.assert_not_called()
+            regular.assert_called_once()
+        self.assertEqual(validate(report),report)
+        self.assertEqual(report["action"],"name_research")
+        self.assertEqual(report["summerBreezeCardsObserved"],91)
+        self.assertEqual(report["summerBreezeSnapshotsAdded"],1)
+        self.assertNotIn("admittedArtists",report)
+        self.assertFalse(report["archiveAuthenticated"])
+        self.assertFalse(report["eventPublicationAllowed"])
+        with self.assertRaises(ValueError):
+            validate(dict(report,admissionsAdded=91))
+        with self.assertRaises(ValueError):
+            validate(dict(report,summerBreezeCardsObserved=3))

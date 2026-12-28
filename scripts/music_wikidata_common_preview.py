@@ -37,6 +37,7 @@ from scripts import music_targeted_admission_plan as targeted
 from scripts import music_logo_backfill as logo_backfill
 from scripts import music_booking_roster_schedule as booking
 from scripts import music_wacken_ticket_schedule as wacken
+from scripts import music_summer_breeze_schedule as summer_breeze
 from scripts import music_booking_roster_nominations as nominations
 from scripts import music_wacken_roster_nominations as wacken_nominations
 from zoneinfo import ZoneInfo
@@ -171,6 +172,11 @@ def run(public_repo, public_base, private_repo, private_base, *, now, archive_sh
     if priority_wacken:
         action = "wacken_ticket"
         priority_directory = False
+    priority_summer_breeze = not (priority_logo or priority_booking or priority_wacken) and summer_breeze.due(
+        private, private_base, now=now, last_transition=state["lastTransitionAt"])
+    if priority_summer_breeze:
+        action = "summer_breeze"
+        priority_directory = False
     ready = {"discovery": any(g not in pages or not pages[g]["complete"] for g in genres),
              "name_research": action is not None,
              "reciprocal_admission": reciprocal_ticket is not None,
@@ -179,7 +185,8 @@ def run(public_repo, public_base, private_repo, private_base, *, now, archive_sh
                             now=now, archive_authenticated=matches,
                             qualified_bootstrap=qualified_bootstrap,
                             priority_directory=priority_directory, priority_logo=priority_logo,
-                            priority_booking=priority_booking, priority_wacken=priority_wacken)
+                            priority_booking=priority_booking, priority_wacken=priority_wacken,
+                            priority_summer_breeze=priority_summer_breeze)
     match.check_checkout(private, private_base)
     preflight.publisher.load(public, public_base)
     scope.require(remote.remote_head(public) == public_base
