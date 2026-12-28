@@ -79,6 +79,8 @@ class ActiveProfileTests(unittest.TestCase):
 
     def test_raw_logo_cycle_country_observation_roundtrips_to_private_profile(self):
         e,a,d = data()
+        current = dt.date(2026,12,28)
+        e["asOf"] = current.isoformat()
         def claim(prop, value, datatype, value_type):
             return {"rank": "normal", "mainsnak": {"property": prop, "snaktype": "value",
                     "datatype": datatype, "datavalue": {"type": value_type, "value": value}}}
@@ -94,14 +96,52 @@ class ActiveProfileTests(unittest.TestCase):
             "P154": [claim("P154", "Group logo.svg", "commonsMedia", "string")]}}
         names = {"schema": "grossesondes.concert.wikidata-research.v1",
                  "publicationAllowed": False, "approvalsProposed": 0}
-        stored = view.backfill.apply(names, a["admissions"], [Q], {Q: raw}, today=DAY)
+        stored = view.backfill.apply(names, a["admissions"], [Q], {Q: raw}, today=current)
         restored = json.loads(json.dumps(stored))
-        result = view.build(e,a,d,today=DAY,names=restored)
+        result = view.build(e,a,d,today=current,names=restored)
         self.assertEqual(result["counts"]["withCountryOriginHint"], 1)
         self.assertEqual(result["internationalProfiles"][Q]["countryOriginHint"]["countryWikidataId"], "Q142")
+        self.assertEqual(result["counts"]["withCountryOriginLabel"], 1)
+        self.assertEqual(result["internationalProfiles"][Q]["countryOriginResolved"]["countryIsoAlpha3"], "FRA")
         self.assertFalse(result["publicationAllowed"])
         self.assertFalse(result["eventPublicationAllowed"])
         self.assertEqual(restored["logoBackfill"]["groups"][Q]["commonsFilenames"], ["Group logo.svg"])
+
+    def test_country_label_projection_keeps_raw_evidence_and_admission_audit(self):
+        e,a,d = data()
+        current = dt.date(2026,12,28)
+        e["asOf"] = current.isoformat()
+        names = {"schema": "grossesondes.concert.wikidata-research.v1",
+                 "publicationAllowed": False, "approvalsProposed": 0,
+                 "logoBackfill": {"lastAttempt": DAY.isoformat(), "groups": {
+                     Q: {"musicbrainzId": M, "observedOn": DAY.isoformat(),
+                         "status": "no_logo", "commonsFilenames": [],
+                         "countryOriginObservations": {"Q142": DAY.isoformat()}}}}}
+        before = copy.deepcopy(names)
+        result = view.build(e,a,d,today=current,names=names)
+        profile = result["internationalProfiles"][Q]
+        self.assertEqual(result["counts"]["withCountryOriginHint"], 1)
+        self.assertEqual(result["counts"]["withCountryOriginLabel"], 1)
+        self.assertEqual(result["counts"]["withUnresolvedCountryOriginHint"], 0)
+        self.assertEqual(profile["countryOriginResolved"]["countryIsoAlpha3"], "FRA")
+        self.assertEqual(profile["countryOriginResolved"]["countryLabelFr"], "France")
+        self.assertEqual(profile["countryOriginResolved"]["observedOn"], DAY.isoformat())
+        self.assertEqual(profile["countryOriginResolved"]["originEvidenceStatus"], "wikidata_claim_only")
+        self.assertEqual(result["admissionAudit"], view.build(e,a,d,today=current)["admissionAudit"])
+        self.assertFalse(profile["eventPublicationAllowed"])
+        self.assertEqual(names, before)
+        row = names["logoBackfill"]["groups"][Q]
+        row["countryOriginObservations"] = {"Q15180": DAY.isoformat()}
+        result = view.build(e,a,d,today=current,names=names)
+        self.assertEqual(result["counts"]["withCountryOriginHint"], 1)
+        self.assertEqual(result["counts"]["withCountryOriginLabel"], 0)
+        self.assertEqual(result["counts"]["withUnresolvedCountryOriginHint"], 1)
+        self.assertNotIn("countryOriginResolved", result["internationalProfiles"][Q])
+        row["countryOriginObservations"] = {"Q142": DAY.isoformat(), "Q30": DAY.isoformat()}
+        self.assertNotIn("countryOriginResolved", view.build(e,a,d,today=current,names=names)["internationalProfiles"][Q])
+        row["countryOriginObservations"] = {"Q142": DAY.isoformat()}
+        e["asOf"] = DAY.isoformat()
+        self.assertNotIn("countryOriginResolved", view.build(e,a,d,today=DAY,names=names)["internationalProfiles"][Q])
 
     def test_legacy_genres_do_not_claim_cc0_provenance(self):
         e,a,d = data()
