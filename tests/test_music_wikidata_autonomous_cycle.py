@@ -261,3 +261,27 @@ class AutonomousCycleTests(unittest.TestCase):
         self.assertEqual(validate(result),result)
         self.assertTrue(result["historyWritten"])
         self.assertFalse(result["reservationWritten"])
+
+    def test_wacken_regular_slot_report_is_aggregate_and_not_admission(self):
+        from datetime import datetime, timezone
+        from scripts.music_wikidata_production_report import validate
+        now = int(datetime(2026,12,8,14,49,tzinfo=timezone.utc).timestamp())
+        answer = {"eventPublicationAllowed":False,"reservationWritten":True,
+                  "status":"completed","wackenCardsObserved":95,
+                  "wackenSnapshotsAdded":1,"serviceHeld":False}
+        with patch.object(cycle.bundle,"fetch") as fetch, \
+             patch.object(cycle.regular,"run",return_value=answer) as regular:
+            report = self.execute("execute",True,now)
+            fetch.assert_not_called()
+            regular.assert_called_once()
+        self.assertEqual(validate(report),report)
+        self.assertEqual(report["action"],"name_research")
+        self.assertEqual(report["wackenCardsObserved"],95)
+        self.assertEqual(report["wackenSnapshotsAdded"],1)
+        self.assertNotIn("admittedArtists",report)
+        self.assertFalse(report["archiveAuthenticated"])
+        self.assertFalse(report["eventPublicationAllowed"])
+        with self.assertRaises(ValueError):
+            validate(dict(report,admissionsAdded=95))
+        with self.assertRaises(ValueError):
+            validate(dict(report,wackenCardsObserved=15))

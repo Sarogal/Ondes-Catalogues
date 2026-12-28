@@ -123,3 +123,20 @@ class CommonPreviewTests(unittest.TestCase):
         self.assertEqual(preview.name_action(*args, now=NOW, booking_names=["New"]), "directory")
         names["entries"]["new"] = entry("New", "Q1", checkedAt=day.isoformat())
         self.assertEqual(preview.name_action(*args, now=NOW, booking_names=["New"]), "targeted")
+
+    def test_weekly_wacken_overrides_only_one_existing_name_slot(self):
+        day = dt.datetime.fromtimestamp(NOW,dt.timezone.utc)
+        tuesday = (day + dt.timedelta(days=(1-day.weekday())%7)).replace(
+            hour=14,minute=49,second=0,microsecond=0)
+        if tuesday.timestamp() < NOW:
+            tuesday += dt.timedelta(days=7)
+        at = int(tuesday.timestamp())
+        result = preview.run(self.public,self.public_base,self.repo,self.base,now=at)
+        self.assertEqual(result["lane"],"name_research")
+        self.assertEqual(result["nameAction"],"wacken_ticket")
+        self.assertFalse(result["reservationWritten"])
+        self.assertFalse(result["networkQualificationAllowed"])
+        other = preview.run(self.public,self.public_base,self.repo,self.base,now=at+7200)
+        self.assertNotEqual(other["nameAction"],"wacken_ticket")
+        self.assertEqual(self.g.git("status","--porcelain"),"")
+

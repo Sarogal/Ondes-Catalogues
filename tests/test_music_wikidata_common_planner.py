@@ -21,12 +21,12 @@ class CommonPlannerTests(unittest.TestCase):
                        "networkQualificationAllowed": False, "eventPublicationAllowed": False}
 
     def plan(self, *, now=NOW, archive=True, scheduled=True, qualified=False,
-             priority_directory=False, priority_logo=False, priority_booking=False):
+             priority_directory=False, priority_logo=False, priority_booking=False, priority_wacken=False):
         return planner.plan(self.report, self.shared, self.batch, self.reciprocal,
                             self.ready, now=now, archive_authenticated=archive,
                             scheduled=scheduled, qualified_bootstrap=qualified,
                             priority_directory=priority_directory, priority_logo=priority_logo,
-                            priority_booking=priority_booking)
+                            priority_booking=priority_booking, priority_wacken=priority_wacken)
 
     def test_logo_priority_respects_batch_readiness_and_holds(self):
         self.assertEqual(self.plan(priority_logo=True)["lane"], "batch_qualification")
@@ -160,3 +160,14 @@ class CommonPlannerTests(unittest.TestCase):
         self.ready["name_research"] = True
         self.report["nextKnownAllowedAt"] = NOW+1
         self.assertEqual(self.plan(priority_booking=True)["status"], "held")
+
+    def test_wacken_priority_uses_only_existing_name_lane_and_respects_holds(self):
+        self.assertEqual(self.plan(priority_wacken=True)["lane"], "batch_qualification")
+        self.assertEqual(self.plan(archive=False, qualified=True, priority_wacken=True)["lane"],
+                         "name_research")
+        self.ready["name_research"] = False
+        self.assertNotEqual(self.plan(archive=False, qualified=True, priority_wacken=True)["lane"],
+                            "name_research")
+        self.ready["name_research"] = True
+        self.report["nextKnownAllowedAt"] = NOW+1
+        self.assertEqual(self.plan(priority_wacken=True)["status"], "held")
