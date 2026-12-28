@@ -78,6 +78,11 @@ from grossesondes_institutional_linked_edition import (
     independently_verify as independently_verify_linked,
     validate_private_proposal as validate_private_linked,
 )
+from grossesondes_reviewed_ticket_edition import (
+    PROOF_MODE as REVIEWED_TICKET_MODE,
+    independently_verify as independently_verify_reviewed_ticket,
+    validate_private_proposal as validate_private_reviewed_ticket,
+)
 from grossesondes_generic_directory_edition import (
     PROOF_MODE as DIRECTORY_PROOF_MODE,
     independently_verify as independently_verify_directory,
@@ -1126,7 +1131,7 @@ def collect_registered_institutional_sources(patch, published_slugs,
 
 
 def collect_registered_linked_sources(patch, published_slugs, today,
-                                      institution_fetch=None, organizer_fetch=None):
+                                      institution_fetch=None, organizer_fetch=None, reviewed_ticket_fetch=None):
     """Independently rederive a newly trusted website from an approved agenda.
 
     A private link, URL, signature, dates, or favorable flag never expands
@@ -1143,20 +1148,38 @@ def collect_registered_linked_sources(patch, published_slugs, today,
     eligible = sorted((
         row for row in patch.get("additions", [])
         if (isinstance(row, dict)
-            and row.get("proofMode") == LINKED_PROOF_MODE
             and row.get("slug") not in published_slugs
-            and validate_private_linked(row, today) is not None)
+            and ((row.get("proofMode") == LINKED_PROOF_MODE
+                  and validate_private_linked(row, today) is not None)
+                 or (row.get("proofMode") == REVIEWED_TICKET_MODE
+                     and validate_private_reviewed_ticket(row, today) is not None)))
     ), key=lambda r: r["slug"])
     if not eligible:
         return {}
-    begin = (ordinal * 2) % len(eligible)
+    # Share the existing bounded slot. A reviewed ticket pair consumes
+    # the whole slot (two pages plus two robots reads). When present, each
+    # candidate can be first on a distinct day; no second-position starvation.
+    paired = any(row.get("proofMode") == REVIEWED_TICKET_MODE for row in eligible)
+    begin = (ordinal if paired else ordinal * 2) % len(eligible)
     selected = [eligible[(begin+i) % len(eligible)]
                 for i in range(min(2, len(eligible)))]
+    if selected[0].get("proofMode") == REVIEWED_TICKET_MODE:
+        selected = selected[:1]
+    elif len(selected) > 1 and selected[1].get("proofMode") == REVIEWED_TICKET_MODE:
+        selected = selected[:1]
     result = {}
     for row in selected:
         slug = row["slug"]
         try:
             kwargs = {}
+            if row.get("proofMode") == REVIEWED_TICKET_MODE:
+                if reviewed_ticket_fetch is not None:
+                    kwargs["fetch"] = reviewed_ticket_fetch
+                checked = independently_verify_reviewed_ticket(row, today, **kwargs)
+                if checked is not None:
+                    result["registered-reviewed-ticket:" + slug] = checked
+                    result["registered-reviewed-ticket-verified:" + slug] = True
+                continue
             if institution_fetch is not None:
                 kwargs["institution_fetch"] = institution_fetch
             if organizer_fetch is not None:
@@ -1718,4 +1741,5 @@ def main():
 
 if __name__=="__main__":
     main()
+
 

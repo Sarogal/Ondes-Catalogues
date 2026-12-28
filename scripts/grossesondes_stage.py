@@ -43,6 +43,11 @@ from grossesondes_institutional_linked_edition import (
     PROOF_MODE as INSTITUTIONAL_LINKED_PROOF_MODE,
     validate_verified_row as validate_institutional_linked_row,
 )
+from grossesondes_reviewed_ticket_edition import (
+    PROOF_MODE as REVIEWED_TICKET_MODE,
+    validate_verified_row as validate_reviewed_ticket_row,
+    conflicts_with_catalogue as reviewed_ticket_conflicts,
+)
 from grossesondes_undated_edition import (
     PROOF_MODE as ARCHIVED_UNDATED_PROOF_MODE,
     validate_verified_row as validate_archived_undated_row,
@@ -399,6 +404,19 @@ def stage(calendar,history,patch,sources,today,production_calendar=None,producti
             report["accepted_additions"].append(slug)
             report["source_proofs"].extend(
                 [e["originSlug"], proven["officialSite"]])
+        elif e.get("proofMode") == REVIEWED_TICKET_MODE:
+            known_rows = rows + (published_calendar.get("festivals", []) if published_calendar else [])
+            known_history = history["knownFestivals"] + (published_history.get("knownFestivals", []) if published_history else [])
+            verified = validate_reviewed_ticket_row(
+                e, sources.get("registered-reviewed-ticket:" + slug), today)
+            if (sources.get("registered-reviewed-ticket-verified:" + slug) is not True
+                    or verified is None
+                    or reviewed_ticket_conflicts(e, known_rows, known_history)):
+                report["held"].append({"slug": slug, "reason": "couple institution/billetterie non revérifié ou doublon"})
+                continue
+            rows.append(verified)
+            report["accepted_additions"].append(slug)
+            report["source_proofs"].extend(e["evidence"])
         elif e.get("proofMode") == INSTITUTIONAL_LINKED_PROOF_MODE:
             known_rows = rows + (
                 published_calendar.get("festivals", []) if published_calendar else [])
@@ -700,3 +718,4 @@ def main():
 
 if __name__=="__main__":
     main()
+

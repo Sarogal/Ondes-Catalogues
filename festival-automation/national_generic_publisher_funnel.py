@@ -52,10 +52,16 @@ from grossesondes_venue_reciprocal_edition import (
     validate_private_proposal as verify_venue_structure,
 )
 
+from grossesondes_reviewed_ticket_edition import (
+    PROOF_MODE as REVIEWED_TICKET_MODE,
+    validate_private_proposal as verify_reviewed_ticket_structure,
+)
+
 SCHEMA = "grossesondes.national-generic-publisher-funnel-private.v1"
 QUEUE_SCHEMA = "grossesondes.national-festival-discovery-private.v1"
 PATCH_SCHEMA = "grossesondes.patch.v1"
 STRUCTURAL_CONTRACTS = {
+    REVIEWED_TICKET_MODE: verify_reviewed_ticket_structure,
     DIRECTORY_MODE: verify_directory_structure,
     INSTITUTION_LINKED_MODE: verify_institution_linked_structure,
     INSTITUTION_MODE: verify_institution_structure,
@@ -260,3 +266,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
