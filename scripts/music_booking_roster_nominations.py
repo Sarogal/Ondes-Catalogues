@@ -71,6 +71,38 @@ def committed_names(public, public_base, private, private_base, *, today, archiv
     return names(state, today=today, name_index=index)
 
 
+def nomination_keys(labels):
+    """Exact keys only, never merge visually similar roster spellings."""
+    return set(directory_tasks([] if labels is None else labels, {}, exact=scope.exact))
+
+
+def directory_due(labels, prior, *, today):
+    """Match the directory's existing refresh cadence for fresh roster hints."""
+    from scripts import music_targeted_review_attempts as attempts
+    from unicodedata import normalize
+
+    rows = directory_tasks([] if labels is None else labels, {},
+                           exact=lambda n: normalize("NFKC", n).strip().casefold())
+    if not rows:
+        return False
+    retry = attempts.read(prior, today=today)
+    for key in rows:
+        entry = prior["entries"].get(key, {})
+        try:
+            age = (today - date.fromisoformat(entry["checkedAt"])).days
+        except (KeyError, TypeError, ValueError):
+            age = 99999
+        hypothesis = entry.get("status") == "hypothesis"
+        attempt = retry.get(entry.get("qid"))
+        if (age >= (30 if hypothesis else 7)
+                or (hypothesis and 0 <= age < 99999 and "directoryReviewHints" not in entry)
+                or (hypothesis and attempt is not None
+                    and attempts.day(attempt["retryOn"]) <= today
+                    and entry.get("checkedAt", "") <= attempt["attemptedOn"])):
+            return True
+    return False
+
+
 def directory_tasks(labels, existing, *, exact):
     """Keep distinct booking-only names; existing higher-priority tasks win."""
     scope.require(isinstance(labels, list) and len(labels) <= discovery.MAX_ROWS

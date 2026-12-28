@@ -56,3 +56,14 @@ class BookingNominationTests(unittest.TestCase):
         self.assertEqual(sum(r in new for r in result),2)
         self.assertEqual(nominate.insert_queue(a,b,limit=1),ordinary)
         self.assertEqual(len(nominate.insert_queue([],b,limit=24)),2)
+
+    def test_fresh_roster_wakes_idle_directory_without_rechecking_recent_names(self):
+        prior = {"entries": {}}
+        self.assertTrue(nominate.directory_due(["New"], prior, today=DAY))
+        prior["entries"]["new"] = {"status": "hypothesis", "checkedAt": DAY.isoformat(),
+                                   "directoryReviewHints": None}
+        self.assertFalse(nominate.directory_due(["New"], prior, today=DAY))
+        self.assertTrue(nominate.directory_due(["New"], prior, today=DAY+timedelta(days=30)))
+        prior["entries"]["new"].pop("directoryReviewHints")
+        self.assertTrue(nominate.directory_due(["New"], prior, today=DAY))
+        self.assertFalse(nominate.directory_due(["Collision", "Collisión"], prior, today=DAY))
