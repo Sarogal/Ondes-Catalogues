@@ -12,7 +12,7 @@ import re
 from zoneinfo import ZoneInfo
 
 from curated_future_lead_watch import (load_leads, published_duplicate, PRIVATE_STATUS,
-                                       MAX_LEADS, validated_day_bill)
+                                       MAX_LEADS, validated_day_bill, valid_diagnostic_code)
 from official_watch import get_json, PAGES, GIT
 
 SCHEMA = "grossesondes.curated-future-editorial-review.v1"
@@ -64,6 +64,10 @@ def build_dossiers(leads, state, published, today):
     observations = state.get("curated_future_lead_observations", {})
     if not isinstance(observations, dict):
         raise ValueError("état d'observations invalide")
+    diagnostics = state.get("curated_future_lead_diagnostics", {})
+    checked = state.get("curated_future_lead_last_checked", {})
+    if not isinstance(diagnostics, dict) or not isinstance(checked, dict):
+        raise ValueError("diagnostics privés invalides")
     dossiers = []
     proposals = []
     seen = set()
@@ -73,6 +77,17 @@ def build_dossiers(leads, state, published, today):
             raise ValueError("identité dupliquée")
         seen.add(key)
         previous = observations.get(key)
+        diagnostic = diagnostics.get(key)
+        diagnostic = (dict(diagnostic) if isinstance(diagnostic, dict)
+                      and set(diagnostic) == {"observed_at", "code"}
+                      and diagnostic.get("observed_at") == checked.get(key)
+                      and valid_diagnostic_code(diagnostic.get("code")) else None)
+        if diagnostic is not None:
+            try:
+                if not 0 <= (current - date.fromisoformat(diagnostic["observed_at"])).days <= MAX_PRIMARY_AGE_DAYS:
+                    diagnostic = None
+            except (TypeError, ValueError):
+                diagnostic = None
         has_primary = valid_observation(lead, previous, today)
         duplicate = published_duplicate(lead, published)
         dated = lead["start_date"] is not None
@@ -100,6 +115,7 @@ def build_dossiers(leads, state, published, today):
             "primary_source_url": lead["source_url"],
             "official_home_candidate_unverified": lead["official_home_candidate"],
             "source_observed": has_primary,
+            "last_primary_diagnostic_private": diagnostic,
             "first_primary_observed": previous["firstSeen"] if has_primary else None,
             "last_primary_observed": previous["lastSeen"] if has_primary else None,
             "primary_text_sha256": previous["lastVisibleDigest"] if has_primary else None,
@@ -214,3 +230,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
