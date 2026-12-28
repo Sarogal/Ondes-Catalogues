@@ -119,6 +119,8 @@ class SharedFestivalMetadataTests(unittest.TestCase):
             self.assertFalse(shared["eventPublicationAllowed"])
             self.assertFalse(result["publicationAllowed"])
             self.assertEqual(result["counts"]["admittedReferences"], 2)
+            self.assertEqual(result["counts"]["referencesWithResearchableName"], 2)
+            self.assertEqual(result["counts"]["referencesWithoutResearchableName"], 0)
             self.assertEqual(result["counts"]["referencesWithGenre"], 1)
             self.assertEqual(result["counts"]["referencesWithCountry"], 1)
             self.assertEqual(result["counts"]["reviewedIdentitiesWithSharedFestivalMetadata"], 1)
@@ -126,4 +128,20 @@ class SharedFestivalMetadataTests(unittest.TestCase):
             self.assertFalse(build(revoked_events=[eid])["sharedFestivalMetadata"])
             self.assertFalse(build(revoked_artists=[aid])["sharedFestivalMetadata"])
             local["artists"]["homonym"] = dict(artist, artistId="homonym")
-            self.assertFalse(build()["sharedFestivalMetadata"])
+            held = build()
+            self.assertFalse(held["sharedFestivalMetadata"])
+            self.assertEqual(held["counts"]["referencesWithResearchableName"], 0)
+            self.assertEqual(held["counts"]["referencesWithoutResearchableName"], 3)
+            # One clean alias restores research reachability only for that
+            # reference, without resolving the original three-way homonym.
+            local["artists"][aid]["aliases"] = ["Distinct Alias"]
+            partial = build()
+            self.assertEqual(partial["counts"]["referencesWithResearchableName"], 1)
+            self.assertEqual(partial["counts"]["referencesWithoutResearchableName"], 2)
+            self.assertEqual(partial["counts"]["unresolvedNameCount"], 1)
+            self.assertEqual(partial["researchNameCoverageBySource"]["concert"], {
+                "admittedReferences": 2, "referencesWithResearchableName": 1,
+                "referencesWithoutResearchableName": 1})
+            self.assertEqual(partial["researchNameCoverageBySource"]["festival_name"], {
+                "admittedReferences": 1, "referencesWithResearchableName": 0,
+                "referencesWithoutResearchableName": 1})

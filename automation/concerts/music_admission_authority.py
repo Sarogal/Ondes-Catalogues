@@ -1,5 +1,5 @@
 """Private admission projection. Evidence stays in the three source memories."""
-from collections import Counter
+from collections import Counter, defaultdict
 
 import music_reviewed_identity_links as links
 import music_encyclopedia_navigation as navigation
@@ -70,11 +70,27 @@ def build(local, research, active, *, today, revoked_events, revoked_artists):
         else:
             coverage["genres"] += bool(active["artists"][key].get("genreQids"))
     identities = links.resolve(index, concerts, festivals, revoked_events, today)
+    # Match the Concerts research-priority rule: a singleton bucket or a
+    # reviewed link covering the entire bucket. This is not global identity
+    # authentication or event eligibility. A reference with a usable alias
+    # remains reachable even if another of its names needs review.
+    reachable = set()
+    for key, bucket in index["nameBuckets"].items():
+        link = identities["reviewedLinks"].get(key)
+        if len(bucket) == 1 or (link and link["references"] == bucket):
+            reachable.update((r["source"], r["reference"]) for r in bucket)
+    by_source = defaultdict(Counter)
+    for ref in sorted(refs):
+        by_source[ref[0]]["admittedReferences"] += 1
+        by_source[ref[0]]["referencesWithResearchableName"] += int(ref in reachable)
+        by_source[ref[0]]["referencesWithoutResearchableName"] += int(ref not in reachable)
     shared = links.shared_festival_metadata(identities, festivals, today)
     unresolved = identities["unresolvedNames"]
     return {"identityReview": identities, "sharedFestivalMetadata": shared,
             "schema": "grossesondes.music.admission-authority.v1",
             "asOf": today.isoformat(), "nameIndex": index,
+            "researchNameCoverageBySource": {source: dict(counts)
+                                             for source, counts in by_source.items()},
             "publicationAllowed": False, "approvalsProposed": 0,
             "counts": {"admittedReferences": len(refs),
                        "reviewedEquivalentPairs": len(identities["reviewedLinks"]),
@@ -84,6 +100,8 @@ def build(local, research, active, *, today, revoked_events, revoked_artists):
                            for rows in unresolved.values() for r in rows}),
                        "uniqueAdmittedArtists": None if unresolved else len(refs) - len(identities["reviewedLinks"]),
                        "concertResearchEligibleReferences": len(refs),
+                       "referencesWithResearchableName": len(reachable),
+                       "referencesWithoutResearchableName": len(refs - reachable),
                        "referencesWithGenre": coverage["genres"],
                        "referencesWithCountry": coverage["country"],
                        "revokedPublisherArtists": len(revoked_artists),
