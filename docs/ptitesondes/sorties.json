@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-27T21:36:28+01:00",
+  "updated_at": "2026-12-28T02:03:37+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -48727,6 +48727,26 @@
       "geo_precision": "venue",
       "lat": 47.204547,
       "lng": -1.575577
+    },
+    {
+      "id": "openagenda-81826305-2027-06-30",
+      "title": "Le voyage des comptines à la maison des 1000 premiers jours du 18ème",
+      "category": "eveil-musical",
+      "category_label": "Éveil musical",
+      "date_start": "2027-06-30",
+      "date_end": "2027-06-30",
+      "time": "11:00",
+      "city": "Paris",
+      "department": "Paris",
+      "region": "Île-de-France",
+      "venue": "Maison des 1000 premiers jours du 18ème arrondissement",
+      "source_url": "https://openagenda.com/que-faire-a-paris/events/81826305_le-voyage-des-comptines-a-la-maison-des-1000-premiers-jours-du-18eme",
+      "source_label": "Que faire à Paris — Licence Ouverte 2.0 — données mises à jour le 01/12/2026",
+      "verified_at": "2026-12-28",
+      "geo_verified_at": "2026-12-28",
+      "geo_precision": "venue",
+      "lat": 48.886808,
+      "lng": 2.3548
     }
   ]
 }
