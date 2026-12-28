@@ -150,3 +150,79 @@ class SharedFestivalMetadataTests(unittest.TestCase):
             self.assertEqual(partial["researchNameCoverageBySource"]["festival_name"], {
                 "admittedReferences": 1, "referencesWithResearchableName": 0,
                 "referencesWithoutResearchableName": 1})
+
+
+class InternationalExtensionTests(unittest.TestCase):
+    def test_pleymo_three_reference_identity_and_reductions(self):
+        import music_admission_authority as authority
+        day = dt.date(2026, 12, 28)
+        base = next(r for r in links.HELLFEST if r[1] == "pleymo")
+        label, aid, fid, eid, start, end, source, _, _ = base
+        _, qid, mbid, _ = links.INTERNATIONAL_EXTENSIONS[aid]
+        artist = {"artistId": aid, "name": label, "aliases": [],
+                  "publicationAllowed": False, "status": "catalogue_identity",
+                  "editorialEligibility": {"status": "accepted",
+                       "scope": "artist_music_only", "eventPublicationAllowed": False,
+                       "basis": ["confirmed_published_solo_bill"],
+                       "publishedSoloEventIds": [eid]}}
+        archive = {"festivalNameId": fid, "observedNames": [label],
+                   "publicationAllowed": False, "archived": True,
+                   "universeMembership": {"status": "included",
+                        "basis": "validated_festival_archives", "festivals": ["hellfest"]},
+                   "archiveObservations": [{"slug": "hellfest", "source": source,
+                                             "startDate": start, "endDate": end}]}
+        local = {"schema": "grossesondes.concert.artist-encyclopedia.v1",
+                 "publicationAllowed": False, "approvalsProposed": 0,
+                 "artists": {aid: artist}}
+        research = {"schema": "grossesondes.music.festival-wikidata-research.v1",
+                    "publicationAllowed": False, "approvalsProposed": 0,
+                    "festivalNames": {fid: archive}}
+        external = {"wikidataId": qid, "musicbrainzId": mbid, "name": label,
+                    "artistType": "Group", "status": "accepted", "admittedAt": "2026-12-23",
+                    "scope": "artist_music_only", "eventPublicationAllowed": False,
+                    "genreQids": ["Q263734"]}
+        active = {"schema": "grossesondes.music.international-admissions.v1",
+                  "eventPublicationAllowed": False, "artists": {qid: external},
+                  "revokedWikidataIds": [], "revokedMusicBrainzIds": []}
+        before = copy.deepcopy((local, research, active))
+
+        def build(today=day, revoked=()):
+            return authority.build(local, research, active, today=today,
+                revoked_events=set(revoked), revoked_artists=set())
+
+        result = build()
+        link = result["identityReview"]["reviewedLinks"]["pleymo"]
+        self.assertEqual(len(link["references"]), 3)
+        self.assertEqual(link["internationalIdentity"], {"wikidataId": qid, "musicbrainzId": mbid})
+        self.assertEqual(link["basePairReviewedAt"], "2026-12-19")
+        self.assertEqual(link["reviewedAt"], day.isoformat())
+        self.assertEqual(result["counts"]["uniqueAdmittedArtists"], 1)
+        self.assertEqual(result["counts"]["reviewedReferenceReductions"], 2)
+        self.assertEqual(result["counts"]["reviewedIdentityGroups"], 1)
+        self.assertEqual(result["counts"]["reviewedEquivalentPairs"], 0)
+        self.assertEqual(result["counts"]["referencesWithResearchableName"], 3)
+        self.assertFalse(result["publicationAllowed"])
+        self.assertFalse(result["identityReview"]["eventPublicationAllowed"])
+        self.assertEqual((local, research, active), before)
+        self.assertFalse(build(today=day-dt.timedelta(days=1))["identityReview"]["reviewedLinks"])
+        self.assertFalse(build(revoked=[eid])["identityReview"]["reviewedLinks"])
+        for field, value in (("musicbrainzId", "other"), ("artistType", "Person"),
+                             ("admittedAt", "2027-01-01")):
+            original = external[field]
+            external[field] = value
+            blocked = build()
+            self.assertFalse(blocked["identityReview"]["reviewedLinks"])
+            self.assertIsNone(blocked["counts"]["uniqueAdmittedArtists"])
+            external[field] = original
+        # A fourth reference blocks the entire group, never partial approval.
+        local["artists"]["homonym"] = dict(artist, artistId="homonym")
+        self.assertFalse(build()["identityReview"]["reviewedLinks"])
+        del local["artists"]["homonym"]
+        # Revocation of the external reference leaves only the unchanged
+        # earlier local/archive review, without transferring external facts.
+        active["revokedMusicBrainzIds"] = [mbid]
+        pair = build()
+        self.assertEqual(len(pair["identityReview"]["reviewedLinks"]["pleymo"]["references"]), 2)
+        self.assertNotIn("internationalIdentity", pair["identityReview"]["reviewedLinks"]["pleymo"])
+        self.assertEqual(pair["counts"]["uniqueAdmittedArtists"], 1)
+        self.assertEqual(pair["counts"]["reviewedReferenceReductions"], 1)
