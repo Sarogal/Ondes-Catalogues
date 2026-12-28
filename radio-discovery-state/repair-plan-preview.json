@@ -2,36 +2,15 @@
   "approvedCount": 0,
   "candidateCatalogueWritten": false,
   "catalogBaselineSha256": "08f25acfab1d8dd8617206939f50bb7d2c86d0e7f06d7ccaf064110db732ce67",
-  "deferred": [
-    {
-      "goStationId": "go-station-000034",
-      "reason": "broadcaster_unlinked"
-    },
-    {
-      "goStationId": "go-station-000157",
-      "reason": "multiple_candidates"
-    }
-  ],
-  "deferredCounts": {
-    "broadcaster_unlinked": 1,
-    "multiple_candidates": 1
-  },
+  "deferred": [],
+  "deferredCounts": {},
   "proposalCount": 0,
   "proposals": [],
   "publicationAllowed": false,
-  "scanDate": "2026-11-27",
+  "scanDate": "2026-12-28",
   "schemaVersion": 1,
   "signed": false,
   "stationCount": 297,
-  "statusReviewCounts": {
-    "restoration_probe_review": 1
-  },
-  "statusReviews": [
-    {
-      "approved": false,
-      "goStationId": "go-station-000306",
-      "publicationAllowed": false,
-      "reviewStatus": "restoration_probe_review"
-    }
-  ]
+  "statusReviewCounts": {},
+  "statusReviews": []
 }

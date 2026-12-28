@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "scanDate": "2026-11-27",
+  "scanDate": "2026-12-28",
   "publicationAllowed": false,
   "approvedCount": 0,
-  "observedNameCount": 176,
-  "dueNameCount": 57,
-  "attemptedCount": 3,
+  "observedNameCount": 178,
+  "dueNameCount": 177,
+  "attemptedCount": 1,
   "serviceFailure": "http_503",
-  "retryAfterKey": "tefy clouds",
+  "retryAfterKey": "the black halos",
   "entries": {
     "2000 fm": {
       "artistName": "2000 FM",

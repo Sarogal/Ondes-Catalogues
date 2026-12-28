@@ -1,23 +1,53 @@
 {
   "schemaVersion": 1,
-  "observationDate": "2026-11-27",
+  "observationDate": "2026-12-28",
   "publicationAllowed": false,
   "technicallyQualifiedCount": 0,
-  "repeatAudioCandidateCount": 127,
-  "repeatLiveFrameEvidenceCount": 93,
-  "notObservedTodayCount": 3,
+  "repeatAudioCandidateCount": 5,
+  "repeatLiveFrameEvidenceCount": 5,
+  "notObservedTodayCount": 178,
   "records": [
     {
       "stationuuid": "00033833-88e0-4d4c-bde6-3e7856f03eb8",
       "streamSha256": "eedfd32ae63ae382e4c0400d74255971160178dfd86305d72bbb84778b324d15",
       "audioEvidenceDates": [
-        "2026-11-27"
+        "2026-11-27",
+        "2026-12-28"
       ],
       "liveFrameEvidenceDates": [
-        "2026-11-27"
+        "2026-11-27",
+        "2026-12-28"
       ],
-      "lastObservedDate": "2026-11-27",
+      "lastObservedDate": "2026-12-28",
       "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": true,
+      "repeatLiveFrameEvidence": true,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
+      "stationuuid": "001d8126-554f-45fa-aea3-b92eaad25ad4",
+      "streamSha256": "e4e61d926db6914654ef819c64ea191e2c6b91dbe51e816f04dd06d19e1a7726",
+      "audioEvidenceDates": [
+        "2026-12-28"
+      ],
+      "liveFrameEvidenceDates": [
+        "2026-12-28"
+      ],
+      "lastObservedDate": "2026-12-28",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
+      "stationuuid": "002cca19-beca-4149-af0e-7aae8a70f9fd",
+      "streamSha256": "fce3d3d74dc0050aecaa7721b261a7919429422d7ad55b97fdbdc85dfecab64e",
+      "audioEvidenceDates": [],
+      "liveFrameEvidenceDates": [],
+      "lastObservedDate": "2026-12-28",
+      "lastVerdict": "audio_mime_only",
       "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
@@ -45,6 +75,38 @@
         "2026-11-27"
       ],
       "lastObservedDate": "2026-11-27",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
+      "stationuuid": "00ca691f-6355-4d27-a801-ba932fd4dc56",
+      "streamSha256": "6b237c6c694a316355e6d0f1291ebedf487fd326313ae057187b7e662bafc069",
+      "audioEvidenceDates": [
+        "2026-12-28"
+      ],
+      "liveFrameEvidenceDates": [
+        "2026-12-28"
+      ],
+      "lastObservedDate": "2026-12-28",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
+      "stationuuid": "01209726-aad2-47f6-ab06-6c0a854938f7",
+      "streamSha256": "f8a25607115e38f64bf54aa57e40b5864082bcecd8ee506171a47958151f0024",
+      "audioEvidenceDates": [
+        "2026-12-28"
+      ],
+      "liveFrameEvidenceDates": [
+        "2026-12-28"
+      ],
+      "lastObservedDate": "2026-12-28",
       "lastVerdict": "audio_sample_ok",
       "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
@@ -88,8 +150,24 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
+      "stationuuid": "0189c6f6-3880-4381-8511-a4b694753ccf",
+      "streamSha256": "e936722a1aaf97571d20319d67e7264c567e0a3068327aeb1ddf05e40e60f16b",
+      "audioEvidenceDates": [
+        "2026-12-28"
+      ],
+      "liveFrameEvidenceDates": [
+        "2026-12-28"
+      ],
+      "lastObservedDate": "2026-12-28",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -97,15 +175,17 @@
       "stationuuid": "01c95dd5-7c23-43d2-be3e-6ae88a49dc26",
       "streamSha256": "d80f539a23b5dc575634359a2b8eae933abcb3807192e2fc1768f5189b14be09",
       "audioEvidenceDates": [
-        "2026-11-27"
+        "2026-11-27",
+        "2026-12-28"
       ],
       "liveFrameEvidenceDates": [
-        "2026-11-27"
+        "2026-11-27",
+        "2026-12-28"
       ],
-      "lastObservedDate": "2026-11-27",
+      "lastObservedDate": "2026-12-28",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": false,
-      "repeatLiveFrameEvidence": false,
+      "repeatAudioSample": true,
+      "repeatLiveFrameEvidence": true,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -177,8 +257,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -199,15 +279,63 @@
       "publicationAllowed": false
     },
     {
+      "stationuuid": "024ca6ee-496a-4d9e-a8ff-22ed917a30cd",
+      "streamSha256": "4559e5dff2fb79f4ef97a45a8ede27a94d3b1d8ec7fbc5c32c94dd12bb51cc80",
+      "audioEvidenceDates": [
+        "2026-12-28"
+      ],
+      "liveFrameEvidenceDates": [
+        "2026-12-28"
+      ],
+      "lastObservedDate": "2026-12-28",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
       "stationuuid": "0275f1fc-e179-4c0e-a0ed-be03b1f22f4c",
       "streamSha256": "742fad04ff995097976e6c29bc2d70094ff95643a2ca95b5760c42533016668a",
       "audioEvidenceDates": [
-        "2026-11-27"
+        "2026-11-27",
+        "2026-12-28"
       ],
       "liveFrameEvidenceDates": [
-        "2026-11-27"
+        "2026-11-27",
+        "2026-12-28"
       ],
-      "lastObservedDate": "2026-11-27",
+      "lastObservedDate": "2026-12-28",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": true,
+      "repeatLiveFrameEvidence": true,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
+      "stationuuid": "02e81df7-49eb-456a-a8e5-bcbaf9001c94",
+      "streamSha256": "d7a244149bae132c138ffcdb3e3c30d81c4f6198d87b3f391730bf3d920ca1a8",
+      "audioEvidenceDates": [
+        "2026-12-28"
+      ],
+      "liveFrameEvidenceDates": [
+        "2026-12-28"
+      ],
+      "lastObservedDate": "2026-12-28",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
+      "stationuuid": "02ebfdad-36b5-4e5f-a945-310337ed48d7",
+      "streamSha256": "35e93cc9116230a558f29422516f77b94f24074ec7657cfd68b8c72f21c1af20",
+      "audioEvidenceDates": [
+        "2026-12-28"
+      ],
+      "liveFrameEvidenceDates": [],
+      "lastObservedDate": "2026-12-28",
       "lastVerdict": "audio_sample_ok",
       "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
@@ -231,6 +359,38 @@
       "publicationAllowed": false
     },
     {
+      "stationuuid": "0343a9c4-7ada-4d84-9bd7-d61195054545",
+      "streamSha256": "a1ebf7863ac65c9b53c1caddd00af09c3d065587761e7ec15950b2cab57d2886",
+      "audioEvidenceDates": [
+        "2026-12-28"
+      ],
+      "liveFrameEvidenceDates": [
+        "2026-12-28"
+      ],
+      "lastObservedDate": "2026-12-28",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
+      "stationuuid": "034592a2-80b6-4f2e-9c94-aef51106e3a0",
+      "streamSha256": "2c2d47cbce0db417f1b138530b69db7abf8f0ac451998fa1f641411866fec806",
+      "audioEvidenceDates": [
+        "2026-12-28"
+      ],
+      "liveFrameEvidenceDates": [
+        "2026-12-28"
+      ],
+      "lastObservedDate": "2026-12-28",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
       "stationuuid": "035ed365-f6dc-46a2-901d-7ac97880e875",
       "streamSha256": "7f39876a8b876844369bcce72b212767153cba84bb9cf531267897d7573862c8",
       "audioEvidenceDates": [
@@ -244,8 +404,38 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
+      "stationuuid": "037176b2-2715-4287-a94f-3d657e48aaa7",
+      "streamSha256": "da4b88ba976a7ed664be997da0d011052c46626b2efa400b480e69563754f648",
+      "audioEvidenceDates": [
+        "2026-12-28"
+      ],
+      "liveFrameEvidenceDates": [],
+      "lastObservedDate": "2026-12-28",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
+      "stationuuid": "037b8991-35fc-4e8f-a8fc-2a9e9bc59108",
+      "streamSha256": "c90d69b1f35477160dba497824c8b8a66e0050d487e5fa5a064de3904e2aef3d",
+      "audioEvidenceDates": [
+        "2026-12-28"
+      ],
+      "liveFrameEvidenceDates": [
+        "2026-12-28"
+      ],
+      "lastObservedDate": "2026-12-28",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -253,15 +443,17 @@
       "stationuuid": "0389cd54-bf1b-4e3b-b0c3-98309eb9fa34",
       "streamSha256": "3d0419cd033b6fce290ac242e17b4b8a4094c572e502f9d13f45f7de97ceb656",
       "audioEvidenceDates": [
-        "2026-11-27"
+        "2026-11-27",
+        "2026-12-28"
       ],
       "liveFrameEvidenceDates": [
-        "2026-11-27"
+        "2026-11-27",
+        "2026-12-28"
       ],
-      "lastObservedDate": "2026-11-27",
+      "lastObservedDate": "2026-12-28",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": false,
-      "repeatLiveFrameEvidence": false,
+      "repeatAudioSample": true,
+      "repeatLiveFrameEvidence": true,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -285,15 +477,17 @@
       "stationuuid": "03beadd2-ce1d-4949-bab4-0dcce1894412",
       "streamSha256": "1fb2e5161e6cacc60e9d46d333e2006566a9235510cea28c4b20e43a36f42977",
       "audioEvidenceDates": [
-        "2026-11-27"
+        "2026-11-27",
+        "2026-12-28"
       ],
       "liveFrameEvidenceDates": [
-        "2026-11-27"
+        "2026-11-27",
+        "2026-12-28"
       ],
-      "lastObservedDate": "2026-11-27",
+      "lastObservedDate": "2026-12-28",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": false,
-      "repeatLiveFrameEvidence": false,
+      "repeatAudioSample": true,
+      "repeatLiveFrameEvidence": true,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -326,6 +520,22 @@
       "publicationAllowed": false
     },
     {
+      "stationuuid": "0468fed8-75e8-4ab8-8ed2-e222661ec6aa",
+      "streamSha256": "1ec2f5e7a0130e85e2de593ef0eba9d777b873cf972159774bb23210fcb07b6b",
+      "audioEvidenceDates": [
+        "2026-12-28"
+      ],
+      "liveFrameEvidenceDates": [
+        "2026-12-28"
+      ],
+      "lastObservedDate": "2026-12-28",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
       "stationuuid": "04aa314e-d7b1-4c4f-bd8e-f87b362adc9a",
       "streamSha256": "bfd5ce9cadb4973634e428a26a52cd048863d49fc47b7a56981943d3b538b571",
       "audioEvidenceDates": [
@@ -333,6 +543,20 @@
       ],
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
+      "stationuuid": "04cd6365-5e49-4dc6-b2bc-05a71891f628",
+      "streamSha256": "4f54af40661cd92dfede5809ee55ded161b3bc101ae9925660df44e1492b495f",
+      "audioEvidenceDates": [
+        "2026-12-28"
+      ],
+      "liveFrameEvidenceDates": [],
+      "lastObservedDate": "2026-12-28",
       "lastVerdict": "audio_sample_ok",
       "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
@@ -353,8 +577,22 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
+      "stationuuid": "05da52cf-0e21-4af7-8aab-1dde7175d611",
+      "streamSha256": "3fcdfba977155189333f41740ea9ca554289f6027ee39b37e3a024204919cb38",
+      "audioEvidenceDates": [
+        "2026-12-28"
+      ],
+      "liveFrameEvidenceDates": [],
+      "lastObservedDate": "2026-12-28",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -372,8 +610,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -404,7 +642,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -435,8 +673,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -454,8 +692,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -472,8 +710,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -491,8 +729,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -510,8 +748,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -529,8 +767,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -545,7 +783,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -564,8 +802,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -580,7 +818,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -596,7 +834,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -615,8 +853,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -648,8 +886,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -666,8 +904,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -696,7 +934,7 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -724,7 +962,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -759,8 +997,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -778,8 +1016,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -797,8 +1035,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -829,8 +1067,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -849,8 +1087,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -869,8 +1107,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -903,8 +1141,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -923,8 +1161,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -943,8 +1181,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -958,7 +1196,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -974,7 +1212,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -1002,7 +1240,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -1022,8 +1260,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1056,7 +1294,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -1090,7 +1328,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -1110,8 +1348,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1130,8 +1368,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1149,7 +1387,7 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -1169,8 +1407,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1189,8 +1427,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1209,8 +1447,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1225,7 +1463,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -1245,8 +1483,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1283,8 +1521,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1321,8 +1559,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1341,8 +1579,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1357,7 +1595,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -1373,7 +1611,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -1391,8 +1629,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1411,8 +1649,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1426,7 +1664,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -1446,8 +1684,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1466,8 +1704,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1482,7 +1720,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -1502,8 +1740,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1522,8 +1760,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1556,8 +1794,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1588,8 +1826,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1608,8 +1846,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1673,7 +1911,7 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -1693,8 +1931,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1711,8 +1949,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1731,8 +1969,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1751,8 +1989,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1769,8 +2007,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1789,8 +2027,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1805,7 +2043,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -1825,8 +2063,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1843,8 +2081,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1863,8 +2101,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1883,8 +2121,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1919,7 +2157,7 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -1937,8 +2175,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1969,8 +2207,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -1989,8 +2227,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2009,8 +2247,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2029,8 +2267,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2049,8 +2287,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2069,8 +2307,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2089,8 +2327,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2152,7 +2390,7 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -2168,7 +2406,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -2200,8 +2438,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2216,7 +2454,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -2248,8 +2486,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2264,7 +2502,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -2284,8 +2522,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2304,8 +2542,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2322,8 +2560,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2358,8 +2596,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2378,8 +2616,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2394,7 +2632,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -2450,8 +2688,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2470,8 +2708,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2504,7 +2742,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -2524,8 +2762,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2540,7 +2778,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -2572,7 +2810,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -2588,7 +2826,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -2608,8 +2846,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2628,8 +2866,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2644,7 +2882,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -2676,8 +2914,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2692,7 +2930,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -2712,8 +2950,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2728,7 +2966,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -2748,8 +2986,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2778,8 +3016,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2797,8 +3035,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2815,8 +3053,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2853,8 +3091,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2873,8 +3111,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2905,8 +3143,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2925,8 +3163,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2945,8 +3183,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2965,8 +3203,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -2985,8 +3223,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -3004,7 +3242,7 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -3020,7 +3258,7 @@
       "liveFrameEvidenceDates": [],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
+      "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -3040,8 +3278,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -3060,8 +3298,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -3098,8 +3336,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -3118,8 +3356,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -3138,8 +3376,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -3157,8 +3395,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -3188,8 +3426,8 @@
       ],
       "lastObservedDate": "2026-11-27",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     }

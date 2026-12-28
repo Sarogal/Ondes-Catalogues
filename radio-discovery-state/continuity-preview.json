@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "scanDate": "2026-11-27",
+  "scanDate": "2026-12-28",
   "publicationAllowed": false,
   "technicallyQualifiedCount": 0,
   "attemptedCount": 6,
-  "continuousIcyCount": 142,
+  "continuousIcyCount": 145,
   "finiteResponseCount": 3,
   "records": [
     {
@@ -14,7 +14,7 @@
       "positiveObservationDates": [
         "2026-11-27"
       ],
-      "observedInScan": false,
+      "observedInScan": true,
       "technicalQualified": false,
       "publicationAllowed": false,
       "verdict": "continuous_icy_frame_indication",
@@ -24,6 +24,27 @@
       "coherentWindowCount": 3,
       "distinctWindowCount": 3,
       "frameCodec": "mpeg_layer3",
+      "finiteResponse": false,
+      "icyHeaderPresent": true,
+      "earlyEnd": false
+    },
+    {
+      "stationuuid": "001d8126-554f-45fa-aea3-b92eaad25ad4",
+      "streamSha256": "e4e61d926db6914654ef819c64ea191e2c6b91dbe51e816f04dd06d19e1a7726",
+      "observedDate": "2026-12-28",
+      "positiveObservationDates": [
+        "2026-12-28"
+      ],
+      "observedInScan": true,
+      "technicalQualified": false,
+      "publicationAllowed": false,
+      "verdict": "continuous_icy_frame_indication",
+      "windowCount": 3,
+      "sampleBytes": 12288,
+      "elapsedMs": 4000,
+      "coherentWindowCount": 3,
+      "distinctWindowCount": 3,
+      "frameCodec": "aac_adts",
       "finiteResponse": false,
       "icyHeaderPresent": true,
       "earlyEnd": false
@@ -45,6 +66,48 @@
       "coherentWindowCount": 3,
       "distinctWindowCount": 3,
       "frameCodec": "aac_adts",
+      "finiteResponse": false,
+      "icyHeaderPresent": true,
+      "earlyEnd": false
+    },
+    {
+      "stationuuid": "00ca691f-6355-4d27-a801-ba932fd4dc56",
+      "streamSha256": "6b237c6c694a316355e6d0f1291ebedf487fd326313ae057187b7e662bafc069",
+      "observedDate": "2026-12-28",
+      "positiveObservationDates": [
+        "2026-12-28"
+      ],
+      "observedInScan": true,
+      "technicalQualified": false,
+      "publicationAllowed": false,
+      "verdict": "continuous_icy_frame_indication",
+      "windowCount": 3,
+      "sampleBytes": 12288,
+      "elapsedMs": 4201,
+      "coherentWindowCount": 3,
+      "distinctWindowCount": 3,
+      "frameCodec": "mpeg_layer3",
+      "finiteResponse": false,
+      "icyHeaderPresent": true,
+      "earlyEnd": false
+    },
+    {
+      "stationuuid": "01209726-aad2-47f6-ab06-6c0a854938f7",
+      "streamSha256": "f8a25607115e38f64bf54aa57e40b5864082bcecd8ee506171a47958151f0024",
+      "observedDate": "2026-12-28",
+      "positiveObservationDates": [
+        "2026-12-28"
+      ],
+      "observedInScan": true,
+      "technicalQualified": false,
+      "publicationAllowed": false,
+      "verdict": "continuous_icy_frame_indication",
+      "windowCount": 3,
+      "sampleBytes": 12288,
+      "elapsedMs": 4000,
+      "coherentWindowCount": 3,
+      "distinctWindowCount": 3,
+      "frameCodec": "mpeg_layer3",
       "finiteResponse": false,
       "icyHeaderPresent": true,
       "earlyEnd": false
@@ -72,13 +135,34 @@
       "windowCount": 3
     },
     {
+      "stationuuid": "0189c6f6-3880-4381-8511-a4b694753ccf",
+      "streamSha256": "e936722a1aaf97571d20319d67e7264c567e0a3068327aeb1ddf05e40e60f16b",
+      "observedDate": "2026-12-28",
+      "positiveObservationDates": [
+        "2026-12-28"
+      ],
+      "observedInScan": true,
+      "technicalQualified": false,
+      "publicationAllowed": false,
+      "verdict": "continuous_icy_frame_indication",
+      "windowCount": 3,
+      "sampleBytes": 12288,
+      "elapsedMs": 4161,
+      "coherentWindowCount": 3,
+      "distinctWindowCount": 3,
+      "frameCodec": "mpeg_layer3",
+      "finiteResponse": false,
+      "icyHeaderPresent": true,
+      "earlyEnd": false
+    },
+    {
       "stationuuid": "01c95dd5-7c23-43d2-be3e-6ae88a49dc26",
       "streamSha256": "d80f539a23b5dc575634359a2b8eae933abcb3807192e2fc1768f5189b14be09",
       "observedDate": "2026-11-27",
       "positiveObservationDates": [
         "2026-11-27"
       ],
-      "observedInScan": false,
+      "observedInScan": true,
       "technicalQualified": false,
       "publicationAllowed": false,
       "verdict": "continuous_icy_frame_indication",
@@ -157,13 +241,55 @@
       "earlyEnd": false
     },
     {
+      "stationuuid": "024ca6ee-496a-4d9e-a8ff-22ed917a30cd",
+      "streamSha256": "4559e5dff2fb79f4ef97a45a8ede27a94d3b1d8ec7fbc5c32c94dd12bb51cc80",
+      "observedDate": "2026-12-28",
+      "positiveObservationDates": [
+        "2026-12-28"
+      ],
+      "observedInScan": true,
+      "technicalQualified": false,
+      "publicationAllowed": false,
+      "verdict": "continuous_icy_frame_indication",
+      "windowCount": 3,
+      "sampleBytes": 12288,
+      "elapsedMs": 4040,
+      "coherentWindowCount": 3,
+      "distinctWindowCount": 3,
+      "frameCodec": "mpeg_layer3",
+      "finiteResponse": false,
+      "icyHeaderPresent": true,
+      "earlyEnd": false
+    },
+    {
       "stationuuid": "0275f1fc-e179-4c0e-a0ed-be03b1f22f4c",
       "streamSha256": "742fad04ff995097976e6c29bc2d70094ff95643a2ca95b5760c42533016668a",
       "observedDate": "2026-11-27",
       "positiveObservationDates": [
         "2026-11-27"
       ],
-      "observedInScan": false,
+      "observedInScan": true,
+      "technicalQualified": false,
+      "publicationAllowed": false,
+      "verdict": "continuous_icy_frame_indication",
+      "windowCount": 3,
+      "sampleBytes": 12288,
+      "elapsedMs": 4000,
+      "coherentWindowCount": 3,
+      "distinctWindowCount": 3,
+      "frameCodec": "mpeg_layer3",
+      "finiteResponse": false,
+      "icyHeaderPresent": true,
+      "earlyEnd": false
+    },
+    {
+      "stationuuid": "02e81df7-49eb-456a-a8e5-bcbaf9001c94",
+      "streamSha256": "d7a244149bae132c138ffcdb3e3c30d81c4f6198d87b3f391730bf3d920ca1a8",
+      "observedDate": "2026-12-28",
+      "positiveObservationDates": [
+        "2026-12-28"
+      ],
+      "observedInScan": true,
       "technicalQualified": false,
       "publicationAllowed": false,
       "verdict": "continuous_icy_frame_indication",
@@ -186,7 +312,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-25",
         "2026-11-26",
@@ -199,27 +325,6 @@
       "technicalQualified": false,
       "verdict": "continuous_icy_frame_indication",
       "windowCount": 3
-    },
-    {
-      "stationuuid": "05412426-3d22-4e8e-bee0-92b71dac20ff",
-      "streamSha256": "bf1810018392cb47db73befc7e7017085f55a36af5b1605d6407cce9112ec745",
-      "observedDate": "2026-11-27",
-      "positiveObservationDates": [
-        "2026-11-27"
-      ],
-      "observedInScan": true,
-      "technicalQualified": false,
-      "publicationAllowed": false,
-      "verdict": "continuous_icy_frame_indication",
-      "windowCount": 3,
-      "sampleBytes": 12288,
-      "elapsedMs": 4011,
-      "coherentWindowCount": 3,
-      "distinctWindowCount": 3,
-      "frameCodec": "mpeg_layer3",
-      "finiteResponse": false,
-      "icyHeaderPresent": true,
-      "earlyEnd": false
     },
     {
       "coherentWindowCount": 3,
@@ -402,7 +507,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-26",
         "2026-11-27"
@@ -445,7 +550,7 @@
       "frameCodec": "aac_adts",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-26",
         "2026-11-27"
@@ -509,7 +614,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-26",
         "2026-11-27"
@@ -531,7 +636,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-26",
         "2026-11-27"
@@ -617,7 +722,7 @@
       "frameCodec": null,
       "icyHeaderPresent": true,
       "observedDate": "2026-11-26",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [],
       "publicationAllowed": false,
       "sampleBytes": 0,
@@ -702,7 +807,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-25",
         "2026-11-26",
@@ -765,7 +870,7 @@
       "frameCodec": "aac_adts",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-25",
         "2026-11-26",
@@ -962,7 +1067,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-25",
         "2026-11-26",
@@ -1027,7 +1132,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-25",
         "2026-11-26",
@@ -1050,7 +1155,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": false,
       "observedDate": "2026-11-26",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [],
       "publicationAllowed": false,
       "sampleBytes": 12288,
@@ -1161,7 +1266,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-25",
         "2026-11-26",
@@ -1184,7 +1289,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-25",
         "2026-11-26",
@@ -1249,7 +1354,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-25",
         "2026-11-26",
@@ -1406,7 +1511,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-25",
-      "observedInScan": false,
+      "observedInScan": true,
       "positiveObservationDates": [
         "2026-11-25"
       ],
@@ -1444,25 +1549,6 @@
       "coherentWindowCount": 3,
       "distinctWindowCount": 3,
       "earlyEnd": false,
-      "elapsedMs": 4001,
-      "finiteResponse": false,
-      "frameCodec": "mpeg_layer3",
-      "icyHeaderPresent": false,
-      "observedDate": "2026-11-26",
-      "observedInScan": true,
-      "positiveObservationDates": [],
-      "publicationAllowed": false,
-      "sampleBytes": 12288,
-      "stationuuid": "5c885f44-2c9e-4485-a8bb-b858f06eaff6",
-      "streamSha256": "135aca8b77412ae5755e57263fe733099f35912d5c89a3bf1713d9c2176e5e8e",
-      "technicalQualified": false,
-      "verdict": "continuous_frames_unbound",
-      "windowCount": 3
-    },
-    {
-      "coherentWindowCount": 3,
-      "distinctWindowCount": 3,
-      "earlyEnd": false,
       "elapsedMs": 4000,
       "finiteResponse": false,
       "frameCodec": "mpeg_layer3",
@@ -1491,7 +1577,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-25",
         "2026-11-26",
@@ -1533,7 +1619,7 @@
       "frameCodec": "aac_adts",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-25",
         "2026-11-26",
@@ -1646,7 +1732,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-25",
         "2026-11-26",
@@ -1669,7 +1755,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-27"
       ],
@@ -1690,7 +1776,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-26",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-26"
       ],
@@ -1711,7 +1797,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-26",
-      "observedInScan": false,
+      "observedInScan": true,
       "positiveObservationDates": [
         "2026-11-25",
         "2026-11-26"
@@ -1934,29 +2020,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-27",
-      "observedInScan": true,
-      "positiveObservationDates": [
-        "2026-11-26",
-        "2026-11-27"
-      ],
-      "publicationAllowed": false,
-      "sampleBytes": 12288,
-      "stationuuid": "84d6bcb6-493b-43f8-aea4-1289fccfecb8",
-      "streamSha256": "04ddc354c50813f888b5121bc77ab677b815da0a7b22dcc2dcb23a3bea594f0a",
-      "technicalQualified": false,
-      "verdict": "continuous_icy_frame_indication",
-      "windowCount": 3
-    },
-    {
-      "coherentWindowCount": 3,
-      "distinctWindowCount": 3,
-      "earlyEnd": false,
-      "elapsedMs": 4000,
-      "finiteResponse": false,
-      "frameCodec": "mpeg_layer3",
-      "icyHeaderPresent": true,
-      "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-25",
         "2026-11-26",
@@ -1979,7 +2043,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-25",
         "2026-11-26",
@@ -2136,7 +2200,7 @@
         "2026-11-26",
         "2026-11-27"
       ],
-      "observedInScan": true,
+      "observedInScan": false,
       "technicalQualified": false,
       "publicationAllowed": false,
       "verdict": "continuous_icy_frame_indication",
@@ -2273,7 +2337,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-25",
         "2026-11-27"
@@ -2489,7 +2553,7 @@
         "2026-11-26",
         "2026-11-27"
       ],
-      "observedInScan": true,
+      "observedInScan": false,
       "technicalQualified": false,
       "publicationAllowed": false,
       "verdict": "continuous_icy_frame_indication",
@@ -2512,7 +2576,7 @@
         "2026-11-26",
         "2026-11-27"
       ],
-      "observedInScan": true,
+      "observedInScan": false,
       "technicalQualified": false,
       "publicationAllowed": false,
       "verdict": "continuous_icy_frame_indication",
@@ -2534,7 +2598,7 @@
         "2026-11-26",
         "2026-11-27"
       ],
-      "observedInScan": true,
+      "observedInScan": false,
       "technicalQualified": false,
       "publicationAllowed": false,
       "verdict": "continuous_icy_frame_indication",
@@ -2624,7 +2688,7 @@
         "2026-11-26",
         "2026-11-27"
       ],
-      "observedInScan": true,
+      "observedInScan": false,
       "technicalQualified": false,
       "publicationAllowed": false,
       "verdict": "continuous_icy_frame_indication",
@@ -2637,28 +2701,6 @@
       "finiteResponse": false,
       "icyHeaderPresent": true,
       "earlyEnd": false
-    },
-    {
-      "coherentWindowCount": 3,
-      "distinctWindowCount": 3,
-      "earlyEnd": false,
-      "elapsedMs": 4056,
-      "finiteResponse": false,
-      "frameCodec": "mpeg_layer3",
-      "icyHeaderPresent": true,
-      "observedDate": "2026-11-26",
-      "observedInScan": true,
-      "positiveObservationDates": [
-        "2026-11-25",
-        "2026-11-26"
-      ],
-      "publicationAllowed": false,
-      "sampleBytes": 12288,
-      "stationuuid": "c62a1cf3-dd53-4f8d-ab12-3567faa4f59f",
-      "streamSha256": "3ad5d4218373f86acc3c86a2bef61d00868d3d98e7b6d71fd548dc298d3c04e4",
-      "technicalQualified": false,
-      "verdict": "continuous_icy_frame_indication",
-      "windowCount": 3
     },
     {
       "coherentWindowCount": 3,
@@ -2691,7 +2733,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-26",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-26"
       ],
@@ -2712,7 +2754,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-26",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-25",
         "2026-11-26"
@@ -2734,7 +2776,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-26",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-26"
       ],
@@ -2839,7 +2881,7 @@
       "frameCodec": "aac_adts",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-26",
-      "observedInScan": false,
+      "observedInScan": true,
       "positiveObservationDates": [
         "2026-11-25",
         "2026-11-26"
@@ -2943,7 +2985,7 @@
       "frameCodec": "aac_adts",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-26",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-26"
       ],
@@ -3118,7 +3160,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-26",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-25",
         "2026-11-26"
@@ -3205,7 +3247,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-26",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-25",
         "2026-11-26"
@@ -3249,7 +3291,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-26",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-25",
         "2026-11-26"
@@ -3356,7 +3398,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-26",
-      "observedInScan": false,
+      "observedInScan": true,
       "positiveObservationDates": [
         "2026-11-25",
         "2026-11-26"
@@ -3399,7 +3441,7 @@
       "frameCodec": "mpeg_layer3",
       "icyHeaderPresent": true,
       "observedDate": "2026-11-26",
-      "observedInScan": true,
+      "observedInScan": false,
       "positiveObservationDates": [
         "2026-11-25",
         "2026-11-26"
