@@ -1,4 +1,4 @@
-"""Protected static Wacken 2027 announcement collection, not scheduled here.
+"""Protected static Wacken 2027 announcement collection in an existing weekly slot.
 
 The bounded child receives only a UTC date and output path; no private data
 or Git credentials. The parent reparses exact bytes before the fixed private
@@ -15,6 +15,7 @@ import tempfile
 from scripts import concert_artist_scope_contract as scope
 from scripts import music_wacken_ticket_client as client
 from scripts import music_wacken_ticket_preview as reader
+from scripts import music_wacken_ticket_schedule as schedule
 from scripts import music_wacken_research_storage as storage
 from scripts import music_publisher_registry_git as git_store
 from scripts import music_wikidata_bounded_process as bounded
@@ -60,7 +61,8 @@ def execute(receipt, public_repo, public_base, *, clock):
     public, private, base = Path(public_repo).resolve(), receipt._repo, receipt._base
     reserved = receipt._ticket["reservedAt"]
     today = datetime.fromtimestamp(reserved, timezone.utc).date()
-    scope.require(public != private and remote.remote_head(public) == public_base)
+    scope.require(public != private and remote.remote_head(public) == public_base
+                  and schedule.due(private, base, now=reserved))
     preflight.publisher.load(public, public_base)
     _, prior = storage.prior(private, base, today=today)
     with tempfile.TemporaryDirectory(prefix="music-wacken-ticket-") as folder:
@@ -95,6 +97,15 @@ def execute(receipt, public_repo, public_base, *, clock):
     return {"wackenCardsObserved": rows, "wackenSnapshotsAdded": count,
             "serviceHeld": result is None, "sourceAuthenticated": False,
             "admissionsAdded": 0, "eventPublicationAllowed": False}
+
+
+def validate_metrics(report):
+    count, added, held = (report.get(k) for k in (
+        "wackenCardsObserved", "wackenSnapshotsAdded", "serviceHeld"))
+    scope.require(type(count) is int and type(added) is int and type(held) is bool
+                  and 0 <= count <= reader.MAX_ROWS and 0 <= added <= 1
+                  and held == (count == 0) and (count > 0 or added == 0)
+                  and (count == 0 or count > sum(reader.GRIDS.values())))
 
 
 def main():

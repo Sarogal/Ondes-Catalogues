@@ -11,7 +11,7 @@ from scripts.music_international_admission_client import ServiceHeld
 from test_music_wacken_ticket_preview import page
 import test_music_wikidata_remote_lease as fixtures
 
-NOW = fixtures.NOW
+NOW = int(datetime(2026, 12, 8, 14, 49, tzinfo=timezone.utc).timestamp())
 DAY = datetime.fromtimestamp(NOW, timezone.utc).date()
 
 

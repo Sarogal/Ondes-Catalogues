@@ -118,6 +118,7 @@ jobs:
             automation/concerts/intake/musicbrainz-batch-pilot.json
             automation/concerts/intake/music-wikidata-shared-gate.json
             automation/concerts/intake/music-necrofury-roster-research.json
+            automation/concerts/intake/music-wacken-private-research.json
             automation/concerts/intake/music-autonomous-slot-guard.json
             automation/concerts/intake/music-single-source-admissions.json
             automation/concerts/intake/artist-encyclopedia.json
