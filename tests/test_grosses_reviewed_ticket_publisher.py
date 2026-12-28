@@ -88,7 +88,7 @@ class ReviewedTicketPublisherTests(unittest.TestCase):
             city_review=report, city_fetcher=lambda u: pair_fetch(u).replace("Fontenay-le-Comte", "Autre commune"),
             city_admin_reader=lambda _: self.fail("No admin lookup on conflict"))
         self.assertEqual(details["future_city_publisher"]["accepted_city_updates"], [])
-        self.assertEqual(held["festivals"], signed["festivals"])
+        self.assertEqual(held["festivals"], signed["festivals.json"]["festivals"])
 
 
 if __name__ == "__main__":
