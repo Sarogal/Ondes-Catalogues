@@ -161,6 +161,29 @@
         }
       }
     },
+    "festival-name-1b2ef9abdb7b99cb3eb7fd01ec37dc5a": {
+      "archiveName": "Mass Hysteria",
+      "facts": {
+        "country": {
+          "reviewedAt": "2026-12-28",
+          "sources": [
+            "https://verygroup.fr/verycords/artists/mass-hysteria/",
+            "https://www.artefact.org/la-laiterie/evenements/mass-hysteria-sans-detour/"
+          ],
+          "value": "France"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-28",
+          "sources": [
+            "https://verygroup.fr/verycords/artists/mass-hysteria/",
+            "https://www.artefact.org/la-laiterie/evenements/mass-hysteria-sans-detour/"
+          ],
+          "value": [
+            "Metal"
+          ]
+        }
+      }
+    },
     "festival-name-324b02397a08e828a2548988d7bc9e18": {
       "archiveName": "Apocalyptica",
       "facts": {
@@ -306,6 +329,54 @@
             "https://www.allmusic.com/artist/p529701"
           ],
           "value": "Between the Buried and Me"
+        }
+      }
+    },
+    "festival-name-4e5e5bb54846a5893a68eef2a7c07a71": {
+      "archiveName": "Tagada Jones",
+      "facts": {
+        "country": {
+          "reviewedAt": "2026-12-28",
+          "sources": [
+            "https://hellfest.fr/artiste/tagada-jones",
+            "https://www.unitedrocknations.com/live-report-tagada-jones-au-hellfest-2017-990"
+          ],
+          "value": "France"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-28",
+          "sources": [
+            "https://le106.com/agenda/tagada-jones",
+            "https://www.unitedrocknations.com/live-report-tagada-jones-au-hellfest-2017-990"
+          ],
+          "value": [
+            "Punk rock",
+            "Hardcore punk",
+            "Metal"
+          ]
+        }
+      }
+    },
+    "festival-name-57cdc044e88cb6bd97fbb681881c14e8": {
+      "archiveName": "Greenleaf",
+      "facts": {
+        "country": {
+          "reviewedAt": "2026-12-28",
+          "sources": [
+            "https://greenleaf-music.com/greenleaf-the-band",
+            "https://www.unitedrocknations.com/live-reports.php?voir=2606"
+          ],
+          "value": "Sweden"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-28",
+          "sources": [
+            "https://greenleaf-music.com/greenleaf-the-band",
+            "https://www.backstage-btm.com/agenda/greenleaf-2/"
+          ],
+          "value": [
+            "Stoner rock"
+          ]
         }
       }
     },
@@ -563,6 +634,52 @@
             "https://www.metal-archives.com/bands/Abysse/3540276436"
           ],
           "value": "Abysse"
+        }
+      }
+    },
+    "festival-name-77d00b51c8b5523fb1706a472dac8888": {
+      "archiveName": "Ultra Vomit",
+      "facts": {
+        "country": {
+          "reviewedAt": "2026-12-28",
+          "sources": [
+            "https://ultravomit.bandcamp.com/",
+            "https://hellfest.fr/artiste/ultra-vomit"
+          ],
+          "value": "France"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-28",
+          "sources": [
+            "https://hellfest.fr/artiste/ultra-vomit",
+            "https://www.le-fil.com/evenement/ultra-vomit/"
+          ],
+          "value": [
+            "Comedy metal"
+          ]
+        }
+      }
+    },
+    "festival-name-78fc9d91ba479228433426f729b45d64": {
+      "archiveName": "Burning Heads",
+      "facts": {
+        "country": {
+          "reviewedAt": "2026-12-28",
+          "sources": [
+            "https://hellfest.fr/artiste/burning-heads",
+            "https://www.unitedrocknations.com/live-reports.php?voir=2606"
+          ],
+          "value": "France"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-28",
+          "sources": [
+            "https://hellfest.fr/artiste/burning-heads",
+            "https://billetterie.seetickets.fr/burning-heads-concert-la-maroquinerie-paris-20-mars-2027-css5-billetterie3ctour-pg101-ri11794851.html"
+          ],
+          "value": [
+            "Punk rock"
+          ]
         }
       }
     },
@@ -944,6 +1061,31 @@
             "https://www.season-of-mist.com/bands/archspire/"
           ],
           "value": "Archspire"
+        }
+      }
+    },
+    "festival-name-d8c5d79d03114d51aa1342598caa222d": {
+      "archiveName": "The Ocean",
+      "facts": {
+        "country": {
+          "reviewedAt": "2026-12-28",
+          "sources": [
+            "https://www.youtube.com/channel/UCtU2wC8lyQXnqZ6TF2aXmPQ",
+            "https://www1.wdr.de/fernsehen/rockpalast/bands/ueber-the-ocean-100.amp"
+          ],
+          "value": "Germany"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-28",
+          "sources": [
+            "https://www1.wdr.de/fernsehen/rockpalast/bands/ueber-the-ocean-100.amp",
+            "https://www.lamachinedumoulinrouge.com/evenement/the-ocean/",
+            "https://www.allmusic.com/artist/mn0000977406"
+          ],
+          "value": [
+            "Progressive metal",
+            "Post-metal"
+          ]
         }
       }
     },

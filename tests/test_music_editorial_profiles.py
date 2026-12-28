@@ -73,6 +73,30 @@ class EditorialProfiles(unittest.TestCase):
                 self.assertEqual(fresh["festivalNames"][profile_id]["manualProfile"], profile)
         self.assertEqual(old["counts"]["manuallyEnrichedFestivalNames"], len(a["manualEditorialProfiles"]["profiles"]))
 
+    def test_december_28_reviewed_genres_and_countries_survive_refresh(self):
+        day = max(TODAY, dt.date(2026, 12, 28))
+        a = archive()
+        current = seed.build(ENC, FEST, day, archive=a)
+        refreshed = seed.build(ENC, FEST, day, prior=current)
+        for label, country, genre in (
+            ("Greenleaf", "Sweden", "Stoner rock"),
+            ("The Ocean", "Germany", "Post-metal"),
+            ("Ultra Vomit", "France", "Comedy metal"),
+            ("Burning Heads", "France", "Punk rock"),
+            ("Tagada Jones", "France", "Hardcore punk"),
+            ("Mass Hysteria", "France", "Metal"),
+        ):
+            ident = seed.stable_name_key(label)
+            row = refreshed["festivalNames"][ident]
+            facts = row["manualProfile"]["facts"]
+            self.assertEqual(facts["country"]["value"], country)
+            self.assertIn(genre, facts["genres"]["value"])
+            self.assertEqual(facts["country"]["reviewedAt"], "2026-12-28")
+            self.assertTrue(row["futureConcertResearchEnabled"])
+            self.assertFalse(row["genreAuthenticated"])
+            self.assertFalse(row["publicationAllowed"])
+            self.assertEqual(row["manualProfile"], current["festivalNames"][ident]["manualProfile"])
+
     def test_multiple_sourced_styles_survive_offline_refresh(self):
         a = archive()
         ident = seed.stable_name_key("Blind Guardian")
