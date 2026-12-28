@@ -92,3 +92,64 @@ class WackenHistoricalResearchTests(unittest.TestCase):
         changed["publicationAllowed"] = True
         with self.assertRaises(ValueError):
             wacken.review_artifact(changed)
+
+
+RECENT_PATH = storage.WACKEN_RECENT_HISTORICAL_RESEARCH_PATH
+RECENT = json.loads((ROOT / RECENT_PATH).read_bytes())
+
+
+class WackenRecentHistoricalResearchTests(unittest.TestCase):
+    def test_recent_inventory_cancelled_and_date_correction(self):
+        rows = wacken.review_recent_artifact(RECENT)
+        self.assertEqual([r["startDate"][:4] for r in rows], ["2022", "2023", "2024", "2025", "2026"])
+        self.assertEqual(rows[3]["startDate"], "2025-07-30")
+        self.assertEqual(sum(len(r["lineup"]) for r in rows), 1046)
+        self.assertEqual(len({encyclopedia.name_key(n) for row in rows for n in row["lineup"]}), 893)
+        for source, row in zip(RECENT["editions"], rows):
+            cancelled = {encyclopedia.name_key(n) for n in source["cancelledLabels"]}
+            self.assertFalse(cancelled & {encyclopedia.name_key(n) for n in row["lineup"]})
+        self.assertNotIn("Nothing More", rows[-1]["lineup"])
+
+    def test_old_archive_unchanged_and_recent_research_only(self):
+        archive = dict(BASE, **{wacken.FIELD: ARTIFACT, wacken.RECENT_FIELD: RECENT})
+        old = dict(BASE, **{wacken.FIELD: ARTIFACT})
+        prior = list(encyclopedia.archive_observations(old, DAY))
+        combined = list(encyclopedia.archive_observations(archive, DAY))
+        self.assertEqual(combined[:len(prior)], prior)
+        self.assertEqual(len(combined), 2481 + 1046)
+        self.assertEqual(editorial.membership(archive, DAY), {})
+        self.assertTrue(all(not row["performanceVerified"] for _, row in combined))
+        before_end = list(encyclopedia.archive_observations(archive, date(2026, 8, 1)))
+        self.assertFalse(any(row["startDate"].startswith("2026") for _, row in before_end))
+        with self.assertRaises(ValueError):
+            list(encyclopedia.archive_observations(dict(BASE, **{wacken.RECENT_FIELD: RECENT}), DAY))
+
+    def test_recent_pinned_git_artifact_and_tamper(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = Path(folder)
+            def git(*args):
+                return subprocess.check_output(["git", "-C", folder, *args], stderr=subprocess.STDOUT).decode().strip()
+            def write(path, value):
+                target = repo / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(json.dumps(value), encoding="utf-8")
+            git("init", "-q")
+            git("config", "user.email", "fixture@example.invalid")
+            git("config", "user.name", "Offline fixture")
+            write(storage.FESTIVAL_HISTORY_PATH, BASE)
+            write(PATH, ARTIFACT)
+            write(RECENT_PATH, RECENT)
+            git("add", ".")
+            git("commit", "-qm", "Pin both Wacken artifacts")
+            pinned = git("rev-parse", "HEAD")
+            modified = copy.deepcopy(RECENT)
+            modified["editions"][4]["cancelledLabels"] = []
+            write(RECENT_PATH, modified)
+            result = planner.committed_archive(repo, pinned)
+            self.assertEqual(result[wacken.FIELD], ARTIFACT)
+            self.assertEqual(result[wacken.RECENT_FIELD], RECENT)
+            self.assertEqual(len(list(encyclopedia.archive_observations(result, DAY))), 3527)
+            git("add", ".")
+            git("commit", "-qm", "Alter cancellation records")
+            with self.assertRaises(ValueError):
+                planner.committed_archive(repo, git("rev-parse", "HEAD"))

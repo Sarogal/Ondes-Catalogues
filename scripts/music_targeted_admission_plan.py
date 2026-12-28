@@ -159,14 +159,20 @@ def committed_archive(repo, base):
     merged = merge_archives(baseline, None if supplemental is None else storage.read_blob(repo, supplemental))
     from automation.concerts.music_editorial_profiles import ADMISSION_FIELD
     scope.require(merged is None or ADMISSION_FIELD not in merged)
-    from automation.concerts.music_wacken_historical_nominations import FIELD, review_artifact
-    scope.require(merged is None or FIELD not in merged)
+    from automation.concerts.music_wacken_historical_nominations import FIELD, RECENT_FIELD, review_artifact, review_recent_artifact
+    scope.require(merged is None or (FIELD not in merged and RECENT_FIELD not in merged))
     wacken_oid = storage.blob_at(repo, base, storage.WACKEN_HISTORICAL_RESEARCH_PATH)
     if wacken_oid is not None:
         scope.require(isinstance(merged, dict) and merged.get("schema") == 2)
         research = storage.read_blob(repo, wacken_oid)
         review_artifact(research)
         merged = dict(merged, **{FIELD: research})
+        # The continuation is usable only with the pinned historical base.
+        recent_oid = storage.blob_at(repo, base, storage.WACKEN_RECENT_HISTORICAL_RESEARCH_PATH)
+        if recent_oid is not None:
+            recent_research = storage.read_blob(repo, recent_oid)
+            review_recent_artifact(recent_research)
+            merged = dict(merged, **{RECENT_FIELD: recent_research})
     manual_oid = storage.blob_at(repo, base, storage.MANUAL_EDITORIAL_ADMISSIONS_PATH)
     if manual_oid is not None:
         scope.require(isinstance(merged, dict) and merged.get("schema") == 2)
