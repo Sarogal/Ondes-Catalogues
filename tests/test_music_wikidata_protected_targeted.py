@@ -146,3 +146,26 @@ class ProtectedTargetedTests(unittest.TestCase):
             self.assertFalse(result["eventPublicationAllowed"])
             if not has_genre:
                 self.assertEqual(result["registry"], args[2])
+
+    def test_wacken_only_uses_fresh_source_and_parent_replay(self):
+        args = inputs()
+        args[0]["items"].clear()
+        args = (*args, None, None, [], ["Example Band"])
+        selected = target(args)
+        self.assertTrue(selected["wackenNomination"])
+        self.assertEqual(selected["distinctBlockedDates"], 0)
+        for has_genre in (True, False):
+            raw = fresh()
+            if not has_genre:
+                raw["claims"].pop("P136")
+            request, calls = directory(raw)
+            transcript = adapter.collect(args, today=DAY, request=request)
+            result, delay = adapter.replay(args, transcript, today=DAY,
+                                           target=selected, now=NOW)
+            self.assertEqual(result["status"], "admission_proposed" if has_genre
+                             else "evidence_unconfirmed")
+            self.assertEqual(len(calls), 3)
+            self.assertEqual(delay, 0)
+            self.assertFalse(result["eventPublicationAllowed"])
+            if not has_genre:
+                self.assertEqual(result["registry"], args[2])

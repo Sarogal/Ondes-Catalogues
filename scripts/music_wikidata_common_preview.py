@@ -38,6 +38,7 @@ from scripts import music_logo_backfill as logo_backfill
 from scripts import music_booking_roster_schedule as booking
 from scripts import music_wacken_ticket_schedule as wacken
 from scripts import music_booking_roster_nominations as nominations
+from scripts import music_wacken_roster_nominations as wacken_nominations
 from zoneinfo import ZoneInfo
 
 # Same reviewed dated origin as the existing MusicBrainz pilot workflow.
@@ -76,7 +77,7 @@ def reciprocal_hints(history, discovery, single, *, today, intake=None):
     return handoff.current_hints(history, discovery, single, today=today, intake=intake)
 
 
-def name_action(registry, names, single, reciprocal, *, now, festivals=None, archive=None, booking_names=None):
+def name_action(registry, names, single, reciprocal, *, now, festivals=None, archive=None, booking_names=None, wacken_names=None):
     """Select one of two operations within the existing name lease.
 
     Two-hour slot parity rotates across the nominal lane's six-hour
@@ -84,11 +85,11 @@ def name_action(registry, names, single, reciprocal, *, now, festivals=None, arc
     A nonempty alternative always remains eligible when the other is idle.
     """
     day = dt.datetime.fromtimestamp(now, ZoneInfo("Europe/Paris")).date()
-    report = targeted.plan(registry, names, single, reciprocal, festivals, archive, booking_names,
+    report = targeted.plan(registry, names, single, reciprocal, festivals, archive, booking_names, wacken_names,
                            today=day, limit=1, route="wikidata_only")
     due = names["dueNames"]
     scope.require(type(due) is int and due >= 0)
-    directory_due = bool(due) or nominations.directory_due(booking_names, names, today=day)
+    directory_due = bool(due) or nominations.directory_due(nominations.combined_labels(booking_names, wacken_names), names, today=day)
     if report["candidates"] and (not directory_due or (now // 7200) % 2 == 1):
         return "targeted"
     return "directory" if directory_due else None
@@ -129,10 +130,12 @@ def run(public_repo, public_base, private_repo, private_base, *, now, archive_sh
     archive = targeted.committed_archive(public, public_base)
     labels = nominations.committed_names(public, public_base, private, private_base,
                                          today=day, archive=archive)
+    wacken_labels = wacken_nominations.committed_names(public, public_base, private, private_base,
+                                                      today=day, archive=archive)
     pairs, qualified_bootstrap = handoff.choose(
         handoff.combined_hints(history, discovery, single, reciprocal, today=day,
                                intake=registry, names=names, festivals=festivals,
-                               archive=archive, booking_names=labels), batch_state, reciprocal, now=now)
+                               archive=archive, booking_names=labels, wacken_names=wacken_labels), batch_state, reciprocal, now=now)
     _, reciprocal_ticket = store.pilot.scheduler.reserve(reciprocal, pairs, now=now)
     expected = memory["report"]["sourceSha256"]
     _, ticket = store.pilot.reserve(batch_state["pilot"], memory, discovery, reciprocal,
@@ -143,7 +146,7 @@ def run(public_repo, public_base, private_repo, private_base, *, now, archive_sh
     scope.require(not authenticated or dump.SHA.fullmatch(archive_sha))
     matches = authenticated and archive_sha == expected
     action = name_action(registry, names, single, reciprocal["admissions"], now=now,
-                         festivals=festivals, archive=archive, booking_names=labels)
+                         festivals=festivals, archive=archive, booking_names=labels, wacken_names=wacken_labels)
     # Previous committed directory metrics are scheduling hints, not proof
     # of present-day readiness. A full normal operation's worth of genre
     # blockers justifies the extra slot only if the directory is selected.

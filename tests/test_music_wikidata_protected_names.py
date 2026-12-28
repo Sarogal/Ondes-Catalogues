@@ -77,7 +77,7 @@ class ProtectedNamesTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.validate(bad)
 
-    def _actual_adapter(self, booking_labels=None):
+    def _actual_adapter(self, booking_labels=None, wacken_labels=None):
         fixture = remote_fixtures.RemoteLeaseTests()
         fixture.setUp()
         self.addCleanup(fixture.doCleanups)
@@ -118,13 +118,20 @@ class ProtectedNamesTests(unittest.TestCase):
             else:
                 booking_path = Path(argv[argv.index("--booking-names")+1])
                 self.assertEqual(names.git_store.decode(booking_path.read_bytes()),booking_labels)
+            if wacken_labels is None:
+                self.assertNotIn("--wacken-names",argv)
+            else:
+                wacken_path = Path(argv[argv.index("--wacken-names")+1])
+                self.assertEqual(names.git_store.decode(wacken_path.read_bytes()),wacken_labels)
             path = Path(argv[argv.index("--out")+1])
             self.assertNotEqual(path, private / names.match.NAME_RESEARCH)
             self.assertEqual(path.read_bytes(), names.git_store.encode(prior()))
             path.write_bytes(names.git_store.encode(result()))
         selection = (nullcontext() if booking_labels is None else
                      patch.object(names.booking,"committed_names",return_value=booking_labels))
-        with selection, patch.object(names.remote, "remote_head", side_effect=head), \
+        wacken_selection = (nullcontext() if wacken_labels is None else
+                            patch.object(names.wacken,"committed_names",return_value=wacken_labels))
+        with selection, wacken_selection, patch.object(names.remote, "remote_head", side_effect=head), \
                 patch.object(names.bounded, "run", side_effect=fake_process):
             report = names.execute(receipt, public.repo, public.base, clock=lambda: NOW+1)
         self.assertEqual(report, {"namesChecked": 1, "serviceHeld": True,
@@ -151,3 +158,6 @@ class ProtectedNamesTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             receipt.execute(lambda: self.fail("unexpected callback"),
                             clock=lambda: NOW+1, name_checkpoint=lambda old, new: new)
+
+    def test_actual_adapter_passes_both_rosters(self):
+        self._actual_adapter(["Booking Example"], ["Wacken Example"])

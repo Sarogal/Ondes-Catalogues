@@ -256,7 +256,7 @@ def historical_tasks(archive, today, existing_names):
 
 
 def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
-          max_seconds=MAX_REVIEW_SECONDS, clock=None, festivals=None, archive=None, booking_names=None):
+          max_seconds=MAX_REVIEW_SECONDS, clock=None, festivals=None, archive=None, booking_names=None, wacken_names=None):
     if (type(limit) is not int or not 1 <= limit <= MAX_NAMES
             or type(max_seconds) is not int or not 1 <= max_seconds <= MAX_REVIEW_SECONDS):
         raise ValueError("Invalid directory budget")
@@ -300,7 +300,7 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
     names.update(festival_names)
     historical_names = historical_tasks(archive, today, names) if archive is not None else {}
     names.update(historical_names)
-    booking_tasks = booking.directory_tasks(booking_names if booking_names is not None else [],
+    booking_tasks = booking.directory_tasks(booking.combined_labels(booking_names, wacken_names),
                                              names, exact=mb.exact)
     names.update(booking_tasks)
     due = []
@@ -430,6 +430,7 @@ def main():
     p.add_argument("--festivals", type=Path)
     p.add_argument("--archive", type=Path)
     p.add_argument("--booking-names", type=Path)
+    p.add_argument("--wacken-names", type=Path)
     args = p.parse_args()
     today = dt.datetime.now(ZoneInfo("Europe/Paris")).date()
     result = build(json.loads(args.registry.read_text("utf-8")), today,
@@ -438,7 +439,9 @@ def main():
                    festivals=json.loads(args.festivals.read_text("utf-8")) if args.festivals else None,
                    archive=json.loads(args.archive.read_text("utf-8")) if args.archive else None,
                    booking_names=json.loads(args.booking_names.read_text("utf-8"))
-                   if args.booking_names else None)
+                   if args.booking_names else None,
+                   wacken_names=json.loads(args.wacken_names.read_text("utf-8"))
+                   if args.wacken_names else None)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     tmp = args.out.with_suffix(".tmp")
     tmp.write_text(json.dumps(result, ensure_ascii=False, indent=2,
