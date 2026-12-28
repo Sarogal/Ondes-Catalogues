@@ -7,6 +7,7 @@ registry and directory inputs are copied to the credential-free subprocess.
 import datetime as dt
 import os
 from pathlib import Path
+from zoneinfo import ZoneInfo
 import sys
 import tempfile
 
@@ -21,6 +22,7 @@ from scripts import music_wikidata_lane_preflight as preflight
 from scripts import music_wikidata_name_review_hints as review_hints
 from scripts import music_targeted_review_attempts as review_attempts
 from scripts import music_logo_backfill as logo_backfill
+from scripts import music_booking_roster_nominations as booking
 
 MAX_NAMES = 24
 
@@ -103,6 +105,10 @@ def execute(receipt, public_repo, public_base, *, clock):
     history = targeted.committed_archive(public_repo, public_base)
     scope.require(history is not None)
     archive = git_store.encode(history)
+    today = dt.datetime.fromtimestamp(receipt._ticket["reservedAt"],
+                                      ZoneInfo("Europe/Paris")).date()
+    booking_names = booking.committed_names(public_repo, public_base, private_repo, base,
+                                            today=today, archive=history)
     scope.require(remote.remote_head(public_repo) == public_base)
     with tempfile.TemporaryDirectory(prefix="music-name-") as folder:
         root = Path(folder)
@@ -114,6 +120,9 @@ def execute(receipt, public_repo, public_base, *, clock):
         argv = [sys.executable, str(script), "--registry", str(root / "registry.json"),
                 "--out", str(root / "names.json"), "--festivals", str(root / "festivals.json"),
                 "--archive", str(root / "festival-history.json")]
+        if booking_names:
+            (root / "booking-names.json").write_bytes(git_store.encode(booking_names))
+            argv += ["--booking-names", str(root / "booking-names.json")]
         env = {"PATH": os.defpath, "HOME": str(root), "LC_ALL": "C.UTF-8",
                "PYTHONDONTWRITEBYTECODE": "1"}
         def read_result():

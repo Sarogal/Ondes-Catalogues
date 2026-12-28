@@ -367,5 +367,46 @@ class HistoricalNameBudgetTests(unittest.TestCase):
         self.assertEqual(again["serviceNotBefore"],held["serviceNotBefore"])
 
 
+class BookingNameBudgetTests(unittest.TestCase):
+    def test_booking_uses_two_existing_names_and_preserves_festival_share(self):
+        reg=registry()
+        reg["items"]["lead"]["candidate"]["officialArtistNames"]=[
+            f"Concert {i:02}" for i in range(40)]
+        future=FestivalNameBudgetTests().catalogue([f"Festival {i:02}" for i in range(40)])
+        old=HistoricalNameBudgetTests().archive([f"History {i:02}" for i in range(40)])
+        labels=[f"Booking {i:02}" for i in range(20)] + ["Concert 00","Festival 00"]
+        calls=[]
+        def empty(params):
+            calls.append(params["search"])
+            return {"search":[]}
+        result=wd.build(reg,DAY,festivals=future,archive=old,booking_names=labels,request=empty)
+        self.assertEqual(result["namesChecked"],24)
+        self.assertEqual(len(calls),48)
+        self.assertEqual(sum(n.startswith("Booking") for n in set(calls)),2)
+        self.assertEqual(sum(n.startswith("Festival") for n in set(calls)),4)
+        self.assertEqual(sum(n.startswith("History") for n in set(calls)),2)
+        self.assertEqual(sum(n.startswith("Concert") for n in set(calls)),16)
+        self.assertFalse(result["publicationAllowed"])
+        self.assertTrue(all(not row["identityVerified"] for row in result["entries"].values()))
+
+    def test_booking_only_cached_and_service_hold(self):
+        reg={"schema":"grossesondes.concert.intake.v1","items":{}}
+        labels=["Booking A","Booking B","Booking C"]
+        first=wd.build(reg,DAY,booking_names=labels,request=lambda p:{"search":[]})
+        self.assertEqual(first["namesChecked"],2)
+        self.assertEqual(first["dueNames"],3)
+        second=wd.build(reg,DAY,booking_names=labels,prior=first,request=lambda p:{"search":[]})
+        self.assertEqual(second["namesChecked"],1)
+        self.assertEqual(wd.build(reg,DAY,booking_names=labels,prior=second,
+                         request=lambda p:self.fail("cached"))["namesChecked"],0)
+        def unavailable(p):
+            raise HTTPError("https://example.org",429,"limited",{"Retry-After":"7200"},None)
+        held=wd.build(reg,DAY,booking_names=labels,request=unavailable,clock=lambda:1796280000)
+        again=wd.build(reg,DAY,booking_names=labels,prior=held,clock=lambda:1796280001,
+                       request=lambda p:self.fail("early request"))
+        self.assertEqual(again["namesChecked"],0)
+        self.assertEqual(again["serviceNotBefore"],held["serviceNotBefore"])
+
+
 if __name__ == "__main__":
     unittest.main()

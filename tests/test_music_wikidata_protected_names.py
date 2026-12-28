@@ -1,5 +1,6 @@
 """Private name research validation and atomic transaction integration."""
 import copy
+from contextlib import nullcontext
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -76,7 +77,7 @@ class ProtectedNamesTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.validate(bad)
 
-    def test_actual_adapter_commits_checkpoint_with_release(self):
+    def _actual_adapter(self, booking_labels=None):
         fixture = remote_fixtures.RemoteLeaseTests()
         fixture.setUp()
         self.addCleanup(fixture.doCleanups)
@@ -112,11 +113,18 @@ class ProtectedNamesTests(unittest.TestCase):
             self.assertEqual(festival_path.read_bytes(), festivals.read_bytes())
             archive_path = Path(argv[argv.index("--archive")+1])
             self.assertEqual(archive_path.read_bytes(), archive.read_bytes())
+            if booking_labels is None:
+                self.assertNotIn("--booking-names",argv)
+            else:
+                booking_path = Path(argv[argv.index("--booking-names")+1])
+                self.assertEqual(names.git_store.decode(booking_path.read_bytes()),booking_labels)
             path = Path(argv[argv.index("--out")+1])
             self.assertNotEqual(path, private / names.match.NAME_RESEARCH)
             self.assertEqual(path.read_bytes(), names.git_store.encode(prior()))
             path.write_bytes(names.git_store.encode(result()))
-        with patch.object(names.remote, "remote_head", side_effect=head), \
+        selection = (nullcontext() if booking_labels is None else
+                     patch.object(names.booking,"committed_names",return_value=booking_labels))
+        with selection, patch.object(names.remote, "remote_head", side_effect=head), \
                 patch.object(names.bounded, "run", side_effect=fake_process):
             report = names.execute(receipt, public.repo, public.base, clock=lambda: NOW+1)
         self.assertEqual(report, {"namesChecked": 1, "serviceHeld": True,
@@ -128,6 +136,12 @@ class ProtectedNamesTests(unittest.TestCase):
         state, _ = names.remote.storage.load(private, final)
         self.assertIsNone(state["reservation"])
         self.assertEqual(state["nextAllowedAt"], NOW+7200)
+
+    def test_actual_adapter_commits_checkpoint_with_release(self):
+        self._actual_adapter()
+
+    def test_actual_adapter_passes_only_selected_public_names(self):
+        self._actual_adapter(["Booking Example"])
 
     def test_wrong_lane_refuses_named_checkpoint_before_callback(self):
         fixture = remote_fixtures.RemoteLeaseTests()

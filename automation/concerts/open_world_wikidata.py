@@ -30,6 +30,7 @@ if str(ROOT) not in sys.path:
 from scripts import music_wikidata_name_review_hints as review_hints
 from scripts import music_targeted_review_attempts as review_attempts
 from scripts import music_logo_backfill as logo_backfill
+from scripts import music_booking_roster_nominations as booking
 from scripts import concert_artist_scope_contract as scope
 from automation.concerts.festival_music_encyclopedia import archive_observations
 
@@ -255,7 +256,7 @@ def historical_tasks(archive, today, existing_names):
 
 
 def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
-          max_seconds=MAX_REVIEW_SECONDS, clock=None, festivals=None, archive=None):
+          max_seconds=MAX_REVIEW_SECONDS, clock=None, festivals=None, archive=None, booking_names=None):
     if (type(limit) is not int or not 1 <= limit <= MAX_NAMES
             or type(max_seconds) is not int or not 1 <= max_seconds <= MAX_REVIEW_SECONDS):
         raise ValueError("Invalid directory budget")
@@ -299,6 +300,9 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
     names.update(festival_names)
     historical_names = historical_tasks(archive, today, names) if archive is not None else {}
     names.update(historical_names)
+    booking_tasks = booking.directory_tasks(booking_names if booking_names is not None else [],
+                                             names, exact=mb.exact)
+    names.update(booking_tasks)
     due = []
     migration_keys = set()
     for key, (priority, day, name) in names.items():
@@ -317,7 +321,7 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
                          and entry.get("checkedAt", "") <= attempt["attemptedOn"])
         # Migrate old hypotheses once, even if recently reviewed before the
         # projection existed. Do not retry future-dated or malformed entries.
-        legacy_festival = (hypothesis and (key in festival_names or key in historical_names)
+        legacy_festival = (hypothesis and (key in festival_names or key in historical_names or key in booking_tasks)
                            and "directoryReviewHints" not in entry)
         migration_due = (legacy_blocked or legacy_festival) and 0 <= age < 99999
         if legacy_blocked and migration_due:
@@ -340,6 +344,7 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
         if row[3] == cursor:
             ordered = ordered[i + 1:] + ordered[:i + 1]
             break
+    ordered, booking_due = booking.split_queue(ordered, booking_tasks)
     if festival_names or historical_names:
         # Historical and upcoming festivals share the existing quarter.
         # When both queues are populated, reserve one third for history.
@@ -359,6 +364,7 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
             chosen.extend(future_selected[i:i+1])
             chosen.extend(historical_selected[i:i+1])
         ordered = concert_due[:1] + chosen + concert_due[1:]
+    ordered = booking.insert_queue(ordered, booking_due, limit=limit)
     counters, checked, failure, retry = Counter(), 0, None, None
     if not held and ordered:
         request = request if request is not None else Client()
@@ -423,13 +429,16 @@ def main():
     p.add_argument("--out", required=True, type=Path)
     p.add_argument("--festivals", type=Path)
     p.add_argument("--archive", type=Path)
+    p.add_argument("--booking-names", type=Path)
     args = p.parse_args()
     today = dt.datetime.now(ZoneInfo("Europe/Paris")).date()
     result = build(json.loads(args.registry.read_text("utf-8")), today,
                    prior=json.loads(args.out.read_text("utf-8"))
                    if args.out.exists() else None,
                    festivals=json.loads(args.festivals.read_text("utf-8")) if args.festivals else None,
-                   archive=json.loads(args.archive.read_text("utf-8")) if args.archive else None)
+                   archive=json.loads(args.archive.read_text("utf-8")) if args.archive else None,
+                   booking_names=json.loads(args.booking_names.read_text("utf-8"))
+                   if args.booking_names else None)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     tmp = args.out.with_suffix(".tmp")
     tmp.write_text(json.dumps(result, ensure_ascii=False, indent=2,
