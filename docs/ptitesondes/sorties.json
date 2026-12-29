@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-28T19:57:01+01:00",
+  "updated_at": "2026-12-29T02:55:32+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -48767,6 +48767,26 @@
       "geo_precision": "venue",
       "lat": 43.536844,
       "lng": 6.463547
+    },
+    {
+      "id": "openagenda-64008107-2026-12-30",
+      "title": "Harry Potter et le Prince de Sang-Mêlé en Ciné-concert",
+      "category": "cine-concert",
+      "category_label": "Ciné-concert",
+      "date_start": "2026-12-30",
+      "date_end": "2026-12-30",
+      "time": "20:00",
+      "city": "SAINT-HERBLAIN",
+      "department": "Loire-Atlantique",
+      "region": "Pays de la Loire",
+      "venue": "Zénith de Nantes Métropole",
+      "source_url": "https://openagenda.com/fnac-spectacles/events/64008107_harry-potter-et-le-prince-de-sang-mele-en-cine-concert-471678",
+      "source_label": "Fnac Spectacles — Licence Ouverte 2.0 — données mises à jour le 10/12/2026",
+      "verified_at": "2026-12-29",
+      "geo_verified_at": "2026-12-29",
+      "geo_precision": "venue",
+      "lat": 47.23041,
+      "lng": -1.630411
     }
   ]
 }
