@@ -87,6 +87,10 @@ def validate(state):
         scope.require(isinstance(row, dict)
                       and row.get("status") in ("reserved", "held", "accepted", "unconfirmed"))
         timestamp(row.get("retryAt"))
+        if "unconfirmedReason" in row:
+            reason = row["unconfirmedReason"]
+            scope.require(row["status"] == "unconfirmed" and isinstance(reason, str)
+                          and reason in contract.UNCONFIRMED_REASONS)
         if "diagnostic" in row:
             diagnostic = row["diagnostic"]
             scope.require(row["status"] == "held" and isinstance(diagnostic, dict)
@@ -184,8 +188,14 @@ def complete(state, reservation, *, now, genre_attested, transport=None):
         result["nextAllowedAt"] = max(result["nextAllowedAt"], retry)
         outcome = {"status": "held", "retryAt": retry,
                    "diagnostic": hold_diagnostic(exc)}
-    except ValueError:
-        outcome = {"status": "unconfirmed", "retryAt": timestamp(now + REVIEW_COOLDOWN)}
+    except ValueError as exc:
+        # Keep a bounded, privacy-safe reason. Never serialize exception text.
+        reason = "invalid_or_conflicting_evidence"
+        if isinstance(exc, contract.UnconfirmedEvidence):
+            if isinstance(exc.reason, str) and exc.reason in contract.UNCONFIRMED_REASONS:
+                reason = exc.reason
+        outcome = {"status": "unconfirmed", "retryAt": timestamp(now + REVIEW_COOLDOWN),
+                   "unconfirmedReason": reason}
     else:
         outcome = {"status": "accepted", "retryAt": now}
     result["attempts"][key] = outcome
