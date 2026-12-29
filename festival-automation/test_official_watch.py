@@ -82,6 +82,65 @@ class OfficialWatchTests(unittest.TestCase):
             page.assert_not_called()
             self.assertEqual(list(Path(tmp).iterdir()), [])
 
+    def test_origin_diagnostics_are_specific_and_fail_closed(self):
+        from hashlib import sha256
+        from urllib.error import HTTPError, URLError
+        from unittest.mock import Mock
+        from official_watch import official_diagnostic, ORIGIN_DIAGNOSTICS
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+        from grossesondes_cloud_sync import SOURCES, git_blob_sha
+        original = (catalogue(), {"schema": 2, "knownFestivals": [
+            {"slug": f"archive-{i}"} for i in range(100)]})
+        archived, live = {}, {}
+        manifest = {"sources": {}, "approvedSiteDeployment": {"sources": {}}}
+        for (name, url, key, _), doc in zip(SOURCES, original):
+            raw = json.dumps(doc).encode()
+            newer = json.dumps(dict(doc, generatedAt="2026-11-30")).encode()
+            archived[name], live[url] = raw, newer
+            manifest["sources"][name] = {
+                "url": url, "sha256": sha256(raw).hexdigest(), "count": len(doc[key])}
+            manifest["approvedSiteDeployment"]["sources"][name] = {
+                "sha256": sha256(newer).hexdigest(), "gitBlobSha": git_blob_sha(newer),
+                "count": len(doc[key])}
+        name, url, _, _ = SOURCES[0]
+        self.assertEqual(load_verified_origin(manifest=manifest, reader=live.__getitem__,
+                                              reference_reader=archived.__getitem__), original[0])
+
+        def check(code, reader=None, local=None, override=None):
+            page = Mock()
+            with tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaises(Exception) as failed:
+                    run(tmp, "2026-12-29", download_json=lambda _: original[0],
+                        download_page=page, download_origin=lambda: load_verified_origin(
+                            manifest=manifest if override is None else override,
+                            reader=live.__getitem__ if reader is None else reader,
+                            reference_reader=archived.__getitem__ if local is None else local))
+                self.assertEqual(official_diagnostic(failed.exception),
+                                 "FESTIVALS_OFFICIAL_DIAG=" + code)
+                page.assert_not_called()
+                self.assertEqual(list(Path(tmp).iterdir()), [])
+
+        check("ORIGIN_HTTP_ERROR", Mock(side_effect=HTTPError(url, 503, "private", None, None)))
+        check("ORIGIN_TRANSPORT_ERROR", Mock(side_effect=URLError("private")))
+        check("ORIGIN_FETCH_ERROR", Mock(side_effect=RuntimeError("private")))
+        check("ORIGIN_RESPONSE_INVALID", lambda _: "not bytes")
+        check("ORIGIN_HASH_MISMATCH", lambda _: b"unapproved")
+        check("ORIGIN_LOCAL_REFERENCE_INVALID", local=lambda _: b"modified")
+        check("ORIGIN_MANIFEST_INVALID", override={})
+        check("ORIGIN_MIXED_GENERATIONS", lambda u: archived[name] if u == url else live[u])
+        invalid = copy.deepcopy(manifest)
+        invalid["approvedSiteDeployment"]["sources"][name]["count"] += 1
+        check("ORIGIN_DEPLOYMENT_INVALID", override=invalid)
+        workflow = (Path(__file__).resolve().parents[1] /
+                    ".github/workflows/grossesondes-festivals-private-intake-on-public-runners.yml").read_text()
+        for code in ORIGIN_DIAGNOSTICS:
+            self.assertIn("FESTIVALS_OFFICIAL_DIAG=" + code, workflow)
+        unexpected = ValueError("private")
+        unexpected.festivals_official_stage = "ORIGIN_VERIFICATION"
+        unexpected.festivals_origin_stage = "PRIVATE_PAYLOAD"
+        self.assertEqual(official_diagnostic(unexpected),
+                         "FESTIVALS_OFFICIAL_DIAG=ORIGIN_VERIFICATION")
+
     def test_rejects_private_urls_and_plain_http(self):
         for url in ("http://festival.fr/", "https://127.0.0.1/", "https://localhost/", "https://metal.local/", "https://a.test/", "https://user:pass@metal.fr/", "https://metal.fr:8080/"):
             self.assertFalse(permitted_url(url), url)
