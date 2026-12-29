@@ -92,6 +92,51 @@ class UndercoveredOfficialAdapterTests(unittest.TestCase):
         self.assertFalse(row["publicationAllowed"])
         self.assertTrue(row["reviewRequired"])
 
+    def test_tour_title_is_not_an_artist_and_named_bill_remains_private(self):
+        import open_world_frontier
+        import intake_archive
+        fixture = """<main><h1>Winter Across Europe Tour 2027 par</h1>
+<p>Métal</p><p>24 janvier<hr>17h30</p><p>Le GRILLEN</p>
+<h2>Winter Across Europe Tour 2027</h2>
+<p>Dimanche 24 janvier 2027, au Grillen - COLMAR</p>
+<p>Avec<br>Iron Example + Serious Example + 3 supports dans le cadre de la tournée</p>
+<p>Iron Example - <a href="https://production.fr/artistes/iron-example">https://production.fr/artistes/iron-example</a><br>
+Serious Example - https://production.fr/artistes/serious-example<br>
+Third Example - https://production.fr/artistes/third-example<br>
+Fourth Example - https://production.fr/artistes/fourth-example<br>
+Fifth Example - https://production.fr/artistes/fifth-example</p></main>"""
+        url = u.GRILLEN + "/programmation/winter-across-europe-tour-2027"
+        row = u.grillen_detail(fixture, url, COLMAR, TODAY)
+        names = ["Iron Example", "Serious Example", "Third Example",
+                 "Fourth Example", "Fifth Example"]
+        self.assertEqual(row["name"], "Winter Across Europe Tour 2027")
+        self.assertEqual(row["leadArtist"], names[0])
+        self.assertEqual(row["artistNamesToVerify"], names)
+        self.assertEqual(open_world_frontier.observed_artists(row), names)
+        self.assertFalse(row["publicationAllowed"])
+        self.assertTrue(row["reviewRequired"])
+        self.assertNotIn("officialArtistNames", row)
+        self.assertNotEqual(intake_archive.identity_signature(row),
+                            intake_archive.identity_signature(
+                                dict(row, artistNamesToVerify=names[:-1] + ["Different"])))
+        for bad in (
+                fixture.replace("3 supports", "4 supports"),
+                fixture.replace("Iron Example + Serious Example", "Unrelated + Serious Example"),
+                fixture.replace("Fifth Example - https://production.fr/artistes/fifth-example", ""),
+                fixture.replace("Fourth Example - https://production.fr/artistes/fourth-example",
+                                "Third Example - https://production.fr/artistes/fourth-example"),
+                fixture.replace("https://production.fr/artistes/fifth-example",
+                                "https://separate.fr/artistes/fifth-example"),
+                fixture.replace("Fifth Example -", "Unrelated advertisement<br>Fifth Example -"),
+                fixture.replace("Fifth Example - https://production.fr/artistes/fifth-example",
+                                "<span hidden>Fifth Example - https://production.fr/artistes/fifth-example</span>")):
+            with self.subTest(bad=bad):
+                lead = u.grillen_detail(bad, url, COLMAR, TODAY)
+                self.assertIsNone(lead["leadArtist"])
+                self.assertNotIn("artistNamesToVerify", lead)
+                self.assertEqual(open_world_frontier.observed_artists(lead), [])
+                self.assertFalse(lead["publicationAllowed"])
+
     def test_official_category_as_sibling_not_false_biography_genre(self):
         # Some live Drupal pages do not wrap the category in a valid <p>.
         # A short explicit category immediately after H1 is still first-party.

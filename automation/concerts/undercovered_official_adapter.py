@@ -122,8 +122,18 @@ class _GrillenMain(HTMLParser):
         self.first_h1_end = None
         self._first_p = False
         self._script = 0
+        self.tour_blocks = []
+        self._visibility = []
 
     def handle_starttag(self, tag, attrs):
+        values = dict(attrs)
+        hidden = (tag in {"nav", "footer", "aside", "script", "style", "noscript", "template"}
+                  or "hidden" in values or values.get("aria-hidden") == "true"
+                  or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden",
+                               values.get("style") or "", re.I))
+        if tag not in {"area", "base", "br", "col", "embed", "hr", "img", "input",
+                       "link", "meta", "param", "source", "track", "wbr"}:
+            self._visibility.append((tag, bool(hidden)))
         if tag == "main":
             self.depth += 1
         if tag in ("script", "style", "noscript"):
@@ -135,6 +145,10 @@ class _GrillenMain(HTMLParser):
                 self.p_depth += 1
 
     def handle_endtag(self, tag):
+        for i in range(len(self._visibility) - 1, -1, -1):
+            if self._visibility[i][0] == tag:
+                del self._visibility[i:]
+                break
         if tag == "h1" and self.h1_depth:
             self.h1_depth -= 1
             if self.h1_depth == 0 and self.first_h1_end is None:
@@ -152,6 +166,8 @@ class _GrillenMain(HTMLParser):
         if not self.depth or self._script or not data.strip():
             return
         self.blocks.append(data)
+        if not any(hidden for _, hidden in self._visibility):
+            self.tour_blocks.append(data)
         if self.h1_depth:
             self.h1.append(data)
         elif self.p_depth and self.h1 and not self._first_p:
@@ -166,6 +182,49 @@ FIRST_PARTY_MUSIC_LABELS = {
     "stoner", "stoner rock", "doom", "sludge", "noise",
     "grunge", "shoegaze", "indie rock", "garage", "garage rock",
 }
+
+
+TOUR_TITLE = re.compile(r"\b(?:tour|tournee|touring)\b.*\b20\d{2}\b|\b20\d{2}\b.*\b(?:tour|tournee|touring)\b")
+TOUR_BILL = re.compile(
+    r"(?im)^\s*avec\s+([^\n+]{2,100})\s+\+\s+([^\n+]{2,100})"
+    r"\s+\+\s+([1-9])\s+(?:supports?|premi[eè]res parties?)\b")
+ARTIST_REFERENCE = re.compile(
+    r"(?im)^\s*([^\n:]{2,100}?)\s+[-–—]\s*"
+    r"(https://[a-z0-9.-]+/artistes?/[a-z0-9-]{2,130}/?)\s*$")
+
+
+def named_tour_bill(blocks):
+    """Review-only named bill, not an artist identity or external URL grant.
+
+    A count-labelled headliner declaration and the complete named artist
+    directory list must agree, in order, within the same bounded detail.
+    No link is followed. A partial, contradictory or duplicated list is
+    not promoted even to a named-bill hint.
+    """
+    text = "\n".join(b.strip() for b in blocks if isinstance(b, str) and b.strip())
+    if not text or len(text) > 40_000:
+        return []
+    declarations = list(TOUR_BILL.finditer(text))
+    if len(declarations) != 1:
+        return []
+    declared = declarations[0]
+    references = list(ARTIST_REFERENCE.finditer(text, declared.end()))
+    expected = 2 + int(declared[3])
+    if len(references) != expected:
+        return []
+    names = [m[1].strip() for m in references]
+    keys = [fold(n) for n in names]
+    if (keys[:2] != [fold(declared[1].strip()), fold(declared[2].strip())]
+            or len(set(keys)) != expected
+            or len({m[2].rstrip("/") for m in references}) != expected
+            or len({urlsplit(m[2]).hostname for m in references}) != 1):
+        return []
+    # Adjacent artist rows only; a second unrelated directory or hidden
+    # advertisement must never complete an otherwise incomplete lineup.
+    if any(text[first.end():second.start()].strip()
+           for first, second in zip(references, references[1:])):
+        return []
+    return names
 
 
 def grillen_detail(html, url, source, today):
@@ -224,8 +283,11 @@ def grillen_detail(html, url, source, today):
     ref = dt.date.fromisoformat(today)
     if not ref <= date <= ref + dt.timedelta(days=365):
         raise ValueError("Past or too distant event")
-    lead = re.split(r"\s+\+\s+", title, maxsplit=1)[0]
+    tour = bool(TOUR_TITLE.search(fold(title)))
+    bill = named_tour_bill(p.tour_blocks) if tour else []
+    lead = (bill[0] if bill else None) if tour else re.split(r"\s+\+\s+", title, maxsplit=1)[0]
     return {
+        **({"artistNamesToVerify": bill} if bill else {}),
         "candidateId": "grillen:" + date.isoformat() + ":" + slug,
         "name": title, "leadArtist": lead, "date": date.isoformat(),
         "venue": "Le Grillen", "city": "Colmar", "department": "68",

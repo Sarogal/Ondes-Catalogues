@@ -31,6 +31,9 @@ def identity_signature(candidate):
         # Multi-date pages need a stable per-stop linked ticket and full bill.
         # Do not reset older unrelated candidates' observation signatures.
         fields += ("ticketUrl", "artistNamesToVerify", "venueCityHintOnly")
+    if (candidate.get("source") == "grillen_official_detail_review"
+            and "artistNamesToVerify" in candidate):
+        fields += ("artistNamesToVerify",)
     return json.dumps(
         {field: candidate.get(field) for field in fields},
         sort_keys=True, ensure_ascii=False, separators=(",", ":"))
