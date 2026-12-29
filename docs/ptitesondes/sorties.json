@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-29T11:55:12+01:00",
+  "updated_at": "2026-12-29T14:45:31+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -48827,6 +48827,26 @@
       "geo_precision": "venue",
       "lat": 45.768033,
       "lng": 4.887698
+    },
+    {
+      "id": "openagenda-74883367-2027-01-09",
+      "title": "Bébé Bouquine",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2027-01-09",
+      "date_end": "2027-01-09",
+      "time": "10:30",
+      "city": "Bordeaux",
+      "department": "Gironde",
+      "region": "Nouvelle-Aquitaine",
+      "venue": "Bibliothèque Flora Tristan",
+      "source_url": "https://openagenda.com/bordeaux-bibliotheques/events/74883367_bebe-bouquine-1165594",
+      "source_label": "Bibliothèques de Bordeaux — Licence Ouverte 2.0 — données mises à jour le 29/12/2026",
+      "verified_at": "2026-12-29",
+      "geo_verified_at": "2026-12-29",
+      "geo_precision": "venue",
+      "lat": 44.821286,
+      "lng": -0.55072
     }
   ]
 }
