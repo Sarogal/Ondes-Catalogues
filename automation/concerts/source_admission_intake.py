@@ -179,12 +179,25 @@ def build(registry, catalogue, today, *, organizer_sources=None,
         row["sourceLabels"].add(candidate["source"])
         identity_hosts[key].add(host)
         if len(row["examples"]) < 3:
-            row["examples"].append({
+            example = {
                 "candidateId": candidate.get("candidateId"),
                 "date": date, "venue": candidate.get("venue"),
                 "city": candidate.get("city"), "eventUrl": event_url,
                 "sourcePage": page_url,
-            })
+            }
+            if candidate.get("source") == "organizer_official_itinerary":
+                # Preserve the untrusted exact stop claim for fresh replay.
+                # Neither a ticket link nor the directory city is a witness.
+                example.update({
+                    "sourceLabel": candidate["source"],
+                    "department": candidate.get("department"),
+                    "ticketUrl": candidate.get("ticketUrl"),
+                    "artistNamesToVerify": candidate.get("artistNamesToVerify"),
+                    "venueCityHintOnly": candidate.get("venueCityHintOnly"),
+                    "stableOnDistinctDays": (type(record.get("stableObservations")) is int
+                                             and record["stableObservations"] >= 2),
+                })
+            row["examples"].append(example)
 
     out = []
     for row in queues.values():

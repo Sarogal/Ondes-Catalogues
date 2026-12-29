@@ -39,6 +39,7 @@ from zoneinfo import ZoneInfo
 import discover
 import source_admission_intake as intake
 import tour_itinerary_evidence
+import organizer_visible_itinerary as itinerary
 
 SCHEMA = "grossesondes.concert.source-evidence-probe.v1"
 MAX_BYTES = 400_000
@@ -409,6 +410,8 @@ def eligible_examples(entry):
         and intake.valid_https(example.get("sourcePage")) == entry["host"]
         and intake.valid_https(example.get("eventUrl")) == entry["host"]
         and isinstance(example.get("date"), str)
+        and (example.get("sourceLabel") != itinerary.LABEL
+             or example.get("stableOnDistinctDays") is True)
     ]
 
 
@@ -439,10 +442,63 @@ def choose(rows, today, slot, limit):
     return [rows[(offset + i) % len(rows)] for i in range(begin, end)]
 
 
+def reviewed_itinerary_source(example):
+    """Match only the exact committed P2 organizer listing, not a private URL."""
+    url = example.get("sourcePage")
+    if url != example.get("eventUrl"):
+        return None
+    try:
+        sources = json.loads(Path(__file__).with_name("sources.json").read_text(
+            encoding="utf-8"))["venues"]
+        matches = [s for s in sources if s.get("url") == url
+                   and s.get("adapter") == itinerary.PROFILE
+                   and s.get("priority") == "P2"
+                   and s.get("publish_automatically") is False]
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return None
+    return matches[0] if len(matches) == 1 else None
+
+
+def replay_organizer_itinerary(html, example, source, today):
+    """Fresh exact date/room/department/bill/ticket LINK, never city or GPS proof."""
+    if not source or example.get("sourceLabel") != itinerary.LABEL:
+        return None
+    claims = example.get("artistNamesToVerify")
+    if (not isinstance(claims, list) or not claims
+            or not all(isinstance(n, str) and n.strip() for n in claims)
+            or example.get("venueCityHintOnly") is not True):
+        return None
+    try:
+        rows = itinerary.scan(html, source["url"], source, today)
+    except (ValueError, TypeError, RecursionError):
+        return None
+    exact = [r for r in rows if all(
+        r.get(k) == example.get(k) for k in
+        ("candidateId", "date", "venue", "department", "ticketUrl",
+         "artistNamesToVerify"))]
+    if len(exact) != 1:
+        return None
+    return {
+        "candidateId": exact[0]["candidateId"],
+        "date": exact[0]["date"], "venue": exact[0]["venue"],
+        "department": exact[0]["department"],
+        "artistNames": exact[0]["artistNamesToVerify"],
+        "genreLabels": exact[0]["classification"],
+        "organizerPage": source["url"], "ticketUrl": exact[0]["ticketUrl"],
+        "ticketPageFetched": False, "cityVerified": False,
+        "venueAddressVerified": False, "independentEventVerified": False,
+        "publicationAllowed": False,
+    }
+
+
 def example_key(example):
     """Match only the same current intake example; persist no URL or HTML."""
     identity = [example.get(k) for k in (
         "sourcePage", "eventUrl", "date", "city", "venue", "candidateId")]
+    if example.get("sourceLabel") == itinerary.LABEL:
+        identity.extend(example.get(k) for k in (
+            "sourceLabel", "department", "ticketUrl", "artistNamesToVerify",
+            "venueCityHintOnly"))
     return hashlib.sha256(json.dumps(identity, ensure_ascii=True,
                                      sort_keys=True).encode("utf-8")).hexdigest()
 
@@ -529,6 +585,25 @@ def build(intake_report, today, *, slot=0, limit=3, fetch=safe_fetch,
                 result["cadenceResumed"] = True
             else:
                 example = rotating_example(entry, today, slot)
+            if example.get("sourceLabel") == itinerary.LABEL:
+                # One fresh listing read within the existing host budget.
+                # The ticket link is re-observed, NOT followed or claimed as
+                # an independent source. No underlying city/venue admission.
+                source = reviewed_itinerary_source(example)
+                result["matchingVisibleOrganizerItinerary"] = False
+                if source is None:
+                    raise ValueError("Unreviewed itinerary listing")
+                listing = fetch(example["sourcePage"], cache)
+                result["firstPartyPageFetched"] = True
+                proof = replay_organizer_itinerary(listing, example, source, today)
+                result["matchingVisibleOrganizerItinerary"] = proof is not None
+                if proof:
+                    result["organizerItineraryObservation"] = proof
+                result["status"] = ("needs_independent_official_corroboration"
+                                    if proof else "needs_individual_event_evidence")
+                counts[result["status"]] += 1
+                rows.append(result)
+                continue
             if stage == "source_page":
                 listing = fetch(example["sourcePage"], cache)
                 if not isinstance(listing, str) or not listing:
