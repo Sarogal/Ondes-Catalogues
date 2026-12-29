@@ -244,5 +244,26 @@ class GitStorageTests(unittest.TestCase):
         self.assertFalse((self.root / "elsewhere" / "music").exists())
 
 
+class RegistryWorkflowLockTests(unittest.TestCase):
+    def test_refresh_and_concerts_intake_use_same_outer_lock_in_same_order(self):
+        workflows = Path(__file__).resolve().parents[1] / ".github/workflows"
+        intake = (workflows / "grossesondes-concerts-private-intake-on-public-runners.yml").read_text()
+        refresh = (workflows / "music-publisher-registry-bootstrap.yml").read_text()
+        music = (workflows / "music-wikidata-autonomous-production-pilot.yml").read_text()
+        outer = ("concurrency:\n  group: grossesondes-concerts-public-private-intake"
+                 "\n  queue: max\n  cancel-in-progress: false")
+        inner = ("    concurrency:\n      group: ondes-cloud-publication"
+                 "\n      queue: max\n      cancel-in-progress: false")
+        for text in (intake, refresh, music):
+            self.assertIn(outer, text.split("\njobs:", 1)[0])
+        for text in (refresh, music):
+            self.assertIn(inner, text.split("\njobs:", 1)[1])
+            self.assertLess(text.index(outer), text.index(inner))
+        # Neither the daily refresh nor natural concert rotation is moved.
+        self.assertIn("cron: '47 4 * * *'", refresh)
+        for cron in ("18 7", "11 13", "11 20"):
+            self.assertIn("cron: '" + cron + " * * *'", intake)
+
+
 if __name__ == "__main__":
     unittest.main()
