@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "scanDate": "2026-12-28",
+  "scanDate": "2026-12-29",
   "publicationAllowed": false,
   "approvedCount": 0,
   "attemptedCount": 6,
-  "stationsWithArtistHints": 110,
-  "distinctArtistHints": 178,
+  "stationsWithArtistHints": 112,
+  "distinctArtistHints": 181,
   "attemptedHlsCount": 1,
   "stationsWithHlsId3Hints": 0,
   "stationsWithHistoryHints": 0,
@@ -27,7 +27,7 @@
       "stationuuid": "001d8126-554f-45fa-aea3-b92eaad25ad4",
       "streamSha256": "e4e61d926db6914654ef819c64ea191e2c6b91dbe51e816f04dd06d19e1a7726",
       "observedDate": "2026-12-28",
-      "observedInScan": true,
+      "observedInScan": false,
       "approved": false,
       "publicationAllowed": false,
       "verdict": "metadata_no_parseable_title",
@@ -48,10 +48,28 @@
       "alternativeAttempted": true
     },
     {
+      "stationuuid": "00b73e70-f83b-11e9-bbf2-52543be04c81",
+      "streamSha256": "f4bb7ef328d01860cebf5e91242898dc48f3bc0332f6eac5917b3aabd7156f4a",
+      "observedDate": "2026-12-29",
+      "observedInScan": true,
+      "approved": false,
+      "publicationAllowed": false,
+      "verdict": "icy_artist_title_hint",
+      "observations": [
+        {
+          "date": "2026-12-29",
+          "artistHint": "TERAZ GRAMY DR. ALBAN",
+          "titleSha256": "f667b2ae78f452a2aba809448d5f1bcf56754373f19d9843596615f178bc63fb"
+        }
+      ],
+      "alternativeVersion": 0,
+      "alternativeAttempted": false
+    },
+    {
       "stationuuid": "00ca691f-6355-4d27-a801-ba932fd4dc56",
       "streamSha256": "6b237c6c694a316355e6d0f1291ebedf487fd326313ae057187b7e662bafc069",
       "observedDate": "2026-12-28",
-      "observedInScan": true,
+      "observedInScan": false,
       "approved": false,
       "publicationAllowed": false,
       "verdict": "icy_artist_title_hint",
@@ -60,6 +78,24 @@
           "date": "2026-12-28",
           "artistHint": "BEWITCHER",
           "titleSha256": "cdd792c7842dfebd0482983cfdd8101ec197ce412ed638d7aa00d4311ff2e879"
+        }
+      ],
+      "alternativeVersion": 0,
+      "alternativeAttempted": false
+    },
+    {
+      "stationuuid": "01089575-24e0-45b7-bb6e-5282249af02b",
+      "streamSha256": "495e86032cfbaa52d5f49b8fbbea7e34fbea082f27b1bb5d89716b933ced3ab8",
+      "observedDate": "2026-12-29",
+      "observedInScan": true,
+      "approved": false,
+      "publicationAllowed": false,
+      "verdict": "icy_artist_title_hint",
+      "observations": [
+        {
+          "date": "2026-12-29",
+          "artistHint": "Maurizio Mazzotti",
+          "titleSha256": "506e65c9cbd789b8799f12f1b14a08aa22ca3baafbfd41db86581781e1359d56"
         }
       ],
       "alternativeVersion": 0,
@@ -123,7 +159,7 @@
         }
       ],
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "publicationAllowed": false,
       "stationuuid": "0231aca1-4e0c-41e4-9b17-74538f1d3c25",
       "streamSha256": "dd296e44bf28597be6fe06a86d97aa060e9cf544930d6db081702fc22d14bdf9",
@@ -158,7 +194,7 @@
         }
       ],
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "publicationAllowed": false,
       "stationuuid": "0abce032-b825-46fb-96a4-016d75420ade",
       "streamSha256": "cba5d24e595f67fe2b680a9aa4342ed0a3e90867cab971dc275f76f4f228d3b5",
@@ -275,7 +311,7 @@
       "approved": false,
       "observations": [],
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "publicationAllowed": false,
       "stationuuid": "143ff518-5d57-4bf0-9859-e82af365a771",
       "streamSha256": "d5665c05a035495396973e43df736a2c25978c53fa5a682408a2655f9d4f4520",
@@ -356,7 +392,7 @@
         }
       ],
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "publicationAllowed": false,
       "stationuuid": "16166094-b6d7-4382-bcb4-8a61f63a8427",
       "streamSha256": "1ebde3c9ba1ec407c86afda30c05ee5ffcb2e49af186a39e596ad9f25bd7b758",
@@ -444,16 +480,16 @@
       "verdict": "icy_artist_title_hint"
     },
     {
-      "alternativeAttempted": true,
-      "alternativeVersion": 3,
-      "approved": false,
-      "observations": [],
-      "observedDate": "2026-11-27",
-      "observedInScan": true,
-      "publicationAllowed": false,
       "stationuuid": "1c6dcd6f-88c6-4fd4-8191-078435168e85",
       "streamSha256": "d8920caf1b7dfb954476c237a6f7007a3801a376f5e7357e1015c054b6bed0c8",
-      "verdict": "hls_no_parseable_id3"
+      "observedDate": "2026-12-29",
+      "observedInScan": true,
+      "approved": false,
+      "publicationAllowed": false,
+      "verdict": "hls_no_parseable_id3",
+      "observations": [],
+      "alternativeVersion": 3,
+      "alternativeAttempted": true
     },
     {
       "alternativeAttempted": false,
@@ -467,7 +503,7 @@
         }
       ],
       "observedDate": "2026-11-26",
-      "observedInScan": true,
+      "observedInScan": false,
       "publicationAllowed": false,
       "stationuuid": "1e27d1d8-7720-46b7-ab9e-f456a432420a",
       "streamSha256": "51fad199b6a5e50e2afe7496aae847bee2699886efa0148caa836c1f858f8dc3",
@@ -536,7 +572,7 @@
         }
       ],
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "publicationAllowed": false,
       "stationuuid": "24145371-b9df-485d-ac2d-3515899a5e3e",
       "streamSha256": "599105e7b7d3e91984da97018037e1e91c70ce70949f88daff3d692b7038d9f7",
@@ -1033,7 +1069,7 @@
         }
       ],
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "publicationAllowed": false,
       "stationuuid": "4f420bd6-f547-4d84-acb1-0526f5263151",
       "streamSha256": "6ec2c0634265a964950f24250053be6a85e29e7f4268c894dde223da65c88d17",
@@ -1141,7 +1177,7 @@
       "approved": false,
       "observations": [],
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "publicationAllowed": false,
       "stationuuid": "54645bcf-0356-4680-bbae-457a9906dcbe",
       "streamSha256": "7a93a28815bab62002dca36586a81f9a3dfb217e2459fed63e833f514dd12697",
@@ -1285,7 +1321,7 @@
       "approved": false,
       "observations": [],
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "publicationAllowed": false,
       "stationuuid": "679e5c4f-740d-4c92-9d22-0d7948c5910d",
       "streamSha256": "73ab626bf03ab3f1b73fee1a89930ef24bfd4bd30f673d9a042b2da2370de07d",
@@ -1512,7 +1548,7 @@
       "stationuuid": "7a2996c6-adf0-4f1d-8eb9-225bc90e7a34",
       "streamSha256": "4905ac699fbd51f4a5e4f98447f27c3c812b7463246ad0796b9cf909621d9bd0",
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "approved": false,
       "publicationAllowed": false,
       "verdict": "icy_artist_title_hint",
@@ -1581,7 +1617,7 @@
       "stationuuid": "80747ce9-cb13-44f5-9691-b68d03cdd05e",
       "streamSha256": "dd0810f5b1b406c43f3b3e40e75b90611b1f7355938e6e842a11d394a40fd65f",
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "approved": false,
       "publicationAllowed": false,
       "verdict": "icy_artist_title_hint",
@@ -1708,7 +1744,7 @@
       "stationuuid": "8d86b9d5-0afc-4063-8b90-e0351d5aa464",
       "streamSha256": "45d52a5c4bd204a362f3b46b5e335d87f4c9120fc7bfdfbc08a17fb169d7d0f3",
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "approved": false,
       "publicationAllowed": false,
       "verdict": "icy_artist_title_hint",
@@ -2051,41 +2087,46 @@
         }
       ],
       "observedDate": "2026-11-26",
-      "observedInScan": true,
+      "observedInScan": false,
       "publicationAllowed": false,
       "stationuuid": "ad0f6199-f729-4fb1-b19c-e2c6fd545ff9",
       "streamSha256": "b97b706ff8bb39419c7a726e4e3752d0877348106f3a35d5170cd5ce4f6d669d",
       "verdict": "icy_artist_title_hint"
     },
     {
-      "alternativeAttempted": false,
-      "alternativeVersion": 0,
+      "stationuuid": "aeb82637-ba20-4cee-9072-50cab4f9e723",
+      "streamSha256": "a362fc88c8632cbaef2fe9fc7a62d3ea3c96fb318ebde33aa5e1d44c4920b666",
+      "observedDate": "2026-12-29",
+      "observedInScan": true,
       "approved": false,
+      "publicationAllowed": false,
+      "verdict": "icy_artist_title_hint",
       "observations": [
         {
           "artistHint": "Vixen",
           "date": "2026-11-26",
           "titleSha256": "195912b7c4f36c388f2ebc92c4ab8e7f2f458106a63dcc33516c3ffc671f045b"
+        },
+        {
+          "date": "2026-12-29",
+          "artistHint": "Quiet Riot",
+          "titleSha256": "e189915c327ef1a3d5f270400265b38b6ef1b188ae7a5492619ad8e114a869f6"
         }
       ],
-      "observedDate": "2026-11-26",
-      "observedInScan": true,
-      "publicationAllowed": false,
-      "stationuuid": "aeb82637-ba20-4cee-9072-50cab4f9e723",
-      "streamSha256": "a362fc88c8632cbaef2fe9fc7a62d3ea3c96fb318ebde33aa5e1d44c4920b666",
-      "verdict": "icy_artist_title_hint"
+      "alternativeVersion": 0,
+      "alternativeAttempted": false
     },
     {
-      "alternativeAttempted": true,
-      "alternativeVersion": 3,
-      "approved": false,
-      "observations": [],
-      "observedDate": "2026-11-26",
-      "observedInScan": true,
-      "publicationAllowed": false,
       "stationuuid": "b3d7cfa7-8860-4bac-9626-e4eeafece502",
       "streamSha256": "a5cfdd1839cf48dcb14fd73b07d2bfa218002b210771bf470101b12538201dd0",
-      "verdict": "metadata_no_parseable_title"
+      "observedDate": "2026-12-29",
+      "observedInScan": true,
+      "approved": false,
+      "publicationAllowed": false,
+      "verdict": "metadata_no_parseable_title",
+      "observations": [],
+      "alternativeVersion": 3,
+      "alternativeAttempted": true
     },
     {
       "alternativeAttempted": false,
@@ -2147,7 +2188,7 @@
         }
       ],
       "observedDate": "2026-11-26",
-      "observedInScan": true,
+      "observedInScan": false,
       "publicationAllowed": false,
       "stationuuid": "b980ea76-8772-43af-8e4a-06eb2e8dfd75",
       "streamSha256": "045d1b9a2f44548b895ae224a459ce73e62b011a7fabf5a5c0d6868920950309",
@@ -2159,23 +2200,23 @@
       "approved": false,
       "observations": [],
       "observedDate": "2026-11-26",
-      "observedInScan": true,
+      "observedInScan": false,
       "publicationAllowed": false,
       "stationuuid": "bb38c058-7757-48e7-a73e-ccdc4fad7d2e",
       "streamSha256": "88e44fba7fce43675a6ec7aadad5240840cb07aeea2af19a42c03bcbe8643586",
       "verdict": "metadata_no_parseable_title"
     },
     {
-      "alternativeAttempted": true,
-      "alternativeVersion": 3,
-      "approved": false,
-      "observations": [],
-      "observedDate": "2026-11-26",
-      "observedInScan": true,
-      "publicationAllowed": false,
       "stationuuid": "bd0dc889-b736-4b75-a35b-70a606482a47",
       "streamSha256": "281768ee2f882e47128035a230d461ef13a9a86f5732b74145a25c2f64780e3f",
-      "verdict": "metadata_no_parseable_title"
+      "observedDate": "2026-12-29",
+      "observedInScan": true,
+      "approved": false,
+      "publicationAllowed": false,
+      "verdict": "metadata_no_parseable_title",
+      "observations": [],
+      "alternativeVersion": 3,
+      "alternativeAttempted": true
     },
     {
       "alternativeAttempted": true,
@@ -2351,7 +2392,7 @@
         }
       ],
       "observedDate": "2026-11-26",
-      "observedInScan": true,
+      "observedInScan": false,
       "publicationAllowed": false,
       "stationuuid": "d342e328-81bb-4026-9822-cd6c02313be0",
       "streamSha256": "bc56ddb29c4eff514166cbd9fa14d3d40c9679c76588cfd5a0979f8d182b593d",
@@ -2489,7 +2530,7 @@
         }
       ],
       "observedDate": "2026-11-26",
-      "observedInScan": true,
+      "observedInScan": false,
       "publicationAllowed": false,
       "stationuuid": "dfd8fd13-bc8c-4f89-96c3-2c13a1e72b6e",
       "streamSha256": "e06f4ad2a94d07acbb0b180171fad497473ed5b65ffbdba8c71c923628cbbf4e",
@@ -2525,7 +2566,7 @@
         }
       ],
       "observedDate": "2026-11-26",
-      "observedInScan": true,
+      "observedInScan": false,
       "publicationAllowed": false,
       "stationuuid": "e22310aa-c0a7-49eb-abe8-4c125ac9c4ce",
       "streamSha256": "80ef712c6d3a47d80d8829846ee20cd04b563794786e09004c638252e50171f2",
@@ -2555,7 +2596,7 @@
       "approved": false,
       "observations": [],
       "observedDate": "2026-11-26",
-      "observedInScan": true,
+      "observedInScan": false,
       "publicationAllowed": false,
       "stationuuid": "e45779db-541b-49af-a4d6-7ac84200a3f2",
       "streamSha256": "e0e0b5c722113931a32cee518640f4b4a816bf62695ad15a0e25546dd5a3fbd0",
@@ -2609,7 +2650,7 @@
         }
       ],
       "observedDate": "2026-11-26",
-      "observedInScan": false,
+      "observedInScan": true,
       "publicationAllowed": false,
       "stationuuid": "e77ab056-eda4-4438-8e0f-6e8522e75343",
       "streamSha256": "a81547bf21b56ece1d95d90f0750019a2988fc21d2104bf10f1278a1b623fcd4",
@@ -2765,7 +2806,7 @@
         }
       ],
       "observedDate": "2026-11-26",
-      "observedInScan": true,
+      "observedInScan": false,
       "publicationAllowed": false,
       "stationuuid": "f2d38d55-01ef-4d78-9686-61f54d48ee03",
       "streamSha256": "842ccd47492aa3a28fbb799b2cddbad6acdbcceaefe54a0de086a3b9a73651ad",

@@ -7,10 +7,19 @@
   "proposalCount": 0,
   "proposals": [],
   "publicationAllowed": false,
-  "scanDate": "2026-12-28",
+  "scanDate": "2026-12-29",
   "schemaVersion": 1,
   "signed": false,
   "stationCount": 297,
-  "statusReviewCounts": {},
-  "statusReviews": []
+  "statusReviewCounts": {
+    "restoration_probe_review": 1
+  },
+  "statusReviews": [
+    {
+      "approved": false,
+      "goStationId": "go-station-000306",
+      "publicationAllowed": false,
+      "reviewStatus": "restoration_probe_review"
+    }
+  ]
 }
