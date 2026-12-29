@@ -60,6 +60,45 @@ def api(name="Colonne", code="39161", department="39"):
 
 
 class CityPublisherTests(unittest.TestCase):
+    def test_dated_department_disambiguates_only_with_independent_admin_proof(self):
+        row = dict(ROW, slug="panic-fest-2027", name="Panic Fest 2027",
+                   startDate="2027-07-23", endDate="2027-07-24",
+                   department=None, region=None)
+        published = catalog(row)
+        claim = {"slug": row["slug"], "city": "Saint-Félix", "source": SITE,
+                 "departmentLabel": "Haute Savoie"}
+        report = review(findings=[{"slug": row["slug"], "status": "TWO_DAY_STABLE_REVIEW_ONLY",
+                    "candidate_city": claim, "first_seen": "2026-11-20",
+                    "publication_authorized": False}])
+        html = ("<p>Le Panic Fest 2027 revient les 23 et 24 juillet 2027 à Saint-Félix.</p>"
+                "<footer><p>Panic Fest 2027 · 23–24 juillet 2027</p>"
+                "<p>Saint-Félix, France, Haute Savoie</p></footer>")
+        admin = api("Saint-Félix", "74233", "74")
+        admin["features"][0]["properties"]["departement"] = {"nom": "Haute-Savoie", "code": "74"}
+        other = api("Saint-Félix", "60574", "60")["features"][0]
+        other["properties"]["departement"] = {"nom": "Oise", "code": "60"}
+        admin["features"].append(other)
+        out, counters = apply_independently_verified_city(
+            published, published, report, "2026-11-21",
+            fetcher=lambda _: html, admin_reader=lambda _: admin)
+        self.assertEqual(counters["accepted_city_updates"], [row["slug"]])
+        self.assertEqual(out["festivals"][0]["geoInsee"], "74233")
+        self.assertTrue(out["festivals"][0]["showOnMap"])
+        self.assertEqual(out["festivals"][0]["geoPrecision"], "commune")
+        self.assertIsNone(published["festivals"][0]["lat"])
+        for bad in (html.replace("Haute Savoie", "Oise"), html.replace("Haute Savoie", "Jura"),
+                    html.split("<footer>")[0]):
+            rejected, counts = apply_independently_verified_city(
+                published, published, report, "2026-11-21",
+                fetcher=lambda _: bad, admin_reader=lambda _: admin)
+            self.assertEqual(rejected, published)
+            self.assertEqual(counts["accepted_city_updates"], [])
+        rejected, counts = apply_independently_verified_city(
+            published, published, report, "2026-11-21",
+            fetcher=lambda _: html, admin_reader=lambda _: {"type":"FeatureCollection","features":[other]})
+        self.assertEqual(rejected, published)
+        self.assertEqual(counts["accepted_city_updates"], [])
+
     def test_report_is_fetched_from_fixed_private_branch_only(self):
         urls = []
         raw = json.dumps(review()).encode()
