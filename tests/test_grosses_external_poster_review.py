@@ -214,7 +214,12 @@ class ExternalRasterTests(unittest.TestCase):
 
     def test_access_header_crop_stays_local_and_bounded(self):
         import io
-        from PIL import Image
+        try:
+            from PIL import Image
+        except ModuleNotFoundError as exc:
+            if exc.name != "PIL":
+                raise
+            self.skipTest("Pillow is supplied by the dedicated OCR workflow")
         from unittest.mock import patch
         from types import SimpleNamespace
         from grossesondes_external_poster_review import alternate_access_header_read
