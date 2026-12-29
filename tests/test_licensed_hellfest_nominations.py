@@ -69,7 +69,7 @@ class LicensedHistoricalNominationsTests(unittest.TestCase):
 
     def test_pinned_committed_archive_reads_exact_licensed_path(self):
         old = baseline()
-        with patch.object(storage, "blob_at", side_effect=["old", None, None, None, None, "licensed", None, None, None, None]) as blob, \
+        with patch.object(storage, "blob_at", side_effect=["old", None, None, None, None, None, "licensed", None, None, None, None]) as blob, \
                 patch.object(storage, "read_blob", side_effect=[old, REVIEW]) as read:
             merged = planner.committed_archive("repo", "pinned-main")
         self.assertEqual(blob.call_args_list, [
@@ -77,6 +77,7 @@ class LicensedHistoricalNominationsTests(unittest.TestCase):
             call("repo", "pinned-main", storage.MUSIC_HISTORY_PATH),
             call("repo", "pinned-main", storage.WACKEN_HISTORICAL_RESEARCH_PATH),
             call("repo", "pinned-main", storage.GRASPOP_HISTORICAL_RESEARCH_PATH),
+            call("repo", "pinned-main", storage.SUMMER_BREEZE_HISTORICAL_RESEARCH_PATH),
             call("repo", "pinned-main", storage.MANUAL_EDITORIAL_ADMISSIONS_PATH),
             call("repo", "pinned-main", storage.LICENSED_HELLFEST_PATH),
             call("repo", "pinned-main", storage.LICENSED_HELLFEST_2010S_PATH),
