@@ -1249,13 +1249,29 @@ def scan(catalogue, today, *, slot=0, limit=4, per_venue=2, verify_one=verify,
             groups[event["venueId"]].append(event)
     hints = discovered_venue_sources(
         registry, {vid: venues[vid] for vid in groups if not groups[vid]}, today)
-    standalone = {vid: source for vid, rows in groups.items() if not rows
-                  if (source := registered_venue_source(venues[vid]) or hints.get(vid)) is not None}
+    # A confirmed concert is not a guarantee that its detail page supplies
+    # a usable postal address. Registered venue portals remain eligible even
+    # when published event anchors exist. Unregistered discovery hints retain
+    # the previous restriction to venues without a published anchor.
+    standalone = {vid: source for vid, rows in groups.items()
+                  if (source := registered_venue_source(venues[vid])
+                      or (hints.get(vid) if not rows else None)) is not None}
+    dual = {vid for vid in standalone if groups[vid]}
     ordered = sorted((vid for vid in groups if groups[vid] or vid in standalone),
                      key=lambda vid: (-len(groups[vid]), vid))
     cycle = today.toordinal() * 3 + slot
     start = (cycle * limit) % len(ordered) if ordered else 0
     recent_venues, recent_events = _review_history(prior, groups, today, standalone)
+    # Only scheduler state: never authority, never a URL supplied by prior.
+    # Older reports already preserve successful/failed event-page attempts,
+    # so those venues can start with the other lane on their next review.
+    saved_modes = prior.get("lastReviewModeByVenue") if isinstance(prior, dict) else None
+    modes = {vid: mode for vid, mode in saved_modes.items()
+             if vid in dual and vid in recent_venues and mode in ("event", "standalone")
+             } if isinstance(saved_modes, dict) else {}
+    for vid in dual:
+        if vid not in modes and recent_events.get(vid):
+            modes[vid] = "event"
     ranked = _least_recent(ordered[start:] + ordered[:start], recent_venues)
     chosen = ranked[:limit]
     revision = _address_revision()
@@ -1277,6 +1293,7 @@ def scan(catalogue, today, *, slot=0, limit=4, per_venue=2, verify_one=verify,
               "eligibleVenues": len(groups),
               "venuesWithFutureOfficialEvents": sum(bool(rows) for rows in groups.values()),
               "venuesWithStandaloneSource": len(standalone), "standaloneSourcesExamined": 0,
+              "venuesWithBothReviewModes": len(dual),
               "venuesWithDiscoveredSourceHints": len(hints),
               "examinedVenues": len(chosen), "eventPagesExamined": 0,
               "addressExtractorRevision": revision,
@@ -1295,7 +1312,14 @@ def scan(catalogue, today, *, slot=0, limit=4, per_venue=2, verify_one=verify,
     standalone_geo_details = Counter()
     for vid in chosen:
         _touch(recent_venues, vid)
-        if vid in standalone:
+        # Replace this venue's event check(s), never add to its network slot.
+        # Alternate even after a hold; a changed extractor can use the
+        # existing one-slot retry priority.
+        use_standalone = (vid in standalone and
+                          (not groups[vid] or modes.get(vid) == "event" or vid in pending))
+        if vid in dual:
+            modes[vid] = "standalone" if use_standalone else "event"
+        if use_standalone:
             retry_memory.pop(vid, None)
             geo_memory.pop(vid, None)
             report["standaloneSourcesExamined"] += 1
@@ -1358,6 +1382,7 @@ def scan(catalogue, today, *, slot=0, limit=4, per_venue=2, verify_one=verify,
     report["standaloneGeoRetryMemory"] = dict(sorted(geo_memory.items()))
     report["changedGeoRetryPendingAfter"] = sum(
         previous != geo_revision for previous in geo_memory.values())
+    report["lastReviewModeByVenue"] = dict(sorted(modes.items()))
     report["recentVenueIds"] = recent_venues
     report["recentEventIdsByVenue"] = dict(sorted(recent_events.items()))
     return report
