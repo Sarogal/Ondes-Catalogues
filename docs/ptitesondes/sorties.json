@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-29T14:45:31+01:00",
+  "updated_at": "2026-12-29T15:52:37+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -48847,6 +48847,46 @@
       "geo_precision": "venue",
       "lat": 44.821286,
       "lng": -0.55072
+    },
+    {
+      "id": "openagenda-27237358-2027-02-06",
+      "title": "Bébé Bouquine",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2027-02-06",
+      "date_end": "2027-02-06",
+      "time": "10:30",
+      "city": "Bordeaux",
+      "department": "Gironde",
+      "region": "Nouvelle-Aquitaine",
+      "venue": "Bibliothèque Flora Tristan",
+      "source_url": "https://openagenda.com/bordeaux-bibliotheques/events/27237358_bebe-bouquine-5504776",
+      "source_label": "Bibliothèques de Bordeaux — Licence Ouverte 2.0 — données mises à jour le 29/12/2026",
+      "verified_at": "2026-12-29",
+      "geo_verified_at": "2026-12-29",
+      "geo_precision": "venue",
+      "lat": 44.821286,
+      "lng": -0.55072
+    },
+    {
+      "id": "openagenda-53569379-2027-02-06",
+      "title": "BB Bouquine spécial Mois des Petits",
+      "category": "lecture-jeunesse",
+      "category_label": "Lecture jeunesse",
+      "date_start": "2027-02-06",
+      "date_end": "2027-02-06",
+      "time": "10:30",
+      "city": "Bordeaux",
+      "department": "Gironde",
+      "region": "Nouvelle-Aquitaine",
+      "venue": "Bibliothèque La Bastide / Espace Miriam Makeba",
+      "source_url": "https://openagenda.com/bordeaux-bibliotheques/events/53569379_bb-bouquine-special-mois-des-petits-691255",
+      "source_label": "Bibliothèques de Bordeaux — Licence Ouverte 2.0 — données mises à jour le 29/12/2026",
+      "verified_at": "2026-12-29",
+      "geo_verified_at": "2026-12-29",
+      "geo_precision": "venue",
+      "lat": 44.845222,
+      "lng": -0.542075
     }
   ]
 }
