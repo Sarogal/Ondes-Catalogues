@@ -270,13 +270,34 @@ class HistoricalMusicSupplementTests(unittest.TestCase):
         base=json.loads((root/storage.FESTIVAL_HISTORY_PATH).read_text(encoding="utf-8"))
         extra=json.loads((root/storage.MUSIC_HISTORY_PATH).read_text(encoding="utf-8"))
         merged=planner.merge_archives(base,extra)
-        self.assertEqual(len(merged["knownFestivals"]),len(base["knownFestivals"])+7)
-        self.assertEqual({r["startDate"][:4] for r in extra["editions"]},
+        hellfest = [r for r in extra["editions"] if r["slug"] == "hellfest"]
+        bloodstock = [r for r in extra["editions"] if r["slug"] == "bloodstock-open-air"]
+        self.assertEqual(len(merged["knownFestivals"]), len(base["knownFestivals"]) + 12)
+        self.assertEqual({r["startDate"][:4] for r in hellfest},
                          {"2006","2007","2008","2009","2023","2024","2025"})
-        self.assertTrue(all(r["coverage"]=="partial" for r in extra["editions"]))
-        self.assertEqual(sum(len(r["lineup"]) for r in extra["editions"]),98)
-        self.assertEqual(len({planner.name_key(n) for r in extra["editions"]
-                              for n in r["lineup"]}),96)
+        self.assertTrue(all(r["coverage"]=="partial" and r["performanceVerified"] is False
+                            for r in extra["editions"]))
+        self.assertEqual(sum(len(r["lineup"]) for r in hellfest),98)
+        self.assertEqual(len({planner.name_key(n) for r in hellfest for n in r["lineup"]}),96)
+        self.assertEqual({r["startDate"]: r["endDate"] for r in bloodstock}, {
+            "2014-08-07":"2014-08-10", "2019-08-08":"2019-08-11",
+            "2022-08-11":"2022-08-14", "2023-08-10":"2023-08-13",
+            "2024-08-08":"2024-08-11"})
+        self.assertEqual(sum(len(r["lineup"]) for r in bloodstock),314)
+        self.assertEqual(len({planner.name_key(n) for r in bloodstock for n in r["lineup"]}),300)
+        self.assertTrue(all(r["source"].startswith("https://bloodstock.uk.com/")
+                            and r["corroboratingSource"].startswith("https://www.setlist.fm/")
+                            for r in bloodstock))
+        # Historical label only; no admission, no synthetic future date.
+        report = run([], [entry("Lethal Evil", "Q12345")], archive=merged)
+        row = report["candidates"][0]
+        self.assertTrue(row["historicalNomination"])
+        self.assertEqual(row["latestHistoricalDate"], "2024-08-11")
+        self.assertEqual(row["distinctBlockedDates"], 0)
+        self.assertFalse(report["admissionAllowed"])
+        self.assertFalse(report["eventPublicationAllowed"])
+        self.assertEqual(run([], [entry("Lethal Evil", "Q12345", genres=())],
+                             archive=merged)["candidates"], [])
 
     def test_committed_archive_reads_both_inputs_at_same_pinned_ref(self):
         from unittest.mock import patch, call
