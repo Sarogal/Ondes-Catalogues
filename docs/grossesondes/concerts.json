@@ -2876,6 +2876,16 @@
       "id": "nofx-40-years-of-fuckin-up",
       "name": "NOFX : 40 YEARS OF FUCKIN’ UP",
       "aliases": []
+    },
+    {
+      "id": "adult",
+      "name": "ADULT.",
+      "aliases": []
+    },
+    {
+      "id": "kontravoid",
+      "name": "KONTRAVOID",
+      "aliases": []
     }
   ],
   "venues": [
@@ -18034,6 +18044,36 @@
       ],
       "status": "confirmed",
       "officialUrl": "https://theblacklab.fr/agenda/nofx-40-years-of-fuckin-up/",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "The Black Lab",
+      "ticketUrl": null,
+      "lastVerified": "2026-12-29",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2026-12-29",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270318-wasquehal-adult",
+      "title": "ADULT. + KONTRAVOID",
+      "date": "2027-03-18",
+      "artistIds": [
+        "adult",
+        "kontravoid"
+      ],
+      "venueId": "the-black-lab-wasquehal",
+      "genres": [
+        "punk"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://theblacklab.fr/agenda/adult-kontravoid/",
       "sourceType": "salle",
       "time": null,
       "timeMeaning": "non confirmé",
