@@ -20,6 +20,26 @@ GENRE_EVIDENCE_LICENSES = {"wikidata:P136": "CC0-1.0",
                            "musicbrainz:genre-associations": "CC-BY-NC-SA-3.0"}
 
 
+# Fixed classifications only; never retain source text, identifiers or labels.
+UNCONFIRMED_REASONS = frozenset({
+    "wikidata_link_mismatch", "musicbrainz_link_mismatch", "artist_type_mismatch",
+    "artist_name_mismatch", "electronic_genre_conflict", "other_genre_review",
+    "no_supported_genre", "invalid_or_conflicting_evidence",
+})
+
+
+class UnconfirmedEvidence(ValueError):
+    def __init__(self, reason):
+        scope.require(isinstance(reason, str) and reason in UNCONFIRMED_REASONS)
+        self.reason = reason
+        super().__init__("international artist evidence unconfirmed")
+
+
+def require_evidence(condition, reason):
+    if not condition:
+        raise UnconfirmedEvidence(reason)
+
+
 def mbid(value):
     try:
         return isinstance(value, str) and str(uuid.UUID(value)) == value
@@ -96,16 +116,17 @@ def verify(wikidata, musicbrainz, *, expected_qid, expected_mbid, genre_attested
                   and isinstance(wikidata, dict) and isinstance(musicbrainz, dict))
     scope.require(wikidata.get("id") == expected_qid and wikidata.get("type") == "item"
                   and musicbrainz.get("id") == expected_mbid)
-    scope.require(claim_values(wikidata, "P434", "external-id") == {expected_mbid})
+    require_evidence(claim_values(wikidata, "P434", "external-id") == {expected_mbid},
+                     "wikidata_link_mismatch")
     kinds = claim_values(wikidata, "P31", "wikibase-item")
-    scope.require(len(kinds) == 1 and KIND.get(next(iter(kinds))) == musicbrainz.get("type")
-                  and musicbrainz.get("type") in ("Group", "Person"))
+    require_evidence(len(kinds) == 1 and KIND.get(next(iter(kinds))) == musicbrainz.get("type")
+                     and musicbrainz.get("type") in ("Group", "Person"), "artist_type_mismatch")
     name = musicbrainz.get("name")
     labels = wikidata.get("labels")
     scope.require(bool(scope.exact(name)) and isinstance(labels, dict))
     names = {scope.exact(row.get("value")) for lang, row in labels.items()
              if lang in ("en", "fr") and isinstance(row, dict)}
-    scope.require(scope.exact(name) in names)
+    require_evidence(scope.exact(name) in names, "artist_name_mismatch")
     relations = musicbrainz.get("relations")
     scope.require(isinstance(relations, list) and len(relations) <= 500)
     linked = set()
@@ -119,7 +140,7 @@ def verify(wikidata, musicbrainz, *, expected_qid, expected_mbid, genre_attested
         # Fixed canonical HTTPS relation only; no redirects or fuzzy matching.
         scope.require(target.startswith(WIKIDATA) and qid(target[len(WIKIDATA):]))
         linked.add(target[len(WIKIDATA):])
-    scope.require(linked == {expected_qid})
+    require_evidence(linked == {expected_qid}, "musicbrainz_link_mismatch")
     wd_genres = claim_values(wikidata, "P136", "wikibase-item")
     mb_genres = musicbrainz.get("genres", [])
     scope.require(isinstance(mb_genres, list) and len(mb_genres) <= 100)
@@ -128,13 +149,13 @@ def verify(wikidata, musicbrainz, *, expected_qid, expected_mbid, genre_attested
         scope.require(isinstance(row, dict) and bool(scope.exact(row.get("name")))
                       and type(row.get("count")) is int and row["count"] > 0)
         labels.add(scope.exact(row["name"]))
-    scope.require(not electronic_conflict(labels))
+    require_evidence(not electronic_conflict(labels), "electronic_genre_conflict")
     wd = {q for q in wd_genres if q in GENRES and genre_attested([GENRES[q]])}
     mb = {q for q, label in GENRES.items() if taxonomy.matches(label, labels)
           and genre_attested([label])}
     level, supported = genre_decision(wd, mb, wd_present=bool(wd_genres),
                                       mb_present=bool(labels))
-    scope.require(level in QUALIFIED_LEVELS)
+    require_evidence(level in QUALIFIED_LEVELS, level)
     sources = {}
     if wd:
         sources["wikidata:P136"] = sorted(wd)
