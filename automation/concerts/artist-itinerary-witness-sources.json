@@ -1,0 +1,15 @@
+{
+  "schema": "grossesondes.concert.artist_itinerary_witness_sources.v1",
+  "policy": "Exact reviewed official artist pages for independent itinerary research only. No artist admission, publication or ticket fetching authority.",
+  "sources": [
+    {
+      "artist": "Aktarum",
+      "url": "https://aktarum.com/tour-dates/",
+      "identityEvidenceUrl": "https://aktarum.com/tour-dates/",
+      "profile": "official_artist_upcoming_tour_row.v1",
+      "enabled": true,
+      "checkedAt": "2026-12-29",
+      "note": "Official band website, future shows section separately from history. France rows include date, venue, tour title, municipality and linked exact ticket campaign. No event or venue allowlist."
+    }
+  ]
+}

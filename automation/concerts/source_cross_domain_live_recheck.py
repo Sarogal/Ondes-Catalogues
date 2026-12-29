@@ -27,6 +27,7 @@ import official_rss_jsonld_bridge as bridge
 import source_admission_intake as intake
 import source_cross_domain_corroboration as cross
 import source_evidence_probe as probe
+import artist_itinerary_witness as artist_tour
 
 SCHEMA = "grossesondes.concert.cross-domain-fresh-evidence.v1"
 
@@ -126,6 +127,43 @@ def select_groups(groups, today, slot, limit):
             for i in range(low, high)], len(eligible)
 
 
+def itinerary_checks(leads, today, slot, fetch, cache):
+    """Use one group slot (two page reads) for a reviewed pair, private only."""
+    row = leads[(today.toordinal() * 3 + slot) % len(leads)]
+    result = {"candidateId": row.get("candidateId"), "date": row.get("date"),
+              "state": "held_itinerary_pair", "organizerObservation": None,
+              "artistObservation": None, "freshOrganizerArtistItineraryMatch": False,
+              "crossDomainEventVerified": False, "sourceOwnershipVerified": False,
+              "publisherAuthorityGranted": False, "publicationAllowed": False}
+    phase = "organizer"
+    try:
+        source = probe.reviewed_itinerary_source(row)
+        witnesses = artist_tour.witness_sources(row)
+        if not source or not witnesses or row.get("stableOnDistinctDays") is not True:
+            return result
+        artist = witnesses[(today.toordinal() * 3 + slot) % len(witnesses)]
+        body = fetch(source["url"], cache)
+        organizer = probe.replay_organizer_itinerary(body, row, source, today)
+        result["organizerObservation"] = organizer
+        if not organizer:
+            result["state"] = "organizer_itinerary_no_match"
+            return result
+        phase = "artist"
+        artist_body = fetch(artist["url"], cache)
+        observed = artist_tour.verify(artist_body, artist, organizer, row.get("city"), today)
+        if not observed:
+            result["state"] = "artist_itinerary_no_match"
+            return result
+        result["artistObservation"] = observed
+        result["freshOrganizerArtistItineraryMatch"] = True
+        result["state"] = "fresh_organizer_artist_itinerary_confirmed"
+    except (ValueError, TypeError, OSError, TimeoutError, StopIteration, KeyError, IndexError) as exc:
+        result["failedPhase"] = phase
+        if isinstance(exc, probe.FetchHeld):
+            result["fetchHoldCode"] = exc.code
+    return result
+
+
 def build(source_report, today, *, slot=0, limit=3, fetch=probe.safe_fetch):
     if (not isinstance(source_report, dict)
             or source_report.get("schema") != cross.SCHEMA
@@ -134,7 +172,22 @@ def build(source_report, today, *, slot=0, limit=3, fetch=probe.safe_fetch):
             or not isinstance(source_report.get("groups"), list)):
         raise ValueError("Invalid cross-domain candidate report")
     chosen, total = select_groups(source_report["groups"], today, slot, limit)
-    results, counts, cache = [], Counter(), {}
+    itinerary_leads = source_report.get("reviewedItineraryLeads", [])
+    if not isinstance(itinerary_leads, list):
+        raise ValueError("Invalid reviewed itinerary queue")
+    itinerary_leads = sorted([r for r in itinerary_leads if isinstance(r, dict)
+                              and r.get("stableOnDistinctDays") is True
+                              and probe.reviewed_itinerary_source(r)
+                              and artist_tour.witness_sources(r)],
+                             key=lambda r: (str(r.get("date")), str(r.get("candidateId"))))
+    results, counts, cache, tour_results = [], Counter(), {}, []
+    # The existing total group quota is shared. On alternate slots reserve
+    # one group for itineraries, never expand the network request ceiling.
+    if itinerary_leads and (not chosen or (today.toordinal() * 3 + slot) % 2 == 0):
+        if len(chosen) >= limit:
+            chosen = (select_groups(source_report["groups"], today, slot, limit - 1)[0]
+                      if limit > 1 else [])
+        tour_results.append(itinerary_checks(itinerary_leads, today, slot, fetch, cache))
     for row in chosen:
         result = {
             "date": row["date"], "leadArtist": row["leadArtist"],
@@ -215,6 +268,11 @@ def build(source_report, today, *, slot=0, limit=3, fetch=probe.safe_fetch):
         "sourceOwnershipVerified": False,
         "publisherAuthorityGranted": False, "publicationAllowed": False,
         "checks": results,
+        # Kept separate from individual-event checks consumed by Publisher.
+        "eligibleItineraryGroups": len(itinerary_leads),
+        "examinedItineraryGroups": len(tour_results),
+        "totalReviewGroups": len(results) + len(tour_results),
+        "itineraryChecks": tour_results,
     }
 
 
