@@ -32,6 +32,7 @@ from automation.concerts import source_cross_domain_corroboration as cross
 from automation.concerts import source_cross_domain_live_recheck as cross_live
 from automation.concerts import source_admission_intake as intake
 from scripts import concert_dynamic_existing_venue as dynamic
+from automation.concerts import organizer_itinerary_publisher as itinerary_publisher
 
 SCHEMA = "grossesondes.concert.dynamic-first-party-venue-admission.v1"
 REPORT_SCHEMA = cross_live.SCHEMA
@@ -419,14 +420,24 @@ def build(report, catalogue, before, today, *, limit=MAX_RECHECKS_PER_RUN,
     # the first N slots indefinitely; this is only a per-run network budget.
     queue = report["checks"]
     start = today.toordinal() % len(queue) if queue else 0
-    sample = [queue[(start + i) % len(queue)]
-              for i in range(min(limit, len(queue)))]
-    for row in sample:
+    itinerary_queue = report.get("itineraryChecks", [])
+    require(isinstance(itinerary_queue, list), "invalid private itinerary review queue")
+    itinerary_queue = [r for r in itinerary_queue if isinstance(r, dict)
+                       and r.get("freshOrganizerArtistItineraryMatch") is True]
+    # The existing per-run proposal budget is shared, never expanded. One
+    # corroborated itinerary replaces one ordinary recheck, and already
+    # published stop IDs remain independently excluded by the proposal gate.
+    tours = itinerary_queue[:1]
+    sample = [(False, queue[(start + i) % len(queue)])
+              for i in range(min(limit - len(tours), len(queue)))]
+    sample += [(True, row) for row in tours]
+    for is_tour, row in sample:
         if not isinstance(row, dict):
             counts["invalid"] += 1
             continue
         try:
-            approval = source_proposal(row, working, today, fetch=fetch)
+            approval = (itinerary_publisher.propose(row, working, today, fetch=fetch)
+                        if is_tour else source_proposal(row, working, today, fetch=fetch))
             ident = approval["event"]["id"]
             require(ident not in known, "already approved")
             known.add(ident)
@@ -437,13 +448,17 @@ def build(report, catalogue, before, today, *, limit=MAX_RECHECKS_PER_RUN,
                 for art in approval["newArtists"])
             counts["source_independently_verified"] += 1
             counts["publisher_proposals"] += 1
+            if is_tour:
+                counts["organizer_itinerary_proposals"] += 1
         except (ValueError, TypeError, KeyError, IndexError, OSError,
                 TimeoutError):
             counts["held_needs_other_evidence"] += 1
+            if is_tour:
+                counts["organizer_itinerary_held"] += 1
     return output, {
         "schema": SCHEMA, "asOf": today.isoformat(),
         "examined": len(sample),
-        "eligibleQueue": len(queue),
+        "eligibleQueue": len(queue) + len(itinerary_queue),
         "stateCounts": dict(sorted(counts.items())),
         "privateApprovalApplied": False, "publicationAllowed": False,
     }

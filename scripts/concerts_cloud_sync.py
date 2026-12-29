@@ -3957,7 +3957,8 @@ def validate_approval(approval, venues, known_artist_ids, today, *, music_snapsh
             "dynamic-existing-venue-osm-official-v1",
             "dynamic-existing-venue-address-official-v1",
             "dynamic-existing-venue-official-single-source-v1",
-            "dynamic-existing-venue-openagenda-single-source-v1"}
+            "dynamic-existing-venue-openagenda-single-source-v1",
+            "dynamic-existing-venue-organizer-artist-itinerary-v1"}
         for p in evidence)
     encyclopedia_proof = any(isinstance(p, dict) and 'encyclopediaGenreSource' in p
                              for p in evidence)
@@ -3968,8 +3969,14 @@ def validate_approval(approval, venues, known_artist_ids, today, *, music_snapsh
         # Fresh verified independent OSM source ownership, exact MusicEvent,
         # full named bill and another separately verified event domain.
         options = {'music_snapshot': music_snapshot} if encyclopedia_proof else {}
-        concert_dynamic_existing_venue.validate(
-            approval, venues, known_artist_ids, today, **options)
+        if any(isinstance(p, dict) and p.get("proofType") ==
+               "dynamic-existing-venue-organizer-artist-itinerary-v1" for p in evidence):
+            require(not encyclopedia_proof, "Organizer itinerary requires exact official genre evidence")
+            from automation.concerts import organizer_itinerary_publisher
+            organizer_itinerary_publisher.validate(approval, venues, known_artist_ids, today)
+        else:
+            concert_dynamic_existing_venue.validate(
+                approval, venues, known_artist_ids, today, **options)
     event_id = event.get("id", "")
     require(isinstance(event_id, str) and re.fullmatch(r"go-c-[a-z0-9-]{7,150}", event_id),
             "Identifiant d'événement invalide")
@@ -4419,7 +4426,8 @@ def validate_approval(approval, venues, known_artist_ids, today, *, music_snapsh
             "dynamic-existing-venue-osm-official-v1",
             "dynamic-existing-venue-address-official-v1",
             "dynamic-existing-venue-official-single-source-v1",
-            "dynamic-existing-venue-openagenda-single-source-v1")
+            "dynamic-existing-venue-openagenda-single-source-v1",
+            "dynamic-existing-venue-organizer-artist-itinerary-v1")
           or (event_id == "go-c-20270122-paris-7weeks"
              and item.get("proofType") == "official-artist-tour-calendar")) and
         isinstance(item.get("checkedAt"), str) and item["checkedAt"]
