@@ -166,6 +166,98 @@ class ExternalRasterTests(unittest.TestCase):
                                              Mock(side_effect=TimeoutError()))
         self.assertEqual(result["status"], "ALTERNATE_UNAVAILABLE")
 
+    def test_access_header_date_venue_and_postal_hint_agree_in_one_pass(self):
+        from grossesondes_external_poster_review import dated_access_header_review
+        row = dict(ROW, startDate="2027-09-11", endDate="2027-09-11")
+        def line(value, y, x=0, confidence=99):
+            words = []
+            for token in value.split():
+                width = len(token) * 9
+                words.append({"text": token, "box": [x, y, width, 18],
+                              "confidence": confidence, "review_only": True})
+                x += width + 6
+            return words
+        # Layout of the public practical-information poster, not copied OCR
+        # or coordinates. Real artwork must still pass the live review.
+        day = line("SAMEDI 11 . 09 . 2027", 0)
+        location = line("CHANAC (48) · SALLE POLYVALENTE", 24)
+        postal = line("48230 Chanac", 140)
+        good = day + location + postal
+        result = dated_access_header_review(row, good)
+        self.assertEqual(result["outcome"], "DATED_HEADER_POSTAL_AGREEMENT_REVIEW_ONLY")
+        self.assertFalse(result["publication_authorized"])
+        self.assertFalse(result["event_location_confirmed"])
+        self.assertNotIn("Chanac", str(result))
+        self.assertNotIn("48230", str(result))
+        for bad in (
+                day + location + line("48000 Mende", 140),
+                day + line("CHANAC (34) · SALLE POLYVALENTE", 24) + postal,
+                day + line("CHANAC (48) · SALLE POLYVALENTE", 90) + postal,
+                day + line("CHANAC (48) · SALLE POLYVALENTE", 24, x=300) + postal,
+                day + line("CHANAC (48) · SALLE POLYVALENTE", 24, confidence=70) + postal,
+                day + line("CHANAC (48) · PARKING", 24) + postal,
+                day + location + postal + line("30000 Nîmes", 200),
+                day + location + postal + line("ANNULE", 220),
+                day + location + postal + line("2026", 220),
+                day + location + postal + line("DIMANCHE 12 . 09 . 2027", 220),
+                day + location + postal + line("Sponsor", 24, x=450),
+                line("DIMANCHE 11 . 09 . 2027", 0) + location + postal):
+            with self.subTest(bad=bad):
+                self.assertNotEqual(dated_access_header_review(row, bad)["outcome"],
+                                    "DATED_HEADER_POSTAL_AGREEMENT_REVIEW_ONLY")
+        self.assertEqual(dated_access_header_review(dict(row, department="34"), good)["outcome"],
+                         "DATED_HEADER_POSTAL_CONFLICT")
+
+    def test_postal_hint_without_edition_proof_enables_one_bounded_layout_pass(self):
+        from unittest.mock import patch
+        row = dict(ROW, lat=None, lon=None, showOnMap=False,
+                   startDate="2027-09-11", endDate="2027-09-11")
+        cat = {"schema": 1, "festivals": [row]}
+        root = ('<main><h1>Festival Exemple 2027</h1>'
+                '<p>Festival Exemple le 11 septembre 2027</p>'
+                '<a href="/venir-au-festival/">Venir au festival</a></main>')
+        access = ('<main><h1>Informations pratiques</h1><img src="' +
+                  URL.replace("&", "&amp;") + '"></main>')
+        def line(value, y):
+            words, x = [], 0
+            for token in value.split():
+                width = len(token) * 9
+                words.append({"text": token, "box": [x, y, width, 18],
+                              "confidence": 99, "review_only": True})
+                x += width + 6
+            return words
+        primary = line("2027", 0) + line("48230 Chanac", 140)
+        second = line("SAMEDI 11 . 09 . 2027", 0) + line(
+            "CHANAC (48) · SALLE POLYVALENTE", 24) + line("48230 Chanac", 140)
+        fetch = Mock(side_effect=lambda url: root if url == SITE else access)
+        reader = Mock(return_value=("image/png", b"fake"))
+        alternate = Mock(return_value=second)
+        with patch("grossesondes_external_poster_review.poster_review_claims",
+                   return_value={"status": "edition_identity_or_dates_unproven",
+                                 "diagnostics": {}, "claims": {}}):
+            report = scan(cat, "2026-11-28", tick=0, fetch=fetch, read=reader,
+                          recognize=Mock(return_value=primary), alternate=alternate)
+        reader.assert_called_once()
+        alternate.assert_called_once_with("image/png", b"fake")
+        self.assertEqual(fetch.call_count, 2)
+        item = report["rows"][0]
+        self.assertTrue(item["unique_postal_location_hint"])
+        self.assertEqual(item["dated_access_header"]["outcome"], "NO_DATED_ACCESS_HEADER")
+        self.assertEqual(item["alternate_layout"]["dated_access_header"]["outcome"],
+                         "DATED_HEADER_POSTAL_AGREEMENT_REVIEW_ONLY")
+        self.assertFalse(report["publication_authorized"])
+        self.assertFalse(item["alternate_layout"]["publication_authorized"])
+        self.assertEqual(item["claim_types"], [])
+        self.assertNotIn("Chanac", str(report))
+        self.assertNotIn("48230", str(report))
+        alternate.reset_mock()
+        with patch("grossesondes_external_poster_review.poster_review_claims",
+                   return_value={"status": "edition_conflict_or_year_missing",
+                                 "diagnostics": {"contradictory_dates": True}, "claims": {}}):
+            scan(cat, "2026-11-28", tick=0, fetch=fetch, read=reader,
+                 recognize=Mock(return_value=primary), alternate=alternate)
+        alternate.assert_not_called()
+
     def test_numeric_date_diagnostic_requires_single_confident_weekday_line(self):
         from grossesondes_external_poster_review import numeric_date_diagnostic
         row = dict(ROW, startDate="2027-09-11", endDate="2027-09-11")
