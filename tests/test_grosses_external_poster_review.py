@@ -189,6 +189,10 @@ class ExternalRasterTests(unittest.TestCase):
         self.assertFalse(result["event_location_confirmed"])
         self.assertNotIn("Chanac", str(result))
         self.assertNotIn("48230", str(result))
+        header = dated_access_header_review(row, day + location)
+        self.assertEqual(header["outcome"], "DATED_HEADER_ONLY_REVIEW_ONLY")
+        self.assertFalse(header["publication_authorized"])
+        self.assertFalse(header["event_location_confirmed"])
         for bad in (
                 day + location + line("48000 Mende", 140),
                 day + line("CHANAC (34) · SALLE POLYVALENTE", 24) + postal,
@@ -207,6 +211,28 @@ class ExternalRasterTests(unittest.TestCase):
                                     "DATED_HEADER_POSTAL_AGREEMENT_REVIEW_ONLY")
         self.assertEqual(dated_access_header_review(dict(row, department="34"), good)["outcome"],
                          "DATED_HEADER_POSTAL_CONFLICT")
+
+    def test_access_header_crop_stays_local_and_bounded(self):
+        import io
+        from PIL import Image
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        from grossesondes_external_poster_review import alternate_access_header_read
+        buffer = io.BytesIO()
+        Image.new("RGB", (1000, 1000), "white").save(buffer, format="PNG")
+        def fake_ocr(command, **kwargs):
+            with Image.open(command[1]) as cropped:
+                self.assertEqual(cropped.size, (1600, 560))
+                self.assertEqual(cropped.mode, "L")
+            self.assertEqual(command[-3:], ["--psm", "6", "tsv"])
+            self.assertEqual(kwargs["timeout"], 12)
+            self.assertFalse(kwargs["shell"])
+            return SimpleNamespace(stdout=b"level\tleft\ttop\twidth\theight\tconf\ttext\n5\t0\t0\t10\t10\t99\t2027\n")
+        with patch("grossesondes_external_poster_review.subprocess.run", side_effect=fake_ocr) as run:
+            words = alternate_access_header_read("image/png", buffer.getvalue())
+        run.assert_called_once()
+        self.assertEqual(words[0]["text"], "2027")
+        self.assertTrue(words[0]["review_only"])
 
     def test_postal_hint_without_edition_proof_enables_one_bounded_layout_pass(self):
         from unittest.mock import patch
@@ -236,12 +262,14 @@ class ExternalRasterTests(unittest.TestCase):
                    return_value={"status": "edition_identity_or_dates_unproven",
                                  "diagnostics": {}, "claims": {}}):
             report = scan(cat, "2026-11-28", tick=0, fetch=fetch, read=reader,
-                          recognize=Mock(return_value=primary), alternate=alternate)
+                          recognize=Mock(return_value=primary), alternate=Mock(side_effect=AssertionError),
+                          header_alternate=alternate)
         reader.assert_called_once()
         alternate.assert_called_once_with("image/png", b"fake")
         self.assertEqual(fetch.call_count, 2)
         item = report["rows"][0]
         self.assertTrue(item["unique_postal_location_hint"])
+        self.assertEqual(item["alternate_layout"]["mode"], "ACCESS_HEADER")
         self.assertEqual(item["dated_access_header"]["outcome"], "NO_DATED_ACCESS_HEADER")
         self.assertEqual(item["alternate_layout"]["dated_access_header"]["outcome"],
                          "DATED_HEADER_POSTAL_AGREEMENT_REVIEW_ONLY")
@@ -255,7 +283,8 @@ class ExternalRasterTests(unittest.TestCase):
                    return_value={"status": "edition_conflict_or_year_missing",
                                  "diagnostics": {"contradictory_dates": True}, "claims": {}}):
             scan(cat, "2026-11-28", tick=0, fetch=fetch, read=reader,
-                 recognize=Mock(return_value=primary), alternate=alternate)
+                 recognize=Mock(return_value=primary), alternate=Mock(side_effect=AssertionError),
+                          header_alternate=alternate)
         alternate.assert_not_called()
 
     def test_numeric_date_diagnostic_requires_single_confident_weekday_line(self):
@@ -500,3 +529,4 @@ class ExternalRasterTests(unittest.TestCase):
         self.assertEqual(report["rows"][0]["candidate_origins"], ["LINK_CONTEXT_ONLY"])
         self.assertEqual(report["rows"][0]["claim_types"], [])
         self.assertFalse(report["publication_authorized"])
+
