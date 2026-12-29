@@ -26,8 +26,13 @@ IDENTITY_FIELDS = (
 
 def identity_signature(candidate):
     """Canonical identity for repeat-observation stability, not proof itself."""
+    fields = IDENTITY_FIELDS
+    if candidate.get("source") == "organizer_official_itinerary":
+        # Multi-date pages need a stable per-stop linked ticket and full bill.
+        # Do not reset older unrelated candidates' observation signatures.
+        fields += ("ticketUrl", "artistNamesToVerify", "venueCityHintOnly")
     return json.dumps(
-        {field: candidate.get(field) for field in IDENTITY_FIELDS},
+        {field: candidate.get(field) for field in fields},
         sort_keys=True, ensure_ascii=False, separators=(",", ":"))
 
 
