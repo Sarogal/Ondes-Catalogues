@@ -86,7 +86,7 @@ class Licensed2020sTests(unittest.TestCase):
 
     def test_all_artifacts_read_at_same_commit(self):
         base = {"schema": 2, "knownFestivals": []}
-        with patch.object(storage, "blob_at", side_effect=["base", None, None, None, None, None, None, None, None, "early", "later", "new", None, None]) as blob, \
+        with patch.object(storage, "blob_at", side_effect=["base", None, None, None, None, None, None, None, None, None, "early", "later", "new", None, None]) as blob, \
                 patch.object(storage, "read_blob", side_effect=[base, EARLY, LATER, REVIEW]) as read:
             merged = planner.committed_archive("repo", "pinned-main")
         self.assertEqual(blob.call_args_list, [
@@ -98,6 +98,7 @@ class Licensed2020sTests(unittest.TestCase):
             call("repo", "pinned-main", storage.BRUTAL_ASSAULT_HISTORICAL_RESEARCH_PATH),
             call("repo", "pinned-main", storage.MARYLAND_DEATHFEST_HISTORICAL_RESEARCH_PATH),
             call("repo", "pinned-main", storage.OBSCENE_EXTREME_HISTORICAL_RESEARCH_PATH),
+            call("repo", "pinned-main", storage.PARTY_SAN_HISTORICAL_RESEARCH_PATH),
             call("repo", "pinned-main", storage.MANUAL_EDITORIAL_ADMISSIONS_PATH),
             call("repo", "pinned-main", storage.LICENSED_HELLFEST_PATH),
             call("repo", "pinned-main", storage.LICENSED_HELLFEST_2010S_PATH),
@@ -117,7 +118,7 @@ class Licensed2020sTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             gate.review_artifact(bad)
         base = {"schema": 2, "knownFestivals": []}
-        with patch.object(storage, "blob_at", side_effect=["base", None, None, None, None, None, None, None, None, "early", "later", "new", None, None]), \
+        with patch.object(storage, "blob_at", side_effect=["base", None, None, None, None, None, None, None, None, None, "early", "later", "new", None, None]), \
                 patch.object(storage, "read_blob", side_effect=[base, EARLY, LATER, bad]):
             with self.assertRaises(ValueError):
                 planner.committed_archive("repo", "pinned-main")

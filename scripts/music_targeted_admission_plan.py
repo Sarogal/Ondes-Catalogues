@@ -213,6 +213,14 @@ def committed_archive(repo, base):
         research = storage.read_blob(repo, obscene_oid)
         obscene_history.review_artifact(research)
         merged = dict(merged, **{obscene_history.FIELD: research})
+    from automation.concerts import music_party_san_historical_nominations as party_history
+    scope.require(merged is None or party_history.FIELD not in merged)
+    party_oid = storage.blob_at(repo, base, storage.PARTY_SAN_HISTORICAL_RESEARCH_PATH)
+    if party_oid is not None:
+        scope.require(isinstance(merged, dict) and merged.get("schema") == 2)
+        research = storage.read_blob(repo, party_oid)
+        party_history.review_artifact(research)
+        merged = dict(merged, **{party_history.FIELD: research})
     manual_oid = storage.blob_at(repo, base, storage.MANUAL_EDITORIAL_ADMISSIONS_PATH)
     if manual_oid is not None:
         scope.require(isinstance(merged, dict) and merged.get("schema") == 2)
