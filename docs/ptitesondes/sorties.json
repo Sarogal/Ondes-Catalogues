@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-29T02:55:32+01:00",
+  "updated_at": "2026-12-29T08:50:49+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -48787,6 +48787,26 @@
       "geo_precision": "venue",
       "lat": 47.23041,
       "lng": -1.630411
+    },
+    {
+      "id": "openagenda-61110924-2027-02-20",
+      "title": "Musicâlins",
+      "category": "eveil-musical",
+      "category_label": "Éveil musical",
+      "date_start": "2027-02-20",
+      "date_end": "2027-02-20",
+      "time": "10:15 ; 11:00",
+      "city": "Villeurbanne",
+      "department": "Rhône",
+      "region": "Auvergne-Rhône-Alpes",
+      "venue": "Médiathèque du Tonkin",
+      "source_url": "https://openagenda.com/villeurbanne-mediatheques/events/61110924_musicalins-4803287",
+      "source_label": "Villeurbanne Médiathèques — Licence Ouverte 2.0 — données mises à jour le 09/12/2026",
+      "verified_at": "2026-12-29",
+      "geo_verified_at": "2026-12-29",
+      "geo_precision": "venue",
+      "lat": 45.768033,
+      "lng": 4.887698
     }
   ]
 }
