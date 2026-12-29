@@ -45,6 +45,81 @@ def html_event(date="2027-03-03", kind="MusicEvent", url=DETAIL):
 
 
 class SourceProbeTests(unittest.TestCase):
+
+    def test_reviewed_organizer_itinerary_preserves_and_replays_each_stop(self):
+        from test_organizer_visible_itinerary import (HTML, BASE, SOURCE, HINTS, DAY, LINKS)
+        import organizer_visible_itinerary as itinerary
+        rows = itinerary.scan(HTML, BASE, SOURCE, DAY, HINTS)
+        self.assertEqual(len(rows), 3)
+        for i, candidate in enumerate(rows):
+            registry = {"schema": intake.REGISTRY_SCHEMA, "items": {
+                candidate["candidateId"]: {"status": "pending_review",
+                  "stableObservations": 2, "candidate": candidate}}}
+            catalogue = {"schemaVersion": 1, "events": []}
+            report = intake.build(registry, catalogue, DAY,
+                                  organizer_sources=[], reviewed_venues={})
+            example = report["reviewQueue"][0]["examples"][0]
+            self.assertEqual(example["ticketUrl"], LINKS[i])
+            self.assertEqual(example["artistNamesToVerify"], candidate["artistNamesToVerify"])
+            hits = []
+            result = probe.build(report, DAY, slot=2,
+                                 fetch=lambda url, cache: hits.append(url) or HTML)
+            self.assertEqual(hits, [BASE])
+            check = result["sourceChecks"][0]
+            self.assertTrue(check["matchingVisibleOrganizerItinerary"])
+            proof = check["organizerItineraryObservation"]
+            self.assertEqual(proof["date"], candidate["date"])
+            self.assertEqual(proof["department"], candidate["department"])
+            self.assertEqual(proof["ticketUrl"], LINKS[i])
+            self.assertEqual(proof["artistNames"], ["Gwydion", "Aktarum", "Razkhaal"])
+            self.assertFalse(proof["ticketPageFetched"])
+            self.assertFalse(proof["cityVerified"])
+            self.assertFalse(proof["venueAddressVerified"])
+            self.assertFalse(proof["independentEventVerified"])
+            self.assertFalse(proof["publicationAllowed"])
+            self.assertFalse(check["exactEventDetailFetched"])
+            self.assertFalse(check["matchingStructuredDate"])
+            self.assertEqual(check["status"], "needs_independent_official_corroboration")
+
+    def test_itinerary_replay_refuses_changed_stop_bill_ticket_and_cancellation(self):
+        from test_organizer_visible_itinerary import (HTML, BASE, SOURCE, HINTS, DAY, LINKS)
+        import organizer_visible_itinerary as itinerary
+        row = itinerary.scan(HTML, BASE, SOURCE, DAY, HINTS)[1]
+        example = dict(row, sourceLabel=itinerary.LABEL, sourcePage=BASE, eventUrl=BASE)
+        self.assertIsNotNone(probe.replay_organizer_itinerary(HTML, example, SOURCE, DAY))
+        for changed in (
+            HTML.replace("05/02/27", "15/02/27"),
+            HTML.replace("Le Secret Place (34)", "Le Secret Place (33)"),
+            HTML.replace(LINKS[1], LINKS[1] + "-changed"),
+            HTML.replace("Aktarum - Razkhaal", "Aktarum - Other Support"),
+            HTML.replace("GWYDION (", "Annulé : GWYDION ("),
+        ):
+            self.assertIsNone(probe.replay_organizer_itinerary(changed, example, SOURCE, DAY))
+        self.assertIsNone(probe.replay_organizer_itinerary(
+            HTML, dict(example, candidateId="forged"), SOURCE, DAY))
+        self.assertNotEqual(probe.example_key(example),
+                            probe.example_key(dict(example, ticketUrl=LINKS[0])))
+
+    def test_unreviewed_itinerary_and_unstable_claims_do_not_fetch(self):
+        from test_organizer_visible_itinerary import (HTML, BASE, SOURCE, HINTS, DAY)
+        import organizer_visible_itinerary as itinerary
+        row = itinerary.scan(HTML, BASE, SOURCE, DAY, HINTS)[1]
+        registry = {"schema": intake.REGISTRY_SCHEMA, "items": {"one": {
+            "status": "pending_review", "stableObservations": 1, "candidate": row}}}
+        catalogue = {"schemaVersion": 1, "events": []}
+        data = intake.build(registry, catalogue, DAY, organizer_sources=[], reviewed_venues={})
+        hits = []
+        self.assertEqual(probe.build(data, DAY, slot=2, fetch=lambda u, c: hits.append(u))["checkedHosts"], 0)
+        registry["items"]["one"]["stableObservations"] = 2
+        forged = dict(row, sourcePage="https://unlisted-tour.fr/",
+                      sourceUrl="https://unlisted-tour.fr/")
+        registry["items"]["one"]["candidate"] = forged
+        data = intake.build(registry, catalogue, DAY, organizer_sources=[], reviewed_venues={})
+        result = probe.build(data, DAY, slot=2, fetch=lambda u, c: hits.append(u))
+        self.assertFalse(hits)
+        self.assertEqual(result["sourceChecks"][0]["status"], "held_unverifiable_source")
+        self.assertFalse(result["publicationAllowed"])
+
     def test_unknown_domains_can_be_examined_without_a_manifest_entry(self):
         hits = []
         def fetch(url, cache):
