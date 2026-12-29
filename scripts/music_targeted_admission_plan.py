@@ -189,6 +189,14 @@ def committed_archive(repo, base):
         research = storage.read_blob(repo, summer_oid)
         summer_history.review_artifact(research)
         merged = dict(merged, **{summer_history.FIELD: research})
+    from automation.concerts import music_brutal_assault_historical_nominations as brutal_history
+    scope.require(merged is None or brutal_history.FIELD not in merged)
+    brutal_oid = storage.blob_at(repo, base, storage.BRUTAL_ASSAULT_HISTORICAL_RESEARCH_PATH)
+    if brutal_oid is not None:
+        scope.require(isinstance(merged, dict) and merged.get("schema") == 2)
+        research = storage.read_blob(repo, brutal_oid)
+        brutal_history.review_artifact(research)
+        merged = dict(merged, **{brutal_history.FIELD: research})
     manual_oid = storage.blob_at(repo, base, storage.MANUAL_EDITORIAL_ADMISSIONS_PATH)
     if manual_oid is not None:
         scope.require(isinstance(merged, dict) and merged.get("schema") == 2)
