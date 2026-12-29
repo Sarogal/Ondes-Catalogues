@@ -87,7 +87,7 @@ class LicensedMotocultorTests(unittest.TestCase):
             dict(BASE, licensedMotocultorReview=REVIEW), dt.date(2024, 1, 1)))), 98)
 
     def test_pinned_committed_archive_and_tamper_rejection(self):
-        with patch.object(storage, "blob_at", side_effect=["base", None, None, None, None, None, None, None, None, None, "moto", None]) as blob, \
+        with patch.object(storage, "blob_at", side_effect=["base", None, None, None, None, None, None, None, None, None, None, "moto", None]) as blob, \
                 patch.object(storage, "read_blob", side_effect=[BASE, REVIEW]) as read:
             merged = planner.committed_archive("repo", "pinned-main")
         self.assertEqual(blob.call_args_list, [
@@ -97,6 +97,7 @@ class LicensedMotocultorTests(unittest.TestCase):
              storage.GRASPOP_HISTORICAL_RESEARCH_PATH,
              storage.SUMMER_BREEZE_HISTORICAL_RESEARCH_PATH,
              storage.BRUTAL_ASSAULT_HISTORICAL_RESEARCH_PATH,
+             storage.MARYLAND_DEATHFEST_HISTORICAL_RESEARCH_PATH,
              storage.MANUAL_EDITORIAL_ADMISSIONS_PATH,
              storage.LICENSED_HELLFEST_PATH, storage.LICENSED_HELLFEST_2010S_PATH,
              storage.LICENSED_HELLFEST_2020S_PATH, storage.LICENSED_MOTOCULTOR_PATH,
@@ -104,7 +105,7 @@ class LicensedMotocultorTests(unittest.TestCase):
         self.assertEqual(read.call_args_list, [call("repo", "base"), call("repo", "moto")])
         self.assertEqual(merged["licensedMotocultorReview"], REVIEW)
         self.assertEqual(BASE, {"schema": 2, "knownFestivals": []})
-        with patch.object(storage, "blob_at", side_effect=["base", None, None, None, None, None, None, None, None, None, "moto", None]), \
+        with patch.object(storage, "blob_at", side_effect=["base", None, None, None, None, None, None, None, None, None, None, "moto", None]), \
                 patch.object(storage, "read_blob", side_effect=[BASE, {}]):
             with self.assertRaises(ValueError):
                 planner.committed_archive("repo", "pinned-main")
