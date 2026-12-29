@@ -53,7 +53,7 @@ def observed_artists(candidate):
     named = candidate.get("officialArtistNames")
     if isinstance(named, list) and named:
         names = named
-    elif (candidate.get("source") == "organizer_official_event_detail"
+    elif (candidate.get("source") in {"organizer_official_event_detail", "organizer_official_itinerary"}
           and candidate.get("reviewRequired") is True
           and candidate.get("publicationAllowed") is False
           and isinstance(candidate.get("artistNamesToVerify"), list)
