@@ -132,6 +132,7 @@ permissions:
 
 concurrency:
   group: grossesondes-concerts-public-private-intake
+  queue: max
   cancel-in-progress: false
 
 jobs:
