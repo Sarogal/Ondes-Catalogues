@@ -156,6 +156,9 @@ def archive_observations(archive, today):
     from automation.concerts import music_summer_breeze_historical_nominations as summer_history
     if summer_history.FIELD in archive:
         yield from archive_observations({"schema": 2, "knownFestivals": summer_history.review_artifact(archive[summer_history.FIELD])}, today)
+    from automation.concerts import music_brutal_assault_historical_nominations as brutal_history
+    if brutal_history.FIELD in archive:
+        yield from archive_observations({"schema": 2, "knownFestivals": brutal_history.review_artifact(archive[brutal_history.FIELD])}, today)
 
 
 def licensed_archive_observations(archive, today):
