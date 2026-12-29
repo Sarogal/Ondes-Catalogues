@@ -272,7 +272,7 @@ class HistoricalMusicSupplementTests(unittest.TestCase):
         merged=planner.merge_archives(base,extra)
         hellfest = [r for r in extra["editions"] if r["slug"] == "hellfest"]
         bloodstock = [r for r in extra["editions"] if r["slug"] == "bloodstock-open-air"]
-        self.assertEqual(len(merged["knownFestivals"]), len(base["knownFestivals"]) + 12)
+        self.assertEqual(len(merged["knownFestivals"]), len(base["knownFestivals"]) + 17)
         self.assertEqual({r["startDate"][:4] for r in hellfest},
                          {"2006","2007","2008","2009","2023","2024","2025"})
         self.assertTrue(all(r["coverage"]=="partial" and r["performanceVerified"] is False
@@ -282,9 +282,11 @@ class HistoricalMusicSupplementTests(unittest.TestCase):
         self.assertEqual({r["startDate"]: r["endDate"] for r in bloodstock}, {
             "2014-08-07":"2014-08-10", "2019-08-08":"2019-08-11",
             "2022-08-11":"2022-08-14", "2023-08-10":"2023-08-13",
-            "2024-08-08":"2024-08-11"})
-        self.assertEqual(sum(len(r["lineup"]) for r in bloodstock),314)
-        self.assertEqual(len({planner.name_key(n) for r in bloodstock for n in r["lineup"]}),300)
+            "2024-08-08":"2024-08-11", "2015-08-06":"2015-08-09",
+            "2017-08-10":"2017-08-13", "2018-08-09":"2018-08-12",
+            "2021-08-11":"2021-08-15", "2025-08-07":"2025-08-10"})
+        self.assertEqual(sum(len(r["lineup"]) for r in bloodstock),732)
+        self.assertEqual(len({planner.name_key(n) for r in bloodstock for n in r["lineup"]}),629)
         self.assertTrue(all(r["source"].startswith("https://bloodstock.uk.com/")
                             and r["corroboratingSource"].startswith("https://www.setlist.fm/")
                             for r in bloodstock))
@@ -298,6 +300,11 @@ class HistoricalMusicSupplementTests(unittest.TestCase):
         self.assertFalse(report["eventPublicationAllowed"])
         self.assertEqual(run([], [entry("Lethal Evil", "Q12345", genres=())],
                              archive=merged)["candidates"], [])
+        newer = run([], [entry("Mantis Defeats Jaguar", "Q12346")], archive=merged)
+        self.assertEqual(newer["candidates"][0]["latestHistoricalDate"], "2025-08-10")
+        self.assertEqual(newer["candidates"][0]["distinctBlockedDates"], 0)
+        self.assertFalse(newer["admissionAllowed"])
+        self.assertFalse(newer["eventPublicationAllowed"])
 
     def test_committed_archive_reads_both_inputs_at_same_pinned_ref(self):
         from unittest.mock import patch, call
