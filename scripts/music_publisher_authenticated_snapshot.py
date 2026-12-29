@@ -88,8 +88,12 @@ class Snapshot:
         scope.require(not storage.git(self.public, "status", "--porcelain",
                                       "--untracked-files=all").strip())
         match.check_checkout(self.private, self.private_base)
-        scope.require(remote.remote_head(self.public) == self.public_base
-                      and remote.remote_head(self.private) == self.private_base)
+        # A concurrent main update is not a musical rejection. Keep the
+        # exact revision guard, but preserve a distinct private diagnostic.
+        if remote.remote_head(self.public) != self.public_base:
+            raise ValueError("Authenticated music snapshot stale: public main changed")
+        if remote.remote_head(self.private) != self.private_base:
+            raise ValueError("Authenticated music snapshot stale: private main changed")
 
     def verify_bill(self, raw, *, official_url, independently_resolved_ids):
         """Read only independently fetched official MusicEvent performer data.
