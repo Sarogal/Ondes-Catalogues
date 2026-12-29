@@ -341,6 +341,30 @@ def alternate_layout_read(mime, body):
         return parse_tsv(completed.stdout.decode("utf-8", errors="strict"))
 
 
+def alternate_access_header_read(mime, body):
+    """Use the single alternate pass on a bounded upper poster region."""
+    from PIL import Image
+    with tempfile.TemporaryDirectory(prefix="go-external-header-") as directory:
+        path = Path(directory) / "raster.png"
+        normalized_image(mime, body, path)
+        with Image.open(path) as image:
+            region = image.crop((0, 0, image.width, max(1, image.height * 35 // 100)))
+            width = min(region.width * 2, max(region.width, 1600))
+            if width > region.width:
+                region = region.resize((width, region.height * width // region.width),
+                                       Image.Resampling.LANCZOS)
+            region.save(path, format="PNG")
+        completed = subprocess.run(
+            ["tesseract", str(path), "stdout", "-l", "fra+eng", "--psm", "6", "tsv"],
+            shell=False, capture_output=True, timeout=12, check=True,
+            env={k: os.environ[k] for k in
+                 ("PATH", "LANG", "LC_ALL", "OMP_THREAD_LIMIT", "TESSDATA_PREFIX")
+                 if k in os.environ})
+        if len(completed.stdout) > MAX_TSV:
+            raise ValueError("OCR output exceeds budget")
+        return parse_tsv(completed.stdout.decode("utf-8", errors="strict"))
+
+
 def numeric_date_diagnostic(row, words):
     """Recognize a full weekday-labelled numeric date on one geometric line.
 
@@ -475,6 +499,83 @@ def postal_hint_venue_role(words):
     return out
 
 
+def dated_access_header_review(row, words):
+    """Review one edition-date/location header, corroborated by one postal line.
+
+    The exact weekday/date and city/department/venue must be on adjacent,
+    isolated geometric lines in the SAME OCR pass. An independent postal
+    line must agree, not merely exist. No OCR field becomes public authority.
+    """
+    from official_admin_communes import normalize
+    verdict = {"outcome": "NO_DATED_ACCESS_HEADER", "publication_authorized": False,
+               "event_location_confirmed": False}
+    identity = unordered_identity_flags(row, words)
+    calendar = numeric_date_diagnostic(row, words)
+    if (not identity.get("strong_expected_year_token_present")
+            or identity.get("other_year_token_present")
+            or identity.get("cancellation_token_present")
+            or calendar["numeric_date_conflict"]
+            or not calendar["numeric_exact_date"]):
+        return verdict
+    hints = postal_location_hints(words)
+    lines = poster_word_lines(words)
+    if len(hints) > 1 or lines is None:
+        return verdict
+    def raw(line):
+        return " ".join(w["text"] for w in line).strip()
+    def bounds(line):
+        return (min(w["box"][0] for w in line), min(w["box"][1] for w in line),
+                max(w["box"][0] + w["box"][2] for w in line),
+                max(w["box"][1] + w["box"][3] for w in line))
+    def strong(line):
+        return all(w["confidence"] >= 90 for w in line)
+    def isolated(index):
+        a = bounds(lines[index])
+        return not any(max(a[1], b[1]) < min(a[3], b[3])
+                       for j, other in enumerate(lines) if j != index
+                       for b in (bounds(other),))
+    def adjacent(first, second):
+        a, b = bounds(first), bounds(second)
+        height = max(a[3]-a[1], b[3]-b[1])
+        overlap = min(a[2], b[2]) - max(a[0], b[0])
+        return (0 <= b[1]-a[3] <= height
+                and overlap >= .8 * min(a[2]-a[0], b[2]-b[0])
+                and (abs(a[0]-b[0]) <= height
+                     or abs((a[0]+a[2])-(b[0]+b[2])) <= height))
+    place_pattern = re.compile(
+        r"([A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ'’ -]{1,65})\s*"
+        r"\(\s*(\d{2})\s*\)\s*[·•|–—-]\s*"
+        r"(salle polyvalente|salle des f[eê]tes|salle de concerts?|"
+        r"complexe sportif|centre culturel|espace culturel|"
+        r"th[eé][aâ]tre municipal|stade municipal|parc des expositions)", re.I)
+    claims = []
+    for index, (first, second) in enumerate(zip(lines, lines[1:])):
+        if not (strong(first) and strong(second)
+                and isolated(index) and isolated(index+1) and adjacent(first, second)
+                and numeric_date_diagnostic(row, first)["numeric_exact_date"]):
+            continue
+        match = place_pattern.fullmatch(raw(second))
+        if match:
+            claims.append((normalize(match[1]), match[2]))
+    if len(claims) != 1:
+        return verdict
+    city, dep = claims[0]
+    if (not re.fullmatch(r"(?:0[1-9]|[1-8]\d|9[0-5])", dep) or dep == "20"
+            or row.get("department") not in (None, "", dep)
+            or (row.get("city") and normalize(row["city"]) != city)):
+        verdict["outcome"] = "DATED_HEADER_POSTAL_CONFLICT"
+        return verdict
+    if not hints:
+        verdict["outcome"] = "DATED_HEADER_ONLY_REVIEW_ONLY"
+        return verdict
+    postal, postal_city = hints[0]
+    if dep != postal[:2] or city != normalize(postal_city):
+        verdict["outcome"] = "DATED_HEADER_POSTAL_CONFLICT"
+        return verdict
+    verdict["outcome"] = "DATED_HEADER_POSTAL_AGREEMENT_REVIEW_ONLY"
+    return verdict
+
+
 def alternate_layout_diagnostic(row, original, mime, body, recognize):
     """Independent review only; never replace a rejected primary reading."""
     flags = unordered_identity_flags(row, original)
@@ -491,6 +592,7 @@ def alternate_layout_diagnostic(row, original, mime, body, recognize):
                 "numeric_calendar": numeric_date_diagnostic(row, words),
                 "unique_postal_location_hint": len(postal_location_hints(words)) == 1,
                 "postal_venue_role": postal_hint_venue_role(words),
+                "dated_access_header": dated_access_header_review(row, words),
                 "publication_authorized": False}
     except (OSError, ValueError, TypeError, UnicodeError, ImportError,
             subprocess.SubprocessError, Warning):
@@ -547,7 +649,8 @@ def postal_hint_admin_review(row, words, resolver):
 
 def scan(catalogue, today, tick=0, slug=None, *, fetch=fetch_public_html,
          read=read_raster, recognize=recognize_poster,
-         alternate=alternate_layout_read, admin_resolver=None):
+         alternate=alternate_layout_read, admin_resolver=None,
+         header_alternate=alternate_access_header_read):
     report = {"review_only": True, "publication_authorized": False,
               "checked_hosts": 0, "external_candidates": 0, "images_read": 0,
               "postal_admin_checks": 0, "rows": []}
@@ -661,6 +764,7 @@ def scan(catalogue, today, tick=0, slug=None, *, fetch=fetch_public_html,
                                   numeric_calendar=numeric,
                                   unique_postal_location_hint=postal_hint,
                                   postal_venue_role=postal_hint_venue_role(words),
+                                  dated_access_header=dated_access_header_review(row, words),
                                   publication_authorized=False)
                 # At most one ordinary administrative read per scan, only
                 # from a fresh single raster and without other surface conflicts.
@@ -672,22 +776,32 @@ def scan(catalogue, today, tick=0, slug=None, *, fetch=fetch_public_html,
                     admin = postal_hint_admin_review(row, words, admin_resolver)
                     diagnostic["postal_admin_review"] = admin
                     report["postal_admin_checks"] += int(admin["lookup_attempted"])
-                # The primary pass is also useful for geography research.
-                # If it recognizes the year but cannot isolate a postal line,
-                # allow the existing single independent layout pass. Never
-                # combine words or let an OCR hint authorize a city or GPS.
-                missing_geo_hint = (row.get("lat") is None and row.get("lon") is None
-                    and row.get("showOnMap") is not True and not postal_hint
+                # A valid postal hint alone can be a sponsor/contact address.
+                # The existing single independent layout pass must also be
+                # available if that hint lacks edition identity/date/location
+                # context. No new raster fetch, OCR budget or authority.
+                incomplete_geo_proof = (row.get("lat") is None and row.get("lon") is None
+                    and row.get("showOnMap") is not True and not rejected_links
+                    and (not postal_hint or
+                         result["status"] != "edition_matches_review_only" or
+                         diagnostic["dated_access_header"]["outcome"] !=
+                         "DATED_HEADER_POSTAL_AGREEMENT_REVIEW_ONLY")
                     and identity.get("strong_expected_year_token_present") is True
                     and not identity.get("other_year_token_present")
                     and not identity.get("cancellation_token_present")
+                    and not result["diagnostics"].get("contradictory_dates")
+                    and not result["diagnostics"].get("cancellation_detected")
                     and not numeric["numeric_date_conflict"])
                 if (not alternate_used and monotonic() + 15 < deadline
                         and (result["diagnostics"].get("ambiguous_line_geometry") is True
-                             or missing_geo_hint)):
+                             or incomplete_geo_proof)):
                     alternate_used = True
+                    use_header = (incomplete_geo_proof and postal_hint
+                                  and not numeric["numeric_exact_date"])
                     diagnostic["alternate_layout"] = alternate_layout_diagnostic(
-                        row, words, mime, body, alternate)
+                        row, words, mime, body, header_alternate if use_header else alternate)
+                    diagnostic["alternate_layout"]["mode"] = (
+                        "ACCESS_HEADER" if use_header else "FULL_LAYOUT")
             except OfficialHTTPStatusError as exc:
                 diagnostic["outcome"] = "RATE_LIMITED" if exc.status_code == 429 else "HTTP_REJECTED"
                 if exc.status_code == 429:
@@ -712,3 +826,4 @@ if __name__ == "__main__":
     print(json.dumps(scan(json.loads(args.catalogue.read_text(encoding="utf-8")),
                           date.today().isoformat(), args.tick, args.slug,
                           admin_resolver=verified_unique_current_commune), indent=2))
+
