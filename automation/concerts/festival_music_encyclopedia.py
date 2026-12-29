@@ -165,6 +165,9 @@ def archive_observations(archive, today):
     from automation.concerts import music_obscene_extreme_historical_nominations as obscene_history
     if obscene_history.FIELD in archive:
         yield from archive_observations({"schema": 2, "knownFestivals": obscene_history.review_artifact(archive[obscene_history.FIELD])}, today)
+    from automation.concerts import music_party_san_historical_nominations as party_history
+    if party_history.FIELD in archive:
+        yield from archive_observations({"schema": 2, "knownFestivals": party_history.review_artifact(archive[party_history.FIELD])}, today)
 
 
 def licensed_archive_observations(archive, today):
