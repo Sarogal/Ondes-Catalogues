@@ -22,6 +22,7 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 import discover
+from adaptive_review_receipt import proposal_receipt
 from verifier_contract import VERIFIER_SPECS
 
 CLOUD = "https://sarogal.github.io/Ondes-Catalogues/grossesondes/concerts.json"
@@ -668,7 +669,15 @@ def process(registry, catalogue, approvals, today, fetch=download_official,
             out["approvals"].append(approval)
             known.add(e["id"])
             new.append(e["id"])
-            results.append({"candidateId": c["candidateId"], "status": "approved", "id": e["id"]})
+            result = {"candidateId": c["candidateId"], "status": "approved", "id": e["id"]}
+            try:
+                receipt = proposal_receipt(row, c, approval, today)
+            except (TypeError, ValueError, OverflowError):
+                # Optional observation metadata has no editorial authority.
+                receipt = None
+            if receipt is not None:
+                result["sourceProposalReceipt"] = receipt
+            results.append(result)
         except Exception as ex:
             results.append({"candidateId": c.get("candidateId"), "status": "held",
                             "reason": str(ex)[:180]})
