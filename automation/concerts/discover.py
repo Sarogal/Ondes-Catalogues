@@ -58,6 +58,7 @@ import bbc_adapter
 import mapado_adapter
 import helloasso_organizer_adapter
 import organizer_visible_itinerary
+import adaptive_candidate_origins
 import urllib.robotparser
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -1151,7 +1152,7 @@ def select_generic_official_detail_links(links, day, scan_slot, limit=3,
 def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 artist_names=(), published_artists_by_venue=None,
                 detail_history=None, robots_observation=None,
-                venue_identity_hints=()):
+                venue_identity_hints=(), origin_tracker=None):
     if scan_slot not in (0, 1, 2):
         raise ValueError("Only the three bounded local scan windows are allowed")
     sites = sources.get("venues") or []
@@ -1162,6 +1163,11 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
     start = ((day.toordinal() + scan_slot) * max_p2) % len(p2) if p2 else 0
     chosen = p1 + [p2[(start + i) % len(p2)] for i in range(min(max_p2, len(p2)))]
     collected = {}
+
+    def remember(source, record):
+        if origin_tracker is not None:
+            origin_tracker.capture(source, record)
+        collected[record["candidateId"]] = record
     robot_cache = robots_observation if robots_observation is not None else {}
     cadence = getattr(robot_cache, "cadence", None)
 
@@ -1214,7 +1220,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                     match = mark_match(dict(record, sourceUrl=record["ticketUrl"]), known)
                     record["possibleExistingConcert"] = match["possibleExistingConcert"]
                     record["sameCityArtistCollisionAdvisory"] = match["sameCityArtistCollisionAdvisory"]
-                    collected[record["candidateId"]] = record
+                    remember(source, record)
                 info.update({"pagesChecked": 1, "candidatesDetected": len(rows),
                              "eventDetailLinksFound": len(rows),
                              "eventDetailPagesFetched": 0,
@@ -1229,7 +1235,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                     allow=lambda url: check_robots(url, robot_cache), fetch=fetch_page)
                 for record in rows:
                     mark_match(record, known)
-                    collected[record["candidateId"]] = record
+                    remember(source, record)
                 info.update({"adapterDiagnostic": diag,
                              "pagesChecked": 1 + diag["detailPagesRead"],
                              "candidatesDetected": len(rows),
@@ -1247,7 +1253,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 rows = nautilus_openagenda_review.index_candidates(first, final, source, day)
                 for row in rows:
                     mark_match(row, known)
-                    collected[row["candidateId"]] = row
+                    remember(source, row)
                 info.update({"pagesChecked": 1, "candidatesDetected": len(rows),
                              "eventDetailLinksFound": len(rows),
                              "eventDetailPagesFetched": 0, "htmlVisibleBillLeads": len(rows),
@@ -1399,7 +1405,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         mark_match(record, known)
                         diag["alreadyLikelyPublished"] += int(
                             record["possibleExistingConcert"])
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         diag["datedGenreLeads"] += 1
                         count += 1
                     except Exception:
@@ -1445,7 +1451,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         mark_match(item, known)
                         diag["alreadyLikelyPublished"] += int(
                             item["possibleExistingConcert"])
-                        collected[item["candidateId"]] = item
+                        remember(source, item)
                         diag["datedGenreLeads"] += 1
                         count += 1
                     except Exception:
@@ -1501,7 +1507,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         mark_match(record, known)
                         diag["alreadyLikelyPublished"] += int(
                             record["possibleExistingConcert"])
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         diag["datedGenreLeads"] += 1
                         count += 1
                     except Exception:
@@ -1544,7 +1550,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         mark_match(record, known)
                         diag["alreadyLikelyPublished"] += int(
                             record["possibleExistingConcert"])
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         diag["datedGenreLeads"] += 1
                         count += 1
                     except Exception:
@@ -1607,7 +1613,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         mark_match(record, known)
                         diag["alreadyLikelyPublished"] += int(
                             record["possibleExistingConcert"])
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         diag["datedGenreLeads"] += 1
                         count += 1
                     except Exception:
@@ -1647,7 +1653,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             diag["heldOrIrrelevant"] += 1
                             continue
                         mark_match(record, known)
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         diag["alreadyLikelyPublished"] += int(
                             record["possibleExistingConcert"])
                         if record["date"]:
@@ -1695,7 +1701,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             record["possibleExistingConcert"])
                         diag["explicitConcertStart"] += int(
                             record["timeMeaning"] == "explicit_first_party_concert_start")
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         diag["datedGenreLeads"] += 1
                         count += 1
                     except Exception:
@@ -1739,7 +1745,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             record["possibleExistingConcert"])
                         diag["unqualifiedDisplayClocks"] += int(
                             record["announcedClock"] is not None)
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         diag["datedGenreLeads"] += 1
                         count += 1
                     except Exception:
@@ -1801,7 +1807,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         mark_match(record, known)
                         diag["alreadyLikelyPublished"] += int(
                             record["possibleExistingConcert"])
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         diag["datedGenreLeads"] += 1
                         count += 1
                     except Exception:
@@ -1841,7 +1847,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             diag["heldOrIrrelevant"] += 1
                             continue
                         mark_match(record, known)
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         count += 1
                         diag["datedGenreLeads"] += 1
                     except Exception:
@@ -1890,7 +1896,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         diag["soldOutReviewNotices"] += int(item["soldOutNotice"])
                         diag["cancellationReviewNotices"] += int(
                             item["cancellationNotice"])
-                        collected[item["candidateId"]] = item
+                        remember(source, item)
                         diag["datedGenreLeads"] += 1
                         count += 1
                     except Exception:
@@ -1946,7 +1952,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             item["cancellationNotice"])
                         diag["soldOutReviewNotices"] += int(
                             item["soldOutNotice"])
-                        collected[item["candidateId"]] = item
+                        remember(source, item)
                         diag["datedGenreLeads"] += 1
                         count += 1
                     except Exception:
@@ -2016,7 +2022,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         mark_match(candidate, known)
                         diag["alreadyLikelyPublished"] += int(
                             candidate["possibleExistingConcert"])
-                        collected[candidate["candidateId"]] = candidate
+                        remember(source, candidate)
                         diag["datedGenreLeads"] += 1
                         count += 1
                     except Exception:
@@ -2083,7 +2089,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             diag["heldOrIrrelevant"] += 1
                             continue
                         mark_match(record, known)
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         count += 1
                         diag["datedGenreLeads"] += 1
                     except Exception:
@@ -2148,7 +2154,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             diag["yearMissingOrIrrelevant"] += 1
                             continue
                         mark_match(record, known)
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         count += 1
                         diag["datedGenreLeads"] += 1
                     except Exception:
@@ -2189,7 +2195,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             diag["heldOrIrrelevant"] += 1
                             continue
                         mark_match(record, known)
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         count += 1
                         diag["datedGenreLeads"] += 1
                         diag["possibleExisting"] += int(
@@ -2235,7 +2241,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             diagnostic["rejectedOrIrrelevant"] += 1
                             continue
                         mark_match(record, known)
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         count += 1
                         diagnostic["datedReviewLeads"] += 1
                         diagnostic["possibleExisting"] += int(
@@ -2291,7 +2297,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         mark_match(record, known)
                         if record["possibleExistingConcert"]:
                             diagnostics["likelyExisting"] += 1
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         diagnostics["datedGenreLeads"] += 1
                         count += 1
                     except Exception:
@@ -2346,7 +2352,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             diag["undatedOrIrrelevant"]+=1
                             continue
                         mark_match(row,known)
-                        collected[row["candidateId"]]=row
+                        remember(source, row)
                         diag["datedReviewLeads"]+=1
                         count+=1
                     except Exception:
@@ -2432,7 +2438,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         counts[reason]=counts.get(reason,0)+1
                         continue
                     mark_match(row,known)
-                    collected[row["candidateId"]]=row
+                    remember(source, row)
                     diag["datedReviewLeads"]+=1
                     count+=1
                 info["adapterDiagnostic"]=diag
@@ -2477,7 +2483,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             diagnostics["likelyExisting"]+=1
                         if row.get("artistNamesToVerify"):
                             diagnostics["lineupHints"]+=1
-                        collected[row["candidateId"]]=row
+                        remember(source, row)
                         diagnostics["datedReviewLeads"]+=1
                         count+=1
                     except Exception:
@@ -2498,7 +2504,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                     cap=min(25,max(1,int(source.get("maxListingLeadsPerRun",20)))))
                 for record in leads:
                     mark_match(record, known)
-                    collected[record["candidateId"]] = record
+                    remember(source, record)
                     count += 1
                 info["adapterDiagnostic"] = {
                     "method":"official_first_party_list_read_only",
@@ -2537,7 +2543,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         for record in malterie_adapter.list_fallback_candidates(
                                 detail_html, detail_url, source, day.isoformat()):
                             mark_match(record, known)
-                            collected[record["candidateId"]] = record
+                            remember(source, record)
                             diagnostics["datedGenreLeads"] += 1
                             count += 1
                     except Exception:
@@ -2577,7 +2583,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         except Exception:
                             diagnostics["detailErrors"] += 1
                     mark_match(record, known)
-                    collected[record["candidateId"]] = record
+                    remember(source, record)
                     count += 1
                 info["adapterDiagnostic"] = diagnostics
             if source.get("adapter") == "echo_system_official_detail":
@@ -2616,7 +2622,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         mark_match(record, known)
                         if record.get("possibleExistingConcert"):
                             diagnostics["alreadyLikelyPublished"] += 1
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         diagnostics["datedMetalPunkLeads"] += 1
                         count += 1
                     except Exception:
@@ -2674,7 +2680,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         mark_match(item,known)
                         stats["alreadyLikelyPublished"]+=int(
                             item["possibleExistingConcert"])
-                        collected[item["candidateId"]]=item
+                        remember(source, item)
                         stats["datedGenreLeads"]+=1
                         count+=1
                     except Exception:
@@ -2729,7 +2735,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         mark_match(proposal,known)
                         stats["alreadyLikelyPublished"]+=int(
                             proposal["possibleExistingConcert"])
-                        collected[proposal["candidateId"]]=proposal
+                        remember(source, proposal)
                         stats["datedGenreLeads"]+=1
                         count+=1
                     except Exception:
@@ -2801,7 +2807,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         mark_match(proposal,known)
                         stats["alreadyLikelyPublished"]+=int(
                             proposal["possibleExistingConcert"])
-                        collected[proposal["candidateId"]]=proposal
+                        remember(source, proposal)
                         stats["datedGenreLeads"]+=1
                         count+=1
                     except Exception:
@@ -2851,7 +2857,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             continue
                         mark_match(row,known)
                         stats["possibleExisting"]+=int(row["possibleExistingConcert"])
-                        collected[row["candidateId"]]=row
+                        remember(source, row)
                         stats["datedGenreLeads"]+=1
                         count+=1
                     except Exception:
@@ -2936,7 +2942,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         mark_match(record,known)
                         diagnostics["alreadyLikelyPublished"]+=int(
                             record["possibleExistingConcert"])
-                        collected[record["candidateId"]]=record
+                        remember(source, record)
                         diagnostics["datedGenreLeads"]+=1
                         count+=1
                     except Exception:
@@ -2962,7 +2968,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             diagnostics["status"] = "readable"
                             for record in leads:
                                 mark_match(record, known)
-                                collected[record["candidateId"]] = record
+                                remember(source, record)
                                 count += 1
                             diagnostics["datedMetalPunkLeads"] = len(leads)
                     except (ValueError, TimeoutError, OSError, urllib.error.URLError):
@@ -2973,20 +2979,20 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
             if source.get("adapter") == "le_rex":
                 for record in venue_adapters.rex_candidates(first, final, source, day.isoformat()):
                     mark_match(record, known)
-                    collected[record["candidateId"]] = record
+                    remember(source, record)
                     count += 1
             if source.get("adapter") == "le_molotov":
                 for record in molotov_adapter.molotov_candidates(
                         first, final, source, day.isoformat()):
                     mark_match(record, known)
-                    collected[record["candidateId"]] = record
+                    remember(source, record)
                     count += 1
             if source.get("adapter") == "le_ferrailleur":
                 info["adapterDiagnostic"] = ferrailleur_adapter.diagnose_markup(first)
                 for record in ferrailleur_adapter.extract_ferrailleur(
                         first, final, source, day.isoformat()):
                     mark_match(record, known)
-                    collected[record["candidateId"]] = record
+                    remember(source, record)
                     count += 1
             # Existing individually fetched pages may have a complete
             # visible first-party event bill but no usable MusicEvent JSON-LD.
@@ -3012,7 +3018,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             if enriched is not None:
                                 candidate = mark_match(enriched, known)
                                 html_bill_detected += 1
-                        collected[candidate["candidateId"]] = candidate
+                        remember(source, candidate)
                         count += 1
                 if source.get("detailProfile") == mapado_adapter.PROFILE:
                     mapado_candidate = mapado_adapter.candidate(body, url, source, day)
@@ -3020,7 +3026,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             r.get("sourcePage") == url or r.get("sourceUrl") == url
                             for r in collected.values()):
                         mark_match(mapado_candidate, known)
-                        collected[mapado_candidate["candidateId"]] = mapado_candidate
+                        remember(source, mapado_candidate)
                         html_bill_detected += 1
                         count += 1
                 # Read only pages already obtained by the ordinary scanner.
@@ -3030,7 +3036,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         r.get("sourcePage") == url or r.get("sourceUrl") == url
                         for r in collected.values()):
                     mark_match(drupal_candidate, known)
-                    collected[drupal_candidate["candidateId"]] = drupal_candidate
+                    remember(source, drupal_candidate)
                     html_bill_detected += 1
                     count += 1
                 import generic_visible_bill
@@ -3038,7 +3044,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                     body, url, source, day, known)
                 if (html_candidate is not None and
                         html_candidate["candidateId"] not in collected):
-                    collected[html_candidate["candidateId"]] = html_candidate
+                    remember(source, html_candidate)
                     html_bill_detected += 1
                     count += 1
             if machine_source:
@@ -3061,7 +3067,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                     if url in existing_urls:
                         continue
                     mark_match(row, known)
-                    collected[row["candidateId"]] = row
+                    remember(source, row)
                     count += 1
                     if row["officialDetailFound"]:
                         html_bill_detected += 1
@@ -3096,7 +3102,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                                 mark_match(candidate, known)
                             else:
                                 rss_leads.append(candidate)
-                            collected[candidate["candidateId"]] = candidate
+                            remember(source, candidate)
                         feed_stats[kind] += len(candidates)
                     except Exception as feed_error:
                         feed_stats["feedErrors"].append({
@@ -3139,7 +3145,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
             if record is None:
                 stats["held"] += 1
                 continue
-            collected[record["candidateId"]] = record
+            remember(source, record)
             stats["dated"] += 1
         except Exception:
             stats["held"] += 1
@@ -3410,6 +3416,7 @@ def main():
         venue_identity_hints.extend(json.loads((ROOT / "venues-national.json").read_text(encoding="utf-8"))["venues"])
     except (OSError, ValueError, KeyError, TypeError):
         pass
+    origin_tracker = adaptive_candidate_origins.Tracker()
     venue_started = time.monotonic()
     venue_candidates = scan_venues(
         source_file, known, day, venues_checks, scan_slot=scan_slot,
@@ -3417,7 +3424,7 @@ def main():
                       if isinstance(a, dict)] + editorial_names,
         published_artists_by_venue=published_venue_artist_hints(catalog, day),
         detail_history=detail_history, robots_observation=robots_observation,
-        venue_identity_hints=venue_identity_hints)
+        venue_identity_hints=venue_identity_hints, origin_tracker=origin_tracker)
     venue_elapsed = round(time.monotonic() - venue_started, 3)
     pilot_report = {"status": "not_requested"}
     if pilot_requested:
@@ -3460,6 +3467,7 @@ def main():
         "publicationAllowed": False, "automaticPublication": False,
         "scanSlot": scan_slot,
         "venueChecks": venues_checks, "partnerChecks": partner_checks, "ticketmasterChecks": ticket_checks,
+        "venueCandidateOrigins": origin_tracker.export(classified, partner_candidates + api_candidates, venues_checks),
         "robotsPolicyObservation": robots_observation.summary(),
         "shortCadencePilot": pilot_report,
         "venueScanElapsedSeconds": venue_elapsed,
