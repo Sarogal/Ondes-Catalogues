@@ -288,6 +288,34 @@
         }
       }
     },
+    "festival-name-2f1fe946b5b71c2da264a0e03d5af91b": {
+      "archiveName": "Charles the Goat",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.wacken.com/en/news-details/welcome-to-the-jungle-a-trip-to-the-wacken-church-and-so-much-more/"
+          ],
+          "value": "Kiel"
+        },
+        "country": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.wacken.com/en/news-details/welcome-to-the-jungle-a-trip-to-the-wacken-church-and-so-much-more/"
+          ],
+          "value": "Germany"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.wacken.com/en/news-details/welcome-to-the-jungle-a-trip-to-the-wacken-church-and-so-much-more/"
+          ],
+          "value": [
+            "Punk"
+          ]
+        }
+      }
+    },
     "festival-name-324b02397a08e828a2548988d7bc9e18": {
       "archiveName": "Apocalyptica",
       "facts": {
@@ -396,6 +424,55 @@
             "https://www.nuclearblast.com/pages/benediction"
           ],
           "value": "Benediction"
+        }
+      }
+    },
+    "festival-name-413e4cbd79004f0b92e7a81895bd7787": {
+      "archiveName": "Lakeview",
+      "facts": {
+        "country": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.wacken.com/en/news-details/the-woa-x-mas-calendar-2024-the-bands-of-the-2nd-of-advent/"
+          ],
+          "value": "United States"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.wacken.com/en/news-details/the-woa-x-mas-calendar-2024-the-bands-of-the-2nd-of-advent/"
+          ],
+          "value": [
+            "Country metal"
+          ]
+        }
+      }
+    },
+    "festival-name-49e12bef3d96c2ed73a64fb043098ba8": {
+      "archiveName": "Lake Malice",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.wacken.com/en/news-details/the-woa-x-mas-calendar-2024-the-bands-of-the-2nd-of-advent/"
+          ],
+          "value": "Brighton"
+        },
+        "country": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.wacken.com/en/news-details/the-woa-x-mas-calendar-2024-the-bands-of-the-2nd-of-advent/"
+          ],
+          "value": "United Kingdom"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.wacken.com/en/news-details/the-woa-x-mas-calendar-2024-the-bands-of-the-2nd-of-advent/"
+          ],
+          "value": [
+            "Alternative metal"
+          ]
         }
       }
     },
@@ -910,6 +987,27 @@
         }
       }
     },
+    "festival-name-922c039cdca97a1080fc117b3c1c8b4a": {
+      "archiveName": "Helsott",
+      "facts": {
+        "country": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.wacken.com/en/news-details/of-lutes-bagpipes-and-old-folklore-the-program-of-the-wackinger-stage-2025/"
+          ],
+          "value": "United States"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.wacken.com/en/news-details/of-lutes-bagpipes-and-old-folklore-the-program-of-the-wackinger-stage-2025/"
+          ],
+          "value": [
+            "Pagan metal"
+          ]
+        }
+      }
+    },
     "festival-name-9844babeb3df8f7e8436922bf29a759a": {
       "archiveName": "At the Gates",
       "facts": {
@@ -1100,6 +1198,27 @@
           "value": [
             "rock metal",
             "metal mélodique"
+          ]
+        }
+      }
+    },
+    "festival-name-ba45ae9b38edb0396058bb99b9021281": {
+      "archiveName": "Istapp",
+      "facts": {
+        "country": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.wacken.com/en/news-details/of-lutes-bagpipes-and-old-folklore-the-program-of-the-wackinger-stage-2025/"
+          ],
+          "value": "Sweden"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.wacken.com/en/news-details/of-lutes-bagpipes-and-old-folklore-the-program-of-the-wackinger-stage-2025/"
+          ],
+          "value": [
+            "Melodic black metal"
           ]
         }
       }

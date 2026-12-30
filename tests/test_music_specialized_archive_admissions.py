@@ -828,3 +828,60 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
         for key in profile_ids:
             self.assertEqual(final_report["festivalNames"][key]["manualProfile"], full_profiles["profiles"][key])
             self.assertEqual(refreshed["festivalNames"][key]["manualProfile"], full_profiles["profiles"][key])
+
+        # Wacken 2025: independent, dated official announcements corroborated
+        # by the retrospective July 30–August 2 roster. Never admit pre-days
+        # or both historical spellings of a single band.
+        urls2025 = (
+            "of-lutes-bagpipes-and-old-folklore-the-program-of-the-wackinger-stage-2025/",
+            "welcome-to-the-jungle-a-trip-to-the-wacken-church-and-so-much-more/",
+            "from-the-wasteland-at-full-speed-into-the-middle-ages-a-fiery-side-program/",
+            "the-woa-x-mas-calendar-2024-the-bands-of-the-2nd-of-advent/",
+            "the-1st-of-advent-brings-you-the-first-10-bands-of-the-woa-x-mas-calendar-2024/",
+            "wacken-open-air-2025-all-info-regarding-the-pre-sale/",
+            "the-finale-of-the-woa-x-mas-calendar-2024-on-christmas-eve/",
+        )
+        sources2025 = ["https://www.wacken.com/en/news-details/" + u for u in urls2025]
+        more2025 = [r for r in editions if r["source"] in sources2025]
+        self.assertEqual([r["source"] for r in more2025], sources2025)
+        self.assertEqual([len(r["lineup"]) for r in more2025], [6, 4, 1, 3, 1, 1, 1])
+        raw2025 = wacken_rows["2025-07-30"]
+        for r in more2025:
+            self.assertEqual((r["startDate"], r["endDate"]), ("2025-07-30", "2025-08-02"))
+            self.assertEqual(r["corroboratingSource"], wacken.SOURCE)
+            self.assertTrue(set(r["lineup"]) <= set(raw2025["lineup"]))
+            self.assertTrue(registry.exact_reviewed_edition(r))
+            self.assertFalse(r["performanceVerified"])
+            for altered in (dict(r, lineup=r["lineup"]+["Injected artist"]),
+                            dict(r, performanceVerified=True),
+                            dict(r, source=r["source"]+"unreviewed")):
+                self.assertEqual(editorial.membership({"schema": 2, "knownFestivals": [altered]}, DAY), {})
+        names2025 = {n for r in more2025 for n in r["lineup"]}
+        self.assertEqual(len(names2025), 17)
+        self.assertTrue({"Bai Bang", "Extinct", "Livløs", "BAP", "Feelgood Mclouds",
+                         "Britta Görtz", "Tarja & Marco Hietala", "Tabernis"}.isdisjoint(names2025))
+        a = merge_archives(a, supplement(more2025))
+        members2025 = editorial.membership(a, DAY)
+        expected2025 = {seed.stable_name_key(n) for n in names2025}
+        self.assertEqual(set(members2025), set(final_members) | expected2025)
+        self.assertEqual(len(set(members2025) - set(final_members)), 17)
+        self.assertEqual(len(members2025), 5629)
+        profile_ids2025 = {seed.stable_name_key(n) for n in
+                          ("Helsott", "Istapp", "Charles the Goat", "Lake Malice", "Lakeview")}
+        a["manualEditorialProfiles"]["profiles"].update(
+            {k: full_profiles["profiles"][k] for k in profile_ids2025})
+        report2025 = seed.build(ENC, FEST, DAY, prior=final_report, archive=a)
+        projection2025 = build(ENC, report2025, active(), today=DAY,
+                               revoked_events=set(), revoked_artists=set())
+        self.assertEqual(projection2025["counts"]["admittedReferences"], len(members2025))
+        self.assertEqual(projection2025["counts"]["concertResearchEligibleReferences"], len(members2025))
+        self.assertFalse(projection2025["publicationAllowed"])
+        self.assertEqual(projection2025["approvalsProposed"], 0)
+        refreshed2025 = seed.build(ENC, FEST, DAY, prior=report2025, archive=a)
+        for key in expected2025:
+            candidate = refreshed2025["festivalNames"][key]
+            self.assertTrue(candidate["futureConcertResearchEnabled"])
+            for flag in ("identityAuthenticated", "genreAuthenticated", "concertVerified", "publicationAllowed"):
+                self.assertFalse(candidate[flag])
+        for key in profile_ids2025 | profile_ids:
+            self.assertEqual(refreshed2025["festivalNames"][key]["manualProfile"], full_profiles["profiles"][key])
