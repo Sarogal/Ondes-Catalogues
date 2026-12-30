@@ -745,3 +745,43 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
             self.assertTrue(candidate["futureConcertResearchEnabled"])
             for flag in ("identityAuthenticated", "genreAuthenticated", "concertVerified", "publicationAllowed"):
                 self.assertFalse(candidate[flag])
+
+        # Metal Battle finalists: historical participation in the international
+        # competition, not authentication of their performance or metadata.
+        battle_url = "https://www.metal-battle.com/line-up/?ba_view=list"
+        battle = [r for r in editions if r["source"] == battle_url]
+        self.assertEqual([r["startDate"][:4] for r in battle],
+                         ["2004", "2007", "2010", "2011", "2012", "2013", "2014", "2015",
+                          "2016", "2017", "2018", "2022", "2023", "2024", "2025", "2026"])
+        self.assertEqual([len(r["lineup"]) for r in battle],
+                         [11, 1, 19, 23, 27, 27, 27, 25, 28, 9, 26, 14, 29, 29, 27, 27])
+        for r in battle:
+            raw_row = wacken_rows[r["startDate"]]
+            self.assertEqual(r["endDate"], raw_row["endDate"])
+            self.assertEqual(r["corroboratingSource"], wacken.SOURCE)
+            self.assertTrue(set(r["lineup"]) <= set(raw_row["lineup"]))
+            self.assertTrue(registry.exact_reviewed_edition(r))
+            self.assertFalse(r["performanceVerified"])
+            for altered in (dict(r, lineup=r["lineup"] + ["Injected artist"]),
+                            dict(r, source=battle_url + "&unreviewed=true"),
+                            dict(r, performanceVerified=True)):
+                self.assertEqual(editorial.membership({"schema": 2, "knownFestivals": [altered]}, DAY), {})
+        a = merge_archives(a, supplement(battle))
+        battle_members = editorial.membership(a, DAY)
+        expected = {seed.stable_name_key(n) for row in battle for n in row["lineup"]}
+        self.assertEqual(len(expected), 349)
+        self.assertEqual(set(battle_members), set(new_members) | expected)
+        self.assertEqual(len(set(battle_members) - set(new_members)), 263)
+        self.assertEqual(len(battle_members), 5568)
+        battle_report = seed.build(ENC, FEST, DAY, prior=new_report, archive=a)
+        battle_projection = build(ENC, battle_report, active(), today=DAY,
+                                  revoked_events=set(), revoked_artists=set())
+        self.assertEqual(battle_projection["counts"]["admittedReferences"], len(battle_members))
+        self.assertEqual(battle_projection["counts"]["concertResearchEligibleReferences"], len(battle_members))
+        self.assertFalse(battle_projection["publicationAllowed"])
+        self.assertEqual(battle_projection["approvalsProposed"], 0)
+        for key in set(battle_members) - set(new_members):
+            candidate = battle_report["festivalNames"][key]
+            self.assertTrue(candidate["futureConcertResearchEnabled"])
+            for flag in ("identityAuthenticated", "genreAuthenticated", "concertVerified", "publicationAllowed"):
+                self.assertFalse(candidate[flag])
