@@ -13,6 +13,10 @@ import json
 # Bloodstock: the 16 official archive / independent setlist intersections
 # already committed through PRs 1726, 1727 and 1729.
 REVIEWED_EDITIONS = {
+    # Wacken 2019: bounded match within the archived edition dates.
+    ('wacken-open-air', '2019-08-01', '2019-08-03') +
+    ('https://www.wacken.com/fileadmin/user_upload/pdf/WOA2019-RunningOrder-Tage-20190724.pdf',):
+        'bedd0303bc183ba6c84e966c6a2cf59e545205c5fe7a35441c2f0bc337f092b3',
     # Wacken: bounded intersections with the organizer’s dated running orders.
     ('wacken-open-air', '2022-08-03', '2022-08-07') +
     ('https://www.wacken.com/fileadmin/user_upload/pdf/WOA22_RunningOrder_SW.pdf',):
