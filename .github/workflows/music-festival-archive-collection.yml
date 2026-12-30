@@ -1,0 +1,94 @@
+name: Grosses Ondes — archives historiques spécialisées (collecte privée)
+on:
+  schedule:
+    # First-party archive budget: a single page per UTC day. No dispatch.
+    - cron: '23 3 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: grossesondes-concerts-public-private-intake
+  queue: max
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: >-
+      github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' &&
+      github.event_name == 'schedule' &&
+      vars.GROSSES_ONDES_MUSIC_COMMON_MODE == 'autonomous' &&
+      vars.GROSSES_ONDES_MUSIC_AUTONOMOUS_SCHEDULE_ENABLED == 'enabled' &&
+      vars.GROSSES_ONDES_MUSIC_SLOT_GUARD_ENABLED == 'enabled'
+    concurrency:
+      group: ondes-cloud-publication
+      queue: max
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: false
+          path: publisher
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Tests hors réseau
+        working-directory: publisher
+        run: python -m unittest discover -s tests -p 'test_music_festival_archive*.py' -v
+      - uses: actions/checkout@v4
+        with:
+          repository: Sarogal/GrossesOndes
+          ref: main
+          path: confidential
+          token: ${{ secrets.GROSSES_ONDES_INTAKE_READ_TOKEN }}
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout: |
+            automation/concerts/intake/registry.json
+            automation/concerts/intake/music-festival-archive-research.json
+          sparse-checkout-cone-mode: false
+      - name: Réservation et collecte privée (aucune publication)
+        working-directory: publisher
+        env:
+          INTAKE_PUSH_TOKEN: ${{ secrets.GROSSES_ONDES_INTAKE_WRITE_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$INTAKE_PUSH_TOKEN"
+          HEADER="$(printf 'x-access-token:%s' "$INTAKE_PUSH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$HEADER"
+          unset INTAKE_PUSH_TOKEN
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0='http.https://github.com/Sarogal/GrossesOndes.extraheader'
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $HEADER"
+          export GIT_TERMINAL_PROMPT=0
+          unset HEADER
+          git -C ../confidential config user.name 'github-actions[bot]'
+          git -C ../confidential config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if ! python -m scripts.music_festival_archive_production \
+              . "$(git rev-parse HEAD)" ../confidential "$(git -C ../confidential rev-parse HEAD)" \
+              > "$RUNNER_TEMP/archive-aggregate.json" 2>"$RUNNER_TEMP/archive-error.log"; then
+            echo "::error::Collecte interrompue ; aucune publication, aucun nouvel essai."
+            exit 1
+          fi
+          python - "$RUNNER_TEMP/archive-aggregate.json" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, sys
+          r = json.load(open(sys.argv[1]))
+          assert r["publicationAllowed"] is r["eventPublicationAllowed"] is False
+          assert r["admissionsAdded"] == 0 and 0 <= r["requestsAttempted"] <= 1
+          print("### Archives spécialisées — mémoire privée")
+          for key in ("festivals", "reviewedSources", "pages", "requestsAttempted",
+                      "rosterPages", "observedLabels", "distinctObservedReferences", "committedCheckpoints",
+                      "privatePersistenceVerified", "admissionsAdded"):
+              print(f"- {key}: {r[key]}")
+          for key in ("already_admitted_reference", "historical_corroboration_candidate",
+                      "new_archive_candidate"):
+              print(f"- {key}: {r['reviewCounts'].get(key, 0)}")
+          PY
+      - name: Nettoyage
+        if: always()
+        run: rm -f "$RUNNER_TEMP/archive-aggregate.json" "$RUNNER_TEMP/archive-error.log"
