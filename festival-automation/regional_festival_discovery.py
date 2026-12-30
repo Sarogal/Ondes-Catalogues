@@ -5,7 +5,7 @@ indexes, records visible themed detail links, and never fetches a discovered
 URL, certifies an organizer, or modifies a public catalogue.
 """
 import argparse
-from datetime import date, timedelta, datetime
+from datetime import date, timedelta, datetime, timezone
 import json
 from pathlib import Path
 import re
@@ -17,6 +17,7 @@ from regional_visible_article_clues import (
     visible_article_clues, update_private_articles)
 
 from official_watch import get_page, permitted_url
+from source_transport_observation import new_cost, observe
 from source_qualification import Anchors, VisibleContent, clean_url, normalized
 from regional_source_diagnostics import record_regional_diagnostics
 from shared_concert_venue_indexes import shared_venue_indexes
@@ -820,7 +821,21 @@ def scan_regional_indexes(report, state, indexes, today, fetch=get_page,
         if source_url != origin:
             page_attempted += 1
         try:
-            html = fetch_for_index(origin, fetch)(source_url)
+            reader = fetch_for_index(origin, fetch)
+            # Only the actual supported readers provide transport counters.
+            # Fixture readers remain unmeasured, not deceptively zero-cost.
+            if reader is get_page or reader is fetch_public_html:
+                method = "urllib" if reader is get_page else "dns_pinned"
+                captured = datetime.now(timezone.utc)
+                cost = new_cost()
+                if captured.astimezone(ZoneInfo("Europe/Paris")).date() == now:
+                    outcome["transportObservation"] = cost
+                    outcome["transportObservedAt"] = captured.isoformat()
+                    outcome["transportMethod"] = method
+                with observe(cost, "root" if source_url == origin else "auxiliary"):
+                    html = reader(source_url)
+            else:
+                html = reader(source_url)
             html_received = True
             page_diagnostics = {}
             links = candidate_links(
@@ -1045,3 +1060,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
