@@ -11,7 +11,11 @@ import argparse
 import datetime as dt
 import json
 import re
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
+from source_transport_observation import validate_cost
 
 
 def read(path):
@@ -167,7 +171,7 @@ def describe_venue(item):
     def count(value):
         return value if type(value) is int and 0 <= value <= 100_000 else 0
 
-    return {
+    result = {
         "name": item.get("venue", "unknown"), "status": status,
         "detailsRead": count(details.get("detailPagesRead", 0)),
         "detailsErrors": count(details.get("detailErrors", 0)),
@@ -177,6 +181,15 @@ def describe_venue(item):
         "htmlVisibleBillLeads": count(item.get("htmlVisibleBillLeads", 0)),
         "candidatesDetected": count(item.get("candidatesDetected", 0)),
     }
+
+    source_id = item.get("sourceId")
+    cost = validate_cost(item.get("transportObservation"))
+    if (isinstance(source_id, str)
+            and re.fullmatch(r"[a-zA-Z0-9._-]{1,160}", source_id)
+            and cost is not None):
+        result["sourceId"] = source_id
+        result["transportObservation"] = cost
+    return result
 
 
 def describe_organizer(item):
@@ -415,6 +428,7 @@ def build(discovery, tours, registry, official, watch, archive_summaries, when,
         **describe_preflight(preflight),
         **describe_open_world(open_world),
         "generatedAt": when,
+        "venueObservationAt": discovery.get("generatedAt"),
         "openAgendaDiscovery": oa,
         "additionalArchiveChannels": optional_archives,
         "additionalArchiveCoverageComplete": all(v is not None for v in optional_archives.values()),
