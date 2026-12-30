@@ -13,6 +13,25 @@ import json
 # Bloodstock: the 16 official archive / independent setlist intersections
 # already committed through PRs 1726, 1727 and 1729.
 REVIEWED_EDITIONS = {
+    # Brutal Assault: dated organizer announcements and archived organizer posters.
+    ('brutal-assault', '2017-08-09', '2017-08-12') +
+    ('https://www.shootmeagain.com/readnews/54931_brutalassaultfestivalsortiedurunningorder',):
+        'f894700668e42cd57fb4c130444f401981e09af9d19b989d20f6ca0801acd968',
+    ('brutal-assault', '2018-08-08', '2018-08-11') +
+    ('https://antichristmagazine.com/brutal-assault-2018-bands-allocation-for-festival-days/',):
+        '4bd783621413f43c8ca99a02d641753c3e766d90db40711306e0cc2311be57a7',
+    ('brutal-assault', '2019-08-07', '2019-08-10') +
+    ('https://brutalassault.cz/en/a/96/line-up-changes',):
+        '52c4663bf1b7e20a3e53efe7bf9a0dc045ed8a216b9cfd4e00357b723df81764',
+    ('brutal-assault', '2022-08-09', '2022-08-13') +
+    ('https://brutalassault.cz/en/a/329/line-up-is-complete-running-order-for-2022',):
+        '624ef4e8439097ca61463b1be15ccd6ce9c8feb4283ee52ea5846a7e45ae0930',
+    ('brutal-assault', '2024-08-07', '2024-08-10') +
+    ('https://brutalassault.cz/en/a/509/come-to-a-brutal-inspection-come-to-brutal-assault-for-one-day',):
+        '0339352ae45d2c97166437e372342d683d263f5b9c3f7e804f59177b813b51e4',
+    ('brutal-assault', '2025-08-06', '2025-08-09') +
+    ('https://brutalassault.cz/cs/a/633/running-order-festivalu-je-zde',):
+        '4e2d586c3e70c2544c1dd66a2bbd806f7944279071297a48de7b075dd8b77507',
     # Brutal Assault 2023: organizer lineup intersected with immutable research.
     ('brutal-assault', '2023-08-09', '2023-08-12') +
     ('https://brutalassault.cz/en/a/416/kal-stage-has-line-up-brutal-is-complete',):

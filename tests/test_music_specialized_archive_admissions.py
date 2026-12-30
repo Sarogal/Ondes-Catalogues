@@ -351,7 +351,7 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
         from automation.concerts import music_brutal_assault_historical_nominations as brutal
         raw_brutal = read("reviews/grossesondes-music-brutal-assault-1996-2025-cc-by-sa.json")
         source_rows = {r["startDate"]: r for r in brutal.review_artifact(raw_brutal)}
-        reviewed = [r for r in editions if r["slug"] == "brutal-assault"]
+        reviewed = [r for r in editions if r["slug"] == "brutal-assault" and r["startDate"] == "2023-08-09"]
         self.assertEqual(len(reviewed), 1)
         row = reviewed[0]
         self.assertEqual(row["source"], "https://brutalassault.cz/en/a/416/kal-stage-has-line-up-brutal-is-complete")
@@ -545,6 +545,52 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
         self.assertEqual(poster_projection["approvalsProposed"], 0)
         for key in set(poster_members) - set(oldest_members):
             candidate = poster_report["festivalNames"][key]
+            self.assertTrue(candidate["futureConcertResearchEnabled"])
+            for flag in ("identityAuthenticated", "genreAuthenticated", "concertVerified", "publicationAllowed"):
+                self.assertFalse(candidate[flag])
+
+        # Dated Brutal Assault programs; 2022 fixes source dates without changing the research artifact.
+        programs = [r for r in editions if r["slug"] == "brutal-assault"
+                    and r["startDate"] != "2023-08-09"]
+        self.assertEqual([r["startDate"][:4] for r in programs],
+                         ["2017", "2018", "2019", "2022", "2024", "2025"])
+        self.assertEqual([len(r["lineup"]) for r in programs], [78, 100, 14, 122, 112, 104])
+        raw_years = {r["startDate"][:4]: r for r in source_rows.values()}
+        for r in programs:
+            raw = raw_years[r["startDate"][:4]]
+            self.assertEqual(r["corroboratingSource"], brutal.SOURCE)
+            self.assertTrue(set(r["lineup"]) <= set(raw["lineup"]))
+            self.assertFalse(r["performanceVerified"])
+            if r["startDate"][:4] == "2022":
+                self.assertEqual((raw["startDate"], raw["endDate"]), ("2022-08-10", "2022-08-14"))
+                self.assertEqual((r["startDate"], r["endDate"]), ("2022-08-09", "2022-08-13"))
+            else:
+                self.assertEqual((r["startDate"], r["endDate"]), (raw["startDate"], raw["endDate"]))
+            self.assertEqual(editorial.membership({"schema": 2, "knownFestivals":
+                [dict(r, lineup=r["lineup"] + ["Injected artist"])]}, DAY), {})
+            self.assertEqual(editorial.membership({"schema": 2, "knownFestivals":
+                [dict(r, source="https://brutalassault.cz/unreviewed")]}, DAY), {})
+        self.assertNotIn("Gost", programs[2]["lineup"])
+        self.assertNotIn("This Is Hell", programs[4]["lineup"])
+        self.assertNotIn("Counterparts", programs[5]["lineup"])
+        from scripts.music_targeted_admission_plan import merge_archives
+        a = merge_archives(a, {"schema": "grossesondes.music.historical-editions.v1",
+                               "publicationAllowed": False, "approvalsProposed": 0,
+                               "editions": programs})
+        program_members = editorial.membership(a, DAY)
+        expected = {seed.stable_name_key(n) for row in programs for n in row["lineup"]}
+        self.assertEqual(set(program_members), set(poster_members) | expected)
+        self.assertEqual(len(expected), 447)
+        self.assertEqual(len(set(program_members) - set(poster_members)), 62)
+        self.assertEqual(len(program_members), 5117)
+        program_report = seed.build(ENC, FEST, DAY, prior=poster_report, archive=a)
+        program_projection = build(ENC, program_report, active(), today=DAY, revoked_events=set(), revoked_artists=set())
+        self.assertEqual(program_projection["counts"]["admittedReferences"], len(program_members))
+        self.assertEqual(program_projection["counts"]["concertResearchEligibleReferences"], len(program_members))
+        self.assertFalse(program_projection["publicationAllowed"])
+        self.assertEqual(program_projection["approvalsProposed"], 0)
+        for key in set(program_members) - set(poster_members):
+            candidate = program_report["festivalNames"][key]
             self.assertTrue(candidate["futureConcertResearchEnabled"])
             for flag in ("identityAuthenticated", "genreAuthenticated", "concertVerified", "publicationAllowed"):
                 self.assertFalse(candidate[flag])
