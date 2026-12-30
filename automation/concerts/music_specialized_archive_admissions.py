@@ -28,6 +28,28 @@ REVIEWED_EDITIONS = {
     ('wacken-open-air', '2024-07-31', '2024-08-03') +
     ('https://www.wacken.com/fileadmin/user_upload/pdf/woa_24_running-order_print_A3_240726.pdf',):
         'e369a8aa3edbfbba08109789a2bfbf7b0823108ce1cf5c54a46512d7af12dc2c',
+    # Summer Breeze: 1999–2005 dated organizer gallery intersections.
+    ('summer-breeze', '1999-07-02', '1999-07-03') +
+    ('https://www.summer-breeze.de/en/bilder/festival/summer-breeze-1999/',):
+        '71e97a01ce2cef2b225d0d786087a6ba6f8c26fbb36602a3e2f14873f85262d5',
+    ('summer-breeze', '2000-08-24', '2000-08-26') +
+    ('https://www.summer-breeze.de/en/bilder/festival/summer-breeze-2000/',):
+        'ac3be94aae14b2049133f331d6e612cfb27c0c25cbb49619cc6e2a9997861197',
+    ('summer-breeze', '2001-08-23', '2001-08-25') +
+    ('https://www.summer-breeze.de/en/bilder/festival/summer-breeze-2001/',):
+        '117ece71ee127046efa37b5d73c163d0da79a6bbaba06e16c3232769245b24a5',
+    ('summer-breeze', '2002-08-22', '2002-08-24') +
+    ('https://www.summer-breeze.de/en/bilder/festival/summer-breeze-2002/',):
+        '01017a4f09df05e9c234505a1fed3c272881040126c61f7c3c3601f70305f1aa',
+    ('summer-breeze', '2003-08-21', '2003-08-23') +
+    ('https://www.summer-breeze.de/en/bilder/festival/summer-breeze-2003/',):
+        'c0ea2f7419daabfdff162000c9bc23a079e7a594c563ef5c0dab2154eccf11f7',
+    ('summer-breeze', '2004-08-19', '2004-08-21') +
+    ('https://www.summer-breeze.de/en/bilder/festival/summer-breeze-2004/',):
+        'f0d06b24799dc295ffb900f9aa5bdf7cd025768f33a737fb3133e419fbc9551d',
+    ('summer-breeze', '2005-08-18', '2005-08-20') +
+    ('https://www.summer-breeze.de/en/bilder/festival/summer-breeze-2005/',):
+        '30a0e69ca310e4dfdce39c3b8f41e26880af7ffd00da58382f44feecde984b66',
     # Summer Breeze: 2006–2010 dated organizer gallery intersections.
     ('summer-breeze', '2006-08-17', '2006-08-19') +
     ('https://www.summer-breeze.de/en/bilder/festival/summer-breeze-2006/',):
