@@ -2,6 +2,8 @@
 import copy
 import datetime as dt
 import json
+from pathlib import Path
+import tempfile
 import unittest
 
 import music_encyclopedia_active_profiles as view
@@ -24,6 +26,50 @@ def data():
 
 
 class ActiveProfileTests(unittest.TestCase):
+    def test_same_cycle_offline_archive_refresh_is_atomic_and_preserves_local_memory(self):
+        import festival_music_encyclopedia as seed
+        import wikidata_music_cycle as cycle
+        e, admissions, stale = data()
+        e["asOf"] = DAY.isoformat()
+        e["commonProfiles"] = view.build(e, admissions, stale, today=DAY)
+        e["commonProfilesOutcome"] = "refreshed"
+        e["visualLibrary"] = {"privateExample": "must survive"}
+        e["artists"]["band"]["concertAdmissionNominations"] = [{"eventId": "retained"}]
+        before = copy.deepcopy(e)
+        archive = {"schema": 2, "knownFestivals": [
+            r for r in json.loads((view.ROOT / "reviews/grossesondes-music-historical-editions.json")
+                                  .read_text("utf-8"))["editions"] if r["slug"] == "bloodstock-open-air"]}
+        now = dt.datetime.combine(DAY, dt.time(12), tzinfo=dt.timezone.utc)
+        def collect(*args, **kwargs):
+            self.fail("Offline refresh must not access the network")
+        fresh = cycle.step(e, {"schema": 1, "festivals": []}, now, prior=None,
+            build=lambda *args, **kwargs: seed.build(*args, archive=archive, **kwargs),
+            collect=collect, allow_network=False, held_error=RuntimeError, page_error=ValueError)
+        self.assertEqual(fresh["lastOutcome"], "offline_seed_refreshed")
+        self.assertEqual(fresh["successfulPages"], 0)
+        with tempfile.TemporaryDirectory() as folder:
+            target, registry, state = (Path(folder) / p for p in ("encyclopedia.json", "admissions.json", "state.json"))
+            for path, obj in ((target, e), (registry, admissions), (state, fresh)):
+                path.write_text(json.dumps(obj), encoding="utf-8")
+            updated = view.refresh_file(target, registry, state, today=DAY)
+            self.assertEqual(json.loads(target.read_text("utf-8")), updated)
+            self.assertEqual(updated["commonProfilesOutcome"], "refreshed")
+            old_audit = e["commonProfiles"]["admissionAudit"]["counts"]
+            new_audit = updated["commonProfiles"]["admissionAudit"]["counts"]
+            self.assertEqual(new_audit["admittedReferences"] - old_audit["admittedReferences"], 881)
+            self.assertEqual(new_audit["concertResearchEligibleReferences"], new_audit["admittedReferences"])
+            self.assertFalse(updated["commonProfiles"]["admissionAudit"]["publicationAllowed"])
+            self.assertEqual({k:v for k,v in updated.items() if k != "commonProfiles"},
+                             {k:v for k,v in before.items() if k != "commonProfiles"})
+            snapshot = target.read_bytes()
+            state.write_text('{"schema":"invalid"}', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                view.refresh_file(target, registry, state, today=DAY)
+            self.assertEqual(target.read_bytes(), snapshot)
+            with self.assertRaises(ValueError):
+                view.refresh_file(target, registry, state, today=DAY + dt.timedelta(days=1))
+            self.assertEqual(target.read_bytes(), snapshot)
+
     def test_project_cc0_genres_and_exact_id_site_hint(self):
         args = data()
         before = copy.deepcopy(args)
