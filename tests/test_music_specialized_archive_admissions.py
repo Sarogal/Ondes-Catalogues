@@ -203,7 +203,7 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
         raw = read("reviews/grossesondes-music-summer-breeze-1997-2026-cc-by-sa.json")
         original = {r["startDate"]: r for r in summer.review_artifact(raw)}
         editions = read("reviews/grossesondes-music-historical-editions.json")["editions"]
-        rows = [r for r in editions if r["slug"] == "summer-breeze"]
+        rows = [r for r in editions if r["slug"] == "summer-breeze" and r["startDate"] >= "2019"]
         self.assertEqual(len(rows), 6)
         self.assertEqual([len(r["lineup"]) for r in rows], [96, 89, 112, 42, 61, 112])
         labels = {seed.stable_name_key(n) for row in rows for n in row["lineup"]}
@@ -281,7 +281,8 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
             wacken.FIELD: historical, wacken.RECENT_FIELD: raw}, DAY), {})
         a = archive()
         a["knownFestivals"].extend(r for r in editions if r["slug"] in
-                                   {"bloodstock-open-air", "graspop-metal-meeting", "summer-breeze"})
+                                   {"bloodstock-open-air", "graspop-metal-meeting", "summer-breeze"}
+                                   and not (r["slug"] == "summer-breeze" and r["startDate"] < "2019"))
         for module, path in (
             (obscene, "reviews/grossesondes-music-obscene-extreme-1999-2026-research.json"),
             (party, "reviews/grossesondes-music-party-san-1998-2026-research.json"),
@@ -373,5 +374,39 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
         self.assertEqual(final_projection["counts"]["concertResearchEligibleReferences"], 4653)
         self.assertFalse(final_projection["publicationAllowed"])
         self.assertEqual(final_projection["approvalsProposed"], 0)
+
+
+        # Older Summer Breeze retrospectives: independently bounded musical admission.
+        from automation.concerts import music_summer_breeze_historical_nominations as summer
+        raw_summer = read("reviews/grossesondes-music-summer-breeze-1997-2026-cc-by-sa.json")
+        source_summer = {r["startDate"]: r for r in summer.review_artifact(raw_summer)}
+        older_summer = [r for r in editions if r["slug"] == "summer-breeze" and r["startDate"] < "2019"]
+        self.assertEqual([len(r["lineup"]) for r in older_summer], [113, 114, 115])
+        for r in older_summer:
+            self.assertEqual(r["corroboratingSource"], summer.SOURCE)
+            self.assertEqual(r["endDate"], source_summer[r["startDate"]]["endDate"])
+            self.assertTrue(set(r["lineup"]) <= set(source_summer[r["startDate"]]["lineup"]))
+            self.assertNotIn("Bembers", r["lineup"])
+            self.assertNotIn("Randale", r["lineup"])
+            self.assertEqual(editorial.membership({"schema": 2, "knownFestivals":
+                [dict(r, lineup=["Injected artist"])]}, DAY), {})
+        a[summer.FIELD] = raw_summer
+        a["knownFestivals"].extend(older_summer)
+        more = editorial.membership(a, DAY)
+        expected = {seed.stable_name_key(n) for row in older_summer for n in row["lineup"]}
+        self.assertEqual(set(more), set(final_members) | expected)
+        self.assertEqual(len(expected), 325)
+        self.assertEqual(len(set(more) - set(final_members)), 68)
+        self.assertEqual(len(more), 4721)
+        new_report = seed.build(ENC, FEST, DAY, prior=final_report, archive=a)
+        new_projection = build(ENC, new_report, active(), today=DAY, revoked_events=set(), revoked_artists=set())
+        self.assertEqual(new_projection["counts"]["admittedReferences"], len(more))
+        self.assertEqual(new_projection["counts"]["concertResearchEligibleReferences"], len(more))
+        self.assertFalse(new_projection["publicationAllowed"])
+        self.assertEqual(new_projection["approvalsProposed"], 0)
+        new_key = sorted(set(more) - set(final_members))[0]
+        self.assertTrue(new_report["festivalNames"][new_key]["futureConcertResearchEnabled"])
+        for flag in ("identityAuthenticated", "genreAuthenticated", "concertVerified", "publicationAllowed"):
+            self.assertFalse(new_report["festivalNames"][new_key][flag])
         self.assertEqual(editorial.membership({"schema": 2, "knownFestivals":
             [dict(row, lineup=["Injected artist"])]}, DAY), {})
