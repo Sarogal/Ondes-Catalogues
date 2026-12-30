@@ -13,6 +13,13 @@ import json
 # Bloodstock: the 16 official archive / independent setlist intersections
 # already committed through PRs 1726, 1727 and 1729.
 REVIEWED_EDITIONS = {
+    # Wacken: bounded intersections with the organizer’s dated running orders.
+    ('wacken-open-air', '2022-08-03', '2022-08-07') +
+    ('https://www.wacken.com/fileadmin/user_upload/pdf/WOA22_RunningOrder_SW.pdf',):
+        '663d270e0771c556fe1134eefd6e5dcb6db813b0c4f0e903ef1ad22d6bb70933',
+    ('wacken-open-air', '2024-07-31', '2024-08-03') +
+    ('https://www.wacken.com/fileadmin/user_upload/pdf/woa_24_running-order_print_A3_240726.pdf',):
+        'a2ffc97edc17e1db6d91792372d2a071d5d0970b7121d04e006fa2ea1fdc7532',
     # Summer Breeze: dated official gallery labels intersected with the pinned CC BY-SA source.
     ('summer-breeze', '2019-08-14', '2019-08-17') +
     ('https://www.summer-breeze.de/en/bilder/festival/summer-breeze-2019/',):
