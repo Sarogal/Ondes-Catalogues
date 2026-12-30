@@ -28,6 +28,16 @@ REVIEWED_EDITIONS = {
     ('wacken-open-air', '2024-07-31', '2024-08-03') +
     ('https://www.wacken.com/fileadmin/user_upload/pdf/woa_24_running-order_print_A3_240726.pdf',):
         'e369a8aa3edbfbba08109789a2bfbf7b0823108ce1cf5c54a46512d7af12dc2c',
+    # Summer Breeze: 2011–2013 dated organizer gallery intersections.
+    ('summer-breeze', '2011-08-18', '2011-08-20') +
+    ('https://www.summer-breeze.de/en/bilder/festival/summer-breeze-2011/',):
+        '4813e574faba9493148373820f96476b3bc90570a15874aabf11df25221e977b',
+    ('summer-breeze', '2012-08-16', '2012-08-18') +
+    ('https://www.summer-breeze.de/en/bilder/festival/summer-breeze-2012/',):
+        '9ea971f3bc76ae889fbb719d62fae1fa0cfac242e8fe3b185143e8bb7e637b75',
+    ('summer-breeze', '2013-08-15', '2013-08-17') +
+    ('https://www.summer-breeze.de/en/bilder/festival/summer-breeze-2013/',):
+        '80afc73ccab1965ca6c5dab9e13b73f9977112ad9fb730a0416e2b4bf115dda0',
     # Summer Breeze: 2014–2015 independently corroborated retrospective labels.
     ('summer-breeze', '2014-08-14', '2014-08-16') +
     ('https://www.summer-breeze.de/en/rueckblick/summer-breeze-2014/',):
