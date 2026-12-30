@@ -1,5 +1,5 @@
 """Offline-only checks for regional festival transport telemetry."""
-from datetime import datetime
+from datetime import datetime, timedelta
 from email.message import Message
 from io import BytesIO
 from pathlib import Path
@@ -7,7 +7,6 @@ import sys
 from unittest import TestCase, mock
 from urllib.request import HTTPSHandler, build_opener
 from urllib.response import addinfourl
-from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "festival-automation"))
@@ -22,7 +21,8 @@ from automation.common import adaptive_source_shadow as shadow
 BASE = "https://sortir.limoges.fr/agenda"
 REGION = "Nouvelle-Aquitaine"
 SEED = {"id": "na-limoges", "region": REGION, "url": BASE}
-DAY = datetime.now(ZoneInfo("Europe/Paris")).date().isoformat()
+DAY = "2026-12-30"
+# Freeze the fixture civil day independently of the CI runner clock.
 WHEN = DAY + "T12:00:00+00:00"
 
 
@@ -51,6 +51,30 @@ class FakeHTTPS(HTTPSHandler):
 
 
 class FestivalTransportTests(TestCase):
+    def setUp(self):
+        # The suite can run across midnight in Paris, including in the full
+        # synchronizer campaigns. Keep the fixture clock and report day aligned.
+        patch = mock.patch.object(regional, "datetime", wraps=datetime)
+        self.clock = patch.start()
+        self.addCleanup(patch.stop)
+        self.clock.now.return_value = datetime.fromisoformat(WHEN)
+
+    def test_midnight_rollover_still_omits_mismatched_measurement(self):
+        urls, state = [], {"schema": "grossesondes.source-watch.v1"}
+        # Simulate the documented production guard: a report for yesterday
+        # must not attach the transport cost of a read starting today.
+        self.clock.now.return_value = datetime.fromisoformat(WHEN) + timedelta(days=1)
+        def factory(*handlers):
+            return build_opener(*handlers, FakeHTTPS(urls))
+        with mock.patch.object(official_watch, "build_opener", factory):
+            regional.scan_regional_indexes(report(), state, [SEED], DAY)
+        self.assertEqual(urls, [BASE, BASE + "/canonical"])
+        row = state[KEY][BASE]
+        self.assertEqual(row["status"], "SCANNED")
+        self.assertNotIn("transportObservation", row)
+        self.assertNotIn("transportMethod", row)
+        self.assertFalse(row["publication_authorized"])
+
     def test_regional_redirects_and_no_extra_reads(self):
         for blocked in (False, True):
             with self.subTest(blocked=blocked):
