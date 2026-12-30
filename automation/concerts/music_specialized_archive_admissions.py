@@ -13,6 +13,10 @@ import json
 # Bloodstock: the 16 official archive / independent setlist intersections
 # already committed through PRs 1726, 1727 and 1729.
 REVIEWED_EDITIONS = {
+    # Brutal Assault 2023: organizer lineup intersected with immutable research.
+    ('brutal-assault', '2023-08-09', '2023-08-12') +
+    ('https://brutalassault.cz/en/a/416/kal-stage-has-line-up-brutal-is-complete',):
+        '1eb30c5d48361f539634beec210adba0920a050acf0f347bff0ec900aba9b4b9',
     # Wacken 2019: bounded match within the archived edition dates.
     ('wacken-open-air', '2019-08-01', '2019-08-03') +
     ('https://www.wacken.com/fileadmin/user_upload/pdf/WOA2019-RunningOrder-Tage-20190724.pdf',):

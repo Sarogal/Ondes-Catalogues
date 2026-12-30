@@ -1,0 +1,5 @@
+# Brutal Assault 2023 — bounded historical admission
+
+Reuses the existing frozen Brutal Assault archive (https://de.wikipedia.org/w/index.php?oldid=269340584&title=Brutal_Assault%2FLine-ups, CC BY-SA 4.0). Corroboration: the organizer's dated 13 July 2023 lineup https://brutalassault.cz/en/a/416/kal-stage-has-line-up-brutal-is-complete for the 9–12 August 2023 edition. Match exact labels ignoring case and typographic apostrophes, retain artifact labels and exclude the separately announced KAL experimental/DJ stage, uncorroborated names and uncertain scope or decorated variants. The pinned validator also excludes held and cancelled labels. This partial announced-lineup review does not assert actual performances.
+
+117 reviewed names, +14 unique normalized references against the offline 4590-reference staged corpus, yielding 4604. Identity, genre, country, visual rights and future event verification remain independent. Existing archives and previous reviewed rows remain unchanged; no production dispatch or public event edit.
