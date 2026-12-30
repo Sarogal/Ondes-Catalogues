@@ -1,4 +1,4 @@
-"""Party.San archive: immutable provenance and independent research only."""
+"""Party.San archive: immutable provenance and independently gated musical admission."""
 import copy
 from datetime import date
 import json
@@ -44,9 +44,9 @@ class PartySanHistoricalResearchTests(unittest.TestCase):
         self.assertTrue(all("genreHints" not in r for r in rows))
         self.assertFalse({1996, 1997, 2020, 2021} & set(party.YEARS))
 
-    def test_research_only_and_nomination(self):
+    def test_music_admission_and_independent_nomination(self):
         archive = dict(BASE, **{party.FIELD: ARTIFACT})
-        self.assertEqual(editorial.membership(archive, DAY), {})
+        self.assertEqual(len(editorial.membership(archive, DAY)), 683)
         observations = list(encyclopedia.archive_observations(archive, DAY))
         self.assertEqual(len(observations), 994)
         self.assertTrue(all(row["source"] in {r["source"] for r in ARTIFACT["editions"]} and not row["performanceVerified"]
@@ -59,7 +59,13 @@ class PartySanHistoricalResearchTests(unittest.TestCase):
         first = encyclopedia.build(empty, festivals, DAY, archive=archive)
         self.assertEqual(first, encyclopedia.build(empty, festivals, DAY, archive=archive, prior=first))
         name = first["festivalNames"][encyclopedia.stable_name_key("Ferox")]
-        self.assertNotIn("universeMembership", name)
+        self.assertEqual(name["universeMembership"], {
+            "status": "included", "basis": "validated_festival_archives",
+            "festivals": ["party-san"]})
+        self.assertTrue(name["futureConcertResearchEnabled"])
+        self.assertFalse(name["identityAuthenticated"])
+        self.assertFalse(name["genreAuthenticated"])
+        self.assertFalse(name["concertVerified"])
         self.assertFalse(name["publicationAllowed"])
         self.assertGreater(len(directory.historical_tasks(archive, DAY, {})), 650)
         plan = run([], [entry("Ferox", "Q123")], archive=archive)
