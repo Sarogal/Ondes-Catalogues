@@ -62,7 +62,169 @@ REVIEWED_EDITIONS = {
     ('https://bloodstock.uk.com/events/boa-2026/history',):
         'f70a241d81f00668c9ced2b6cf41e3e8723b41186d1b8802292b4d5f63ec28ba',
 }
-SPECIALIZED_FESTIVALS = frozenset(key[0] for key in REVIEWED_EDITIONS)
+# These immutable artifacts already verify the complete input (including
+# lineup, provenance and cancellations). Pin each output edition's date/source
+# separately so the admission projection can validate persisted observations.
+ARTIFACT_EDITIONS = {
+    'obsceneExtremeHistoricalResearch': frozenset({
+        ('obscene-extreme', '1999-07-02', '1999-07-03',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+        ('obscene-extreme', '2000-07-07', '2000-07-08',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+        ('obscene-extreme', '2001-07-06', '2001-07-07',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+        ('obscene-extreme', '2002-07-11', '2002-07-13',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+        ('obscene-extreme', '2003-07-10', '2003-07-12',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+        ('obscene-extreme', '2004-07-08', '2004-07-10',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+        ('obscene-extreme', '2005-07-07', '2005-07-09',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+        ('obscene-extreme', '2006-07-13', '2006-07-15',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+        ('obscene-extreme', '2007-07-05', '2007-07-07',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+        ('obscene-extreme', '2008-07-10', '2008-07-12',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+        ('obscene-extreme', '2009-07-16', '2009-07-18',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+        ('obscene-extreme', '2010-07-15', '2010-07-17',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+        ('obscene-extreme', '2011-07-07', '2011-07-09',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+        ('obscene-extreme', '2012-07-11', '2012-07-14',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+        ('obscene-extreme', '2013-07-03', '2013-07-07',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+        ('obscene-extreme', '2014-07-16', '2014-07-20',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+        ('obscene-extreme', '2015-07-08', '2015-07-12',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+        ('obscene-extreme', '2016-07-13', '2016-07-17',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+        ('obscene-extreme', '2017-07-05', '2017-07-09',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+        ('obscene-extreme', '2018-07-18', '2018-07-22',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+        ('obscene-extreme', '2019-07-03', '2019-07-07',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+        ('obscene-extreme', '2021-07-14', '2021-07-17',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+        ('obscene-extreme', '2022-07-13', '2022-07-17',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+        ('obscene-extreme', '2023-07-05', '2023-07-09',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+        ('obscene-extreme', '2024-07-03', '2024-07-07',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+        ('obscene-extreme', '2025-07-09', '2025-07-13',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+        ('obscene-extreme', '2026-07-01', '2026-07-05',
+         'https://www.obsceneextreme.cz/en/bands/history'),
+    }),
+    'partySanHistoricalResearch': frozenset({
+        ('party-san', '1998-08-28', '1998-08-29',
+         'https://www.party-san.de/en/history/1996-2004'),
+        ('party-san', '1999-08-20', '1999-08-21',
+         'https://www.party-san.de/en/history/1996-2004'),
+        ('party-san', '2000-08-10', '2000-08-12',
+         'https://www.party-san.de/en/history/1996-2004'),
+        ('party-san', '2001-08-09', '2001-08-11',
+         'https://www.party-san.de/en/history/1996-2004'),
+        ('party-san', '2002-08-08', '2002-08-10',
+         'https://www.party-san.de/en/history/1996-2004'),
+        ('party-san', '2003-08-07', '2003-08-09',
+         'https://www.party-san.de/en/history/1996-2004'),
+        ('party-san', '2004-08-12', '2004-08-14',
+         'https://www.party-san.de/en/history/1996-2004'),
+        ('party-san', '2005-08-11', '2005-08-13',
+         'https://www.party-san.de/history/2005/bands-2005/'),
+        ('party-san', '2006-08-10', '2006-08-12',
+         'https://www.party-san.de/history/2006/bands-2006/'),
+        ('party-san', '2007-08-09', '2007-08-11',
+         'https://www.party-san.de/history/2007/bands-2007/'),
+        ('party-san', '2008-08-07', '2008-08-09',
+         'https://www.party-san.de/history/2008/bands-2008/'),
+        ('party-san', '2009-08-06', '2009-08-08',
+         'https://www.party-san.de/history/2009/bands-2009/'),
+        ('party-san', '2010-08-12', '2010-08-14',
+         'https://www.party-san.de/history/2010/bands-2010/'),
+        ('party-san', '2011-08-11', '2011-08-13',
+         'https://www.party-san.de/history/2011/bands-2011/'),
+        ('party-san', '2012-08-09', '2012-08-11',
+         'https://www.party-san.de/history/2012/bands-2012/'),
+        ('party-san', '2013-08-08', '2013-08-10',
+         'https://www.party-san.de/history/2013/bands-2013/'),
+        ('party-san', '2014-08-07', '2014-08-09',
+         'https://www.party-san.de/history/2014/bands-2014/'),
+        ('party-san', '2015-08-06', '2015-08-08',
+         'https://www.party-san.de/history/2015/bands-2015/'),
+        ('party-san', '2016-08-11', '2016-08-13',
+         'https://www.party-san.de/history/2016/bands-2016/'),
+        ('party-san', '2017-08-10', '2017-08-12',
+         'https://www.party-san.de/history/2017/bands-2017/'),
+        ('party-san', '2018-08-09', '2018-08-11',
+         'https://www.party-san.de/history/2018/bands-2018/'),
+        ('party-san', '2019-08-08', '2019-08-10',
+         'https://www.party-san.de/history/2019/bands-2019/'),
+        ('party-san', '2022-08-11', '2022-08-13',
+         'https://www.party-san.de/history/2022/bands-2022/'),
+        ('party-san', '2023-08-10', '2023-08-12',
+         'https://www.party-san.de/history/2023/bands-2023/'),
+        ('party-san', '2024-08-08', '2024-08-10',
+         'https://www.party-san.de/history/2024/bands-2024/'),
+        ('party-san', '2025-08-07', '2025-08-09',
+         'https://www.party-san.de/history/bands-2025'),
+        ('party-san', '2026-08-06', '2026-08-08',
+         'https://www.party-san.de/history/2026/bands-2026/'),
+    }),
+    'marylandDeathfestHistoricalResearch': frozenset({
+        ('maryland-deathfest', '2003-05-23', '2003-05-25',
+         'https://de.wikipedia.org/w/index.php?oldid=267609691&title=Maryland_Deathfest'),
+        ('maryland-deathfest', '2004-05-29', '2004-05-30',
+         'https://de.wikipedia.org/w/index.php?oldid=267609691&title=Maryland_Deathfest'),
+        ('maryland-deathfest', '2005-05-28', '2005-05-29',
+         'https://de.wikipedia.org/w/index.php?oldid=267609691&title=Maryland_Deathfest'),
+        ('maryland-deathfest', '2006-05-27', '2006-05-28',
+         'https://de.wikipedia.org/w/index.php?oldid=267609691&title=Maryland_Deathfest'),
+        ('maryland-deathfest', '2007-05-26', '2007-05-27',
+         'https://de.wikipedia.org/w/index.php?oldid=267609691&title=Maryland_Deathfest'),
+        ('maryland-deathfest', '2008-05-23', '2008-05-25',
+         'https://de.wikipedia.org/w/index.php?oldid=267609691&title=Maryland_Deathfest'),
+        ('maryland-deathfest', '2009-05-22', '2009-05-24',
+         'https://de.wikipedia.org/w/index.php?oldid=267609691&title=Maryland_Deathfest'),
+        ('maryland-deathfest', '2010-05-27', '2010-05-30',
+         'https://de.wikipedia.org/w/index.php?oldid=267609691&title=Maryland_Deathfest'),
+        ('maryland-deathfest', '2011-05-26', '2011-05-29',
+         'https://de.wikipedia.org/w/index.php?oldid=267609691&title=Maryland_Deathfest'),
+        ('maryland-deathfest', '2012-05-24', '2012-05-27',
+         'https://de.wikipedia.org/w/index.php?oldid=267609691&title=Maryland_Deathfest'),
+        ('maryland-deathfest', '2013-05-23', '2013-05-26',
+         'https://de.wikipedia.org/w/index.php?oldid=267609691&title=Maryland_Deathfest'),
+        ('maryland-deathfest', '2014-05-22', '2014-05-25',
+         'https://de.wikipedia.org/w/index.php?oldid=267609691&title=Maryland_Deathfest'),
+        ('maryland-deathfest', '2015-05-21', '2015-05-24',
+         'https://de.wikipedia.org/w/index.php?oldid=267609691&title=Maryland_Deathfest'),
+        ('maryland-deathfest', '2016-05-26', '2016-05-29',
+         'https://de.wikipedia.org/w/index.php?oldid=267609691&title=Maryland_Deathfest'),
+        ('maryland-deathfest', '2017-05-25', '2017-05-28',
+         'https://de.wikipedia.org/w/index.php?oldid=267609691&title=Maryland_Deathfest'),
+        ('maryland-deathfest', '2018-05-24', '2018-05-27',
+         'https://de.wikipedia.org/w/index.php?oldid=267609691&title=Maryland_Deathfest'),
+        ('maryland-deathfest', '2019-05-23', '2019-05-26',
+         'https://de.wikipedia.org/w/index.php?oldid=267609691&title=Maryland_Deathfest'),
+        ('maryland-deathfest', '2022-05-26', '2022-05-29',
+         'https://de.wikipedia.org/w/index.php?oldid=267609691&title=Maryland_Deathfest'),
+        ('maryland-deathfest', '2024-05-23', '2024-05-26',
+         'https://de.wikipedia.org/w/index.php?oldid=267609691&title=Maryland_Deathfest'),
+        ('maryland-deathfest', '2025-05-21', '2025-05-25',
+         'https://de.wikipedia.org/w/index.php?oldid=267609691&title=Maryland_Deathfest'),
+        ('maryland-deathfest', '2026-05-21', '2026-05-24',
+         'https://de.wikipedia.org/w/index.php?oldid=267609691&title=Maryland_Deathfest'),
+    }),
+}
+ARTIFACT_OBSERVATIONS = frozenset().union(*ARTIFACT_EDITIONS.values())
+SPECIALIZED_FESTIVALS = frozenset(key[0] for key in (*REVIEWED_EDITIONS, *ARTIFACT_OBSERVATIONS))
 
 
 def _key(row):
@@ -73,7 +235,7 @@ def _key(row):
 def reviewed_observation(row):
     """Check that the stored observation belongs to a reviewed edition."""
     return (isinstance(row, dict) and row.get("performanceVerified") is False
-            and _key(row) in REVIEWED_EDITIONS)
+            and (_key(row) in REVIEWED_EDITIONS or _key(row) in ARTIFACT_OBSERVATIONS))
 
 
 def observations(archive, today):
@@ -96,3 +258,19 @@ def observations(archive, today):
         if digest == REVIEWED_EDITIONS[key]:
             reviewed.append(row)
     yield from archive_observations({"schema": 2, "knownFestivals": reviewed}, today)
+
+    # A generic knownFestivals row cannot impersonate an approved artifact.
+    # Only the existing immutable validators open these three streams.
+    from automation.concerts import (
+        music_obscene_extreme_historical_nominations as obscene,
+        music_party_san_historical_nominations as party,
+        music_maryland_deathfest_historical_nominations as maryland,
+    )
+    for module in (obscene, party, maryland):
+        if module.FIELD not in archive:
+            continue
+        editions = module.review_artifact(archive[module.FIELD])
+        if ({_key(row) for row in editions} != ARTIFACT_EDITIONS[module.FIELD]
+                or len(editions) != len(ARTIFACT_EDITIONS[module.FIELD])):
+            raise ValueError("Changed specialized festival editorial edition inventory")
+        yield from archive_observations({"schema": 2, "knownFestivals": editions}, today)
