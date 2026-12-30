@@ -4,8 +4,9 @@ import unittest
 
 from automation.concerts import festival_music_encyclopedia as seed
 from automation.concerts import music_editorial_profiles as editorial
-from test_music_editorial_profiles import archive, ENC, FEST, read
-from test_music_admission_authority import build
+from automation.concerts.wikidata_music_cycle import committed_seed_archive
+from test_music_editorial_profiles import ROOT, ENC, FEST, TODAY, read
+from automation.concerts.music_admission_authority import build
 
 DAY = dt.date(2026, 12, 30)
 EXPECTED = {
@@ -18,16 +19,24 @@ EXPECTED = {
 
 class BloodstockEditorialProfiles(unittest.TestCase):
     def test_full_registry_preserved_with_reviewed_archive(self):
-        a = archive()
-        a["knownFestivals"].extend(
-            row for row in read("reviews/grossesondes-music-historical-editions.json")["editions"]
-            if row["slug"] == "bloodstock-open-air")
-        a["manualEditorialProfiles"] = read("reviews/grossesondes-music-manual-editorial-profiles.json")
-        members = editorial.membership(a, DAY)
-        profiles = editorial.manual_profiles(a, members, DAY)
-        first = seed.build(ENC, FEST, DAY, archive=a)
+        # Exercise the complete committed archive, not the deliberately French-only
+        # fixture. New profiles may belong to any reviewed festival.
+        a = committed_seed_archive(ROOT)
+        self.assertEqual(a["manualEditorialProfiles"],
+                         read("reviews/grossesondes-music-manual-editorial-profiles.json"))
+        today = max(TODAY, DAY)
+        members = editorial.membership(a, today)
+        profiles = editorial.manual_profiles(a, members, today)
+        first = seed.build(ENC, FEST, today, archive=a)
         fresh = seed.build(ENC, FEST, DAY, prior=first)
         self.assertEqual(len(profiles), len(a["manualEditorialProfiles"]["profiles"]))
+        for key, profile in profiles.items():
+            self.assertEqual(first["festivalNames"][key]["manualProfile"], profile)
+            self.assertEqual(fresh["festivalNames"][key]["manualProfile"], profile)
+        # Orphan facts must still fail closed, even in the full registry.
+        with self.assertRaisesRegex(ValueError, "Invalid manual artist reference"):
+            editorial.manual_profiles(a, {k: v for k, v in members.items()
+                                           if k != editorial.stable_name_key("200 Stab Wounds")}, today)
         for name, (country, genre) in EXPECTED.items():
             key = editorial.stable_name_key(name)
             with self.subTest(name=name):
@@ -46,7 +55,7 @@ class BloodstockEditorialProfiles(unittest.TestCase):
         active = {"schema": "grossesondes.music.international-admissions.v1",
                   "eventPublicationAllowed": False, "artists": {},
                   "revokedWikidataIds": [], "revokedMusicBrainzIds": []}
-        projection = build(ENC, fresh, active, today=DAY,
+        projection = build(ENC, fresh, active, today=today,
                            revoked_events=set(), revoked_artists=set())
         self.assertEqual(projection["counts"]["admittedReferences"], len(members))
         self.assertEqual(projection["counts"]["concertResearchEligibleReferences"], len(members))
