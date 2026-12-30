@@ -261,9 +261,12 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
         original = {r["startDate"]: r for r in wacken.review_recent_artifact(raw)}
         editions = read("reviews/grossesondes-music-historical-editions.json")["editions"]
         rows = [r for r in editions if r["slug"] == "wacken-open-air" and r["startDate"] >= "2022"]
-        self.assertEqual([len(r["lineup"]) for r in rows], [94, 38])
+        self.assertEqual([len(r["lineup"]) for r in rows], [94, 127])
         labels = {seed.stable_name_key(n) for row in rows for n in row["lineup"]}
-        self.assertEqual(len(labels), 131)
+        self.assertEqual(len(labels), 217)
+        # Keep the previously reviewed 2024 references intact.
+        prior_2024 = ['Accept', 'The Amity Affliction', 'Amon Amarth', 'Ankor', 'Architects', 'Armored Saint', 'Axel Rudi Pell', 'Beast in Black', 'Betontod', 'Blind Guardian', 'Blues Pills', 'Bury Tomorrow', 'Butcher Babies', 'Cradle of Filth', 'Crystal Viper', 'The Darkness', 'DragonForce', 'Emil Bulls', 'Feuerschwanz', 'Fiddler’s Green', 'Flogging Molly', 'Girlschool', 'KK’s Priest', 'Korn', 'Knorkator', 'Motionless in White', 'Oomph!', 'Pain', 'Red Fang', 'Sonata Arctica', 'Spiritbox', 'Suzi Quatro', 'The Sweet', 'Testament', 'The Warning', 'Uli Jon Roth', 'Whitechapel', 'Zebrahead']
+        self.assertTrue(set(prior_2024) <= set(rows[1]["lineup"]))
         for row, source in zip(rows, (
             "https://www.wacken.com/fileadmin/user_upload/pdf/WOA22_RunningOrder_SW.pdf",
             "https://www.wacken.com/fileadmin/user_upload/pdf/woa_24_running-order_print_A3_240726.pdf",
@@ -291,12 +294,12 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
         a["knownFestivals"].extend(rows)
         members = editorial.membership(a, DAY)
         self.assertEqual(set(members), set(before) | labels)
-        self.assertEqual(len(set(members) - set(before)), 29)
+        self.assertEqual(len(set(members) - set(before)), 79)
         report = seed.build(ENC, FEST, DAY, archive=a)
         projection = build(ENC, report, active(), today=DAY,
                            revoked_events=set(), revoked_artists=set())
-        self.assertEqual(projection["counts"]["admittedReferences"], 4556)
-        self.assertEqual(projection["counts"]["concertResearchEligibleReferences"], 4556)
+        self.assertEqual(projection["counts"]["admittedReferences"], 4606)
+        self.assertEqual(projection["counts"]["concertResearchEligibleReferences"], 4606)
         self.assertFalse(projection["publicationAllowed"])
         self.assertEqual(projection["approvalsProposed"], 0)
         key = seed.stable_name_key("Voice of Baceprot")
@@ -329,11 +332,11 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
         fresh = editorial.membership(a, DAY)
         expected = {seed.stable_name_key(n) for n in row["lineup"]}
         self.assertEqual(set(fresh), set(members) | expected)
-        self.assertEqual(len(set(fresh) - set(members)), 34)
+        self.assertEqual(len(set(fresh) - set(members)), 33)
         refreshed = seed.build(ENC, FEST, DAY, prior=report, archive=a)
         latest = build(ENC, refreshed, active(), today=DAY, revoked_events=set(), revoked_artists=set())
-        self.assertEqual(latest["counts"]["admittedReferences"], 4590)
-        self.assertEqual(latest["counts"]["concertResearchEligibleReferences"], 4590)
+        self.assertEqual(latest["counts"]["admittedReferences"], 4639)
+        self.assertEqual(latest["counts"]["concertResearchEligibleReferences"], 4639)
         self.assertFalse(latest["publicationAllowed"])
         self.assertEqual(latest["approvalsProposed"], 0)
         candidate = refreshed["festivalNames"][seed.stable_name_key("Doch Chkae")]
@@ -366,8 +369,8 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
         final_report = seed.build(ENC, FEST, DAY, prior=refreshed, archive=a)
         final_projection = build(ENC, final_report, active(), today=DAY,
                                  revoked_events=set(), revoked_artists=set())
-        self.assertEqual(final_projection["counts"]["admittedReferences"], 4604)
-        self.assertEqual(final_projection["counts"]["concertResearchEligibleReferences"], 4604)
+        self.assertEqual(final_projection["counts"]["admittedReferences"], 4653)
+        self.assertEqual(final_projection["counts"]["concertResearchEligibleReferences"], 4653)
         self.assertFalse(final_projection["publicationAllowed"])
         self.assertEqual(final_projection["approvalsProposed"], 0)
         self.assertEqual(editorial.membership({"schema": 2, "knownFestivals":
