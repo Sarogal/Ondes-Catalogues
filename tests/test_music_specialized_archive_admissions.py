@@ -7,7 +7,7 @@ from automation.concerts import festival_music_encyclopedia as seed
 from automation.concerts import music_editorial_profiles as editorial
 from automation.concerts import music_specialized_archive_admissions as registry
 from test_music_editorial_profiles import archive, ENC, FEST, read
-from test_music_admission_authority import build, navigation
+from automation.concerts.music_admission_authority import build, navigation
 
 DAY = dt.date(2026, 12, 30)
 
@@ -246,5 +246,66 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
         self.assertFalse(report["festivalNames"][key]["concertVerified"])
         self.assertFalse(report["festivalNames"][key]["publicationAllowed"])
         for change in ({"lineup": ["Injected artist"]}, {"corroboratingSource": "https://invalid.example/"}, {"cancelled": True}):
+            self.assertEqual(editorial.membership({"schema": 2, "knownFestivals":
+                [dict(rows[0], **change)]}, DAY), {})
+
+    def test_wacken_running_orders_reuse_frozen_research_without_blanket_admission(self):
+        from automation.concerts import (
+            music_wacken_historical_nominations as wacken,
+            music_obscene_extreme_historical_nominations as obscene,
+            music_party_san_historical_nominations as party,
+            music_maryland_deathfest_historical_nominations as maryland,
+        )
+        historical = read("reviews/grossesondes-music-wacken-1990-2019-cc-by-sa.json")
+        raw = read("reviews/grossesondes-music-wacken-2022-2026-cc-by-sa.json")
+        original = {r["startDate"]: r for r in wacken.review_recent_artifact(raw)}
+        editions = read("reviews/grossesondes-music-historical-editions.json")["editions"]
+        rows = [r for r in editions if r["slug"] == "wacken-open-air"]
+        self.assertEqual([len(r["lineup"]) for r in rows], [94, 38])
+        labels = {seed.stable_name_key(n) for row in rows for n in row["lineup"]}
+        self.assertEqual(len(labels), 131)
+        for row, source in zip(rows, (
+            "https://www.wacken.com/fileadmin/user_upload/pdf/WOA22_RunningOrder_SW.pdf",
+            "https://www.wacken.com/fileadmin/user_upload/pdf/woa_24_running-order_print_A3_240726.pdf",
+        )):
+            self.assertEqual(row["source"], source)
+            self.assertEqual(row["corroboratingSource"], wacken.SOURCE)
+            self.assertEqual(row["endDate"], original[row["startDate"]]["endDate"])
+            self.assertTrue(set(row["lineup"]) <= set(original[row["startDate"]]["lineup"]))
+        self.assertNotIn(seed.stable_name_key("Limp Bizkit"), labels)
+        self.assertNotIn(seed.stable_name_key("Wacken Firefighters"), labels)
+        self.assertEqual(editorial.membership({"schema": 2, "knownFestivals": [],
+            wacken.FIELD: historical, wacken.RECENT_FIELD: raw}, DAY), {})
+        a = archive()
+        a["knownFestivals"].extend(r for r in editions if r["slug"] in
+                                   {"bloodstock-open-air", "graspop-metal-meeting", "summer-breeze"})
+        for module, path in (
+            (obscene, "reviews/grossesondes-music-obscene-extreme-1999-2026-research.json"),
+            (party, "reviews/grossesondes-music-party-san-1998-2026-research.json"),
+            (maryland, "reviews/grossesondes-music-maryland-deathfest-2003-2026-cc-by-sa.json"),
+        ):
+            a[module.FIELD] = read(path)
+        a[wacken.FIELD], a[wacken.RECENT_FIELD] = historical, raw
+        before = editorial.membership(a, DAY)
+        self.assertEqual(len(before), 4527)
+        a["knownFestivals"].extend(rows)
+        members = editorial.membership(a, DAY)
+        self.assertEqual(set(members), set(before) | labels)
+        self.assertEqual(len(set(members) - set(before)), 29)
+        report = seed.build(ENC, FEST, DAY, archive=a)
+        projection = build(ENC, report, active(), today=DAY,
+                           revoked_events=set(), revoked_artists=set())
+        self.assertEqual(projection["counts"]["admittedReferences"], 4556)
+        self.assertEqual(projection["counts"]["concertResearchEligibleReferences"], 4556)
+        self.assertFalse(projection["publicationAllowed"])
+        self.assertEqual(projection["approvalsProposed"], 0)
+        key = seed.stable_name_key("Voice of Baceprot")
+        self.assertTrue(report["festivalNames"][key]["futureConcertResearchEnabled"])
+        self.assertFalse(report["festivalNames"][key]["identityAuthenticated"])
+        self.assertFalse(report["festivalNames"][key]["concertVerified"])
+        self.assertFalse(report["festivalNames"][key]["publicationAllowed"])
+        self.assertFalse(navigation.lookup(projection["nameIndex"], "Voice of Baceprot")["eventPublicationAllowed"])
+        for change in ({"lineup": ["Injected artist"]},
+                       {"corroboratingSource": "https://invalid.example/"}, {"cancelled": True}):
             self.assertEqual(editorial.membership({"schema": 2, "knownFestivals":
                 [dict(rows[0], **change)]}, DAY), {})
