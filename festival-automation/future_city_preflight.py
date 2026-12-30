@@ -35,6 +35,11 @@ from grossesondes_official_html_edition import (
     dominant_visible_range, explicit_ranges, fold,
 )
 
+from grossesondes_reviewed_ticket_edition import (
+    REVIEWED as REVIEWED_TICKET_PAIRS, independently_verify_city as reviewed_pair_city,
+)
+from curated_future_lead_watch import checked_curated_fetch
+
 SCHEMA = "grossesondes.future-festival-city-private.v1"
 STATE_KEY = "future_edition_city_observations_private"
 CURSOR_KEY = "future_edition_city_rotation_cursor"
@@ -1601,6 +1606,12 @@ def exact_city_from_official_site(row, fetcher=fetch_public_html):
     checked with safe_public_url, DNS-pinned TLS and same-host restrictions.
     All *claims* must identify the current event and agree on one commune.
     """
+    # Reviewed ticket routes are NOT first-party domains. Revalidate the
+    # exact signed pair under its own transport; never crawl platform links
+    # or fall back to a lone ticket claim if the reviewed route is invalid.
+    if row.get("slug") in REVIEWED_TICKET_PAIRS:
+        pair_fetch = checked_curated_fetch if fetcher is fetch_public_html else fetcher
+        return reviewed_pair_city(row, fetch=pair_fetch)
     home = row.get("officialSite")
     if safe_public_url(home) is None:
         return None
@@ -1767,3 +1778,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
