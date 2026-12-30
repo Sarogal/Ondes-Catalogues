@@ -13,6 +13,25 @@ import json
 # Bloodstock: the 16 official archive / independent setlist intersections
 # already committed through PRs 1726, 1727 and 1729.
 REVIEWED_EDITIONS = {
+    # Summer Breeze: dated official gallery labels intersected with the pinned CC BY-SA source.
+    ('summer-breeze', '2019-08-14', '2019-08-17') +
+    ('https://www.summer-breeze.de/en/bilder/festival/summer-breeze-2019/',):
+        '42f29eec30b5194e694a0162123ec8847d55b10363e5edbee557920d60a4bb0c',
+    ('summer-breeze', '2022-08-17', '2022-08-20') +
+    ('https://www.summer-breeze.de/en/bilder/festival/summer-breeze-2022/',):
+        'd36c43756769f7fcea493e93f2dbeb4148459b167f847b731bab1bf26a0fb274',
+    ('summer-breeze', '2023-08-16', '2023-08-19') +
+    ('https://www.summer-breeze.de/en/bilder/festival/summer-breeze-2023/',):
+        '9bd40c1f17ebb2cdcd2f61e7cee272e24c38820d397d39793d857a6b711af905',
+    ('summer-breeze', '2024-08-14', '2024-08-17') +
+    ('https://www.summer-breeze.de/en/bilder/festival/summer-breeze-2024/',):
+        'e4482a8ab8c1db38478dd41becb8a63b974eb266a9f5a9c5fb267dd7a0061eb6',
+    ('summer-breeze', '2025-08-13', '2025-08-16') +
+    ('https://www.summer-breeze.de/en/bilder/festival/summer-breeze-2025/',):
+        '375e74a0aa27f5ae9d1599afdfb7600a21775991f6f54fc225f51b854821b6bb',
+    ('summer-breeze', '2026-08-12', '2026-08-15') +
+    ('https://www.summer-breeze.de/en/bilder/festival/summer-breeze-2026/',):
+        '09997b7139d316b6745c1b2d28ff584bb05bdcc8ddd6c1c38d2d1ae475e4725b',
     ('bloodstock-open-air', '2010-08-12', '2010-08-15') +
     ('https://bloodstock.uk.com/events/boa-2010/history',):
         '54a0d552d9df67a1d272038298858765799eb05ede61d094340588d10ea4cc71',

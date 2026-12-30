@@ -192,3 +192,59 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
         self.assertEqual(projection["approvalsProposed"], 0)
         altered = dict(rows[0], lineup=["Injected artist"])
         self.assertEqual(editorial.membership({"schema": 2, "knownFestivals": [altered]}, DAY), {})
+
+    def test_summer_breeze_dated_gallery_intersection_only(self):
+        from automation.concerts import (
+            music_summer_breeze_historical_nominations as summer,
+            music_obscene_extreme_historical_nominations as obscene,
+            music_party_san_historical_nominations as party,
+            music_maryland_deathfest_historical_nominations as maryland,
+        )
+        raw = read("reviews/grossesondes-music-summer-breeze-1997-2026-cc-by-sa.json")
+        original = {r["startDate"]: r for r in summer.review_artifact(raw)}
+        editions = read("reviews/grossesondes-music-historical-editions.json")["editions"]
+        rows = [r for r in editions if r["slug"] == "summer-breeze"]
+        self.assertEqual(len(rows), 6)
+        self.assertEqual([len(r["lineup"]) for r in rows], [96, 89, 112, 42, 61, 112])
+        labels = {seed.stable_name_key(n) for row in rows for n in row["lineup"]}
+        self.assertEqual(len(labels), 412)
+        for row in rows:
+            self.assertEqual(row["source"], "https://www.summer-breeze.de/en/bilder/festival/summer-breeze-" + row["startDate"][:4] + "/")
+            self.assertEqual(row["corroboratingSource"], summer.SOURCE)
+            self.assertEqual(row["endDate"], original[row["startDate"]]["endDate"])
+            self.assertTrue(set(row["lineup"]) <= set(original[row["startDate"]]["lineup"]))
+        self.assertNotIn(seed.stable_name_key("Rodscha aus Kambodscha und Tom Palme"), labels)
+        self.assertNotIn(seed.stable_name_key("Bembers"), labels)
+        self.assertIn(seed.stable_name_key("Party Cannon"), labels)
+        self.assertEqual(editorial.membership({"schema": 2, "knownFestivals": [],
+                                               summer.FIELD: raw}, DAY), {})
+        a = archive()
+        a["knownFestivals"].extend(r for r in editions if r["slug"] in
+                                   {"bloodstock-open-air", "graspop-metal-meeting"})
+        for module, path in (
+            (obscene, "reviews/grossesondes-music-obscene-extreme-1999-2026-research.json"),
+            (party, "reviews/grossesondes-music-party-san-1998-2026-research.json"),
+            (maryland, "reviews/grossesondes-music-maryland-deathfest-2003-2026-cc-by-sa.json"),
+        ):
+            a[module.FIELD] = read(path)
+        a[summer.FIELD] = raw
+        before = editorial.membership(a, DAY)
+        self.assertEqual(len(before), 4390)
+        a["knownFestivals"].extend(rows)
+        members = editorial.membership(a, DAY)
+        self.assertEqual(set(members), set(before) | labels)
+        self.assertEqual(len(set(members) - set(before)), 137)
+        report = seed.build(ENC, FEST, DAY, archive=a)
+        projection = build(ENC, report, active(), today=DAY,
+                           revoked_events=set(), revoked_artists=set())
+        self.assertEqual(projection["counts"]["admittedReferences"], 4527)
+        self.assertEqual(projection["counts"]["concertResearchEligibleReferences"], 4527)
+        self.assertFalse(projection["publicationAllowed"])
+        self.assertEqual(projection["approvalsProposed"], 0)
+        key = sorted(labels - set(before))[0]
+        self.assertTrue(report["festivalNames"][key]["futureConcertResearchEnabled"])
+        self.assertFalse(report["festivalNames"][key]["concertVerified"])
+        self.assertFalse(report["festivalNames"][key]["publicationAllowed"])
+        for change in ({"lineup": ["Injected artist"]}, {"corroboratingSource": "https://invalid.example/"}, {"cancelled": True}):
+            self.assertEqual(editorial.membership({"schema": 2, "knownFestivals":
+                [dict(rows[0], **change)]}, DAY), {})
