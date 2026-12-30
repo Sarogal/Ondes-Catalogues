@@ -4,10 +4,14 @@ Use only the already validated CC0 Wikidata genre portion of international
 admissions. Site hints remain navigation hints; never conflate homonyms,
 authenticate an official domain, admit an artist or authorize an event.
 """
+import argparse
 import datetime as dt
 import json
+import os
+import tempfile
 from pathlib import Path
 import sys
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -100,3 +104,60 @@ def build(encyclopedia, admissions, discovery, *, today, names=None):
                 "groupsWithWebsiteHints": sum(p["artistType"] == "Group" and bool(p["websiteHints"])
                                               for p in profiles.values())},
             "publicationAllowed": False, "eventPublicationAllowed": False}
+
+
+def refresh_file(target, admissions_path, discovery_path, *, today, names_path=None):
+    """Update only the common view from the newly persisted seed, atomically.
+
+    The first private artist projection is a required input to the seed cycle.
+    Refreshing afterwards must not rerun discovery, replace local evidence or
+    publish anything, and an invalid source must leave the entire file intact.
+    """
+    def read(path):
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    current = read(target)
+    if (not isinstance(current, dict)
+            or current.get("schema") != "grossesondes.concert.artist-encyclopedia.v1"
+            or current.get("publicationAllowed") is not False
+            or current.get("approvalsProposed") != 0
+            or current.get("asOf") != today.isoformat()
+            or not isinstance(current.get("artists"), dict)):
+        raise ValueError("Invalid local encyclopedia for common refresh")
+    names = None
+    if names_path is not None:
+        try:
+            names = read(names_path)
+        except (OSError, ValueError):
+            pass
+    projection = build(current, read(admissions_path), read(discovery_path),
+                       today=today, names=names)
+    updated = dict(current, commonProfiles=projection, commonProfilesOutcome="refreshed")
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=target.parent,
+                                     delete=False) as handle:
+        temp = Path(handle.name)
+        try:
+            json.dump(updated, handle, ensure_ascii=False, sort_keys=True, indent=2)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+            os.replace(temp, target)
+        finally:
+            temp.unlink(missing_ok=True)
+    return updated
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Refresh private common music projection, offline")
+    for arg in ("encyclopedia", "international", "music-research"):
+        parser.add_argument("--" + arg, required=True, type=Path)
+    parser.add_argument("--visual-names", type=Path)
+    args = parser.parse_args()
+    today = dt.datetime.now(ZoneInfo("Europe/Paris")).date()
+    refresh_file(args.encyclopedia, args.international, args.music_research,
+                 today=today, names_path=args.visual_names)
+    print("Private common musical projection refreshed; no publication authority.")
+
+
+if __name__ == "__main__":
+    main()
