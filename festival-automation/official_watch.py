@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "automation" / "common"))
 from ondes_robots_policy import excluded_source
+from source_transport_observation import measure_download
 
 from structured_evidence import inspect_official_html
 from roster_candidates import roster_proposal, merge_proposals
@@ -100,19 +101,23 @@ class SafeRedirects(HTTPRedirectHandler):
 def get_page(url, maximum=MAX_HTML):
     if not permitted_url(url):
         raise ValueError("URL non admissible")
-    req = Request(url, headers={"User-Agent": "GrossesOndesOfficialMonitor/1.0",
-                                "Accept": "text/html,application/xhtml+xml"})
-    with build_opener(SafeRedirects()).open(req, timeout=12) as response:
-        if not permitted_url(response.geturl()):
-            raise ValueError("destination non admissible")
-        content_type = response.headers.get_content_type()
-        if content_type not in ("text/html", "application/xhtml+xml"):
-            raise ValueError("contenu non HTML")
-        raw = response.read(maximum + 1)
-        if len(raw) > maximum:
-            raise ValueError("page trop volumineuse")
-        charset = response.headers.get_content_charset() or "utf-8"
-        return raw.decode(charset, errors="replace")
+    with measure_download() as counter:
+        req = Request(url, headers={"User-Agent": "GrossesOndesOfficialMonitor/1.0",
+                                    "Accept": "text/html,application/xhtml+xml"})
+        handlers = [SafeRedirects()]
+        if counter is not None:
+            handlers.append(counter)
+        with build_opener(*handlers).open(req, timeout=12) as response:
+            if not permitted_url(response.geturl()):
+                raise ValueError("destination non admissible")
+            content_type = response.headers.get_content_type()
+            if content_type not in ("text/html", "application/xhtml+xml"):
+                raise ValueError("contenu non HTML")
+            raw = response.read(maximum + 1)
+            if len(raw) > maximum:
+                raise ValueError("page trop volumineuse")
+            charset = response.headers.get_content_charset() or "utf-8"
+            return raw.decode(charset, errors="replace")
 
 
 def get_json(url):
@@ -815,3 +820,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
