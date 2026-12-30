@@ -51,6 +51,8 @@ def inputs(public, public_base, private, private_base, *, today=None):
                                              today=today, archive=archive) if today is not None else []
     summer_labels = summer_breeze.committed_names(public, public_base, private, private_base,
                                                  today=today, archive=archive) if today is not None else []
+    if today is not None:
+        archive = booking.archive_roster.attach(public, public_base, private, private_base, archive, today=today)
     return (read(match.INTAKE_REGISTRY), read(match.NAME_RESEARCH), single, reciprocal,
             planner.committed_festivals(public, public_base), archive, labels, festival_labels, summer_labels)
 

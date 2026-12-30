@@ -333,3 +333,25 @@ class FestivalReciprocalNominationTests(unittest.TestCase):
         self.assertEqual(ticket["key"], S.pair_key(*self.pair.values()))
         self.state["admissions"]["revokedWikidataIds"] = [self.pair["wikidataId"]]
         self.assertEqual(nominate(self.state), [])
+
+    def test_private_archive_roster_preserves_reciprocal_priority_and_revocations(self):
+        from scripts import music_festival_archive_nominations as bridge
+        archive = {"schema": 2, "knownFestivals": [], bridge.FIELD:[self.name]}
+        def nominate(state):
+            return handoff.nominated_hints(self.discovery, None, self.names, self.single,
+                    state, None, archive, today=self.day)
+        rows = nominate(self.state)
+        self.assertEqual(len(rows), 1)
+        self.assertTrue(rows[0]["archiveRosterNomination"])
+        self.assertFalse(rows[0]["historicalNomination"])
+        self.assertEqual(nominate(S.empty()), [])
+        empty = handoff.store.empty()
+        chosen, qualified = handoff.choose(rows, empty, self.state, now=NOW)
+        self.assertEqual(chosen, rows)
+        self.assertFalse(qualified)
+        blocker = {"wikidataId":"Q98768", "musicbrainzId":"12345678-1234-4234-8234-123456789abf",
+                   "blockedDates":2}
+        chosen, _ = handoff.choose(rows + [blocker], empty, self.state, now=NOW)
+        self.assertEqual(chosen, [blocker])
+        self.state["admissions"]["revokedWikidataIds"] = [self.pair["wikidataId"]]
+        self.assertEqual(nominate(self.state), [])
