@@ -342,3 +342,33 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
             self.assertFalse(candidate[flag])
         self.assertEqual(editorial.membership({"schema": 2, "knownFestivals":
             [dict(row, lineup=["Injected artist"])]}, DAY), {})
+
+        # Brutal Assault uses the independently corroborated musical lineup only.
+        from automation.concerts import music_brutal_assault_historical_nominations as brutal
+        raw_brutal = read("reviews/grossesondes-music-brutal-assault-1996-2025-cc-by-sa.json")
+        source_rows = {r["startDate"]: r for r in brutal.review_artifact(raw_brutal)}
+        reviewed = [r for r in editions if r["slug"] == "brutal-assault"]
+        self.assertEqual(len(reviewed), 1)
+        row = reviewed[0]
+        self.assertEqual(row["source"], "https://brutalassault.cz/en/a/416/kal-stage-has-line-up-brutal-is-complete")
+        self.assertEqual(row["corroboratingSource"], brutal.SOURCE)
+        self.assertEqual(row["endDate"], source_rows[row["startDate"]]["endDate"])
+        self.assertEqual(len(row["lineup"]), 117)
+        self.assertTrue(set(row["lineup"]) <= set(source_rows[row["startDate"]]["lineup"]))
+        self.assertNotIn("Kollaps", row["lineup"])
+        self.assertNotIn("Bad Groupy", row["lineup"])
+        self.assertEqual(editorial.membership({"schema": 2, "knownFestivals": [],
+            brutal.FIELD: raw_brutal}, DAY), {})
+        a[brutal.FIELD] = raw_brutal
+        a["knownFestivals"].append(row)
+        final_members = editorial.membership(a, DAY)
+        self.assertEqual(len(set(final_members) - set(fresh)), 14)
+        final_report = seed.build(ENC, FEST, DAY, prior=refreshed, archive=a)
+        final_projection = build(ENC, final_report, active(), today=DAY,
+                                 revoked_events=set(), revoked_artists=set())
+        self.assertEqual(final_projection["counts"]["admittedReferences"], 4604)
+        self.assertEqual(final_projection["counts"]["concertResearchEligibleReferences"], 4604)
+        self.assertFalse(final_projection["publicationAllowed"])
+        self.assertEqual(final_projection["approvalsProposed"], 0)
+        self.assertEqual(editorial.membership({"schema": 2, "knownFestivals":
+            [dict(row, lineup=["Injected artist"])]}, DAY), {})
