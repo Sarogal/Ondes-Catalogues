@@ -11,6 +11,11 @@ import os
 from pathlib import Path
 import tempfile
 
+if __package__:
+    from .source_transport_observation import totals as transport_totals
+else:
+    from source_transport_observation import totals as transport_totals
+
 SCHEMA = "grossesondes.adaptive-source-shadow.v1"
 WINDOW = 90
 MAX_ROWS = 100_000
@@ -94,16 +99,36 @@ def concert_inputs(metrics, registry):
     rows, unmatched = [], 0
     for item in metrics["venueSources"]:
         matches = names[item["name"]]
-        if len(matches) != 1:
-            unmatched += 1
-            continue
+        if "sourceId" in item:
+            # Stable IDs are authoritative only when the current local registry
+            # confirms the same name; ambiguous names then need not be dropped.
+            source = "concert:" + str(item["sourceId"])
+            if source not in matches:
+                unmatched += 1
+                continue
+        else:
+            if len(matches) != 1:
+                unmatched += 1
+                continue
+            source = matches[0]
         status = {"fetched": "read", "source_error": "error",
                   "robots_denied_or_unavailable": "held"}[item["status"]]
-        # pagesChecked is not an HTTP request count; robots, redirects and
-        # failures may be absent. Preserve the observed counter separately.
-        rows.append(observation(matches[0], "venue_scan_mixed", metrics["generatedAt"],
+        cost = transport_totals(item.get("transportObservation")) if "sourceId" in item else None
+        # A rebuilt metrics report must not create another transport sample.
+        when = metrics.get("venueObservationAt")
+        if cost is not None:
+            try:
+                when = timestamp(when)
+            except (TypeError, ValueError):
+                cost = None
+        # Without a source-attributed, validated transport counter the true
+        # request cost remains unknown; pagesChecked is not a request count.
+        rows.append(observation(source, "venue_scan_mixed",
+                                when if cost is not None else metrics["generatedAt"],
                                 status, pages_read=item.get("pagesChecked") if status == "read" else None,
-                                raw_leads=item.get("candidatesDetected") if status == "read" else None))
+                                raw_leads=item.get("candidatesDetected") if status == "read" else None,
+                                requests=cost["dispatches"] if cost is not None else None,
+                                elapsed_ms=cost["elapsedMs"] if cost is not None else None))
     return pool, rows, unmatched
 
 
