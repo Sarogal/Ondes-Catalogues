@@ -74,6 +74,43 @@
         }
       }
     },
+    "festival-name-0eb91a201e7d5bf55db119d1dffa4236": {
+      "archiveName": "Acid Reign",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.metal-archives.com/bands/Acid_Reign/521"
+          ],
+          "value": "Harrogate"
+        },
+        "country": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://bloodstock.uk.com/events/boa-2016/bands/acid-reign",
+            "https://www.metal-archives.com/bands/Acid_Reign/521"
+          ],
+          "value": "United Kingdom"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://bloodstock.uk.com/events/boa-2016/bands/acid-reign",
+            "https://www.metal-archives.com/bands/Acid_Reign/521"
+          ],
+          "value": [
+            "Thrash metal"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://bloodstock.uk.com/events/boa-2016/bands/acid-reign"
+          ],
+          "value": "Acid Reign"
+        }
+      }
+    },
     "festival-name-0f2319286c28dda0adc5fcf8482c5b25": {
       "archiveName": "Behemoth",
       "facts": {
@@ -181,6 +218,45 @@
           "value": [
             "Metal"
           ]
+        }
+      }
+    },
+    "festival-name-1c3ab6ac097329eeedd17cd4481fbed9": {
+      "archiveName": "A Forest of Stars",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.metal-archives.com/bands/A_Forest_of_Stars/115504"
+          ],
+          "value": "Leeds"
+        },
+        "country": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://a-forest-of-stars.bandcamp.com/album/stack-overflow-in-corpse-pile-interface",
+            "https://www.metal-archives.com/bands/A_Forest_of_Stars/115504"
+          ],
+          "value": "United Kingdom"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://a-forest-of-stars.bandcamp.com/album/stack-overflow-in-corpse-pile-interface",
+            "https://www.metal-archives.com/bands/A_Forest_of_Stars/115504"
+          ],
+          "value": [
+            "Black metal",
+            "Avant-garde black metal",
+            "Progressive black metal"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://a-forest-of-stars.bandcamp.com/album/stack-overflow-in-corpse-pile-interface"
+          ],
+          "value": "A Forest of Stars"
         }
       }
     },
@@ -906,6 +982,49 @@
         }
       }
     },
+    "festival-name-9a666eec710012e757be46ef711ea47c": {
+      "archiveName": "Absolva",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.absolva.com/band"
+          ],
+          "value": "Manchester"
+        },
+        "country": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.absolva.com/band"
+          ],
+          "value": "United Kingdom"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.absolva.com/band"
+          ],
+          "value": [
+            "Hard rock",
+            "Melodic metal"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.absolva.com/band"
+          ],
+          "value": "Absolva"
+        },
+        "officialWebsite": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.absolva.com/band"
+          ],
+          "value": "https://www.absolva.com/"
+        }
+      }
+    },
     "festival-name-a2d1c681df8f5f5a9483a24551ac1e27": {
       "archiveName": "Aborted",
       "facts": {
@@ -1209,6 +1328,44 @@
             "https://eyehategodmerchs.com/about"
           ],
           "value": "Eyehategod"
+        }
+      }
+    },
+    "festival-name-f2498987aeffa2ec8459cecd7002b8dc": {
+      "archiveName": "200 Stab Wounds",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://200stabwounds.bandcamp.com/music",
+            "https://www.metal-archives.com/bands/200_stab_wounds/3540465014"
+          ],
+          "value": "Cleveland"
+        },
+        "country": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://200stabwounds.bandcamp.com/music",
+            "https://www.metal-archives.com/bands/200_stab_wounds/3540465014"
+          ],
+          "value": "United States"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://200stabwounds.bandcamp.com/music",
+            "https://www.metal-archives.com/bands/200_stab_wounds/3540465014"
+          ],
+          "value": [
+            "Death metal"
+          ]
+        },
+        "officialName": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://200stabwounds.bandcamp.com/music"
+          ],
+          "value": "200 Stab Wounds"
         }
       }
     },
