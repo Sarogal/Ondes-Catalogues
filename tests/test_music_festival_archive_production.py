@@ -1,0 +1,114 @@
+"""End-to-end private Git checkpoints with disposable local remotes, no network."""
+import datetime as dt
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from scripts import music_festival_archive_engine as engine
+from scripts import music_festival_archive_production as prod
+from scripts import music_publisher_registry_git as store
+
+
+def git(repo, *args):
+    return subprocess.check_output(["git", "-C", str(repo), *args],
+                                   stderr=subprocess.DEVNULL).decode().strip()
+
+
+class TestPrivateArchiveProduction(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        root = Path(self.temp.name)
+        self.public, self.private, self.remote = root/"public", root/"private", root/"remote.git"
+        for p in (self.public, self.private, self.remote):
+            p.mkdir()
+        git(self.remote, "init", "--bare", "--initial-branch=main")
+        for p in (self.public, self.private):
+            git(p, "init", "--initial-branch=main")
+            git(p, "config", "user.name", "fixture")
+            git(p, "config", "user.email", "fixture@example.invalid")
+        for path, data in ((engine.REGISTRY, {"schema":engine.CONFIG_SCHEMA,"festivals":[
+                {"slug":"graspop-metal-meeting","name":"Graspop","country":"Belgium","adapter":"graspop-history"},
+                {"slug":"summer-breeze","name":"Summer Breeze","country":"Germany","adapter":"summer-breeze-history"}]}),
+                (engine.HISTORY, {"schema":2,"knownFestivals":[]})):
+            dest = self.public/path
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text(json.dumps(data))
+        git(self.public, "add", ".")
+        git(self.public, "commit", "-m", "config")
+        self.pub_base = git(self.public, "rev-parse", "HEAD")
+        d = (self.private/prod.TARGET).parent
+        d.mkdir(parents=True)
+        (d/"existing.json").write_text('{"protected":true}')
+        git(self.private, "add", ".")
+        git(self.private, "commit", "-m", "initial private")
+        git(self.private, "remote", "add", "origin", str(self.remote))
+        git(self.private, "push", "-u", "origin", "main")
+        self.day = dt.date(2026,12,30)
+        for obj, attr, fn in (
+            (prod, "check_public", lambda repo, base: self.assertEqual(git(repo,"rev-parse","HEAD"),base)),
+            (prod.match, "check_checkout", self.check_checkout),
+        ):
+            p = patch.object(obj, attr, side_effect=fn); p.start(); self.addCleanup(p.stop)
+        p = patch("scripts.music_targeted_admission_plan.committed_archive", return_value=None)
+        p.start(); self.addCleanup(p.stop)
+
+    def check_checkout(self, repo, base):
+        # Only the production HTTPS origin check is replaced; real Git
+        # checkout, origin tracking ref and worktree integrity are checked.
+        store.pinned_main(repo, base)
+        self.assertEqual(git(repo,"status","--porcelain","--untracked-files=all"),"")
+
+    def run_cycle(self, transport):
+        return prod.run(self.public,self.pub_base,self.private,git(self.private,"rev-parse","HEAD"),
+                        clock=lambda: self.day,transport=transport)
+
+    def test_reserved_before_network_and_no_replay(self):
+        calls=[]
+        def fetch(public,url):
+            reserved=json.loads(git(self.remote,"show","main:"+prod.TARGET))
+            self.assertEqual(reserved["pages"][url]["status"],"held")
+            self.assertEqual(reserved["pages"][url]["lastAttempt"],self.day.isoformat())
+            self.assertEqual(git(self.private,"rev-parse","HEAD"),git(self.remote,"rev-parse","main"))
+            calls.append(url)
+            return '<a href="/en/history/2024">2024</a>'
+        first=self.run_cycle(fetch)
+        self.assertEqual((first["requestsAttempted"],first["committedCheckpoints"],first["reviewedSources"]),(1,2,1))
+        self.assertEqual(self.run_cycle(fetch)["requestsAttempted"],0)
+        self.assertEqual(len(calls),1)
+        self.day += dt.timedelta(days=1)
+        def roster(public,url):
+            return '<h2>Played AT GMM in 2024</h2><ul><li>Example</li></ul>'
+        result=self.run_cycle(roster)
+        self.assertEqual(result["observedLabels"],1)
+        self.assertEqual(result["reviewCounts"],{"new_archive_candidate":1})
+        self.assertEqual(result["admissionsAdded"],0)
+        self.assertEqual(git(self.remote,"show","main:automation/concerts/intake/existing.json"),'{"protected":true}')
+
+    def test_hold_committed_once(self):
+        def held(*args):
+            raise TimeoutError("fixture")
+        r=self.run_cycle(held)
+        self.assertEqual((r["requestsAttempted"],r["committedCheckpoints"]),(1,1))
+        self.assertTrue(r["privatePersistenceVerified"])
+        self.assertEqual(self.run_cycle(held)["requestsAttempted"],0)
+
+    def test_checkpoint_deleted_is_not_recreated(self):
+        self.run_cycle(lambda *args:'<a href="/en/history/2024">2024</a>')
+        git(self.private,"rm",prod.TARGET)
+        git(self.private,"commit","-m","unexpected deletion")
+        git(self.private,"push","origin","main")
+        with self.assertRaises(ValueError):
+            self.run_cycle(lambda *args:self.fail("must not fetch"))
+
+    def test_failed_reservation_no_fetch(self):
+        with patch.object(prod,"persist",side_effect=ValueError("reservation refused")):
+            with self.assertRaises(ValueError):
+                self.run_cycle(lambda *args:self.fail("must not fetch"))
+
+
+if __name__ == "__main__":
+    unittest.main()
