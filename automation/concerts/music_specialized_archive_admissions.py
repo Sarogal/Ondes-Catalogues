@@ -17,6 +17,82 @@ REVIEWED_EDITIONS = {
     ('brutal-assault', '2023-08-09', '2023-08-12') +
     ('https://brutalassault.cz/en/a/416/kal-stage-has-line-up-brutal-is-complete',):
         '1eb30c5d48361f539634beec210adba0920a050acf0f347bff0ec900aba9b4b9',
+    # Wacken: dated official poster intersections (partial, readable labels only).
+    ('wacken-open-air', '1991-08-23', '1991-08-24') +
+    ('https://www.wacken.com/fileadmin/_processed_/9/6/csm_woa_1991_0ff1ae8bb0.jpg',):
+        'a952c6e8decca4adc680da8949cb5c5f54c1cab65644ec435403b5ad8d456c6b',
+    ('wacken-open-air', '1993-08-20', '1993-08-22') +
+    ('https://www.wacken.com/fileadmin/_processed_/9/f/csm_woa_1993_371ca3c3c7.jpg',):
+        '7dc1995d8257192a5245e25ddb851bfbb4520603497493918cbb90afa9c19447',
+    ('wacken-open-air', '1994-08-19', '1994-08-20') +
+    ('https://www.wacken.com/fileadmin/_processed_/1/0/csm_woa_1994_0f9ac24279.jpg',):
+        'd12604cd8bffb848983f9d0a875aa9e744ebbdc4ece4dfab33032aa9bcffb3b1',
+    ('wacken-open-air', '1996-08-09', '1996-08-10') +
+    ('https://www.wacken.com/fileadmin/_processed_/a/f/csm_woa_1996_b5eb489f40.jpg',):
+        '20a125767bc0a5e8d0ba482e61e05b874386532d393cb03c3dfa39d5d17959e8',
+    ('wacken-open-air', '1997-08-08', '1997-08-09') +
+    ('https://www.wacken.com/fileadmin/_processed_/1/a/csm_woa_1997_5b6e99acf8.jpg',):
+        'a387226b1383c70c8c3eaeca91a3c1cc12d5ae47ee603522916e4df5e73f2f8a',
+    ('wacken-open-air', '1998-08-07', '1998-08-08') +
+    ('https://www.wacken.com/fileadmin/_processed_/0/b/csm_woa_1998_cd36870979.jpg',):
+        'ac690339a7dcabf2181c4fff5e1af75b596da996d5ec291443aa1a4cfb94a7c1',
+    ('wacken-open-air', '1999-08-06', '1999-08-07') +
+    ('https://www.wacken.com/fileadmin/_processed_/1/1/csm_woa_1999_3b04b101ed.jpg',):
+        '7014e2fba2b93f968101faacda761dda25155977118fb3154e1d77ad7ed78d67',
+    ('wacken-open-air', '2001-08-02', '2001-08-04') +
+    ('https://www.wacken.com/fileadmin/_processed_/e/3/csm_woa_2001_b2d6d4b44f.jpg',):
+        '0b39c2231f3fd876dcb1f17803f1c838636e70a7d95becfb2394fbdba477f550',
+    ('wacken-open-air', '2002-08-01', '2002-08-03') +
+    ('https://www.wacken.com/fileadmin/_processed_/3/a/csm_woa_2002_78c48b4422.jpg',):
+        'da90f15bd0ea59c45407afb4390f79f220981d11e1e8b95c49ab1e6588ce3a4f',
+    ('wacken-open-air', '2003-07-31', '2003-08-02') +
+    ('https://www.wacken.com/fileadmin/_processed_/1/0/csm_woa_2003_59a96caec0.jpg',):
+        'b57f16ca9f2ecdb8d34ed29391d47306f7d13f62a9b04e0dfdc5a0c1f78b53ad',
+    ('wacken-open-air', '2004-08-05', '2004-08-07') +
+    ('https://www.wacken.com/fileadmin/_processed_/d/0/csm_woa_2004_acd1b9096f.jpg',):
+        '8e68b07b4f5d2f91177dac0b1c40bba75bb93650707a9342ef7f49a49a0bc8ce',
+    ('wacken-open-air', '2005-08-04', '2005-08-06') +
+    ('https://www.wacken.com/fileadmin/_processed_/e/9/csm_woa_2005_9851f8ee47.jpg',):
+        '5c5015a3bd736f8cf5f2a2c3582bfe319df472ee9f95be69cccf26b53a56cda9',
+    ('wacken-open-air', '2006-08-03', '2006-08-05') +
+    ('https://www.wacken.com/fileadmin/_processed_/6/e/csm_woa_2006_8a78836bee.jpg',):
+        'fb83f23b5341b32983bbd050f9b6938788813febeecefb3aca754c3306310dda',
+    ('wacken-open-air', '2007-08-02', '2007-08-04') +
+    ('https://www.wacken.com/fileadmin/_processed_/8/6/csm_woa_2007_3cb3597e5e.jpg',):
+        '55e4cf05850d227e69f9e537cec8ab8fe68a878099ee17a02730c07fe7b61a4c',
+    ('wacken-open-air', '2008-07-31', '2008-08-02') +
+    ('https://www.wacken.com/fileadmin/_processed_/9/7/csm_woa_2008_6d942a7fc9.jpg',):
+        '3a579e42419c94cb742f10c52fdc029980ecb832a33cb4bca58bf3f6c910f1fb',
+    ('wacken-open-air', '2009-07-30', '2009-08-01') +
+    ('https://www.wacken.com/fileadmin/_processed_/e/d/csm_woa_2009_1bf3a6755f.jpg',):
+        'ced6fd01bfd017353924a8e6d14e67f8869ec59b8b09f3d7c48ec5f3cf3faad5',
+    ('wacken-open-air', '2012-08-02', '2012-08-04') +
+    ('https://www.wacken.com/fileadmin/_processed_/c/0/csm_woa_2012_f24a0a541e.jpg',):
+        '2fb1c9eb2dc669c5497ff77c1692e2a923111554e95cb728bfd77040b4eed0fe',
+    ('wacken-open-air', '2013-08-01', '2013-08-03') +
+    ('https://www.wacken.com/fileadmin/_processed_/8/3/csm_woa_2013_3c2f44bef0.jpg',):
+        'f573f8f7d78733d151f279141c1b8b9dbea5d1b80e1b19b7fe1dfd348dec3928',
+    ('wacken-open-air', '2014-07-31', '2014-08-02') +
+    ('https://www.wacken.com/fileadmin/_processed_/0/2/csm_woa_2014_d210614db1.jpg',):
+        '06fba51635118a2ef5c92f1a3e365e02c2d546d540d18a4e48fe51544a230ab1',
+    ('wacken-open-air', '2015-07-30', '2015-08-01') +
+    ('https://www.wacken.com/fileadmin/_processed_/0/2/csm_woa_2015_9a2e1c1887.jpg',):
+        'bf6969ad8aa54bd5588f3488c2f8a5db7c2cd2ad5d7de17493106a2e2c0349e0',
+    ('wacken-open-air', '2016-08-04', '2016-08-06') +
+    ('https://www.wacken.com/fileadmin/_processed_/5/a/csm_woa_2016_6b5631c472.jpg',):
+        '5ebffed9ef91e100c4e8f60cc9621f1e062711951a022af25c1b727f4d3b8eae',
+    ('wacken-open-air', '2017-08-03', '2017-08-05') +
+    ('https://www.wacken.com/fileadmin/_processed_/6/4/csm_woa_2017_99ee866e8e.jpg',):
+        '4e948d2196d83de17596a6430a9a44119176de2b858d9c98ed73a0bd450d8752',
+    ('wacken-open-air', '2018-08-02', '2018-08-04') +
+    ('https://www.wacken.com/fileadmin/_processed_/5/7/csm_woa_2018_ff40f0c3dc.jpg',):
+        '7cad47f29a75cbdd4314477e39ab8633927edb1b3af57dc05535d719c63ec961',
+    ('wacken-open-air', '2023-08-02', '2023-08-05') +
+    ('https://www.wacken.com/fileadmin/_processed_/1/6/csm_woa_2023_fddd225a02.jpg',):
+        '464cb119a2cd76ddb44536c16fe7feb5851984336f7cccb0e91360bbdc660427',
+    ('wacken-open-air', '2025-07-30', '2025-08-02') +
+    ('https://www.wacken.com/fileadmin/_processed_/7/5/csm_woa_2025_51ddf2ff48.jpg',):
+        '334c63f840fa7d4797f1e7a2a72516f35f8f34788d0a3eaa5de77d984b3f6c78',
     # Wacken 2019: bounded match within the archived edition dates.
     ('wacken-open-air', '2019-08-01', '2019-08-03') +
     ('https://www.wacken.com/fileadmin/user_upload/pdf/WOA2019-RunningOrder-Tage-20190724.pdf',):
