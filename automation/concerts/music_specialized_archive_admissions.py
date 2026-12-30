@@ -13,6 +13,28 @@ import json
 # Bloodstock: the 16 official archive / independent setlist intersections
 # already committed through PRs 1726, 1727 and 1729.
 REVIEWED_EDITIONS = {
+    # Brutal Assault: historical contemporary programs and announcements (2002–2008).
+    ('brutal-assault', '2002-08-23', '2002-08-24') +
+    ('https://www.incipitum.sk/koncerty_arch_2002.htm',):
+        'e9bf0491e9b1918284ed542569b076619d247dff9bf8accc16f19d877b72a487',
+    ('brutal-assault', '2003-08-07', '2003-08-09') +
+    ('https://www.marastmusic.com/clanky/brutal-assault-no.-8-klid-pred-bouri',):
+        'aa424d53ed74feb276406b0ea58418253fbd35851d55f175057453c595107498',
+    ('brutal-assault', '2004-08-05', '2004-08-07') +
+    ('https://www.incipitum.sk/ohlasy_2004.htm',):
+        '118852b57989bea45d4c9f62ef0424c095c11c630345c466b5d1333cf776d8a1',
+    ('brutal-assault', '2005-08-11', '2005-08-13') +
+    ('https://www.incipitum.sk/koncerty_arch_2005.htm',):
+        '37b9ac1b02f52f1fdb1e038a1741624f5d34903fae3503b7ec56346cf92bf001',
+    ('brutal-assault', '2006-08-10', '2006-08-12') +
+    ('https://www.metalopolis.net/Articles/2947/BRUTAL-ASSAULT-Metalopolis-guide/',):
+        '3ef6e270f9c3c5189cbb10e972b7e3f3f75f15d050624b1dd01281591b109ffa',
+    ('brutal-assault', '2007-08-09', '2007-08-11') +
+    ('https://www.fobiazine.net/news_detail/2792/casovy-harmonogram-pro-brutal-assault-festival-vol-12-aktualizovano-31-07-2007',):
+        '475da68b87e4c41b06311809b0e2fbc897bd260c981cc9a969ab8b3dba438231',
+    ('brutal-assault', '2008-08-14', '2008-08-16') +
+    ('https://www.incipitum.sk/koncerty_arch_2008.htm',):
+        '59d7ee34c154181114e34a05b641a9e07aa1d5e2b5bbb74c136b04c03bd61ac7',
     # Brutal Assault: historical press releases and dated organizer material (2009–2016).
     ('brutal-assault', '2009-08-06', '2009-08-08') +
     ('https://www.rockmetal.pl/wiesci.html?news_id=16994_Przygotowania_do__Brutal_Assault__nabieraja_tempa',):
