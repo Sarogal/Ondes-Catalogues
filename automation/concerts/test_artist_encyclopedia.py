@@ -80,6 +80,65 @@ class EncyclopediaTests(unittest.TestCase):
         report = encyclopedia.build(cat, MANIFEST, DAY)
         self.assertEqual(report["counts"]["editoriallyAcceptedArtists"], 0)
 
+    def test_confirmed_multi_artist_bill_nominates_all_without_admission_or_genre_leak(self):
+        cat = copy.deepcopy(CAT)
+        bill = {"id": "multi", "title": "First Band + Second Band",
+                "date": "2026-12-01", "officialUrl": "https://venue.example.org/bill",
+                "artistIds": ["one", "two"], "genres": ["Punk"], "status": "confirmed"}
+        cat["events"] = [bill]
+        report = encyclopedia.build(cat, MANIFEST, DAY)
+        self.assertEqual(report["counts"]["artistsWithConcertAdmissionNominations"], 2)
+        self.assertEqual(report["counts"]["nonAdmittedArtistsWithConcertAdmissionNominations"], 2)
+        for aid in ("one", "two"):
+            row = report["artists"][aid]
+            receipt, = row["concertAdmissionNominations"]
+            self.assertEqual(receipt["eventId"], "multi")
+            self.assertEqual(receipt["artistId"], aid)
+            self.assertEqual(receipt["sourceUrl"], bill["officialUrl"])
+            self.assertTrue(receipt["requiresEditorialReview"])
+            self.assertFalse(receipt["eventPublicationAllowed"])
+            self.assertEqual(row["editorialEligibility"]["status"], "pending")
+            self.assertEqual(row["individualGenreEvidence"], [])
+        self.assertEqual(report["counts"]["editoriallyAcceptedArtists"], 0)
+
+        later = DAY + dt.timedelta(days=2)
+        rotated = dict(cat, events=[])
+        next_report = encyclopedia.build(rotated, MANIFEST, later, prior=report)
+        for aid in ("one", "two"):
+            self.assertEqual(next_report["artists"][aid]["concertAdmissionNominations"],
+                             report["artists"][aid]["concertAdmissionNominations"])
+        excluded = dict(rotated, editorialExclusions=[{"eventId": "multi"}])
+        self.assertEqual(encyclopedia.build(excluded, MANIFEST, later, prior=report)
+                         ["counts"]["artistsWithConcertAdmissionNominations"], 0)
+        retired = dict(rotated, artists=[cat["artists"][0]], retiredArtistIds=["two"])
+        self.assertEqual(encyclopedia.build(retired, MANIFEST, later, prior=report)
+                         ["artists"]["two"]["concertAdmissionNominations"], [])
+        corrected = dict(cat, events=[dict(bill, artistIds=["one"])])
+        self.assertEqual(encyclopedia.build(corrected, MANIFEST, later, prior=report)
+                         ["counts"]["artistsWithConcertAdmissionNominations"], 0)
+
+    def test_multi_artist_nomination_refuses_incomplete_or_conflicting_bill(self):
+        cat = copy.deepcopy(CAT)
+        bill = {"id": "multi", "title": "First Band + Second Band",
+                "date": "2026-12-01", "officialUrl": "https://venue.example.org/bill",
+                "artistIds": ["one", "two"], "genres": ["Punk"], "status": "confirmed"}
+        for change in ({"status": "announced"}, {"artistIds": ["one", "unknown"]},
+                       {"artistIds": ["one", "one"]}, {"officialUrl": "http://example.org"},
+                       {"date": "invalid"}):
+            with self.subTest(change=change):
+                cat["events"] = [dict(bill, **change)]
+                report = encyclopedia.build(cat, MANIFEST, DAY)
+                self.assertEqual(report["counts"]["artistsWithConcertAdmissionNominations"], 0)
+        # Genre labels are not admission criteria for a nomination. Even a
+        # misclassified public bill must never make its artists accepted.
+        cat["events"] = [dict(bill, genres=["Hardcore Techno"])]
+        report = encyclopedia.build(cat, MANIFEST, DAY)
+        self.assertEqual(report["counts"]["artistsWithConcertAdmissionNominations"], 2)
+        self.assertEqual(report["counts"]["editoriallyAcceptedArtists"], 0)
+        cat["events"] = [bill, copy.deepcopy(bill)]
+        self.assertEqual(encyclopedia.build(cat, MANIFEST, DAY)
+                         ["counts"]["artistsWithConcertAdmissionNominations"], 0)
+
     def test_editorial_eligibility_does_not_reactivate_retired_artist_from_prior_report(self):
         old = encyclopedia.build(CAT, MANIFEST, DAY, official=OFFICIAL)
         cat = {"schemaVersion": 1, "artists": [CAT["artists"][0]],
