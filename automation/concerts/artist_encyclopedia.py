@@ -64,6 +64,91 @@ def profile_key(name, url):
                           separators=(",", ":")).encode("utf-8")).hexdigest()
 
 
+def _concert_nominations(catalogue, records, old, today, *, aliases, collisions,
+                         excluded_events, event_ids):
+    """Keep traceable, private multi-artist nominations; never grant scope.
+
+    Catalogue artist IDs identify billed references, not verified external
+    identities. A source URL belongs to the event, not to an artist website.
+    Retired IDs, explicit exclusions and corrected lineups invalidate receipts.
+    """
+    nominations = defaultdict(dict)
+    kind = "confirmed_published_multi_artist_bill"
+    def date_valid(value):
+        try:
+            return dt.date.fromisoformat(value).isoformat() == value
+        except (ValueError, TypeError):
+            return False
+
+    def title_valid(value):
+        return (isinstance(value, str) and 1 <= len(value) <= 1000
+                and value == value.strip()
+                and not any(ord(ch) < 32 or ord(ch) == 127 for ch in value))
+
+    def eligible(aid):
+        row = records.get(aid)
+        if not row or row["status"] == "retired":
+            return False
+        key = knowledge.words(row["name"])
+        return bool(key and key not in collisions and
+                    (key not in aliases or aliases[key] == aid))
+
+    for event in catalogue["events"]:
+        if not isinstance(event, dict) or event.get("status") != "confirmed":
+            continue
+        eid, ids = event.get("id"), event.get("artistIds")
+        title, event_date, url = event.get("title"), event.get("date"), event.get("officialUrl")
+        if (not isinstance(eid, str) or not 1 <= len(eid) <= 160
+                or event_ids[eid] != 1 or eid in excluded_events
+                or not isinstance(ids, list) or not 2 <= len(ids) <= 30
+                or any(not isinstance(aid, str) or aid not in records
+                       or records[aid]["status"] != "catalogue_identity" for aid in ids)
+                or len(set(ids)) != len(ids)
+                or not title_valid(title) or not date_valid(event_date)
+                or not url or sites.safe_page(url) != url):
+            continue
+        for aid in ids:
+            if eligible(aid):
+                nominations[aid][eid] = {
+                    "eventId": eid, "artistId": aid, "artistName": records[aid]["name"],
+                    "eventTitle": title, "eventDate": event_date, "sourceUrl": url,
+                    "firstObserved": today.isoformat(), "evidenceKind": kind,
+                    "requiresEditorialReview": True, "eventPublicationAllowed": False,
+                }
+    for aid, row in records.items():
+        previous = old.get(aid)
+        if (not eligible(aid) or not isinstance(previous, dict)
+                or previous.get("artistId") != aid or previous.get("name") != row["name"]):
+            continue
+        history = previous.get("concertAdmissionNominations", [])
+        if not isinstance(history, list) or len(history) > MAX_RECORDS:
+            continue
+        for receipt in history:
+            if (not isinstance(receipt, dict) or set(receipt) != {
+                    "eventId", "artistId", "artistName", "eventTitle", "eventDate",
+                    "sourceUrl", "firstObserved", "evidenceKind", "requiresEditorialReview",
+                    "eventPublicationAllowed"}):
+                continue
+            eid = receipt["eventId"]
+            observed = day(receipt["firstObserved"], today)
+            url = receipt["sourceUrl"]
+            if (not isinstance(eid, str) or not 1 <= len(eid) <= 160
+                    or eid in excluded_events or observed is None or receipt["artistId"] != aid
+                    or receipt["artistName"] != row["name"] or receipt["evidenceKind"] != kind
+                    or receipt["requiresEditorialReview"] is not True
+                    or receipt["eventPublicationAllowed"] is not False
+                    or not title_valid(receipt["eventTitle"]) or not date_valid(receipt["eventDate"])
+                    or not url or sites.safe_page(url) != url):
+                continue
+            live = nominations[aid].get(eid)
+            if live is not None:
+                live["firstObserved"] = min(live["firstObserved"], observed.isoformat())
+            elif eid not in event_ids:
+                nominations[aid][eid] = dict(receipt)
+    return {aid: [receipt for _, receipt in sorted(items.items())]
+            for aid, items in nominations.items()}
+
+
 def build(catalogue, manifest, today, *, official=None, unverified=None, prior=None):
     if (type(today) is not dt.date or not isinstance(catalogue, dict)
             or catalogue.get("schemaVersion") != 1
@@ -256,7 +341,10 @@ def build(catalogue, manifest, today, *, official=None, unverified=None, prior=N
                 }
         # If an event ID still exists but no longer qualifies, do not retain
         # its old observation; corrections and exclusions take precedence.
+    nominations = _concert_nominations(catalogue, records, old, today, aliases=aliases,
+        collisions=collisions, excluded_events=excluded_events, event_ids=event_ids)
     for aid, row in records.items():
+        row["concertAdmissionNominations"] = nominations.get(aid, [])
         row["editorialAdmissionHistory"] = [
             receipt for _, receipt in sorted(solo_receipts[aid].items())
         ]
@@ -309,6 +397,10 @@ def build(catalogue, manifest, today, *, official=None, unverified=None, prior=N
                        "retiredIdentities": sum(v["status"] == "retired" for v in records.values()),
                        "withVerifiedIndividualGenres": sum(bool(v["individualGenreEvidence"]) for v in records.values()),
                        "editoriallyAcceptedArtists": sum(v["editorialEligibility"]["status"] == "accepted" for v in records.values()),
+                       "artistsWithConcertAdmissionNominations": sum(bool(v["concertAdmissionNominations"]) for v in records.values()),
+                       "nonAdmittedArtistsWithConcertAdmissionNominations": sum(
+                           bool(v["concertAdmissionNominations"])
+                           and v["editorialEligibility"]["status"] != "accepted" for v in records.values()),
                        "artistsWithAdmissionHistory": sum(bool(v["editorialAdmissionHistory"]) for v in records.values()),
                        "withSingleArtistEventGenreHints": sum(bool(v["singleArtistEventGenreHints"]) for v in records.values()),
                        "withRegisteredArtistSources": sum(bool(v["officialSourceUrls"]) for v in records.values()),
