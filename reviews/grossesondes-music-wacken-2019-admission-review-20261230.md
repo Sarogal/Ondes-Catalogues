@@ -1,0 +1,5 @@
+# Wacken 2019 — bounded historical editorial review
+
+Reuse the immutable 1990–2019 research artifact, unchanged. Source: https://www.wacken.com/fileadmin/user_upload/pdf/WOA2019-RunningOrder-Tage-20190724.pdf ; independently preserved 2019 names: https://de.wikipedia.org/w/index.php?oldid=272287265&title=Wacken_Open_Air%2FLine-ups (CC BY-SA 4.0).
+The artifact dates are 1–3 August 2019, so the 31 July page is held. Compare only exact labels (case, line breaks and typographic apostrophe treated equivalently) in actual scheduled music slots on the remaining pages. Exclude meet-and-greet-only entries, non-musical acts, uncertain musical scope, decorated names and ambiguous spellings. This is a conservative partial review, not a reconstruction of actual performances.
+109 distinct reviewed labels; +34 incremental references against the offline 4,556-reference fixture, yielding 4,590. Identity, genre, country, logo rights and future event evidence remain separate. Preserve the prior 2022 and 2024 rows and immutable archives. No production dispatch or public event edit.

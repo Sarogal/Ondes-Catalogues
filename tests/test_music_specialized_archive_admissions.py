@@ -260,7 +260,7 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
         raw = read("reviews/grossesondes-music-wacken-2022-2026-cc-by-sa.json")
         original = {r["startDate"]: r for r in wacken.review_recent_artifact(raw)}
         editions = read("reviews/grossesondes-music-historical-editions.json")["editions"]
-        rows = [r for r in editions if r["slug"] == "wacken-open-air"]
+        rows = [r for r in editions if r["slug"] == "wacken-open-air" and r["startDate"] >= "2022"]
         self.assertEqual([len(r["lineup"]) for r in rows], [94, 38])
         labels = {seed.stable_name_key(n) for row in rows for n in row["lineup"]}
         self.assertEqual(len(labels), 131)
@@ -309,3 +309,36 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
                        {"corroboratingSource": "https://invalid.example/"}, {"cancelled": True}):
             self.assertEqual(editorial.membership({"schema": 2, "knownFestivals":
                 [dict(rows[0], **change)]}, DAY), {})
+
+        # 2019 is an independent bounded review of the original frozen archive.
+        older = [r for r in editions if r["slug"] == "wacken-open-air"
+                 and r["startDate"] < "2020"]
+        self.assertEqual(len(older), 1)
+        row = older[0]
+        self.assertEqual(row["source"], "https://www.wacken.com/fileadmin/user_upload/pdf/WOA2019-RunningOrder-Tage-20190724.pdf")
+        self.assertEqual(row["corroboratingSource"], wacken.SOURCE)
+        old = wacken.review_artifact(historical)[-1]
+        self.assertEqual((row["startDate"], row["endDate"]),
+                         (old["startDate"], old["endDate"]))
+        self.assertEqual(len(row["lineup"]), 109)
+        self.assertTrue(set(row["lineup"]) <= set(old["lineup"]))
+        self.assertNotIn("Burning Witches", row["lineup"])  # scheduled on 31 July, outside the pinned dates
+        self.assertNotIn("Karaoke Till Death", row["lineup"])
+        self.assertNotIn("Body Count feat. Ice-T", row["lineup"])
+        a["knownFestivals"].append(row)
+        fresh = editorial.membership(a, DAY)
+        expected = {seed.stable_name_key(n) for n in row["lineup"]}
+        self.assertEqual(set(fresh), set(members) | expected)
+        self.assertEqual(len(set(fresh) - set(members)), 34)
+        refreshed = seed.build(ENC, FEST, DAY, prior=report, archive=a)
+        latest = build(ENC, refreshed, active(), today=DAY, revoked_events=set(), revoked_artists=set())
+        self.assertEqual(latest["counts"]["admittedReferences"], 4590)
+        self.assertEqual(latest["counts"]["concertResearchEligibleReferences"], 4590)
+        self.assertFalse(latest["publicationAllowed"])
+        self.assertEqual(latest["approvalsProposed"], 0)
+        candidate = refreshed["festivalNames"][seed.stable_name_key("Doch Chkae")]
+        self.assertTrue(candidate["futureConcertResearchEnabled"])
+        for flag in ("identityAuthenticated", "genreAuthenticated", "concertVerified", "publicationAllowed"):
+            self.assertFalse(candidate[flag])
+        self.assertEqual(editorial.membership({"schema": 2, "knownFestivals":
+            [dict(row, lineup=["Injected artist"])]}, DAY), {})
