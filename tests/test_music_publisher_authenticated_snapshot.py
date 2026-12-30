@@ -77,6 +77,19 @@ class PublisherAuthenticatedSnapshotTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.load()
 
+    def test_remote_revision_change_is_not_an_editorial_rejection(self):
+        for changed, expected in ((self.pub.root, "public"), (self.priv.root, "private")):
+            with self.subTest(repository=expected):
+                s = self.load()
+                # Only the remote head moves; local checkout and refs stay pinned.
+                with patch.object(snapshot.remote, "remote_head", side_effect=lambda repo:
+                        "0" * 40 if repo == changed else
+                        self.public_base if repo == self.pub.root else self.private_base):
+                    with self.assertRaisesRegex(ValueError,
+                            "Authenticated music snapshot stale: " + expected + " main changed"):
+                        s.check_heads()
+                s.check_heads()
+
     def test_bill_identity_and_source_url_must_remain_exact(self):
         s = self.load()
         for raw,ids in ((self.event(person(WD_URL),person(WD_URL)),["a",None]),

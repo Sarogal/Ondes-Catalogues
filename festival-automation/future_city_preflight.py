@@ -1403,6 +1403,80 @@ def _city_from_dated_return_and_practical_venue(html, row):
         return None
 
 
+def _dated_department_claims(html, row):
+    """Retain a printed department with an exact, branded edition location.
+
+    The label is not a department code or coordinates. It only constrains
+    the existing independent government lookup. Never take it from an
+    undated contact address, previous edition, or arbitrary nearby text.
+    """
+    if not isinstance(html, str) or not 0 < len(html) <= 650_000:
+        return []
+    start, end = iso_day(row.get("startDate")), iso_day(row.get("endDate"))
+    if not start or not end or start.year != end.year:
+        return []
+    words = re.findall(r"[a-z0-9]+", re.sub(
+        r"\b20[2-4]\d\b", "", fold(row.get("name", ""))))
+    if len("".join(words)) < 8:
+        return []
+    brand = re.compile(r"(?<![a-z0-9])" + r"[\W_]+".join(map(re.escape, words))
+                       + r"(?![a-z0-9])")
+
+    class Blocks(VisibleParagraphs):
+        PARAGRAPHS = VisibleParagraphs.PARAGRAPHS | {"div", "section", "article"}
+        def handle_starttag(self, tag, attrs):
+            if tag in ("nav", "aside"):
+                attrs = list(attrs) + [("hidden", None)]
+            super().handle_starttag(tag, attrs)
+
+    parser = Blocks()
+    try:
+        parser.feed(html)
+        parser.close()
+    except (ValueError, TypeError, UnicodeError):
+        return []
+    blocks = [" ".join(x.split()) for x in
+              " ".join(parser.parts).split(parser.SEP) if x.strip()]
+    locality = r"[A-ZÀ-ÖØ-Ý][A-Za-zÀ-ÖØ-öø-ÿ'’\-]*(?:\s+[A-Za-zÀ-ÖØ-öø-ÿ'’\-]+){0,5}"
+    place = re.compile(r"(?P<city>" + locality + r")\s*,\s*"
+                       r"(?:France\s*,\s*)?(?P<department>" + locality + r")")
+    facts = {}
+    for i, block in enumerate(blocks):
+        if not 8 <= len(block) <= 250:
+            continue
+        printed = fold(block)
+        if (CANCEL.search(printed) or
+                set(re.findall(r"\b20[2-4]\d\b", printed)) != {str(start.year)}):
+            continue
+        ranges = list(explicit_ranges(printed, start.year))
+        if len(ranges) != 1 or ranges[0][2:] != (start, end):
+            continue
+        # The exact date must either be in the branded block or immediately
+        # follow the named current edition / present-tense festival statement.
+        before, after = block[:ranges[0][0]].strip(), block[ranges[0][1]:].strip()
+        named = brand.search(fold(before)) is not None
+        previous = blocks[i-1] if i else ""
+        preceding_brand = (brand.search(fold(previous)) is not None
+                           and not CANCEL.search(fold(previous))
+                           and (set(re.findall(r"\b20[2-4]\d\b", previous)) == {str(start.year)}
+                                or re.search(r"\b(?:se\s+deroule|aura\s+lieu|a\s+lieu)\b",
+                                             fold(previous))))
+        if after.startswith(("·", "•", "–", "—", "|")) and (named or preceding_brand):
+            match = place.fullmatch(after[1:].strip())
+        elif not after and named and i + 1 < len(blocks):
+            match = place.fullmatch(blocks[i+1])
+        else:
+            continue
+        if not match:
+            continue
+        city, label = match.group("city"), match.group("department")
+        if (_normal(label) in {"france", "festival", "programmation", "billetterie"}
+                or re.search(r"\b(?:et|ou|festival|annule|reporte)\b", fold(city + " " + label))):
+            continue
+        facts[(_normal(city), _normal(label))] = (city, label)
+    return list(facts.values())
+
+
 def exact_edition_city(html, row):
     """One city of one 2027 edition, or nothing. Never infer from old years."""
     if not isinstance(html, str) or not 0 < len(html) <= 650_000:
@@ -1448,7 +1522,13 @@ def exact_edition_city(html, row):
             or repeated_venue_place)
     if not city or (row.get("city") and _normal(city) != _normal(row["city"])):
         return None
-    return {"slug": row["slug"], "city": city, "source": row["officialSite"]}
+    proof = {"slug": row["slug"], "city": city, "source": row["officialSite"]}
+    departments = _dated_department_claims(html, row)
+    if any(_normal(name) != _normal(city) for name, _ in departments) or len(departments) > 1:
+        return None
+    if departments:
+        proof["departmentLabel"] = departments[0][1]
+    return proof
 
 
 def official_city_links(home_html, homepage, edition_year=None):
@@ -1530,6 +1610,7 @@ def exact_city_from_official_site(row, fetcher=fetch_public_html):
         return None
     body = fetcher(home)
     facts = []
+    department_claims = _dated_department_claims(body, row)
     claim = exact_edition_city(body, row)
     if claim is not None:
         facts.append(claim)
@@ -1543,6 +1624,7 @@ def exact_city_from_official_site(row, fetcher=fetch_public_html):
             page = fetcher(url)
         except (OSError, ValueError, TimeoutError, UnicodeError):
             continue
+        department_claims.extend(_dated_department_claims(page, row))
         claim = exact_edition_city(page, row)
         if claim is not None:
             facts.append(claim)
@@ -1561,7 +1643,9 @@ def exact_city_from_official_site(row, fetcher=fetch_public_html):
     for url in further:
         visited.add(url)
         try:
-            claim = exact_edition_city(fetcher(url), row)
+            page = fetcher(url)
+            department_claims.extend(_dated_department_claims(page, row))
+            claim = exact_edition_city(page, row)
         except (OSError, ValueError, TimeoutError, UnicodeError):
             continue
         if claim is not None:
@@ -1571,12 +1655,19 @@ def exact_city_from_official_site(row, fetcher=fetch_public_html):
         return None
     labels = {_normal(x["departmentLabel"]) for x in facts
               if x.get("departmentLabel")}
+    # Preserve the department even when the exact city was independently
+    # established on another already fetched first-party page. Contradictions
+    # across pages veto publication; no additional network request is made.
+    if any(_normal(city) != _normal(facts[0]["city"]) for city, _ in department_claims):
+        return None
+    labels.update(_normal(label) for _, label in department_claims)
     if len(labels) > 1:
         return None
     result = dict(facts[0])
     if labels:
         result["departmentLabel"] = next(
-            x["departmentLabel"] for x in facts if x.get("departmentLabel"))
+            (x["departmentLabel"] for x in facts if x.get("departmentLabel")),
+            department_claims[0][1] if department_claims else None)
     return result
 
 

@@ -37,14 +37,55 @@ class LogoBackfillTests(unittest.TestCase):
         self.assertTrue(backfill.priority_slot(slots[5]+86400))
         self.assertFalse(backfill.priority_slot(slots[5]+7200))
 
-    def test_select_only_admitted_groups_and_skip_known_batch_logo(self):
+    def test_select_only_admitted_groups_including_batch_logo_without_country_check(self):
         a = state()
         self.assertEqual(backfill.select({},a,today=DAY),[Q])
-        self.assertEqual(backfill.select({},a,today=DAY,batch={"reports":{"day":{
-            "logoFileHints":[{"wikidataId":Q,"musicbrainzId":M}]}}}),[])
+        batch = {"reports":{"day":{"logoFileHints":[{"wikidataId":Q,"musicbrainzId":M}]}}}
+        self.assertEqual(backfill.select({},a,today=DAY,batch=batch),[Q])
+        raw = copy.deepcopy(WD)
+        raw["claims"]["P495"] = [item("P495", "Q142")]
+        before = copy.deepcopy(batch)
+        updated = backfill.apply({},a,[Q],{Q:raw},today=DAY,batch=batch)
+        row = backfill.read(updated)["groups"][Q]
+        self.assertEqual(backfill.country_origin(row,a["artists"][Q],today=DAY)["countryWikidataId"],"Q142")
+        self.assertEqual(row["status"],"no_logo")
+        self.assertEqual(batch,before)
+        self.assertEqual(backfill.select(updated,a,today=DAY+dt.timedelta(days=90),batch=batch),[])
         a["artists"][Q]["artistType"]="Person"
         self.assertEqual(backfill.select({},a,today=DAY),[])
         self.assertEqual(backfill.select({},registry.empty(),today=DAY),[])
+
+    def test_batch_logo_without_country_yields_to_unknown_logos_and_keeps_budget(self):
+        a = state()
+        batch = {"reports":{"day":{"logoFileHints":[{"wikidataId":Q,"musicbrainzId":M}]}}}
+        for i in range(50):
+            q = "Q" + str(90000+i)
+            a["artists"][q] = {**a["artists"][Q], "wikidataId":q,
+                "musicbrainzId":"12345678-1234-4234-8234-%012d" % i,"name":"Band %d" % i}
+        logos, country = backfill.plan({},a,today=DAY,batch=batch)
+        self.assertEqual(len(logos),50)
+        self.assertNotIn(Q,logos)
+        self.assertEqual(country,[])
+        del a["artists"]["Q90049"]
+        logos, country = backfill.plan({},a,today=DAY,batch=batch)
+        self.assertEqual(len(logos),50)
+        self.assertIn(Q,logos)
+        self.assertEqual(country,[])
+
+    def test_batch_logo_does_not_override_invalid_identity_or_hold(self):
+        a = state()
+        batch = {"reports":{"day":{"logoFileHints":[{"wikidataId":Q,"musicbrainzId":M}]}}}
+        held = backfill.apply({},a,[Q],None,today=DAY,batch=batch)
+        self.assertEqual(backfill.read(held)["groups"],{})
+        later = DAY + dt.timedelta(days=1)
+        raw = copy.deepcopy(WD)
+        raw["claims"]["P434"] = []
+        raw["claims"]["P495"] = [item("P495","Q142")]
+        updated = backfill.apply(held,a,[Q],{Q:raw},today=later,batch=batch)
+        row = backfill.read(updated)["groups"][Q]
+        self.assertIsNone(backfill.country_origin(row,a["artists"][Q],today=later))
+        self.assertEqual(backfill.select(updated,a,today=later+dt.timedelta(days=89),batch=batch),[])
+        self.assertEqual(backfill.select(updated,a,today=later+dt.timedelta(days=90),batch=batch),[Q])
 
     def test_found_logo_keeps_other_memory_and_no_requery(self):
         a = state()

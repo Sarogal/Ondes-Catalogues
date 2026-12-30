@@ -35,6 +35,18 @@ MAX_HTML = 650_000
 MAX_JSON = 2_000_000
 
 
+ORIGIN_DIAGNOSTICS = frozenset({
+    "ORIGIN_MANIFEST_INVALID",
+    "ORIGIN_HTTP_ERROR",
+    "ORIGIN_TRANSPORT_ERROR",
+    "ORIGIN_FETCH_ERROR",
+    "ORIGIN_RESPONSE_INVALID",
+    "ORIGIN_HASH_MISMATCH",
+    "ORIGIN_DEPLOYMENT_INVALID",
+    "ORIGIN_LOCAL_REFERENCE_INVALID",
+    "ORIGIN_MIXED_GENERATIONS",
+})
+
 OFFICIAL_DIAGNOSTICS = frozenset({
     "PAGES_READ", "GIT_READ", "ORIGIN_VERIFICATION", "PUBLIC_REFERENCE_MISMATCH",
     "SOURCE_INVENTORY", "PRIVATE_STATE", "COLLECTION_OR_PERSISTENCE",
@@ -52,6 +64,10 @@ def official_stage(code):
 
 def official_diagnostic(exc):
     code = getattr(exc, "festivals_official_stage", None)
+    if code == "ORIGIN_VERIFICATION":
+        origin_code = getattr(exc, "festivals_origin_stage", None)
+        if origin_code in ORIGIN_DIAGNOSTICS:
+            return "FESTIVALS_OFFICIAL_DIAG=" + origin_code
     if code not in OFFICIAL_DIAGNOSTICS:
         code = "COLLECTION_OR_PERSISTENCE"
     return "FESTIVALS_OFFICIAL_DIAG=" + code
@@ -419,9 +435,10 @@ def load_verified_origin(*, manifest=None, reader=None, reference_reader=None):
     scripts = str(root / "scripts")
     if scripts not in sys.path:
         sys.path.insert(0, scripts)
-    from grossesondes_cloud_sync import load_production
+    from grossesondes_cloud_sync import load_production, _origin_stage
     if manifest is None:
-        manifest = json.loads((root / "docs/grossesondes/reference-manifest.json")
+        with _origin_stage("ORIGIN_MANIFEST_INVALID"):
+            manifest = json.loads((root / "docs/grossesondes/reference-manifest.json")
                               .read_text(encoding="utf-8"))
     return load_production(manifest, reader=reader,
                            reference_reader=reference_reader)["festivals.json"]

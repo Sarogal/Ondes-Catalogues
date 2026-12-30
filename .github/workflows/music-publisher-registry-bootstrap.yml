@@ -16,14 +16,20 @@ on:
 permissions:
   contents: read
 
+# Same lock order as the protected encyclopedia cycle: finish any active
+# Concerts intake before refreshing the public authenticated registry.
 concurrency:
-  group: ondes-cloud-publication
+  group: grossesondes-concerts-public-private-intake
   queue: max
   cancel-in-progress: false
 
 jobs:
   registry:
     if: ${{ github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main' }}
+    concurrency:
+      group: ondes-cloud-publication
+      queue: max
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     env:

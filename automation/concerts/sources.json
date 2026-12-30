@@ -1,6 +1,6 @@
 {
   "schema": "grossesondes.concert.sourcelist.v1",
-  "updated_at": "2026-12-17",
+  "updated_at": "2026-12-29",
   "use": "Découverte uniquement. Toute publication exige une confirmation indépendante.",
   "venues": [
     {
@@ -1217,6 +1217,21 @@
       "organizerSourceId": "zik-n-monts-helloasso",
       "verifiedOn": "2026-12-27",
       "note": "Billetterie confirmée par l'association ; page d'événement distincte obligatoire. Facebook et Instagram déclarés officiels, pas de collecte directe autorisée. Aucune assimilation de l'association à une salle."
+    },
+    {
+      "id": "official-20261229-ar-vran-productions-itinerary",
+      "name": "Ar' Vran Productions",
+      "city": "Janzé",
+      "department": "35",
+      "priority": "P2",
+      "url": "https://arvranfest.fr/nos-evenements/",
+      "kind": "official_organizer_itinerary_review",
+      "status": "source_to_probe",
+      "publish_automatically": false,
+      "adapter": "organizer_visible_tour_ticket_links_review",
+      "ticketAssociationUrl": "https://www.helloasso.com/associations/ar-vran-productions",
+      "verifiedOn": "2026-12-29",
+      "note": "Official organizer announces touring concerts separately from its festival; only dated ticket links in this exact association scope. Organizer city is not concert city."
     }
   ]
 }

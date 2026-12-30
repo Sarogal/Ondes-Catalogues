@@ -18,6 +18,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import source_admission_intake as intake
+import artist_itinerary_witness as artist_tour
+import organizer_visible_itinerary as itinerary
 
 SCHEMA = "grossesondes.concert.cross-source-corroboration.v1"
 BANNED_BUCKETS = frozenset({
@@ -56,6 +58,7 @@ def build(registry, catalogue, today):
     }
 
     groups, reasons = defaultdict(list), Counter()
+    itinerary_leads = []
     for record in registry["items"].values():
         if not isinstance(record, dict):
             reasons["invalid_record"] += 1
@@ -101,6 +104,18 @@ def build(registry, catalogue, today):
         if not all(key) or not venue:
             reasons["missing_identity"] += 1
             continue
+        if (c.get("source") == itinerary.LABEL and not duplicate_reference
+                and not published_reference and c.get("venueCityHintOnly") is True
+                and type(record.get("stableObservations")) is int
+                and record["stableObservations"] >= 2):
+            example = {k: c.get(k) for k in (
+                "candidateId", "date", "venue", "city", "department",
+                "ticketUrl", "artistNamesToVerify", "venueCityHintOnly", "sourcePage")}
+            example.update({"sourceLabel": itinerary.LABEL, "eventUrl": c.get("sourceUrl"),
+                            "stableOnDistinctDays": True})
+            if (example["sourcePage"] == example["eventUrl"]
+                    and artist_tour.witness_sources(example)):
+                itinerary_leads.append(example)
         groups[key].append({
             "candidateId": c.get("candidateId"),
             "publishedReference": published_reference,
@@ -180,6 +195,10 @@ def build(registry, catalogue, today):
         "independentOwnershipVerified": False,
         "automaticTrustGranted": False, "publicationAllowed": False,
         "groups": matches,
+        # A reviewed artist URL is a research opportunity, not a second
+        # observed source. Never insert these into the individual-event groups.
+        "reviewedItineraryLeads": sorted(itinerary_leads, key=lambda x: (
+            x["date"], str(x.get("candidateId")))),
     }
 
 

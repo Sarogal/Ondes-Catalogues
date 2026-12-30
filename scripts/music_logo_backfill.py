@@ -104,7 +104,7 @@ def attempt_due(state, *, today):
 
 
 def plan(memory, international, *, today, batch=None):
-    """Logo work first; only spare places can fill missing origin checks.
+    """Combined logo/origin work first; spare places fill legacy origin checks.
 
     An origin-only check never resets the old logo timestamp or status.
     Legacy origin observations count as already checked. The same shared
@@ -124,15 +124,21 @@ def plan(memory, international, *, today, batch=None):
             continue
         old = state["groups"].get(q)
         same = old is not None and old["musicbrainzId"] == m
-        if (q,m) not in known and (not same or (
-                old["status"] != "found" and
-                (today-registry.observed_date(old["observedOn"])).days >= RETRY_DAYS)):
-            due.append((row["admittedAt"], q))
+        batch_known = (q, m) in known
+        # A batch logo hint is not a country observation. In the absence of
+        # a matching backfill row, include this pair in a normal combined
+        # P154/P495 lookup, after groups with no batch logo hint.
+        # An interrupted identity check can be retried on the ordinary
+        # 90-day schedule. Keep batch logo evidence in its own memory.
+        if (not same or (old["status"] != "found"
+                and (not batch_known or old["status"] == "identity_unconfirmed")
+                and (today-registry.observed_date(old["observedOn"])).days >= RETRY_DAYS)):
+            due.append((int(batch_known), row["admittedAt"], q))
         elif (same and old["status"] in ("found", "no_logo")
                 and ORIGIN_CHECK not in old and ORIGIN not in old
                 and (today-registry.observed_date(old["observedOn"])).days >= INTERVAL_DAYS):
             origins.append((row["admittedAt"], q))
-    logo_ids = sorted(q for _,q in sorted(due)[:LIMIT])
+    logo_ids = sorted(q for _,_,q in sorted(due)[:LIMIT])
     origin_ids = sorted(q for _,q in sorted(origins)[:LIMIT-len(logo_ids)])
     return logo_ids, origin_ids
 

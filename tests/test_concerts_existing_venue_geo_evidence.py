@@ -619,6 +619,69 @@ class StandaloneVenueSourceTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     evidence.verify_venue_source(source, VENUE, fetch=lambda url, cache: landing if url == source else self.fail("unsafe fallback"))
 
+    def test_registered_source_alternates_with_existing_published_events(self):
+        source = "https://unknown-room.fr/agenda"
+        today = dt.date(2026, 12, 29)
+        events = [dict(EVENT, status="confirmed"),
+                  dict(EVENT, id="event-2", date="2027-02-13", status="confirmed")]
+        catalogue = {"venues": [VENUE], "events": events}
+        before = copy.deepcopy(catalogue)
+        calls = []
+
+        def event_hold(row, venue, **kw):
+            calls.append(("event", row["id"]))
+            raise evidence.EvidenceHeld("no_explicit_address")
+
+        def source_hold(url, venue, **kw):
+            calls.append(("standalone", url))
+            raise evidence.StandaloneAddressHeld("practical_address")
+
+        # A legacy report already investigated both event detail pages, but
+        # had no way to schedule the official venue portal as a second lane.
+        prior = {"schema": evidence.SCHEMA + ".scan", "asOf": today.isoformat(),
+                 "publicationAllowed": False, "publisherAuthorityGranted": False,
+                 "recentVenueIds": [VENUE["id"]],
+                 "recentEventIdsByVenue": {VENUE["id"]: ["event-1", "event-2"]}}
+        with patch.object(evidence, "registered_venue_source", return_value=source):
+            first = evidence.scan(catalogue, today, prior=prior, limit=1, per_venue=2,
+                                  verify_one=event_hold, verify_standalone=source_hold)
+            self.assertEqual(calls, [("standalone", source)])
+            self.assertEqual(first["venuesWithBothReviewModes"], 1)
+            self.assertEqual(first["standaloneSourcesExamined"], 1)
+            self.assertEqual(first["eventPagesExamined"], 0)
+            self.assertEqual(first["lastReviewModeByVenue"], {VENUE["id"]: "standalone"})
+            calls.clear()
+            second = evidence.scan(catalogue, today, slot=1, prior=first, limit=1,
+                                   per_venue=2, verify_one=event_hold,
+                                   verify_standalone=source_hold)
+            self.assertEqual({identity for mode, identity in calls if mode == "event"},
+                             {"event-1", "event-2"})
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(second["standaloneSourcesExamined"], 0)
+            self.assertEqual(second["eventPagesExamined"], 2)
+            calls.clear()
+            third = evidence.scan(catalogue, today, slot=2, prior=second, limit=1,
+                                  per_venue=2, verify_one=event_hold,
+                                  verify_standalone=source_hold)
+            self.assertEqual(calls, [("standalone", source)])
+        for report in (first, second, third):
+            self.assertEqual(report["examinedVenues"], 1)
+            self.assertLessEqual(report["eventPagesExamined"] +
+                                 report["standaloneSourcesExamined"], 2)
+            self.assertFalse(report["publicationAllowed"])
+            self.assertFalse(report["publisherAuthorityGranted"])
+            self.assertEqual(report["proposals"], [])
+        self.assertEqual(catalogue, before)
+        # A discovered but unregistered origin never inherits the alternate
+        # registered-portal lane merely because a concert already exists.
+        with (patch.object(evidence, "registered_venue_source", return_value=None),
+             patch.object(evidence, "discovered_venue_sources",
+                          return_value={VENUE["id"]: "https://untrusted.fr/" })):
+            report = evidence.scan(catalogue, today, prior=third, limit=1,
+                                   verify_one=event_hold, verify_standalone=source_hold)
+            self.assertEqual(report["standaloneSourcesExamined"], 0)
+            self.assertEqual(report["venuesWithBothReviewModes"], 0)
+
     def test_scan_rotates_orphan_venue_without_event(self):
         source = "https://unknown-room.fr/"
         with patch.object(evidence, "registered_venue_source", return_value=source):

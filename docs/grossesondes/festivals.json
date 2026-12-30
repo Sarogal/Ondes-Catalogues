@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-29",
+  "generatedAt": "2026-12-30",
   "festivals": [
     {
       "slug": "ex-tenebris-lux-2026",
@@ -5452,7 +5452,7 @@
       "sourceConfidence": "Billetterie de l’édition 2027 liée depuis le site officiel du festival ; organisateur dans ses mentions légales",
       "ticketAvailability": {
         "source": "https://www.motocultor-festival.com/",
-        "verifiedAt": "2026-12-29",
+        "verifiedAt": "2026-12-30",
         "scope": "per_category_only",
         "categories": [
           {
@@ -7139,20 +7139,31 @@
       "venue": null,
       "slug": "panic-fest-2027",
       "price": null,
-      "showOnMap": false,
+      "showOnMap": true,
       "officialSite": "https://www.panicfest.fr/",
       "startDate": "2027-07-23",
-      "city": null,
+      "city": "Saint-Félix",
       "verificationStatus": "Site et édition officielle revérifiés",
       "endDate": "2027-07-24",
-      "lon": null,
+      "lon": 5.9774,
       "department": null,
       "bands": 0,
       "dateRangeIsContinuous": false,
       "lastVerified": "2026-12-18",
       "status": "Annoncé",
       "lineup": [],
-      "lat": null
+      "lat": 45.8078,
+      "geoCity": "Saint-Félix",
+      "geoPrecision": "commune",
+      "geoInsee": "74233",
+      "geoSource": "https://geo.api.gouv.fr/communes?nom=Saint-F%C3%A9lix&fields=nom%2Ccode%2CcodeDepartement%2Cdepartement%2Ccentre&format=geojson&geometry=centre&zone=metro%2Cdrom%2Ccom",
+      "geoVerification": {
+        "proofMode": "current-edition-commune-two-day.v1",
+        "firstObserved": "2026-12-29",
+        "verifiedAt": "2026-12-30",
+        "officialSite": "https://www.panicfest.fr/",
+        "markerMeaning": "centre_indicatif_de_commune"
+      }
     }
   ]
 }

@@ -40,6 +40,63 @@ def catalogue(row=ROW):
 
 class FutureCityProofTests(unittest.TestCase):
 
+    def test_dated_department_qualifies_homonym_without_new_network_requests(self):
+        from future_city_preflight import _dated_department_claims
+        # The real 2027 Panic Fest access page prints its exact dates,
+        # commune and department together; the homepage footer repeats
+        # the named edition and the labelled locality. Synthetic markup.
+        row = dict(ROW, slug="panic-fest-2027", name="Panic Fest 2027",
+                   startDate="2027-07-23", endDate="2027-07-24")
+        home = ("<h1>Panic Fest 2027</h1>"
+                "<p>Le Panic Fest 2027 revient les 23 et 24 juillet 2027 à Saint-Félix.</p>"
+                "<a href='/infos-pratiques/acces/'>Accès</a>")
+        access = ("<h1>Accès</h1>"
+                  "<p>Le Panic Fest se déroule au Complexe sportif de Saint-Félix.</p>"
+                  "<p>23–24 juillet 2027 · Saint-Félix, Haute-Savoie</p>")
+        footer = ("<footer><p>Panic Fest 2027 · 23–24 juillet 2027</p>"
+                  "<p>Saint-Félix, France, Haute Savoie</p></footer>")
+        self.assertEqual(_dated_department_claims(access, row), [("Saint-Félix", "Haute-Savoie")])
+        self.assertEqual(_dated_department_claims(footer, row), [("Saint-Félix", "Haute Savoie")])
+        expected = {"slug": row["slug"], "city": "Saint-Félix", "source": SITE,
+                    "departmentLabel": "Haute-Savoie"}
+        calls = []
+        def fetch(url):
+            calls.append(url)
+            return {SITE: home, SITE+"infos-pratiques/acces/": access}[url]
+        self.assertEqual(exact_city_from_official_site(row, fetch), expected)
+        self.assertEqual(calls, [SITE, SITE+"infos-pratiques/acces/"])
+        self.assertEqual(exact_edition_city(home + footer, row),
+                         dict(expected, departmentLabel="Haute Savoie"))
+        stale = footer.replace("2027", "2026")
+        self.assertNotIn("departmentLabel", exact_edition_city(home + stale, row))
+        self.assertNotIn("departmentLabel", exact_edition_city(home +
+                         "<footer><p>Saint-Félix, France, Oise</p></footer>", row))
+        self.assertNotIn("departmentLabel", exact_edition_city(home +
+                         footer.replace("<footer>", "<footer hidden>"), row))
+        self.assertIsNone(exact_edition_city(home + footer +
+                          footer.replace("Haute Savoie", "Oise"), row))
+        self.assertIsNone(exact_city_from_official_site(row, lambda url:
+                          home + footer if url == SITE else access.replace("Haute-Savoie", "Oise")))
+        self.assertEqual(_dated_department_claims(access.replace("Panic Fest", "Autre festival"), row), [])
+        self.assertEqual(_dated_department_claims(access.replace("23–24", "22–24"), row), [])
+
+    def test_dated_department_evidence_must_stabilize_again(self):
+        row = dict(ROW, slug="panic-fest-2027", name="Panic Fest 2027",
+                   startDate="2027-07-23", endDate="2027-07-24")
+        base = ("<p>Le Panic Fest 2027 revient les 23 et 24 juillet 2027 à Saint-Félix.</p>")
+        footer = ("<footer><p>Panic Fest 2027 · 23–24 juillet 2027</p>"
+                  "<p>Saint-Félix, France, Haute Savoie</p></footer>")
+        state = {"schema": "grossesondes.source-watch.v1"}
+        for today, html in (("2026-12-26", base), ("2026-12-27", base)):
+            report = review(state, catalogue(row), today, lambda _: html)
+        self.assertEqual(report["two_day_stable"], 1)
+        first = review(state, catalogue(row), "2026-12-28", lambda _: base + footer)
+        self.assertEqual(first["first_day"], 1)
+        self.assertEqual(first["two_day_stable"], 0)
+        stable = review(state, catalogue(row), "2026-12-29", lambda _: base + footer)
+        self.assertEqual(stable["two_day_stable"], 1)
+        self.assertEqual(stable["findings"][0]["candidate_city"]["departmentLabel"], "Haute Savoie")
+
     def test_return_and_practical_venue_agree_on_exact_dated_commune(self):
         from future_city_preflight import _city_from_dated_return_and_practical_venue
         row = dict(ROW, name="Northern Festival 2027",

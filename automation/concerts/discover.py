@@ -57,6 +57,7 @@ import cargo_adapter
 import bbc_adapter
 import mapado_adapter
 import helloasso_organizer_adapter
+import organizer_visible_itinerary
 import urllib.robotparser
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -1145,7 +1146,8 @@ def select_generic_official_detail_links(links, day, scan_slot, limit=3,
 
 def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 artist_names=(), published_artists_by_venue=None,
-                detail_history=None, robots_observation=None):
+                detail_history=None, robots_observation=None,
+                venue_identity_hints=()):
     if scan_slot not in (0, 1, 2):
         raise ValueError("Only the three bounded local scan windows are allowed")
     sites = sources.get("venues") or []
@@ -1178,6 +1180,24 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
             if not robots_allow(base, robot_cache):
                 raise RuntimeError("robots.txt indisponible ou accès non autorisé")
             first, final = fetch_page(base)
+            # A reviewed organizer's own itinerary has a dedicated review-only
+            # route. Do not treat the organizer city as a venue location or
+            # follow external tickets during this P2 scan.
+            if source.get("adapter") == organizer_visible_itinerary.PROFILE:
+                rows = organizer_visible_itinerary.scan(
+                    first, final, source, day, venue_identity_hints)
+                for record in rows:
+                    # The multi-date listing URL is not an event identifier.
+                    match = mark_match(dict(record, sourceUrl=record["ticketUrl"]), known)
+                    record["possibleExistingConcert"] = match["possibleExistingConcert"]
+                    record["sameCityArtistCollisionAdvisory"] = match["sameCityArtistCollisionAdvisory"]
+                    collected[record["candidateId"]] = record
+                info.update({"pagesChecked": 1, "candidatesDetected": len(rows),
+                             "eventDetailLinksFound": len(rows),
+                             "eventDetailPagesFetched": 0,
+                             "organizerItineraryLeads": len(rows)})
+                report.append(info)
+                continue
             # Organizer ticket indexes are not venues. Consume their existing
             # P2 detail budget here, never generic navigation or feed probes.
             if source.get("adapter") == helloasso_organizer_adapter.PROFILE:
@@ -3358,13 +3378,20 @@ def main():
             pilot_origins = []
     cadence = ShortCadenceGroup(pilot_origins) if pilot_origins else None
     robots_observation = RobotsObservationCache(cadence=cadence)
+    # Registry cities are hints only: independent verification still required.
+    venue_identity_hints = list(catalog.get("venues", []))
+    try:
+        venue_identity_hints.extend(json.loads((ROOT / "venues-national.json").read_text(encoding="utf-8"))["venues"])
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
     venue_started = time.monotonic()
     venue_candidates = scan_venues(
         source_file, known, day, venues_checks, scan_slot=scan_slot,
         artist_names=[a.get("name") for a in catalog.get("artists", [])
                       if isinstance(a, dict)] + editorial_names,
         published_artists_by_venue=published_venue_artist_hints(catalog, day),
-        detail_history=detail_history, robots_observation=robots_observation)
+        detail_history=detail_history, robots_observation=robots_observation,
+        venue_identity_hints=venue_identity_hints)
     venue_elapsed = round(time.monotonic() - venue_started, 3)
     pilot_report = {"status": "not_requested"}
     if pilot_requested:

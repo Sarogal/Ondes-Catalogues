@@ -7,6 +7,7 @@ catalogue issu de cette preuve et de cet instantané.
 """
 import argparse
 from copy import deepcopy
+from contextlib import contextmanager
 from datetime import datetime, date
 from math import isfinite
 from hashlib import sha1, sha256
@@ -15,7 +16,7 @@ import re
 import os
 from pathlib import Path
 from urllib.request import Request, urlopen
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from time import sleep
 from zoneinfo import ZoneInfo
 
@@ -212,6 +213,17 @@ SOURCES=[
     ("festival-history.json", HIS_URL, "knownFestivals", 2),
 ]
 
+@contextmanager
+def _origin_stage(code):
+    """Attach a closed diagnostic category without changing the guard's exception."""
+    try:
+        yield
+    except Exception as exc:
+        if not hasattr(exc, "festivals_origin_stage"):
+            exc.festivals_origin_stage = code
+        raise
+
+
 def read_production_bytes(url, *, opener=None, sleeper=None):
     """Retry only transient 5xx responses; never bypass the pinned reference."""
     opener = opener or urlopen
@@ -221,8 +233,9 @@ def read_production_bytes(url, *, opener=None, sleeper=None):
     for attempt in range(3):
         try:
             with opener(req, timeout=30) as res:
-                require(res.status == 200 and res.geturl() == url,
-                        "source de production redirigée ou inaccessible")
+                with _origin_stage("ORIGIN_RESPONSE_INVALID"):
+                    require(res.status == 200 and res.geturl() == url,
+                            "source de production redirigée ou inaccessible")
                 return res.read(2_000_001)
         except HTTPError as exc:
             if exc.code not in {500, 502, 503, 504} or attempt == 2:
@@ -242,39 +255,58 @@ def load_production(reference_manifest, reader=None, *, reference_reader=None):
         reader = read_production_bytes
     if reference_reader is None:
         reference_reader = lambda filename: (HISTORICAL_REFERENCE / filename).read_bytes()
-    approved = reference_manifest.get("approvedSiteDeployment", {})
-    allowed = approved.get("sources", {}) if isinstance(approved, dict) else {}
+    with _origin_stage("ORIGIN_MANIFEST_INVALID"):
+        approved = reference_manifest.get("approvedSiteDeployment", {})
+        allowed = approved.get("sources", {}) if isinstance(approved, dict) else {}
     data = {}
     generations = set()
     for filename,url,key,version in SOURCES:
-        expected = reference_manifest["sources"][filename]
-        require(expected["url"] == url, "URL de référence divergente")
-        raw = reader(url)
-        require(isinstance(raw,bytes) and len(raw)<=2_000_000,
-                "octets JSON non valides ou trop volumineux")
+        with _origin_stage("ORIGIN_MANIFEST_INVALID"):
+            expected = reference_manifest["sources"][filename]
+            require(expected["url"] == url, "URL de référence divergente")
+            expected_digest, expected_count = expected["sha256"], expected["count"]
+        try:
+            raw = reader(url)
+        except HTTPError:
+            with _origin_stage("ORIGIN_HTTP_ERROR"):
+                raise
+        except (URLError, OSError):
+            with _origin_stage("ORIGIN_TRANSPORT_ERROR"):
+                raise
+        except Exception:
+            with _origin_stage("ORIGIN_FETCH_ERROR"):
+                raise
+        with _origin_stage("ORIGIN_RESPONSE_INVALID"):
+            require(isinstance(raw,bytes) and len(raw)<=2_000_000,
+                    "octets JSON non valides ou trop volumineux")
         digest = sha256(raw).hexdigest()
-        if digest == expected["sha256"]:
+        if digest == expected_digest:
             generations.add("original")
             baseline_raw = raw
         else:
             deployment = allowed.get(filename) if isinstance(allowed, dict) else None
-            require(isinstance(deployment,dict)
-                    and digest == deployment.get("sha256")
-                    and git_blob_sha(raw) == deployment.get("gitBlobSha"),
-                    "SOURCE INFOMANIAK MODIFIÉE : "+filename+" ; rebasage manuel nécessaire")
-            live = json.loads(raw.decode("utf-8-sig"))
-            require(len(index(live,key,version)) == deployment.get("count"),
-                    "volume du déploiement Infomaniak approuvé divergent")
+            with _origin_stage("ORIGIN_HASH_MISMATCH"):
+                require(isinstance(deployment,dict)
+                        and digest == deployment.get("sha256")
+                        and git_blob_sha(raw) == deployment.get("gitBlobSha"),
+                        "SOURCE INFOMANIAK MODIFIÉE : "+filename+" ; rebasage manuel nécessaire")
+            with _origin_stage("ORIGIN_DEPLOYMENT_INVALID"):
+                live = json.loads(raw.decode("utf-8-sig"))
+                require(len(index(live,key,version)) == deployment.get("count"),
+                        "volume du déploiement Infomaniak approuvé divergent")
             generations.add("approved_deployment")
-            baseline_raw = reference_reader(filename)
-            require(isinstance(baseline_raw,bytes) and len(baseline_raw)<=2_000_000
-                    and sha256(baseline_raw).hexdigest() == expected["sha256"],
-                    "référence historique locale altérée : "+filename)
-        obj = json.loads(baseline_raw.decode("utf-8-sig"))
-        require(len(index(obj,key,version)) == expected["count"],
-                "volume de référence inattendu")
+            with _origin_stage("ORIGIN_LOCAL_REFERENCE_INVALID"):
+                baseline_raw = reference_reader(filename)
+                require(isinstance(baseline_raw,bytes) and len(baseline_raw)<=2_000_000
+                        and sha256(baseline_raw).hexdigest() == expected_digest,
+                        "référence historique locale altérée : "+filename)
+        with _origin_stage("ORIGIN_LOCAL_REFERENCE_INVALID"):
+            obj = json.loads(baseline_raw.decode("utf-8-sig"))
+            require(len(index(obj,key,version)) == expected_count,
+                    "volume de référence inattendu")
         data[filename] = obj
-    require(len(generations) == 1, "déploiement Infomaniak partiel : générations mélangées")
+    with _origin_stage("ORIGIN_MIXED_GENERATIONS"):
+        require(len(generations) == 1, "déploiement Infomaniak partiel : générations mélangées")
     return data
 
 
