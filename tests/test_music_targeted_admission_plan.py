@@ -272,7 +272,7 @@ class HistoricalMusicSupplementTests(unittest.TestCase):
         merged=planner.merge_archives(base,extra)
         hellfest = [r for r in extra["editions"] if r["slug"] == "hellfest"]
         bloodstock = [r for r in extra["editions"] if r["slug"] == "bloodstock-open-air"]
-        self.assertEqual(len(merged["knownFestivals"]), len(base["knownFestivals"]) + 53)
+        self.assertEqual(len(merged["knownFestivals"]), len(base["knownFestivals"]) + 55)
         self.assertEqual({r["startDate"][:4] for r in hellfest},
                          {"2006","2007","2008","2009","2023","2024","2025"})
         self.assertTrue(all(r["coverage"]=="partial" and r["performanceVerified"] is False
