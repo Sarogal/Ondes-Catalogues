@@ -59,3 +59,37 @@ Le retrait d'une admission et de ses faits se fait ensemble par PR.
 Cette appartenance ouvre la recherche des concerts, pas leur publication :
 un homonyme, une date, un lieu, une annulation ou un doublon restent contrôlés
 indépendamment. Aucune cadence ni budget n'est modifié.
+
+### Brutal Assault — revue complémentaire des programmes historiques
+
+Le lot est limité aux libellés lisibles présents à la fois dans les programmes
+de l'organisateur et dans l'artefact de recherche CC BY-SA immuable. Aucun
+rapprochement approximatif, acte annulé identifié, animation non musicale ou
+programme de scène périphérique non qualifié n'est promu. Les dates, URLs et
+listes sont épinglées ensemble par SHA-256. La couverture reste partielle.
+Les programmes annoncés ne constituent pas une preuve de prestation effective.
+
+| Édition | Libellés retenus | Preuve |
+| --- | ---: | --- |
+| 2017 | 78 | running order de l'organisateur reproduit par Shoot Me Again |
+| 2018 | 100 | visuel de répartition par jour de l'organisateur reproduit par Antichrist Magazine |
+| 2019 | 14 | annonce officielle des changements du 05/08/2019 |
+| 2022 | 122 | running order officiel et confirmation officielle des dates |
+| 2024 | 112 | répartition officielle des groupes par jour, hors présoirée |
+| 2025 | 104 | running order officiel, hors présoirée |
+
+Les deux reproductions anciennes sont consultables via les articles datés et
+leurs visuels : 
+- 2017 : https://www.shootmeagain.com/stock/matthiasbertrand/20229112_1490420684348997_2102867500353236023_n.jpg
+- 2018 : https://antichristmagazine.com/wp-content/uploads/2018/07/BA_band_all.jpg
+
+Pour 2022, la source de recherche indique le 10–14 août ; l'organisateur
+confirme le 9–13 août (https://brutalassault.cz/en/a/286/tickets-info).
+L'artefact brut n'est pas réécrit. Le registre de revue contient la date
+corrigée ; le lien de preuve est conservé dans cette note. Les autres graphies divergentes restent en
+recherche, sans correction silencieuse ni fusion d'identités.
+
+530 mentions, 447 références nominales distinctes, 62 nouvelles références
+dans le corpus de test cumulé (5 055 → 5 117). La projection Concerts ouvre
+la recherche pour ces références sans autoriser la publication d'événements.
+Ce résultat n'est pas une mesure de la persistance de la mémoire privée.
