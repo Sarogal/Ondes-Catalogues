@@ -83,6 +83,16 @@ REVIEWED_EDITIONS = {
     ('brutal-assault', '2023-08-09', '2023-08-12') +
     ('https://brutalassault.cz/en/a/416/kal-stage-has-line-up-brutal-is-complete',):
         '1eb30c5d48361f539634beec210adba0920a050acf0f347bff0ec900aba9b4b9',
+    # Wacken: additional dated programs, preserving earlier pinned evidence.
+    ('wacken-open-air', '2000-08-04', '2000-08-05') +
+    ('https://www.metal.de/news/wacken-open-air-was-fuer-eine-running-order-15099/',):
+        '844970e1897b14eb02bf9c51b647b70326772e1ccc525fe72d52e6e000145d82',
+    ('wacken-open-air', '2010-08-05', '2010-08-07') +
+    ('https://www.wacken.com/fileadmin/user_upload/news_import/WOA_2010-08-05.pdf',):
+        '931a5c09cdfe246497e0c73e6abe203cf6df41992d22cf45dd084a3536f81ddc',
+    ('wacken-open-air', '2023-08-02', '2023-08-05') +
+    ('https://united.wacken.com/pdf/Wacken_Open_Air_2023_ENG_smaller.pdf',):
+        '9526a1f0c19109091fd4e4d6b2c25819ccf9df27ff6a9809af28b6c57523fad6',
     # Wacken: dated official poster intersections (partial, readable labels only).
     ('wacken-open-air', '1991-08-23', '1991-08-24') +
     ('https://www.wacken.com/fileadmin/_processed_/9/6/csm_woa_1991_0ff1ae8bb0.jpg',):
@@ -553,6 +563,26 @@ def reviewed_observation(row):
             and (_key(row) in REVIEWED_EDITIONS or _key(row) in ARTIFACT_OBSERVATIONS))
 
 
+def exact_reviewed_edition(row):
+    """Authenticate the complete current review row, not just its provenance."""
+    if not isinstance(row, dict):
+        return False
+    key = _key(row)
+    if key not in REVIEWED_EDITIONS:
+        return False
+    digest = hashlib.sha256(json.dumps(row, sort_keys=True, ensure_ascii=False,
+        separators=(",", ":")).encode("utf-8")).hexdigest()
+    return digest == REVIEWED_EDITIONS[key]
+
+
+def independent_review_rows(previous, row):
+    """A second source may coexist only if all complete rows are pinned."""
+    return (bool(previous) and exact_reviewed_edition(row)
+            and all(exact_reviewed_edition(prior) and
+                    _key(prior)[:3] == _key(row)[:3] and
+                    _key(prior)[3] != _key(row)[3] for prior in previous))
+
+
 def observations(archive, today):
     """Only exact reviewed rows may confer scope; use the normal date filters."""
     if archive is None:
@@ -563,14 +593,7 @@ def observations(archive, today):
         raise ValueError("Invalid archive for specialized editorial review")
     reviewed = []
     for row in rows:
-        if not isinstance(row, dict):
-            continue
-        key = _key(row)
-        if key not in REVIEWED_EDITIONS:
-            continue
-        digest = hashlib.sha256(json.dumps(row, sort_keys=True, ensure_ascii=False,
-            separators=(",", ":")).encode("utf-8")).hexdigest()
-        if digest == REVIEWED_EDITIONS[key]:
+        if exact_reviewed_edition(row):
             reviewed.append(row)
     yield from archive_observations({"schema": 2, "knownFestivals": reviewed}, today)
 

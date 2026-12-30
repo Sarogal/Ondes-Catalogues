@@ -163,3 +163,35 @@ L'audit hors réseau retrouve 5 247 / 7 406 références historiques
 admissibles et 2 159 en attente. L'éligibilité Concerts est testée sans
 authentifier artificiellement les identités ni autoriser la publication.
 Ces chiffres ne mesurent pas la persistance de la mémoire privée.
+
+### Wacken — sources historiques complémentaires et coexistence des preuves
+
+Une édition peut désormais garder plusieurs sources revues : chaque ligne
+doit être intégralement épinglée (SHA-256, dates, source et liste) et avoir
+une URL distincte. Un doublon non revu, une source identique ou un libellé
+modifié déclenche toujours le rejet. La preuve antérieure n'est ni remplacée
+ni réattribuée. Le registre de recherche CC BY-SA reste immuable.
+
+| Édition | Libellés | Preuve |
+| --- | ---: | --- |
+| 2000 | 58 | metal.de, répartition officielle des groupes par jour (4–5 août uniquement) |
+| 2010 | 82 | Festival Today, journal officiel Wacken du 5 août, programme |
+| 2023 | 75 | Wacken United, magazine et programme des 4–5 août, p. 22 |
+
+L'annonce 2000 contient une présoirée le 3 août, hors dates de l'inventaire
+épinglé ; elle n'est pas importée. Les annulations 2000 sont documentées
+par https://www.metalmaidens.com/WOA2000.htm (Annihilator, Overkill,
+Testament, Thin Lizzy, Cradle of Filth, Witchfynde). Pour 2010, Kataklysm est exclu d'après
+https://blabbermouth.net/news/kataklysm-explains-wacken-open-air-cancellation.
+L'organisateur confirme une modification du programme le mercredi 2 août
+2023 (https://s.wacken.com/en/news-details/programmaenderung-mittwoch/) :
+cette nouvelle revue est donc limitée aux vendredi et samedi. Les anciennes
+admissions du poster restent intactes. Anthrax et Schandmaul restent exclus.
+Le PDF 2025 n'est pas utilisé, sa lecture automatisée s'étant révélée
+incohérente. Aucun rapprochement approximatif, animation ni prestation
+effective n'est authentifié.
+
+215 mentions, 207 références nominales distinctes, 54 additions nettes
+(5 251 → 5 305). Audit hors réseau : 5 301 / 7 406 historiques admissibles,
+2 105 en attente, dont 932 au Wacken. Les chiffres décrivent le corpus
+et non la persistance de la mémoire privée.
