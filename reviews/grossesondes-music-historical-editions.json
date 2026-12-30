@@ -9530,6 +9530,100 @@
       "coverage": "partial",
       "performanceVerified": false,
       "corroboratingSource": "https://de.wikipedia.org/w/index.php?oldid=272287265&title=Wacken_Open_Air%2FLine-ups"
+    },
+    {
+      "slug": "wacken-open-air",
+      "startDate": "2025-07-30",
+      "endDate": "2025-08-02",
+      "source": "https://www.wacken.com/en/news-details/of-lutes-bagpipes-and-old-folklore-the-program-of-the-wackinger-stage-2025/",
+      "lineup": [
+        "Helsott",
+        "Istapp",
+        "Mystopera",
+        "Saint City Orchestra",
+        "Samsas Traum",
+        "Vermaledeyt"
+      ],
+      "coverage": "partial",
+      "performanceVerified": false,
+      "corroboratingSource": "https://de.wikipedia.org/w/index.php?oldid=272287265&title=Wacken_Open_Air%2FLine-ups"
+    },
+    {
+      "slug": "wacken-open-air",
+      "startDate": "2025-07-30",
+      "endDate": "2025-08-02",
+      "source": "https://www.wacken.com/en/news-details/welcome-to-the-jungle-a-trip-to-the-wacken-church-and-so-much-more/",
+      "lineup": [
+        "Charles the Goat",
+        "Grand Slam",
+        "Random",
+        "The Feelgood McLouds"
+      ],
+      "coverage": "partial",
+      "performanceVerified": false,
+      "corroboratingSource": "https://de.wikipedia.org/w/index.php?oldid=272287265&title=Wacken_Open_Air%2FLine-ups"
+    },
+    {
+      "slug": "wacken-open-air",
+      "startDate": "2025-07-30",
+      "endDate": "2025-08-02",
+      "source": "https://www.wacken.com/en/news-details/from-the-wasteland-at-full-speed-into-the-middle-ages-a-fiery-side-program/",
+      "lineup": [
+        "High Desert Queen"
+      ],
+      "coverage": "partial",
+      "performanceVerified": false,
+      "corroboratingSource": "https://de.wikipedia.org/w/index.php?oldid=272287265&title=Wacken_Open_Air%2FLine-ups"
+    },
+    {
+      "slug": "wacken-open-air",
+      "startDate": "2025-07-30",
+      "endDate": "2025-08-02",
+      "source": "https://www.wacken.com/en/news-details/the-woa-x-mas-calendar-2024-the-bands-of-the-2nd-of-advent/",
+      "lineup": [
+        "Lake Malice",
+        "Lakeview",
+        "Lita Ford"
+      ],
+      "coverage": "partial",
+      "performanceVerified": false,
+      "corroboratingSource": "https://de.wikipedia.org/w/index.php?oldid=272287265&title=Wacken_Open_Air%2FLine-ups"
+    },
+    {
+      "slug": "wacken-open-air",
+      "startDate": "2025-07-30",
+      "endDate": "2025-08-02",
+      "source": "https://www.wacken.com/en/news-details/the-1st-of-advent-brings-you-the-first-10-bands-of-the-woa-x-mas-calendar-2024/",
+      "lineup": [
+        "Rauhbein"
+      ],
+      "coverage": "partial",
+      "performanceVerified": false,
+      "corroboratingSource": "https://de.wikipedia.org/w/index.php?oldid=272287265&title=Wacken_Open_Air%2FLine-ups"
+    },
+    {
+      "slug": "wacken-open-air",
+      "startDate": "2025-07-30",
+      "endDate": "2025-08-02",
+      "source": "https://www.wacken.com/en/news-details/wacken-open-air-2025-all-info-regarding-the-pre-sale/",
+      "lineup": [
+        "Seven Spires"
+      ],
+      "coverage": "partial",
+      "performanceVerified": false,
+      "corroboratingSource": "https://de.wikipedia.org/w/index.php?oldid=272287265&title=Wacken_Open_Air%2FLine-ups"
+    },
+    {
+      "slug": "wacken-open-air",
+      "startDate": "2025-07-30",
+      "endDate": "2025-08-02",
+      "source": "https://www.wacken.com/en/news-details/the-finale-of-the-woa-x-mas-calendar-2024-on-christmas-eve/",
+      "lineup": [
+        "Floor Jansen"
+      ],
+      "coverage": "partial",
+      "performanceVerified": false,
+      "corroboratingSource": "https://de.wikipedia.org/w/index.php?oldid=272287265&title=Wacken_Open_Air%2FLine-ups"
     }
   ]
 }

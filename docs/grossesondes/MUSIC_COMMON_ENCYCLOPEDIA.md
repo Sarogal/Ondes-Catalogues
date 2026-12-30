@@ -272,3 +272,29 @@ supplémentaires (Diabolisches Werk, Give Me Rain, The Hebridean Sheep) sont
 enrichis à partir de leur fiche officielle genre/pays, sans identifiant
 externe authentifié ni logo. Les mémoires, sources et profils précédents
 restent intacts ; aucun cycle de production n'est forcé.
+
+### Wacken 2025 — complément des annonces officielles
+
+17 références jusqu'ici en attente sont retenues : elles figurent dans
+l'archive épinglée, sept annonces de l'organisateur et le registre
+rétrospectif https://www.setlist.fm/festival/2025/wacken-open-air-2025-1bd58d98.html
+du 30 juillet au 2 août 2025. Les sept lignes indépendantes sont épinglées
+intégralement ; aucun rapprochement approximatif n'est introduit.
+Les annonces des scènes Wackinger, LGH et Wasteland ainsi que les annonces
+de l'Avent 2024 et de la prévente corroborent les noms choisis. Voir les
+URL exactes dans le registre des éditions revues.
+
+La graphie The Feelgood McLouds est retenue (et non la seconde graphie
+Feelgood Mclouds). Les seuls concerts avant le 30 juillet, les animations,
+les prestations de lecture et les formations dont le rapprochement ou
+le périmètre reste incertain ne sont pas promus. Aucune prestation n'est
+authentifiée par cette revue et aucun identifiant externe n'est attribué.
+
+Cinq profils genre/pays sont enrichis à partir des annonces officielles :
+Helsott, Istapp, Charles the Goat, Lake Malice et Lakeview. La ville est
+également renseignée pour deux d'entre eux. Aucun logo n'est revendiqué.
+Audit hors réseau cumulé : 5 638 → 5 655 références éditoriales ;
+5 651 / 7 406 historiques admissibles, 1 755 en attente, dont 607 Wacken
+toutes éditions et 45 rattachées à 2025. Ces chiffres ne prouvent pas
+la persistance privée. Aucune modification du catalogue public ni
+déclenchement manuel d'un cycle.

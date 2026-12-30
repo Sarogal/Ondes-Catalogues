@@ -13,6 +13,28 @@ import json
 # Bloodstock: the 16 official archive / independent setlist intersections
 # already committed through PRs 1726, 1727 and 1729.
 REVIEWED_EDITIONS = {
+    # Wacken 2025: official dated announcements and retrospective roster intersection.
+    ('wacken-open-air', '2025-07-30', '2025-08-02') +
+    ('https://www.wacken.com/en/news-details/of-lutes-bagpipes-and-old-folklore-the-program-of-the-wackinger-stage-2025/',):
+        'e374abf68e7d8af3fdcaf4131e3fedd975f4b7dd89853bb09f8de87b66fd155a',
+    ('wacken-open-air', '2025-07-30', '2025-08-02') +
+    ('https://www.wacken.com/en/news-details/welcome-to-the-jungle-a-trip-to-the-wacken-church-and-so-much-more/',):
+        'f8a964c0fc7bf99cc299cf8477ef438b9fb6a9e63494d8cc11262840cfd758f7',
+    ('wacken-open-air', '2025-07-30', '2025-08-02') +
+    ('https://www.wacken.com/en/news-details/from-the-wasteland-at-full-speed-into-the-middle-ages-a-fiery-side-program/',):
+        '66fd1ee8c6e4d9c681d3a6491258038e82b549550b6d93227705c037aec70d48',
+    ('wacken-open-air', '2025-07-30', '2025-08-02') +
+    ('https://www.wacken.com/en/news-details/the-woa-x-mas-calendar-2024-the-bands-of-the-2nd-of-advent/',):
+        'dc9fd65c4a7aa9620cc3806ed7e2d2a06bf23bde794f0429b5255b7dfcef3441',
+    ('wacken-open-air', '2025-07-30', '2025-08-02') +
+    ('https://www.wacken.com/en/news-details/the-1st-of-advent-brings-you-the-first-10-bands-of-the-woa-x-mas-calendar-2024/',):
+        'c4f04cbfdd462dc5c3e9a7dddbceb66837babb4b3dc98b8aedd865d028f747c2',
+    ('wacken-open-air', '2025-07-30', '2025-08-02') +
+    ('https://www.wacken.com/en/news-details/wacken-open-air-2025-all-info-regarding-the-pre-sale/',):
+        'fd412e59f205b628fe9d89a7297c5b846fe47efd5c0b6fcbd2a7bcf89a02e775',
+    ('wacken-open-air', '2025-07-30', '2025-08-02') +
+    ('https://www.wacken.com/en/news-details/the-finale-of-the-woa-x-mas-calendar-2024-on-christmas-eve/',):
+        '4df5b2d49e924aed4879037977391d3b7497ea3d4cb4d0f6a0daf2a620b4e56c',
     # Wacken 2026: official announcements and band pages, corroborated by the retrospective roster.
     ('wacken-open-air', '2026-07-29', '2026-08-01') +
     ('https://www.wacken.com/en/news-details/party-on-the-first-35-bands-for-woa-2026/',):
