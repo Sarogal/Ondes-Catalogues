@@ -198,6 +198,34 @@
         }
       }
     },
+    "festival-name-15a98387a37b6b809cbdc43d58671771": {
+      "archiveName": "Diabolisches Werk",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.wacken.com/de/2026/line-up/bands/band/diabolisches-werk/"
+          ],
+          "value": "Kiel"
+        },
+        "country": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.wacken.com/de/2026/line-up/bands/band/diabolisches-werk/"
+          ],
+          "value": "Germany"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.wacken.com/de/2026/line-up/bands/band/diabolisches-werk/"
+          ],
+          "value": [
+            "Death metal"
+          ]
+        }
+      }
+    },
     "festival-name-1b2ef9abdb7b99cb3eb7fd01ec37dc5a": {
       "archiveName": "Mass Hysteria",
       "facts": {
@@ -1076,6 +1104,34 @@
         }
       }
     },
+    "festival-name-bb0661729bcb4b3add73846a03e690dc": {
+      "archiveName": "Give Me Rain",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.wacken.com/de/2026/line-up/bands/band/out-of-the-cage-give-me-rain/"
+          ],
+          "value": "Bremen"
+        },
+        "country": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.wacken.com/de/2026/line-up/bands/band/out-of-the-cage-give-me-rain/"
+          ],
+          "value": "Germany"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.wacken.com/de/2026/line-up/bands/band/out-of-the-cage-give-me-rain/"
+          ],
+          "value": [
+            "Post-hardcore"
+          ]
+        }
+      }
+    },
     "festival-name-cb84b9acf6f976fe3478cf48903b4a3c": {
       "archiveName": "UDDU",
       "facts": {
@@ -1241,6 +1297,28 @@
             "https://peaceville.com/bands/anathema-2/"
           ],
           "value": "Anathema"
+        }
+      }
+    },
+    "festival-name-e096208991efa9c8558763e0f76450d5": {
+      "archiveName": "The Hebridean Sheep",
+      "facts": {
+        "country": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.wacken.com/de/2026/line-up/bands/band/the-hebridean-sheep/"
+          ],
+          "value": "Germany"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.wacken.com/de/2026/line-up/bands/band/the-hebridean-sheep/"
+          ],
+          "value": [
+            "Groove metal",
+            "Punk rock"
+          ]
         }
       }
     },

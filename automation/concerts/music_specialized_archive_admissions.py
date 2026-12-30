@@ -13,6 +13,49 @@ import json
 # Bloodstock: the 16 official archive / independent setlist intersections
 # already committed through PRs 1726, 1727 and 1729.
 REVIEWED_EDITIONS = {
+    # Wacken 2026: official announcements and band pages, corroborated by the retrospective roster.
+    ('wacken-open-air', '2026-07-29', '2026-08-01') +
+    ('https://www.wacken.com/en/news-details/party-on-the-first-35-bands-for-woa-2026/',):
+        '4235a794c5fe442b7d96c3e034c0b12a3e0b137927ca4f8ebafbf817875842e4',
+    ('wacken-open-air', '2026-07-29', '2026-08-01') +
+    ('https://s.wacken.com/en/news-details/55-additional-bands-for-wacken-open-air-2026/',):
+        'dcc7fd841a26b63e04069e97ddd81d6825361c4a4b0feb6246966b0ee7083c33',
+    ('wacken-open-air', '2026-07-29', '2026-08-01') +
+    ('https://www.wacken.com/de/news-details/49-neue-bands-fuer-das-woa-2026/',):
+        'b2454d4316a1d24edb9ab5b2069c66c495f496b97421b346fb1be66095c27028',
+    ('wacken-open-air', '2026-07-29', '2026-08-01') +
+    ('https://www.wacken.com/en/news-details/lets-get-wasted-the-wasted-wednesday-at-woa-2026/',):
+        'b7e290c3a86fac1b6b81052bba673d0d4f96c523fd6b51ce8dec6fcbc1ad1bd0',
+    ('wacken-open-air', '2026-07-29', '2026-08-01') +
+    ('https://www.wacken.com/en/news-infos/news-details/woa-2026-ten-more-metal-battle-bands-for-the-holy-ground/',):
+        'de69e71f10252c2ea2c5ed8861e4da2f7613ee3fd02579a7fddf53a0969b7c89',
+    ('wacken-open-air', '2026-07-29', '2026-08-01') +
+    ('https://www.wacken.com/en/news-infos/news-details/more-bands-for-the-holy-ground/',):
+        '65a3d42df14aa48dd40ad5d1dc55a6fcde796782e0d1a68bd6bb868b2a1a7c53',
+    ('wacken-open-air', '2026-07-29', '2026-08-01') +
+    ('https://www.wacken.com/en/news-infos/news-details/the-wasteland-wackinger-village-program-at-woa-2026/',):
+        'afdddc7ba2fb4708f0a1a66fb9d3d10fd203dd7fec304231937c361e0eed8a06',
+    ('wacken-open-air', '2026-07-29', '2026-08-01') +
+    ('https://www.wacken.com/de/2026/line-up/bands/band/megalive-a-tribute-to-megadeth/',):
+        'b8528ab6bf784cd7004eaea528bce4be215bcfede83568a09d3620646dffbc56',
+    ('wacken-open-air', '2026-07-29', '2026-08-01') +
+    ('https://www.wacken.com/de/2026/line-up/bands/band/mother-a-tribute-to-danzig/',):
+        'a5937f72da93f57e230c04150723e7d136c187ee78d2d6c398173f472fe26fe1',
+    ('wacken-open-air', '2026-07-29', '2026-08-01') +
+    ('https://www.wacken.com/de/2026/line-up/bands/band/doc-burner/',):
+        '6e2b43d7948e5d038f77e2d1214a2bba7d09b6a84f16e5a12df4b67990ebb595',
+    ('wacken-open-air', '2026-07-29', '2026-08-01') +
+    ('https://www.wacken.com/de/2026/line-up/bands/band/ragetrack-a-tribute-to-rage-against-the-machine/',):
+        '30b9101300862127df7e5a004037308e9baa8b2a1faf8db97c8851a3100792f4',
+    ('wacken-open-air', '2026-07-29', '2026-08-01') +
+    ('https://www.wacken.com/de/2026/line-up/bands/band/ozzyfied-a-tribute-to-ozzy-osbourne/',):
+        '4aa96eb95721c322d4a4b5d947dbc8b52faaa77ba09a4cc6fc2a000597b97d6c',
+    ('wacken-open-air', '2026-07-29', '2026-08-01') +
+    ('https://www.wacken.com/en/news-infos/news-details/welcome-to-the-jungle-2026/',):
+        '518c3eb9e6b3c1fc8dc59643f5541873af2217acc8cba9e9ad786b573f88aafe',
+    ('wacken-open-air', '2026-07-29', '2026-08-01') +
+    ('https://www.wacken.com/en/news-details/the-lgh-line-up-2026-and-a-great-special-guest/',):
+        '6c7f517f749b223a9c652bcc342e407a614b84536c51a0f3a8fe27faaad9fba6',
     # Wacken Metal Battle: retrospective international final roster intersections.
     ('wacken-open-air', '2004-08-05', '2004-08-07') +
     ('https://www.metal-battle.com/line-up/?ba_view=list',):
