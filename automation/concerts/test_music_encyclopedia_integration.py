@@ -121,6 +121,17 @@ class IntegrationTests(unittest.TestCase):
         self.assertIn("> \"$RUNNER_TEMP/concerts-private-logs/music-encyclopedia-cycle.log\" 2>&1", step)
         self.assertNotIn("secrets.", step)
         self.assertNotIn("upload-artifact", step)
+        refresh = "- name: Reprojeter les admissions musicales après actualisation"
+        index = "- name: Indexer les mémoires musicales existantes"
+        refresh_start = workflow.index(refresh, start)
+        index_start = workflow.index(index, refresh_start)
+        refresh_step = workflow[refresh_start:index_start]
+        self.assertIn("steps.music_common_research.outputs.ready == 'true'", refresh_step)
+        self.assertIn("music_encyclopedia_active_profiles.py", refresh_step)
+        self.assertIn("--music-research confidential/automation/concerts/intake/music-encyclopedia-research.json", refresh_step)
+        self.assertNotIn("wikidata_music_cycle.py", refresh_step)
+        self.assertNotIn("secrets.", refresh_step)
+        self.assertNotIn("upload-artifact", refresh_step)
         archive = workflow[workflow.index("- name: Conserver uniquement le registre et les revues dans le dépôt privé"):]
         self.assertIn("working-directory: confidential", archive)
         self.assertIn("git add --sparse -- automation/concerts/intake/music-encyclopedia-research.json", archive)
