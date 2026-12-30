@@ -19,6 +19,7 @@ from urllib.parse import urljoin, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "automation" / "common"))
 from ondes_robots_policy import excluded_source, retired_source
+from source_transport_observation import measure_download
 
 MAX_HTML = 650_000
 MAX_URL = 1500
@@ -162,37 +163,41 @@ def fetch_public_html(url, *, opener=None, max_redirects=2):
         raise ValueError("Untrusted candidate URL")
     if excluded_source(origin):
         raise ValueError("Source excluded by Ondes editorial collection policy")
-    base_host = urlsplit(origin).hostname
-    read = _one_request if opener is None else opener
-    current = origin
-    for hop in range(max_redirects + 1):
-        status, headers, body = read(current)
-        if status in (301, 302, 303, 307, 308):
-            location = headers.get("location")
-            if not isinstance(location, str) or hop == max_redirects:
-                raise ValueError("Forbidden or excessive redirect")
-            next_url = urljoin(current, location)
-            if (safe_public_url(next_url) is None
-                    or urlsplit(next_url).hostname != base_host):
-                raise ValueError("Redirect left original HTTPS host")
-            current = next_url
-            continue
-        if status != 200:
-            raise OfficialHTTPStatusError(status)
-        if headers.get("content-encoding", "identity").lower() != "identity":
-            raise ValueError("Compressed HTML not allowed")
-        mime = headers.get("content-type", "").split(";", 1)[0].strip().lower()
-        if mime not in ("text/html", "application/xhtml+xml"):
-            raise ValueError("Non-HTML response")
-        if not isinstance(body, bytes):
-            raise ValueError("Invalid bounded HTML body")
-        if len(body) > MAX_HTML:
-            raise OfficialHTMLSizeError("Invalid bounded HTML body")
-        charset_match = re.search(r"charset\s*=\s*([a-zA-Z0-9_-]+)",
-                                  headers.get("content-type", ""), re.I)
-        charset = charset_match.group(1) if charset_match else "utf-8"
-        try:
-            return body.decode(charset, errors="replace")
-        except LookupError as exc:
-            raise ValueError("Unknown HTML encoding") from exc
-    raise ValueError("Redirect budget exhausted")
+    with measure_download() as counter:
+        base_host = urlsplit(origin).hostname
+        read = _one_request if opener is None else opener
+        current = origin
+        for hop in range(max_redirects + 1):
+            if counter is not None:
+                counter.dispatch()
+            status, headers, body = read(current)
+            if status in (301, 302, 303, 307, 308):
+                location = headers.get("location")
+                if not isinstance(location, str) or hop == max_redirects:
+                    raise ValueError("Forbidden or excessive redirect")
+                next_url = urljoin(current, location)
+                if (safe_public_url(next_url) is None
+                        or urlsplit(next_url).hostname != base_host):
+                    raise ValueError("Redirect left original HTTPS host")
+                current = next_url
+                continue
+            if status != 200:
+                raise OfficialHTTPStatusError(status)
+            if headers.get("content-encoding", "identity").lower() != "identity":
+                raise ValueError("Compressed HTML not allowed")
+            mime = headers.get("content-type", "").split(";", 1)[0].strip().lower()
+            if mime not in ("text/html", "application/xhtml+xml"):
+                raise ValueError("Non-HTML response")
+            if not isinstance(body, bytes):
+                raise ValueError("Invalid bounded HTML body")
+            if len(body) > MAX_HTML:
+                raise OfficialHTMLSizeError("Invalid bounded HTML body")
+            charset_match = re.search(r"charset\s*=\s*([a-zA-Z0-9_-]+)",
+                                      headers.get("content-type", ""), re.I)
+            charset = charset_match.group(1) if charset_match else "utf-8"
+            try:
+                return body.decode(charset, errors="replace")
+            except LookupError as exc:
+                raise ValueError("Unknown HTML encoding") from exc
+        raise ValueError("Redirect budget exhausted")
+
