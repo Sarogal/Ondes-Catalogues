@@ -437,7 +437,7 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
         self.assertEqual(last_projection["approvalsProposed"], 0)
 
         # Dated organizer galleries (2011–2013), with no label-only scope shortcut.
-        gallery_summer = [r for r in editions if r["slug"] == "summer-breeze" and r["startDate"] < "2014"]
+        gallery_summer = [r for r in editions if r["slug"] == "summer-breeze" and "2011" <= r["startDate"] < "2014"]
         self.assertEqual([len(r["lineup"]) for r in gallery_summer], [92, 90, 78])
         for r in gallery_summer:
             self.assertEqual(r["source"], "https://www.summer-breeze.de/en/bilder/festival/summer-breeze-" + r["startDate"][:4] + "/")
@@ -461,3 +461,28 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
         self.assertEqual(expanded_projection["counts"]["concertResearchEligibleReferences"], len(expanded))
         self.assertFalse(expanded_projection["publicationAllowed"])
         self.assertEqual(expanded_projection["approvalsProposed"], 0)
+
+        # Dated organizer galleries (2006–2010), using pinned row digests.
+        early_gallery = [r for r in editions if r["slug"] == "summer-breeze" and r["startDate"] < "2011"]
+        self.assertEqual([len(r["lineup"]) for r in early_gallery], [47, 62, 82, 86, 93])
+        for r in early_gallery:
+            self.assertEqual(r["source"], "https://www.summer-breeze.de/en/bilder/festival/summer-breeze-" + r["startDate"][:4] + "/")
+            self.assertEqual(r["corroboratingSource"], summer.SOURCE)
+            self.assertEqual(r["endDate"], source_summer[r["startDate"]]["endDate"])
+            self.assertTrue(set(r["lineup"]) <= set(source_summer[r["startDate"]]["lineup"]))
+            self.assertNotIn("Blasmusik Illenschwang", r["lineup"])
+            self.assertEqual(editorial.membership({"schema": 2, "knownFestivals":
+                [dict(r, lineup=["Injected artist"])]}, DAY), {})
+        a["knownFestivals"].extend(early_gallery)
+        extended = editorial.membership(a, DAY)
+        expected = {seed.stable_name_key(n) for row in early_gallery for n in row["lineup"]}
+        self.assertEqual(set(extended), set(expanded) | expected)
+        self.assertEqual(len(expected), 310)
+        self.assertEqual(len(set(extended) - set(expanded)), 87)
+        self.assertEqual(len(extended), 4887)
+        extended_report = seed.build(ENC, FEST, DAY, prior=expanded_report, archive=a)
+        extended_projection = build(ENC, extended_report, active(), today=DAY, revoked_events=set(), revoked_artists=set())
+        self.assertEqual(extended_projection["counts"]["admittedReferences"], len(extended))
+        self.assertEqual(extended_projection["counts"]["concertResearchEligibleReferences"], len(extended))
+        self.assertFalse(extended_projection["publicationAllowed"])
+        self.assertEqual(extended_projection["approvalsProposed"], 0)
