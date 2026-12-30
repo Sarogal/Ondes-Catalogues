@@ -28,6 +28,13 @@ REVIEWED_EDITIONS = {
     ('wacken-open-air', '2024-07-31', '2024-08-03') +
     ('https://www.wacken.com/fileadmin/user_upload/pdf/woa_24_running-order_print_A3_240726.pdf',):
         'e369a8aa3edbfbba08109789a2bfbf7b0823108ce1cf5c54a46512d7af12dc2c',
+    # Summer Breeze: 2014–2015 independently corroborated retrospective labels.
+    ('summer-breeze', '2014-08-14', '2014-08-16') +
+    ('https://www.summer-breeze.de/en/rueckblick/summer-breeze-2014/',):
+        '64c7efe6854632d222d9505af9cf9d8c3af687a0474f1ab63b10da343d58bb37',
+    ('summer-breeze', '2015-08-12', '2015-08-15') +
+    ('https://www.summer-breeze.de/en/rueckblick/summer-breeze-2015/',):
+        '158c51f5e59abcd9855a9816cd1ee2fa65fbe5528ecb361a39733b7cee835b95',
     # Summer Breeze: dated organizer retrospectives, strict intersection with frozen research.
     ('summer-breeze', '2016-08-17', '2016-08-20') +
     ('https://www.summer-breeze.de/en/rueckblick/summer-breeze-2016/',):

@@ -380,7 +380,7 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
         from automation.concerts import music_summer_breeze_historical_nominations as summer
         raw_summer = read("reviews/grossesondes-music-summer-breeze-1997-2026-cc-by-sa.json")
         source_summer = {r["startDate"]: r for r in summer.review_artifact(raw_summer)}
-        older_summer = [r for r in editions if r["slug"] == "summer-breeze" and r["startDate"] < "2019"]
+        older_summer = [r for r in editions if r["slug"] == "summer-breeze" and "2016" <= r["startDate"] < "2019"]
         self.assertEqual([len(r["lineup"]) for r in older_summer], [113, 114, 115])
         for r in older_summer:
             self.assertEqual(r["corroboratingSource"], summer.SOURCE)
@@ -410,3 +410,28 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
             self.assertFalse(new_report["festivalNames"][new_key][flag])
         self.assertEqual(editorial.membership({"schema": 2, "knownFestivals":
             [dict(row, lineup=["Injected artist"])]}, DAY), {})
+
+        # Earlier organizer retrospectives (2014–2015) preserve the combined corpus.
+        earliest_summer = [r for r in editions if r["slug"] == "summer-breeze" and r["startDate"] < "2016"]
+        self.assertEqual([len(r["lineup"]) for r in earliest_summer], [63, 109])
+        for r in earliest_summer:
+            self.assertEqual(r["source"], "https://www.summer-breeze.de/en/rueckblick/summer-breeze-" + r["startDate"][:4] + "/")
+            self.assertEqual(r["corroboratingSource"], summer.SOURCE)
+            self.assertEqual(r["endDate"], source_summer[r["startDate"]]["endDate"])
+            self.assertTrue(set(r["lineup"]) <= set(source_summer[r["startDate"]]["lineup"]))
+            self.assertNotIn("Blasmusik Illenschwang", r["lineup"])
+            self.assertEqual(editorial.membership({"schema": 2, "knownFestivals":
+                [dict(r, lineup=["Injected artist"])]}, DAY), {})
+        a["knownFestivals"].extend(earliest_summer)
+        last = editorial.membership(a, DAY)
+        expected = {seed.stable_name_key(n) for row in earliest_summer for n in row["lineup"]}
+        self.assertEqual(set(last), set(more) | expected)
+        self.assertEqual(len(expected), 172)
+        self.assertEqual(len(set(last) - set(more)), 33)
+        self.assertEqual(len(last), 4754)
+        last_report = seed.build(ENC, FEST, DAY, prior=new_report, archive=a)
+        last_projection = build(ENC, last_report, active(), today=DAY, revoked_events=set(), revoked_artists=set())
+        self.assertEqual(last_projection["counts"]["admittedReferences"], len(last))
+        self.assertEqual(last_projection["counts"]["concertResearchEligibleReferences"], len(last))
+        self.assertFalse(last_projection["publicationAllowed"])
+        self.assertEqual(last_projection["approvalsProposed"], 0)
