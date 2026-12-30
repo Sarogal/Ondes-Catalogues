@@ -1,0 +1,311 @@
+{
+  "schema": "grossesondes.music.festival-archive-sources.v1",
+  "festivals": [
+    {
+      "slug": "graspop-metal-meeting",
+      "name": "Graspop Metal Meeting",
+      "country": "Belgium",
+      "adapter": "graspop-history"
+    },
+    {
+      "slug": "summer-breeze",
+      "name": "Summer Breeze",
+      "country": "Germany",
+      "adapter": "summer-breeze-history"
+    },
+    {
+      "slug": "wacken-open-air",
+      "name": "Wacken Open Air",
+      "country": "Germany",
+      "adapter": null
+    },
+    {
+      "slug": "party-san-metal-open-air",
+      "name": "Party.San Metal Open Air",
+      "country": "Germany",
+      "adapter": null
+    },
+    {
+      "slug": "brutal-assault",
+      "name": "Brutal Assault",
+      "country": "Czechia",
+      "adapter": null
+    },
+    {
+      "slug": "obscene-extreme",
+      "name": "Obscene Extreme",
+      "country": "Czechia",
+      "adapter": null
+    },
+    {
+      "slug": "bloodstock-open-air",
+      "name": "Bloodstock Open Air",
+      "country": "United Kingdom",
+      "adapter": null
+    },
+    {
+      "slug": "maryland-deathfest",
+      "name": "Maryland Deathfest",
+      "country": "United States",
+      "adapter": null
+    },
+    {
+      "slug": "rock-hard-festival",
+      "name": "Rock Hard Festival",
+      "country": "Germany",
+      "adapter": null
+    },
+    {
+      "slug": "keep-it-true",
+      "name": "Keep It True",
+      "country": "Germany",
+      "adapter": null
+    },
+    {
+      "slug": "death-feast-open-air",
+      "name": "Death Feast Open Air",
+      "country": "Germany",
+      "adapter": null
+    },
+    {
+      "slug": "protzen-open-air",
+      "name": "Protzen Open Air",
+      "country": "Germany",
+      "adapter": null
+    },
+    {
+      "slug": "with-full-force",
+      "name": "Full Force",
+      "country": "Germany",
+      "adapter": null
+    },
+    {
+      "slug": "ruhrpott-metal-meeting",
+      "name": "Ruhrpott Metal Meeting",
+      "country": "Germany",
+      "adapter": null
+    },
+    {
+      "slug": "alcatraz",
+      "name": "Alcatraz",
+      "country": "Belgium",
+      "adapter": null
+    },
+    {
+      "slug": "ieperfest",
+      "name": "Ieperfest",
+      "country": "Belgium",
+      "adapter": null
+    },
+    {
+      "slug": "durbuy-rock-festival",
+      "name": "Durbuy Rock Festival",
+      "country": "Belgium",
+      "adapter": null
+    },
+    {
+      "slug": "antwerp-metal-fest",
+      "name": "Antwerp Metal Fest",
+      "country": "Belgium",
+      "adapter": null
+    },
+    {
+      "slug": "download-festival",
+      "name": "Download Festival",
+      "country": "United Kingdom",
+      "adapter": null
+    },
+    {
+      "slug": "damnation-festival",
+      "name": "Damnation Festival",
+      "country": "United Kingdom",
+      "adapter": null
+    },
+    {
+      "slug": "rebellion-festival",
+      "name": "Rebellion Festival",
+      "country": "United Kingdom",
+      "adapter": null
+    },
+    {
+      "slug": "incineration-fest",
+      "name": "Incineration Fest",
+      "country": "United Kingdom",
+      "adapter": null
+    },
+    {
+      "slug": "desertfest-london",
+      "name": "Desertfest London",
+      "country": "United Kingdom",
+      "adapter": null
+    },
+    {
+      "slug": "arc-tangent",
+      "name": "ArcTanGent",
+      "country": "United Kingdom",
+      "adapter": null
+    },
+    {
+      "slug": "inferno-metal-festival",
+      "name": "Inferno Metal Festival",
+      "country": "Norway",
+      "adapter": null
+    },
+    {
+      "slug": "tons-of-rock",
+      "name": "Tons of Rock",
+      "country": "Norway",
+      "adapter": null
+    },
+    {
+      "slug": "beyond-the-gates",
+      "name": "Beyond the Gates",
+      "country": "Norway",
+      "adapter": null
+    },
+    {
+      "slug": "sweden-rock-festival",
+      "name": "Sweden Rock Festival",
+      "country": "Sweden",
+      "adapter": null
+    },
+    {
+      "slug": "tuska",
+      "name": "Tuska",
+      "country": "Finland",
+      "adapter": null
+    },
+    {
+      "slug": "steelfest",
+      "name": "Steelfest",
+      "country": "Finland",
+      "adapter": null
+    },
+    {
+      "slug": "copenhell",
+      "name": "Copenhell",
+      "country": "Denmark",
+      "adapter": null
+    },
+    {
+      "slug": "nordic-noise",
+      "name": "Nordic Noise",
+      "country": "Denmark",
+      "adapter": null
+    },
+    {
+      "slug": "mystic-festival",
+      "name": "Mystic Festival",
+      "country": "Poland",
+      "adapter": null
+    },
+    {
+      "slug": "rockstadt-extreme-fest",
+      "name": "Rockstadt Extreme Fest",
+      "country": "Romania",
+      "adapter": null
+    },
+    {
+      "slug": "resurrection-fest",
+      "name": "Resurrection Fest",
+      "country": "Spain",
+      "adapter": null
+    },
+    {
+      "slug": "leyendas-del-rock",
+      "name": "Leyendas del Rock",
+      "country": "Spain",
+      "adapter": null
+    },
+    {
+      "slug": "vagos-metal-fest",
+      "name": "Vagos Metal Fest",
+      "country": "Portugal",
+      "adapter": null
+    },
+    {
+      "slug": "swr-barroselas-metalfest",
+      "name": "SWR Barroselas Metalfest",
+      "country": "Portugal",
+      "adapter": null
+    },
+    {
+      "slug": "punk-rock-holiday",
+      "name": "Punk Rock Holiday",
+      "country": "Slovenia",
+      "adapter": null
+    },
+    {
+      "slug": "metal-days",
+      "name": "MetalDays",
+      "country": "Slovenia",
+      "adapter": null
+    },
+    {
+      "slug": "the-fest-gainesville",
+      "name": "The Fest (Gainesville)",
+      "country": "United States",
+      "adapter": null
+    },
+    {
+      "slug": "punk-rock-bowling",
+      "name": "Punk Rock Bowling",
+      "country": "United States",
+      "adapter": null
+    },
+    {
+      "slug": "northwest-terror-fest",
+      "name": "Northwest Terror Fest",
+      "country": "United States",
+      "adapter": null
+    },
+    {
+      "slug": "decibel-metal-and-beer-fest-philadelphia",
+      "name": "Decibel Metal & Beer Fest Philadelphia",
+      "country": "United States",
+      "adapter": null
+    },
+    {
+      "slug": "setembro-negro",
+      "name": "Setembro Negro",
+      "country": "Brazil",
+      "adapter": null
+    },
+    {
+      "slug": "hammersonic",
+      "name": "Hammersonic",
+      "country": "Indonesia",
+      "adapter": null
+    },
+    {
+      "slug": "loud-park",
+      "name": "Loud Park",
+      "country": "Japan",
+      "adapter": null
+    },
+    {
+      "slug": "bangalore-open-air",
+      "name": "Bangalore Open Air",
+      "country": "India",
+      "adapter": null
+    },
+    {
+      "slug": "blacken-open-air",
+      "name": "Blacken Open Air",
+      "country": "Australia",
+      "adapter": null
+    },
+    {
+      "slug": "steel-assassins",
+      "name": "Steel Assassins",
+      "country": "Australia",
+      "adapter": null
+    },
+    {
+      "slug": "witchfest",
+      "name": "Witchfest",
+      "country": "South Africa",
+      "adapter": null
+    }
+  ]
+}

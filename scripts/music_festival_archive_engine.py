@@ -1,0 +1,433 @@
+"""Resumable, private discovery of first-party festival history; no admission authority.
+
+Only committed, explicitly reviewed adapters may fetch. A stored roster is a
+nomination, not an authenticated performance, genre, identity, or approval.
+"""
+import argparse
+from collections import Counter
+import copy
+import datetime as dt
+import hashlib
+from html.parser import HTMLParser
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import tempfile
+from urllib.parse import urljoin, urlsplit
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+REGISTRY = "reviews/grossesondes-music-festival-archive-sources.json"
+HISTORY = "docs/grossesondes/festival-history.json"
+CONFIG_SCHEMA = "grossesondes.music.festival-archive-sources.v1"
+STATE_SCHEMA = "grossesondes.music.festival-archive-research.v1"
+MAX_PAGES = 50000
+MAX_HTML = 400000
+MAX_PER_CYCLE = 6
+MAX_NAMES = 1000
+MAX_SNAPSHOTS = 8
+ADAPTERS = {
+    # The paths, not only the hosts, are pinned. Query strings, fragments,
+    # arbitrary redirects, and any unreviewed host remain out of scope.
+    "graspop-history": ("https://www.graspop.be/en/history",
+                       r"/en/history/(\d{4})"),
+    "summer-breeze-history": ("https://www.summer-breeze.de/en/rueckblick/",
+                              r"/en/rueckblick/summer-breeze-(\d{4})-\d+/?"),
+}
+ADAPTER_SLUGS = {"graspop-history": "graspop-metal-meeting",
+                 "summer-breeze-history": "summer-breeze"}
+SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+HASH = re.compile(r"[a-f0-9]{64}")
+
+
+def require(ok):
+    if not ok:
+        raise ValueError("Invalid archive engine input")
+
+
+def label(value):
+    return (isinstance(value, str) and 1 <= len(value) <= 160
+            and not any(ord(c) < 32 or ord(c) == 127 for c in value)
+            and bool(value.strip()))
+
+
+def date(value):
+    require(isinstance(value, str))
+    day = dt.date.fromisoformat(value)
+    require(day.isoformat() == value)
+    return day
+
+
+def edition_year(adapter, url):
+    root, pattern = ADAPTERS[adapter]
+    if not isinstance(url, str) or len(url) > 1024 or any(ord(c) < 33 for c in url):
+        return None
+    try:
+        p = urlsplit(url)
+        origin = urlsplit(root)
+        if p.scheme != "https" or p.netloc != origin.netloc or p.query or p.fragment:
+            return None
+        match = re.fullmatch(pattern, p.path)
+        return int(match[1]) if match and 1900 <= int(match[1]) <= 2100 else None
+    except ValueError:
+        return None
+
+
+def registry(config, history):
+    require(isinstance(config, dict) and set(config) == {"schema", "festivals"}
+            and config["schema"] == CONFIG_SCHEMA and isinstance(config["festivals"], list)
+            and len(config["festivals"]) <= 5000)
+    require(isinstance(history, dict) and history.get("schema") == 2
+            and isinstance(history.get("knownFestivals"), list))
+    rows = {}
+    for row in history["knownFestivals"]:
+        slug, name = row.get("slug"), row.get("name")
+        require(isinstance(slug, str) and SLUG.fullmatch(slug) and label(name)
+                and slug not in rows)
+        rows[slug] = {"slug": slug, "name": name, "country": "France",
+                      "adapter": None, "status": "needs_source_review"}
+    used = set()
+    for row in config["festivals"]:
+        require(isinstance(row, dict) and set(row) == {"slug", "name", "country", "adapter"}
+                and isinstance(row["slug"], str) and SLUG.fullmatch(row["slug"])
+                and label(row["name"]) and label(row["country"])
+                and row["slug"] not in used
+                and (row["adapter"] is None or (row["adapter"] in ADAPTERS
+                     and ADAPTER_SLUGS[row["adapter"]] == row["slug"])))
+        used.add(row["slug"])
+        if row["slug"] in rows:
+            require(rows[row["slug"]]["country"] == row["country"])
+        rows[row["slug"]] = dict(row, status="reviewed_archive_source" if row["adapter"]
+                                  else "needs_source_review")
+    adapters = [r["adapter"] for r in rows.values() if r["adapter"]]
+    require(len(adapters) == len(set(adapters)))
+    return rows
+
+
+class ArchiveHTML(HTMLParser):
+    """Capture only isolated headings/paragraphs and non-nested lists."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.hidden = 0
+        self.links = []
+        self.blocks = []
+        self.heading = None
+        self.text = []
+        self.list_depth = 0
+        self.items = []
+        self.item = None
+        self.nested = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag in {"script", "style", "noscript", "template"}:
+            self.hidden += 1
+        if self.hidden:
+            return
+        if tag == "a":
+            href = dict(attrs).get("href")
+            if isinstance(href, str):
+                self.links.append(href)
+        if tag in {"h1", "h2", "h3", "h4", "h5", "h6", "p"}:
+            self.heading, self.text = tag, []
+        if tag in {"ul", "ol"}:
+            if not self.list_depth:
+                self.items, self.nested = [], False
+            else:
+                self.nested = True
+            self.list_depth += 1
+        if tag == "li" and self.list_depth == 1:
+            if self.item is not None:
+                self.nested = True
+            self.item = []
+
+    def handle_endtag(self, tag):
+        if tag in {"script", "style", "noscript", "template"}:
+            self.hidden = max(0, self.hidden - 1)
+            return
+        if self.hidden:
+            return
+        if tag == self.heading:
+            self.blocks.append(("text", " ".join("".join(self.text).split())))
+            self.heading = None
+        if tag == "li" and self.list_depth == 1 and self.item is not None:
+            self.items.append(" ".join("".join(self.item).split()))
+            self.item = None
+        if tag in {"ul", "ol"} and self.list_depth:
+            self.list_depth -= 1
+            if not self.list_depth:
+                self.blocks.append(("list", [] if self.nested else self.items))
+                self.item = None
+
+    def handle_data(self, data):
+        if not self.hidden:
+            if self.heading:
+                self.text.append(data)
+            if self.item is not None:
+                self.item.append(data)
+
+
+def extract(adapter, url, html, today):
+    require(isinstance(html, str) and 0 < len(html.encode("utf-8")) <= MAX_HTML)
+    parser = ArchiveHTML()
+    parser.feed(html)
+    parser.close()
+    root = ADAPTERS[adapter][0]
+    if url == root:
+        links = set()
+        for href in parser.links:
+            target = urljoin(root, href)
+            year = edition_year(adapter, target)
+            if year is not None and year <= today.year:
+                links.add(target)
+        require(0 < len(links) <= 150)
+        years = [edition_year(adapter, u) for u in links]
+        require(len(years) == len(set(years)))
+        return sorted(links), []
+    year = edition_year(adapter, url)
+    require(year is not None and year <= today.year)
+    names = []
+    waiting = False
+    sections = 0
+    for kind, value in parser.blocks:
+        if kind == "text":
+            if adapter == "graspop-history":
+                waiting = bool(re.fullmatch(r"Played AT GMM in " + str(year), value, re.I))
+            elif adapter == "summer-breeze-history":
+                # Only a dated daily heading; never scrape the general nav.
+                match = re.fullmatch(r"(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag)\s*,?\s*(\d{1,2})\.(\d{1,2})\.(\d{4})", value, re.I)
+                waiting = bool(match and int(match[3]) == year)
+                if waiting:
+                    dt.date(year, int(match[2]), int(match[1]))
+        elif waiting:
+            require(isinstance(value, list) and value and all(label(n) for n in value))
+            sections += 1
+            names.extend(value)
+            waiting = False
+    require(sections >= 1 and (adapter != "graspop-history" or sections == 1)
+            and 1 <= len(names) <= MAX_NAMES)
+    # Exact repeated billing is one observation; spelling variants remain.
+    return [], list(dict.fromkeys(names))
+
+
+def empty():
+    return {"schema": STATE_SCHEMA, "publicationAllowed": False,
+            "eventPublicationAllowed": False, "admissionAllowed": False,
+            "pages": {}}
+
+
+def new_page(slug, today):
+    return {"slug": slug, "attempts": 0, "lastAttempt": None,
+            "nextAttempt": today.isoformat(), "status": "pending", "snapshots": []}
+
+
+def validate(state, rows, today):
+    require(type(today) is dt.date and isinstance(state, dict) and set(state) == set(empty())
+            and state["schema"] == STATE_SCHEMA and all(state[k] is False for k in
+                ("publicationAllowed", "eventPublicationAllowed", "admissionAllowed"))
+            and isinstance(state["pages"], dict) and len(state["pages"]) <= MAX_PAGES)
+    for url, page in state["pages"].items():
+        require(isinstance(page, dict) and set(page) == set(new_page("", today)))
+        row = rows.get(page["slug"])
+        require(row is not None and row["adapter"] in ADAPTERS)
+        adapter = row["adapter"]
+        root = ADAPTERS[adapter][0]
+        year = edition_year(adapter, url)
+        require(url == root or (year is not None and year <= today.year))
+        require(type(page["attempts"]) is int and 0 <= page["attempts"] <= 100000
+                and (page["lastAttempt"] is None or date(page["lastAttempt"]) <= today)
+                and date(page["nextAttempt"]) <= today + dt.timedelta(days=365)
+                and page["status"] in {"pending", "index", "collected", "held"}
+                and isinstance(page["snapshots"], list) and len(page["snapshots"]) <= MAX_SNAPSHOTS)
+        require((page["attempts"] == 0) == (page["lastAttempt"] is None))
+        seen = set()
+        for obs in page["snapshots"]:
+            require(url != root and isinstance(obs, dict)
+                    and set(obs) == {"observedOn", "documentSha256", "names"}
+                    and date(obs["observedOn"]) <= today
+                    and isinstance(obs["documentSha256"], str)
+                    and HASH.fullmatch(obs["documentSha256"])
+                    and obs["documentSha256"] not in seen
+                    and isinstance(obs["names"], list) and 1 <= len(obs["names"]) <= MAX_NAMES
+                    and all(label(n) for n in obs["names"])
+                    and len(obs["names"]) == len(set(obs["names"])))
+            seen.add(obs["documentSha256"])
+
+
+def cycle(config, history, prior, *, today, fetch=None, limit=MAX_PER_CYCLE, checkpoint=None):
+    """One bounded private pass. No callback means plan-only, no requests.
+
+    One page per origin per UTC day (even after failure or restart); a failed
+    fetch never removes previous snapshots. Root pages revisit every 30 days.
+    """
+    require(type(today) is dt.date and type(limit) is int and 1 <= limit <= MAX_PER_CYCLE)
+    require(checkpoint is None or (fetch is not None and callable(checkpoint)))
+    rows = registry(config, history)
+    validate(prior, rows, today)
+    state = copy.deepcopy(prior)
+    pages = state["pages"]
+    for row in rows.values():
+        if row["adapter"]:
+            pages.setdefault(ADAPTERS[row["adapter"]][0], new_page(row["slug"], today))
+    hosts = {urlsplit(u).netloc for u, p in pages.items() if p["lastAttempt"] == today.isoformat()}
+    due = sorted((u for u, p in pages.items() if date(p["nextAttempt"]) <= today),
+                 key=lambda u: (pages[u]["lastAttempt"] or "", u))
+    attempts = 0
+    if fetch is not None:
+        for url in due:
+            host = urlsplit(url).netloc
+            if attempts >= limit:
+                break
+            if host in hosts:
+                continue
+            hosts.add(host)
+            attempts += 1
+            page = pages[url]
+            page["attempts"] += 1
+            page["lastAttempt"] = today.isoformat()
+            page["status"] = "held"
+            page["nextAttempt"] = (today + dt.timedelta(days=14)).isoformat()
+            # Reserve durably before I/O, so a crash cannot replay the budget.
+            if checkpoint is not None:
+                checkpoint(copy.deepcopy(state))
+            adapter = rows[page["slug"]]["adapter"]
+            try:
+                html = fetch(url)
+                links, names = extract(adapter, url, html, today)
+                if links:
+                    require(len(pages) + len(set(links) - pages.keys()) <= MAX_PAGES)
+                    for link in links:
+                        pages.setdefault(link, new_page(page["slug"], today))
+                    page["status"] = "index"
+                else:
+                    digest = hashlib.sha256(html.encode("utf-8")).hexdigest()
+                    if not any(o["documentSha256"] == digest for o in page["snapshots"]):
+                        require(len(page["snapshots"]) < MAX_SNAPSHOTS)
+                        page["snapshots"].append({"observedOn": today.isoformat(),
+                                                  "documentSha256": digest, "names": names})
+                    page["status"] = "collected"
+                delay = 30 if links else 180
+            except (OSError, ValueError, TimeoutError):
+                page["status"] = "held"
+                delay = 14  # includes rate limits, robots holds and parse failures
+            page["nextAttempt"] = (today + dt.timedelta(days=delay)).isoformat()
+            if checkpoint is not None:
+                checkpoint(copy.deepcopy(state))
+    validate(state, rows, today)
+    counts = Counter(p["status"] for p in pages.values())
+    report = {"festivals": len(rows), "reviewedSources": sum(bool(r["adapter"]) for r in rows.values()),
+              "pages": len(pages), "statuses": dict(counts), "requestsAttempted": attempts,
+              "rosterPages": sum(bool(p["snapshots"]) for p in pages.values()),
+              "observedLabels": sum(len(o["names"]) for p in pages.values() for o in p["snapshots"]),
+              "admissionsAdded": 0, "publicationAllowed": False, "eventPublicationAllowed": False}
+    return state, report
+
+
+def nominations(state, config, history, *, today):
+    """Private, dated-by-year candidates only; never grant archive membership."""
+    rows = registry(config, history)
+    validate(state, rows, today)
+    return [{"festivalSlug": p["slug"], "editionYear": edition_year(rows[p["slug"]]["adapter"], url),
+             "sourceUrl": url, "observedOn": o["observedOn"], "documentSha256": o["documentSha256"],
+             "artistName": n, "performanceVerified": False, "admissionAllowed": False}
+            for url, p in sorted(state["pages"].items()) for o in p["snapshots"] for n in o["names"]]
+
+
+def review_plan(state, config, history, archive, *, today):
+    """Join read-only nominations with the existing editorial authority.
+
+    Source-year/name agreement nominates a review, not an automatic exact
+    identity match. Known editorial references stay usable by Concerts through
+    the existing authority; no new membership is granted by this report.
+    """
+    from automation.concerts import festival_music_encyclopedia as seed
+    from automation.concerts import music_editorial_profiles as editorial
+    members = editorial.membership(archive, today)
+    dated = set()
+    for name, obs in seed.archive_observations(archive, today):
+        dated.add((obs["slug"], int(obs["startDate"][:4]), seed.stable_name_key(name)))
+    result = []
+    counts = Counter()
+    for row in nominations(state, config, history, today=today):
+        key = seed.stable_name_key(row["artistName"])
+        match = (row["festivalSlug"], row["editionYear"], key) in dated
+        status = ("already_admitted_reference" if key in members
+                  else "historical_corroboration_candidate" if match
+                  else "new_archive_candidate")
+        counts[status] += 1
+        result.append(dict(row, reference=key, historicalNameMatch=match, status=status,
+                           identityAuthenticated=False, eventPublicationAllowed=False))
+    return {"counts": dict(counts), "observations": result,
+            "admissionsAdded": 0, "publicationAllowed": False, "eventPublicationAllowed": False}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--state", type=Path, required=True, help="Private checkpoint outside the repository")
+    parser.add_argument("--as-of", type=dt.date.fromisoformat, required=True)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--collect", action="store_true", help="Explicitly opt into bounded collection")
+    mode.add_argument("--review", action="store_true", help="Compare private observations to committed authority, offline")
+    parser.add_argument("--limit", type=int, default=MAX_PER_CYCLE)
+    args = parser.parse_args()
+    require(not args.state.is_symlink() and not args.state.resolve().is_relative_to(ROOT.resolve()))
+    config = json.loads((ROOT / REGISTRY).read_text(encoding="utf-8"))
+    history = json.loads((ROOT / HISTORY).read_text(encoding="utf-8"))
+    if not args.collect:
+        prior = json.loads(args.state.read_text(encoding="utf-8")) if args.state.exists() else empty()
+        state, report = cycle(config, history, prior, today=args.as_of, limit=args.limit)
+        if args.review:
+            from scripts import music_publisher_registry_git as storage
+            from scripts.music_targeted_admission_plan import committed_archive
+            base = storage.git(ROOT, "rev-parse", "--verify", "HEAD").decode("ascii").strip()
+            plan = review_plan(state, config, history, committed_archive(ROOT, base), today=args.as_of)
+            report["reviewCounts"] = plan["counts"]
+            report["sourceCommit"] = base
+        print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+        return
+    require(args.as_of == dt.datetime.now(dt.timezone.utc).date())
+    args.state.parent.mkdir(parents=True, exist_ok=True)
+    # A concurrent collector must not read the previous checkpoint and reuse
+    # its budget. The lock is scoped to the designated private state path.
+    import fcntl
+    lock_path = args.state.with_name(args.state.name + ".lock")
+    fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        require(not args.state.is_symlink())
+        prior = json.loads(args.state.read_text(encoding="utf-8")) if args.state.exists() else empty()
+        collect_and_save(config, history, prior, args)
+
+
+def collect_and_save(config, history, prior, args):
+    # Reuse the production HTTPS/robots policy; no independent transport.
+    sys.path.insert(0, str(ROOT / "automation/concerts"))
+    from source_evidence_probe import safe_fetch
+    cache = {}
+    def save(state):
+        fd, tmp = tempfile.mkstemp(dir=args.state.parent, prefix=".archive-")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as file:
+                json.dump(state, file, ensure_ascii=False, sort_keys=True)
+                file.flush()
+                os.fsync(file.fileno())
+            os.replace(tmp, args.state)
+            dirfd = os.open(args.state.parent, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(dirfd)
+            finally:
+                os.close(dirfd)
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+    state, report = cycle(config, history, prior, today=args.as_of,
+                          fetch=lambda url: safe_fetch(url, cache), limit=args.limit,
+                          checkpoint=save)
+    save(state)
+    print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
