@@ -93,3 +93,40 @@ recherche, sans correction silencieuse ni fusion d'identités.
 dans le corpus de test cumulé (5 055 → 5 117). La projection Concerts ouvre
 la recherche pour ces références sans autoriser la publication d'événements.
 Ce résultat n'est pas une mesure de la persistance de la mémoire privée.
+
+### Brutal Assault — complément 2009–2016
+
+Les archives de presse contemporaines reproduisant les annonces et programmes,
+les métadonnées textuelles de la chaîne officielle (2014) et le visuel
+officiel reproduit par HARD FORCE (2015) sont recoupés uniquement avec les
+libellés exacts, à la casse près, de l'artefact de recherche légalement
+réutilisable. Les annonces restent partielles et ne prouvent pas que les
+prestations ont eu lieu. Les annulations connues et les graphies non
+concordantes ne sont pas promues.
+
+| Édition | Libellés | Preuve |
+| --- | ---: | --- |
+| 2009 | 51 | Rockmetal.pl, répartition officielle par jour, 15/07 |
+| 2010 | 60 | Rockmetal.pl, programme de l'organisateur, 06/08 |
+| 2011 | 65 | Poslouchej.net, fiche et programme d'époque |
+| 2012 | 44 | Metal Centre, annonce du 04/07 |
+| 2013 | 50 | Metal.de, liste provisoire du 13/05, source Brutal Assault |
+| 2014 | 65 | description d'une vidéo publiée par Brutal Assault le 16/07 |
+| 2015 | 47 | HARD FORCE, affiche reproduite le 23/07 |
+| 2016 | 73 | Rockmetal.pl, programme actualisé du 03/08 |
+
+La date de début 2012 est corrigée au 8 août dans le registre revu selon
+l'annonce du 4 juillet (https://www.metalcentre.com/2012/07/brutal-assault-vol-17-9240/),
+contre le 9 dans l'artefact immuable. Pour 2013, les exclusions sont
+corroborées par https://kronosmortus.com/hirek/hot-news-rotations-on-brutal-assault-roster/
+et l'annonce Metal.de ; pour 2015, par
+https://metalshockfinland.com/2015/07/21/brutal-assault-2015-annouce-line-up-changes-latest-adds-and-complete-day-schedule/.
+Le visuel 2015 est consultable sur
+https://hardforce.com/img/uploads/Posts/2015/07/HardForce-blog-910.jpg.
+Les annulations 2016 Electric Wizard et Terror sont explicitement signalées
+dans l'article du 3 août. Aucun contenu audio ou visuel n'est importé.
+
+455 mentions, 361 références nominales distinctes, 36 nouvelles références
+dans le corpus de test cumulé (5 117 → 5 153). Dans l'audit hors réseau,
+5 149 / 7 406 références historiques sont désormais admissibles ; 2 257
+restent en attente. Aucun événement n'est proposé à la publication.

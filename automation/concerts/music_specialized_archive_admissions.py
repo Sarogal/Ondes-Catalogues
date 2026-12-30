@@ -13,6 +13,31 @@ import json
 # Bloodstock: the 16 official archive / independent setlist intersections
 # already committed through PRs 1726, 1727 and 1729.
 REVIEWED_EDITIONS = {
+    # Brutal Assault: historical press releases and dated organizer material (2009–2016).
+    ('brutal-assault', '2009-08-06', '2009-08-08') +
+    ('https://www.rockmetal.pl/wiesci.html?news_id=16994_Przygotowania_do__Brutal_Assault__nabieraja_tempa',):
+        'c88b3fee22d9e4433b05c5f88f01ae03e425ed915de56f4afb28a9a0c76cd18e',
+    ('brutal-assault', '2010-08-12', '2010-08-14') +
+    ('https://www.rockmetal.pl/wiesci.html?news_id=18881_Plan_godzinowy__Brutal_Assault_2010_',):
+        'a18f9cca6d5fa6d4345425d02dbcdaf0892f09de6eaf1273fbda14d0ca5d1fbf',
+    ('brutal-assault', '2011-08-11', '2011-08-13') +
+    ('https://festivaly.poslouchej.net/festival20632-BRUTAL-ASSAULT.html',):
+        'c815fd1f8a353f547732366837add7447407c5e116ad2be65f84861086502cbb',
+    ('brutal-assault', '2012-08-08', '2012-08-11') +
+    ('https://www.metalcentre.com/2012/07/brutal-assault-vol-17-9240/',):
+        'cca3f799a8400084705ed90fc9dd176eac1891b144db8b1f4d0f26e9ef59367f',
+    ('brutal-assault', '2013-08-07', '2013-08-10') +
+    ('https://www.metal.de/news/brutal-assault-bandnachschlag-fuer-2013-54034/',):
+        '0fcd045c11bacaa207bad15fc6dcb79f634696905981d4b9e1c1063229c7ee95',
+    ('brutal-assault', '2014-08-06', '2014-08-09') +
+    ('https://www.youtube.com/watch?v=SW3BEonoVjs',):
+        '8649551c923c997f3da63a43c5923f78d43d1a6a47ff02645930b39ebbb9f05e',
+    ('brutal-assault', '2015-08-05', '2015-08-08') +
+    ('https://hardforce.com/actu/12850/brutal-assault-2015-programme-complet/',):
+        '23e91e270fa0e5496d37dcd5fc001227f4b7ec0d6c1879dcfb46466285ba7c27',
+    ('brutal-assault', '2016-08-10', '2016-08-13') +
+    ('https://www.rockmetal.pl/wiesci.html?news_id=27821_Ufomammut_i_Raised_Fist_na__Brutal_Assault_2016_',):
+        '7b4cc9c80bd261edeef6d95e452cffb320ce4ac954010543ff2a7db574dd86f2',
     # Brutal Assault: dated organizer announcements and archived organizer posters.
     ('brutal-assault', '2017-08-09', '2017-08-12') +
     ('https://www.shootmeagain.com/readnews/54931_brutalassaultfestivalsortiedurunningorder',):
