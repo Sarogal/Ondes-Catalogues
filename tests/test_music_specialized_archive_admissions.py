@@ -145,3 +145,50 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
         for key, row in old["festivalNames"].items():
             if "manualProfile" in row:
                 self.assertEqual(report["festivalNames"][key]["manualProfile"], row["manualProfile"])
+
+    def test_graspop_official_corroboration_only_admits_reviewed_intersection(self):
+        from automation.concerts import music_graspop_historical_nominations as graspop
+        from automation.concerts import (
+            music_obscene_extreme_historical_nominations as obscene,
+            music_party_san_historical_nominations as party,
+            music_maryland_deathfest_historical_nominations as maryland,
+        )
+        raw = read("reviews/grossesondes-music-graspop-1996-2025-cc-by-sa.json")
+        original = {r["startDate"]: r for r in graspop.review_artifact(raw)}
+        rows = [r for r in read("reviews/grossesondes-music-historical-editions.json")["editions"]
+                if r["slug"] == "graspop-metal-meeting"]
+        self.assertEqual(len(rows), 24)
+        self.assertEqual(sum(len(r["lineup"]) for r in rows), 1538)
+        labels = {seed.stable_name_key(n) for row in rows for n in row["lineup"]}
+        self.assertEqual(len(labels), 819)
+        for row in rows:
+            self.assertEqual(row["source"], "https://www.graspop.be/en/history/" + row["startDate"][:4])
+            self.assertEqual(row["corroboratingSource"], graspop.SOURCE)
+            previous = original[row["startDate"]]
+            self.assertEqual(previous["endDate"], row["endDate"])
+            self.assertTrue(set(row["lineup"]) <= set(previous["lineup"]))
+        self.assertEqual(editorial.membership({"schema": 2, "knownFestivals": [],
+                                               graspop.FIELD: raw}, DAY), {})
+        a = archive()
+        a["knownFestivals"].extend(reviewed_rows())
+        for module, path in (
+            (obscene, "reviews/grossesondes-music-obscene-extreme-1999-2026-research.json"),
+            (party, "reviews/grossesondes-music-party-san-1998-2026-research.json"),
+            (maryland, "reviews/grossesondes-music-maryland-deathfest-2003-2026-cc-by-sa.json"),
+        ):
+            a[module.FIELD] = read(path)
+        a[graspop.FIELD] = raw
+        before = editorial.membership(a, DAY)
+        self.assertEqual(len(before), 4140)
+        a["knownFestivals"].extend(rows)
+        members = editorial.membership(a, DAY)
+        self.assertEqual(set(members), set(before) | labels)
+        self.assertEqual(len(set(members) - set(before)), 250)
+        report = seed.build(ENC, FEST, DAY, archive=a)
+        projection = build(ENC, report, active(), today=DAY, revoked_events=set(), revoked_artists=set())
+        self.assertEqual(projection["counts"]["admittedReferences"], 4390)
+        self.assertEqual(projection["counts"]["concertResearchEligibleReferences"], 4390)
+        self.assertFalse(projection["publicationAllowed"])
+        self.assertEqual(projection["approvalsProposed"], 0)
+        altered = dict(rows[0], lineup=["Injected artist"])
+        self.assertEqual(editorial.membership({"schema": 2, "knownFestivals": [altered]}, DAY), {})
