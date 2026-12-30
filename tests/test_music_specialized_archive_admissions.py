@@ -260,7 +260,9 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
         raw = read("reviews/grossesondes-music-wacken-2022-2026-cc-by-sa.json")
         original = {r["startDate"]: r for r in wacken.review_recent_artifact(raw)}
         editions = read("reviews/grossesondes-music-historical-editions.json")["editions"]
-        rows = [r for r in editions if r["slug"] == "wacken-open-air" and r["startDate"] >= "2022" and r["source"].endswith(".pdf")]
+        rows = [r for r in editions if r["slug"] == "wacken-open-air" and r["startDate"] >= "2022" and r["source"] in {
+            "https://www.wacken.com/fileadmin/user_upload/pdf/WOA22_RunningOrder_SW.pdf",
+            "https://www.wacken.com/fileadmin/user_upload/pdf/woa_24_running-order_print_A3_240726.pdf"}]
         self.assertEqual([len(r["lineup"]) for r in rows], [94, 127])
         labels = {seed.stable_name_key(n) for row in rows for n in row["lineup"]}
         self.assertEqual(len(labels), 217)
@@ -316,7 +318,8 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
 
         # 2019 is an independent bounded review of the original frozen archive.
         older = [r for r in editions if r["slug"] == "wacken-open-air"
-                 and r["startDate"] < "2020" and r["source"].endswith(".pdf")]
+                 and r["startDate"] < "2020" and r["source"] ==
+                 "https://www.wacken.com/fileadmin/user_upload/pdf/WOA2019-RunningOrder-Tage-20190724.pdf"]
         self.assertEqual(len(older), 1)
         row = older[0]
         self.assertEqual(row["source"], "https://www.wacken.com/fileadmin/user_upload/pdf/WOA2019-RunningOrder-Tage-20190724.pdf")
@@ -675,6 +678,70 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
         self.assertEqual(oldest_projection["approvalsProposed"], 0)
         for key in set(oldest_members) - set(earlier_members):
             candidate = oldest_report["festivalNames"][key]
+            self.assertTrue(candidate["futureConcertResearchEnabled"])
+            for flag in ("identityAuthenticated", "genreAuthenticated", "concertVerified", "publicationAllowed"):
+                self.assertFalse(candidate[flag])
+
+        # Further Wacken evidence may coexist with a previously pinned poster.
+        extra_urls = (
+            "https://www.metal.de/news/wacken-open-air-was-fuer-eine-running-order-15099/",
+            "https://www.wacken.com/fileadmin/user_upload/news_import/WOA_2010-08-05.pdf",
+            "https://united.wacken.com/pdf/Wacken_Open_Air_2023_ENG_smaller.pdf",
+        )
+        more = [r for r in editions if r["slug"] == "wacken-open-air"
+                and r["source"] in extra_urls]
+        self.assertEqual([r["source"] for r in more], list(extra_urls))
+        self.assertEqual([len(r["lineup"]) for r in more], [58, 82, 75])
+        wacken_rows = {r["startDate"]: r for r in
+                       wacken.review_artifact(historical) + wacken.review_recent_artifact(
+                           read("reviews/grossesondes-music-wacken-2022-2026-cc-by-sa.json"))}
+        for r in more:
+            raw_row = wacken_rows[r["startDate"]]
+            self.assertEqual(r["endDate"], raw_row["endDate"])
+            self.assertEqual(r["corroboratingSource"], wacken.SOURCE)
+            self.assertTrue(set(r["lineup"]) <= set(raw_row["lineup"]))
+            self.assertTrue(registry.exact_reviewed_edition(r))
+            self.assertFalse(r["performanceVerified"])
+        poster = next(r for r in posters if r["startDate"] == "2023-08-02")
+        program = more[-1]
+        self.assertTrue(registry.independent_review_rows([poster], program))
+        self.assertFalse(registry.independent_review_rows([poster], poster))
+        def supplement(rows):
+            return {"schema": "grossesondes.music.historical-editions.v1",
+                    "publicationAllowed": False, "approvalsProposed": 0, "editions": rows}
+        single = {"schema": 2, "knownFestivals": [poster]}
+        for altered in (poster, dict(program, lineup=program["lineup"]+["Injected artist"]),
+                        dict(program, source="https://www.wacken.com/unreviewed"),
+                        dict(program, performanceVerified=True)):
+            with self.assertRaises(ValueError):
+                merge_archives(single, supplement([altered]))
+            with self.assertRaises(ValueError):
+                list(seed.archive_observations({"schema": 2, "knownFestivals": [poster, altered]}, DAY))
+        with self.assertRaises(ValueError):
+            merge_archives({"schema": 2, "knownFestivals": [dict(poster, lineup=["Injected artist"])]},
+                           supplement([program]))
+        self.assertTrue({"Annihilator", "Overkill", "Testament", "Thin Lizzy"}.isdisjoint(more[0]["lineup"]))
+        self.assertTrue({"Kataklysm", "Wacken Firefighters"}.isdisjoint(more[1]["lineup"]))
+        self.assertTrue({"Anthrax", "Schandmaul", "Wacken Firefighters", "Kay Ray"}.isdisjoint(program["lineup"]))
+        a = merge_archives(a, supplement(more))
+        new_members = editorial.membership(a, DAY)
+        expected = {seed.stable_name_key(n) for row in more for n in row["lineup"]}
+        self.assertEqual(len(expected), 207)
+        self.assertEqual(set(new_members), set(oldest_members) | expected)
+        self.assertEqual(len(set(new_members)-set(oldest_members)), 54)
+        self.assertEqual(len(new_members), 5305)
+        new_report = seed.build(ENC, FEST, DAY, prior=oldest_report, archive=a)
+        new_projection = build(ENC, new_report, active(), today=DAY,
+                               revoked_events=set(), revoked_artists=set())
+        self.assertEqual(new_projection["counts"]["admittedReferences"], len(new_members))
+        self.assertEqual(new_projection["counts"]["concertResearchEligibleReferences"], len(new_members))
+        self.assertFalse(new_projection["publicationAllowed"])
+        self.assertEqual(new_projection["approvalsProposed"], 0)
+        obs = new_report["festivalNames"][seed.stable_name_key("Iron Maiden")]["archiveObservations"]
+        self.assertTrue({poster["source"], program["source"]} <=
+                        {r["source"] for r in obs if r["startDate"] == "2023-08-02"})
+        for key in set(new_members)-set(oldest_members):
+            candidate = new_report["festivalNames"][key]
             self.assertTrue(candidate["futureConcertResearchEnabled"])
             for flag in ("identityAuthenticated", "genreAuthenticated", "concertVerified", "publicationAllowed"):
                 self.assertFalse(candidate[flag])

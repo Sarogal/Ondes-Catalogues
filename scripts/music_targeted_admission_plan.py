@@ -128,7 +128,10 @@ def merge_archives(baseline, supplement):
                   and len(supplement["editions"]) <= 1000)
     original = baseline["knownFestivals"]
     scope.require(all(isinstance(row, dict) for row in original))
-    seen = {(r.get("slug"), r.get("startDate"), r.get("endDate")) for r in original}
+    from automation.concerts.music_specialized_archive_admissions import independent_review_rows
+    seen = defaultdict(list)
+    for r in original:
+        seen[(r.get("slug"), r.get("startDate"), r.get("endDate"))].append(r)
     added = []
     for row in supplement["editions"]:
         scope.require(isinstance(row, dict)
@@ -144,8 +147,9 @@ def merge_archives(baseline, supplement):
                       and all(name_key(n) for n in row["lineup"]))
         scope.require(len({name_key(n) for n in row["lineup"]}) == len(row["lineup"]))
         key = (row["slug"], row["startDate"], row["endDate"])
-        scope.require(key not in seen)
-        seen.add(key)
+        previous = seen[key]
+        scope.require(not previous or independent_review_rows(previous, row))
+        previous.append(row)
         added.append(dict(row))
     scope.require(len(original) + len(added) <= 5000)
     return dict(baseline, knownFestivals=original + added)

@@ -107,7 +107,8 @@ def archive_observations(archive, today):
             or not isinstance(archive.get("knownFestivals"), list)
             or len(archive["knownFestivals"]) > 5000):
         raise ValueError("Invalid festival archive")
-    seen = set()
+    from automation.concerts.music_specialized_archive_admissions import independent_review_rows
+    seen = {}
     for festival in archive["knownFestivals"]:
         if not isinstance(festival, dict):
             raise ValueError("Invalid archived festival")
@@ -126,9 +127,10 @@ def archive_observations(archive, today):
         if len(lineup) > 1000:
             raise ValueError("Oversized archived lineup")
         edition = (slug, start, end)
-        if edition in seen:
+        previous = seen.setdefault(edition, [])
+        if previous and not independent_review_rows(previous, festival):
             raise ValueError("Duplicate archived edition")
-        seen.add(edition)
+        previous.append(festival)
         for label in lineup:
             key = name_key(label)
             if not key or key in {"tba", "tbc", "special guest", "very special guest",
