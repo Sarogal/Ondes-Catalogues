@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "observationDate": "2026-12-29",
+  "observationDate": "2026-12-30",
   "publicationAllowed": false,
   "technicallyQualifiedCount": 0,
-  "repeatAudioCandidateCount": 2,
-  "repeatLiveFrameEvidenceCount": 2,
-  "notObservedTodayCount": 194,
+  "repeatAudioCandidateCount": 5,
+  "repeatLiveFrameEvidenceCount": 4,
+  "notObservedTodayCount": 209,
   "records": [
     {
       "stationuuid": "00033833-88e0-4d4c-bde6-3e7856f03eb8",
@@ -145,15 +145,17 @@
       "stationuuid": "01209726-aad2-47f6-ab06-6c0a854938f7",
       "streamSha256": "f8a25607115e38f64bf54aa57e40b5864082bcecd8ee506171a47958151f0024",
       "audioEvidenceDates": [
-        "2026-12-28"
+        "2026-12-28",
+        "2026-12-30"
       ],
       "liveFrameEvidenceDates": [
-        "2026-12-28"
+        "2026-12-28",
+        "2026-12-30"
       ],
-      "lastObservedDate": "2026-12-28",
+      "lastObservedDate": "2026-12-30",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": false,
-      "repeatLiveFrameEvidence": false,
+      "repeatAudioSample": true,
+      "repeatLiveFrameEvidence": true,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -193,6 +195,22 @@
         "2026-11-27"
       ],
       "lastObservedDate": "2026-11-27",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
+      "stationuuid": "01899f00-cbe9-46bc-85ee-e7bfe6496f97",
+      "streamSha256": "1965f49275acc3c2fc234837655911422c428e1910d3cfc7bc10aaa2a8a1bf60",
+      "audioEvidenceDates": [
+        "2026-12-30"
+      ],
+      "liveFrameEvidenceDates": [
+        "2026-12-30"
+      ],
+      "lastObservedDate": "2026-12-30",
       "lastVerdict": "audio_sample_ok",
       "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
@@ -355,6 +373,20 @@
       "publicationAllowed": false
     },
     {
+      "stationuuid": "02639ad0-b482-4abd-a342-434435d20bd0",
+      "streamSha256": "7ba85ed4bafd31fe159d03f3ccbe8192d8c2a786bc235e1d9e29bceba1560618",
+      "audioEvidenceDates": [
+        "2026-12-30"
+      ],
+      "liveFrameEvidenceDates": [],
+      "lastObservedDate": "2026-12-30",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
       "stationuuid": "0275f1fc-e179-4c0e-a0ed-be03b1f22f4c",
       "streamSha256": "742fad04ff995097976e6c29bc2d70094ff95643a2ca95b5760c42533016668a",
       "audioEvidenceDates": [
@@ -376,15 +408,17 @@
       "stationuuid": "027645d3-8d81-47e3-afb1-873b5f47e089",
       "streamSha256": "da08c4e6030fbab31bd78c76ccb92c30f39286cd211a4907ebefe814866a8492",
       "audioEvidenceDates": [
-        "2026-12-29"
+        "2026-12-29",
+        "2026-12-30"
       ],
       "liveFrameEvidenceDates": [
-        "2026-12-29"
+        "2026-12-29",
+        "2026-12-30"
       ],
-      "lastObservedDate": "2026-12-29",
+      "lastObservedDate": "2026-12-30",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": false,
-      "repeatLiveFrameEvidence": false,
+      "repeatAudioSample": true,
+      "repeatLiveFrameEvidence": true,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -392,15 +426,17 @@
       "stationuuid": "02787980-d922-429e-a252-225f2bc3c764",
       "streamSha256": "a073f2b4fff918a494901699700edc44975a98a2889b9eb59eb8121e1f9e22b8",
       "audioEvidenceDates": [
-        "2026-12-29"
+        "2026-12-29",
+        "2026-12-30"
       ],
       "liveFrameEvidenceDates": [
-        "2026-12-29"
+        "2026-12-29",
+        "2026-12-30"
       ],
-      "lastObservedDate": "2026-12-29",
+      "lastObservedDate": "2026-12-30",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": false,
-      "repeatLiveFrameEvidence": false,
+      "repeatAudioSample": true,
+      "repeatLiveFrameEvidence": true,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -521,12 +557,13 @@
       "stationuuid": "037176b2-2715-4287-a94f-3d657e48aaa7",
       "streamSha256": "da4b88ba976a7ed664be997da0d011052c46626b2efa400b480e69563754f648",
       "audioEvidenceDates": [
-        "2026-12-28"
+        "2026-12-28",
+        "2026-12-30"
       ],
       "liveFrameEvidenceDates": [],
-      "lastObservedDate": "2026-12-28",
+      "lastObservedDate": "2026-12-30",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": false,
+      "repeatAudioSample": true,
       "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
@@ -535,15 +572,17 @@
       "stationuuid": "037b8991-35fc-4e8f-a8fc-2a9e9bc59108",
       "streamSha256": "c90d69b1f35477160dba497824c8b8a66e0050d487e5fa5a064de3904e2aef3d",
       "audioEvidenceDates": [
-        "2026-12-28"
+        "2026-12-28",
+        "2026-12-30"
       ],
       "liveFrameEvidenceDates": [
-        "2026-12-28"
+        "2026-12-28",
+        "2026-12-30"
       ],
-      "lastObservedDate": "2026-12-28",
+      "lastObservedDate": "2026-12-30",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": false,
-      "repeatLiveFrameEvidence": false,
+      "repeatAudioSample": true,
+      "repeatLiveFrameEvidence": true,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -660,6 +699,50 @@
       "publicationAllowed": false
     },
     {
+      "stationuuid": "0420a2c9-5ba9-4a95-8ebd-79b71e4aa3ab",
+      "streamSha256": "1e4b49cd809381e81a370e8e84aa50cf1488b503546189d99917e3aa52bf7d71",
+      "audioEvidenceDates": [
+        "2026-12-30"
+      ],
+      "liveFrameEvidenceDates": [
+        "2026-12-30"
+      ],
+      "lastObservedDate": "2026-12-30",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
+      "stationuuid": "04253fab-16f9-432d-8ef8-54c018722cce",
+      "streamSha256": "aec9270a4346bf00d6b6676be438899301f1ec3919e934fc1db72c325374f669",
+      "audioEvidenceDates": [],
+      "liveFrameEvidenceDates": [],
+      "lastObservedDate": "2026-12-30",
+      "lastVerdict": "audio_mime_only",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
+      "stationuuid": "0432abeb-22cf-4dbb-84e7-dcd9b7819b80",
+      "streamSha256": "20e621a64b69f5e76d4687dd419095d58ae13a3b63d3b42fab8084841f3c3ff3",
+      "audioEvidenceDates": [
+        "2026-12-30"
+      ],
+      "liveFrameEvidenceDates": [
+        "2026-12-30"
+      ],
+      "lastObservedDate": "2026-12-30",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
       "stationuuid": "0468fed8-75e8-4ab8-8ed2-e222661ec6aa",
       "streamSha256": "1ec2f5e7a0130e85e2de593ef0eba9d777b873cf972159774bb23210fcb07b6b",
       "audioEvidenceDates": [
@@ -672,8 +755,8 @@
       ],
       "lastObservedDate": "2026-12-29",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },
@@ -753,6 +836,20 @@
       "publicationAllowed": false
     },
     {
+      "stationuuid": "056e64f2-5bed-45a1-b3df-0b1f719580c8",
+      "streamSha256": "4629ae5bd1be88510bbf842260a5d5481de292222b4779995deac9b60fb01df5",
+      "audioEvidenceDates": [
+        "2026-12-30"
+      ],
+      "liveFrameEvidenceDates": [],
+      "lastObservedDate": "2026-12-30",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
       "stationuuid": "05bec23c-478f-4f79-b66d-365fd98861e0",
       "streamSha256": "69a6189e9215caa8d0dde92a9b2ad75be927147a166451172892e9d4b4c96a66",
       "audioEvidenceDates": [
@@ -762,6 +859,22 @@
         "2026-12-29"
       ],
       "lastObservedDate": "2026-12-29",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
+      "stationuuid": "05cdcfaa-2593-4efa-9c00-8a7a57847819",
+      "streamSha256": "d51dae34894fc14d9fe795d5a2bdf581f3406f431f811529b07214c69bdd4c33",
+      "audioEvidenceDates": [
+        "2026-12-30"
+      ],
+      "liveFrameEvidenceDates": [
+        "2026-12-30"
+      ],
+      "lastObservedDate": "2026-12-30",
       "lastVerdict": "audio_sample_ok",
       "repeatAudioSample": false,
       "repeatLiveFrameEvidence": false,
@@ -843,6 +956,124 @@
       "publicationAllowed": false
     },
     {
+      "stationuuid": "06abed04-dec8-4a92-8aab-d6ae1e60abaa",
+      "streamSha256": "83f061420244df50482122a4aaf5935d2ab2d8aa7ed66dde4121b198c35c94e6",
+      "audioEvidenceDates": [
+        "2026-12-30"
+      ],
+      "liveFrameEvidenceDates": [],
+      "lastObservedDate": "2026-12-30",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
+      "stationuuid": "06d33d0f-1f3b-11ea-a955-52543be04c81",
+      "streamSha256": "db3cf10edbf09165d8a394dc3f977819bb9d30d01cd37918138871c98ca65bef",
+      "audioEvidenceDates": [
+        "2026-12-30"
+      ],
+      "liveFrameEvidenceDates": [
+        "2026-12-30"
+      ],
+      "lastObservedDate": "2026-12-30",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
+      "stationuuid": "071973f7-d913-4321-b507-c66f277c911e",
+      "streamSha256": "a6b0aeb9608634651d9bcede2774605c7bee7ea3301e6f66544c479e4e2fae47",
+      "audioEvidenceDates": [
+        "2026-12-30"
+      ],
+      "liveFrameEvidenceDates": [
+        "2026-12-30"
+      ],
+      "lastObservedDate": "2026-12-30",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
+      "stationuuid": "0725d662-7f7b-4363-8c8f-2b35c6916d84",
+      "streamSha256": "6e3beb806e25a32b5d98967a755013a47f4af0c5dd3795cab02f387413ff978d",
+      "audioEvidenceDates": [
+        "2026-12-30"
+      ],
+      "liveFrameEvidenceDates": [
+        "2026-12-30"
+      ],
+      "lastObservedDate": "2026-12-30",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
+      "stationuuid": "081caca5-9c2c-4042-ae56-752f25df622d",
+      "streamSha256": "e49908c02e82f5c82a1a2ab39a997a9e2ffd7265a1f0e5f4c2cb4c581c76825e",
+      "audioEvidenceDates": [
+        "2026-12-30"
+      ],
+      "liveFrameEvidenceDates": [],
+      "lastObservedDate": "2026-12-30",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
+      "stationuuid": "083e8a4d-fb73-43c1-a7e4-c8fce6b622cb",
+      "streamSha256": "9758b2cb412983e6f6ed176453d12d09558844150abf29c77abc0a55bb7b9e8b",
+      "audioEvidenceDates": [
+        "2026-12-30"
+      ],
+      "liveFrameEvidenceDates": [
+        "2026-12-30"
+      ],
+      "lastObservedDate": "2026-12-30",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
+      "stationuuid": "08b54684-a41a-4957-b572-def52b2a23bd",
+      "streamSha256": "b55bd2b1899f1361e694d4dd65705137cd8874e4a6263397911a2fe54da31ddd",
+      "audioEvidenceDates": [
+        "2026-12-30"
+      ],
+      "liveFrameEvidenceDates": [],
+      "lastObservedDate": "2026-12-30",
+      "lastVerdict": "audio_sample_ok",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
+      "stationuuid": "08e3c2b7-eae7-449c-b596-d39fdd458603",
+      "streamSha256": "703056952d94c8efba2ce4049bc419ef313de39e7867be7eec0239a73d39a341",
+      "audioEvidenceDates": [],
+      "liveFrameEvidenceDates": [],
+      "lastObservedDate": "2026-12-30",
+      "lastVerdict": "needs_review",
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
+      "technicalQualified": false,
+      "publicationAllowed": false
+    },
+    {
       "stationuuid": "0abce032-b825-46fb-96a4-016d75420ade",
       "streamSha256": "cba5d24e595f67fe2b680a9aa4342ed0a3e90867cab971dc275f76f4f228d3b5",
       "audioEvidenceDates": [
@@ -874,8 +1105,8 @@
       ],
       "lastObservedDate": "2026-12-29",
       "lastVerdict": "audio_sample_ok",
-      "repeatAudioSample": true,
-      "repeatLiveFrameEvidence": true,
+      "repeatAudioSample": false,
+      "repeatLiveFrameEvidence": false,
       "technicalQualified": false,
       "publicationAllowed": false
     },

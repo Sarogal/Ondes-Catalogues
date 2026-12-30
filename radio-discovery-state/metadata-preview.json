@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "scanDate": "2026-12-29",
+  "scanDate": "2026-12-30",
   "publicationAllowed": false,
   "approvedCount": 0,
   "attemptedCount": 6,
-  "stationsWithArtistHints": 112,
-  "distinctArtistHints": 181,
+  "stationsWithArtistHints": 113,
+  "distinctArtistHints": 184,
   "attemptedHlsCount": 1,
   "stationsWithHlsId3Hints": 0,
   "stationsWithHistoryHints": 0,
@@ -51,7 +51,7 @@
       "stationuuid": "00b73e70-f83b-11e9-bbf2-52543be04c81",
       "streamSha256": "f4bb7ef328d01860cebf5e91242898dc48f3bc0332f6eac5917b3aabd7156f4a",
       "observedDate": "2026-12-29",
-      "observedInScan": true,
+      "observedInScan": false,
       "approved": false,
       "publicationAllowed": false,
       "verdict": "icy_artist_title_hint",
@@ -87,7 +87,7 @@
       "stationuuid": "01089575-24e0-45b7-bb6e-5282249af02b",
       "streamSha256": "495e86032cfbaa52d5f49b8fbbea7e34fbea082f27b1bb5d89716b933ced3ab8",
       "observedDate": "2026-12-29",
-      "observedInScan": true,
+      "observedInScan": false,
       "approved": false,
       "publicationAllowed": false,
       "verdict": "icy_artist_title_hint",
@@ -100,6 +100,18 @@
       ],
       "alternativeVersion": 0,
       "alternativeAttempted": false
+    },
+    {
+      "stationuuid": "01209726-aad2-47f6-ab06-6c0a854938f7",
+      "streamSha256": "f8a25607115e38f64bf54aa57e40b5864082bcecd8ee506171a47958151f0024",
+      "observedDate": "2026-12-30",
+      "observedInScan": true,
+      "approved": false,
+      "publicationAllowed": false,
+      "verdict": "metadata_no_parseable_title",
+      "observations": [],
+      "alternativeVersion": 3,
+      "alternativeAttempted": true
     },
     {
       "alternativeAttempted": false,
@@ -123,6 +135,24 @@
       "stationuuid": "017f1b35-7330-4ccc-a8eb-0544a7a9b611",
       "streamSha256": "2c9ec5aa863946e78cdd1173b91c3693693c72bc0ee0fb2dc4873b381b850c80",
       "verdict": "icy_artist_title_hint"
+    },
+    {
+      "stationuuid": "01899f00-cbe9-46bc-85ee-e7bfe6496f97",
+      "streamSha256": "1965f49275acc3c2fc234837655911422c428e1910d3cfc7bc10aaa2a8a1bf60",
+      "observedDate": "2026-12-30",
+      "observedInScan": true,
+      "approved": false,
+      "publicationAllowed": false,
+      "verdict": "icy_artist_title_hint",
+      "observations": [
+        {
+          "date": "2026-12-30",
+          "artistHint": "FLORENCE ROAD",
+          "titleSha256": "de13d2bb40a99979ca53a1e2fc59b87dbf68e10ffc3090d7d1cd3180ee4bc8ef"
+        }
+      ],
+      "alternativeVersion": 0,
+      "alternativeAttempted": false
     },
     {
       "stationuuid": "01c95dd5-7c23-43d2-be3e-6ae88a49dc26",
@@ -220,18 +250,6 @@
       "approved": false,
       "publicationAllowed": false,
       "verdict": "hls_no_parseable_id3",
-      "observations": [],
-      "alternativeVersion": 3,
-      "alternativeAttempted": true
-    },
-    {
-      "stationuuid": "10d01aca-f5de-4591-b4e0-441ce8e1ddfe",
-      "streamSha256": "557aaa2ff12b76757fa71e73ac8c531052135e5f5927e64558aa2af1165fd00f",
-      "observedDate": "2026-11-27",
-      "observedInScan": true,
-      "approved": false,
-      "publicationAllowed": false,
-      "verdict": "metadata_no_parseable_title",
       "observations": [],
       "alternativeVersion": 3,
       "alternativeAttempted": true
@@ -1029,7 +1047,7 @@
       "approved": false,
       "observations": [],
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "publicationAllowed": false,
       "stationuuid": "4e3c3bc3-7d48-4a20-84cc-509d3e2cea14",
       "streamSha256": "1ee03af57fb0d058d32da8cb728f75a31ad23d3949c5411a96357bcf26d4d954",
@@ -1686,7 +1704,7 @@
       "stationuuid": "8b2a827f-963b-4b07-80d6-5051e9e09411",
       "streamSha256": "8eb7a79f93e0d5eb2c95e29081f253ac6777ce7b55c302bc09e180f666733e47",
       "observedDate": "2026-11-27",
-      "observedInScan": true,
+      "observedInScan": false,
       "approved": false,
       "publicationAllowed": false,
       "verdict": "metadata_no_parseable_title",
@@ -2219,16 +2237,16 @@
       "alternativeAttempted": true
     },
     {
-      "alternativeAttempted": true,
-      "alternativeVersion": 3,
-      "approved": false,
-      "observations": [],
-      "observedDate": "2026-11-27",
-      "observedInScan": true,
-      "publicationAllowed": false,
       "stationuuid": "c123bef5-256a-427f-a942-570ae9836f68",
       "streamSha256": "ac5e132f18b64939b98ba589e2879817d636b09970400aa35b0dd01538f04016",
-      "verdict": "hls_no_parseable_id3"
+      "observedDate": "2026-12-30",
+      "observedInScan": true,
+      "approved": false,
+      "publicationAllowed": false,
+      "verdict": "hls_no_parseable_id3",
+      "observations": [],
+      "alternativeVersion": 3,
+      "alternativeAttempted": true
     },
     {
       "alternativeAttempted": true,
@@ -2261,22 +2279,27 @@
       "verdict": "icy_artist_title_hint"
     },
     {
-      "alternativeAttempted": false,
-      "alternativeVersion": 0,
+      "stationuuid": "c79485f1-013e-46ec-a2ef-8eb3cef2d6dd",
+      "streamSha256": "27eafc1ecfd5840a8c031a42546a9eb06095536f7b38b4ea73f04c209d736126",
+      "observedDate": "2026-12-30",
+      "observedInScan": true,
       "approved": false,
+      "publicationAllowed": false,
+      "verdict": "icy_artist_title_hint",
       "observations": [
         {
           "artistHint": "SOUL ASYLUM",
           "date": "2026-11-26",
           "titleSha256": "4748d1cfbb74cb1fada56bf3b2dd8b3d172a0d9955b2bb95f4e1feca3d2a4813"
+        },
+        {
+          "date": "2026-12-30",
+          "artistHint": "BLOODHOUND GANG",
+          "titleSha256": "0e20e96b1da069726b09cf344ca5b3ed73034dbbc83ab84a62d11d51767b3dba"
         }
       ],
-      "observedDate": "2026-11-26",
-      "observedInScan": true,
-      "publicationAllowed": false,
-      "stationuuid": "c79485f1-013e-46ec-a2ef-8eb3cef2d6dd",
-      "streamSha256": "27eafc1ecfd5840a8c031a42546a9eb06095536f7b38b4ea73f04c209d736126",
-      "verdict": "icy_artist_title_hint"
+      "alternativeVersion": 0,
+      "alternativeAttempted": false
     },
     {
       "alternativeAttempted": false,
@@ -2327,40 +2350,50 @@
       "verdict": "metadata_no_parseable_title"
     },
     {
-      "alternativeAttempted": false,
-      "alternativeVersion": 0,
+      "stationuuid": "cf7a3162-64a7-461c-a7c4-10660bc41e82",
+      "streamSha256": "e2b6b00def8023b2c07c252c3ccf8c3d41cf090c18ba80b363cd1a1fcd624ed7",
+      "observedDate": "2026-12-30",
+      "observedInScan": true,
       "approved": false,
+      "publicationAllowed": false,
+      "verdict": "icy_artist_title_hint",
       "observations": [
         {
           "artistHint": "Pascow",
           "date": "2026-11-26",
           "titleSha256": "fedbf2b9fee45af5fc870c8b204dc98517b49f308dbbfab410ef73cc381db410"
+        },
+        {
+          "date": "2026-12-30",
+          "artistHint": "Breakout",
+          "titleSha256": "cadd1446e27797fe7bbd25b508a5fdbe136d6bc8fee9181c626e08ee28707361"
         }
       ],
-      "observedDate": "2026-11-26",
-      "observedInScan": true,
-      "publicationAllowed": false,
-      "stationuuid": "cf7a3162-64a7-461c-a7c4-10660bc41e82",
-      "streamSha256": "e2b6b00def8023b2c07c252c3ccf8c3d41cf090c18ba80b363cd1a1fcd624ed7",
-      "verdict": "icy_artist_title_hint"
+      "alternativeVersion": 0,
+      "alternativeAttempted": false
     },
     {
-      "alternativeAttempted": false,
-      "alternativeVersion": 0,
+      "stationuuid": "d0d9c01c-5e0d-11ea-be63-52543be04c81",
+      "streamSha256": "ea44c95fddde7e067e6edc6c9d959b4698436d27788eb3f8c2bf17cb338ecc6c",
+      "observedDate": "2026-12-30",
+      "observedInScan": true,
       "approved": false,
+      "publicationAllowed": false,
+      "verdict": "icy_artist_title_hint",
       "observations": [
         {
           "artistHint": "ACDC",
           "date": "2026-11-26",
           "titleSha256": "a3265ccd6d04751d4c57514a826a12d64c7618470536daea20236944d503e28c"
+        },
+        {
+          "date": "2026-12-30",
+          "artistHint": "BLACK SABBATH",
+          "titleSha256": "170a0f58128c59f363e7dacb3a726fed7dbfbcfbb3c0f7b9c4a338fd08c7d4f2"
         }
       ],
-      "observedDate": "2026-11-26",
-      "observedInScan": true,
-      "publicationAllowed": false,
-      "stationuuid": "d0d9c01c-5e0d-11ea-be63-52543be04c81",
-      "streamSha256": "ea44c95fddde7e067e6edc6c9d959b4698436d27788eb3f8c2bf17cb338ecc6c",
-      "verdict": "icy_artist_title_hint"
+      "alternativeVersion": 0,
+      "alternativeAttempted": false
     },
     {
       "alternativeAttempted": false,
@@ -2458,7 +2491,7 @@
       "approved": false,
       "observations": [],
       "observedDate": "2026-11-26",
-      "observedInScan": true,
+      "observedInScan": false,
       "publicationAllowed": false,
       "stationuuid": "da7d7480-3616-4ba6-bf43-e086deb71d1a",
       "streamSha256": "22e144939d311cfe487d1bbba6ad5afa7caa71afd05f568a9b06cdc806d23ce9",

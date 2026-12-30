@@ -4,12 +4,21 @@
   "candidateCatalogueWritten": false,
   "catalogBaselineSha256": "08f25acfab1d8dd8617206939f50bb7d2c86d0e7f06d7ccaf064110db732ce67",
   "counts": {
-    "await_repeated_continuity": 1,
-    "no_transition": 296
+    "no_transition": 296,
+    "restore_existing_stream_review": 1
   },
   "massTransitionHeld": false,
-  "proposalCount": 0,
-  "proposals": [],
+  "proposalCount": 1,
+  "proposals": [
+    {
+      "approved": false,
+      "from": "quarantined",
+      "goStationId": "go-station-000306",
+      "publicationAllowed": false,
+      "stationSha256": "6fc8722411bcf81abdf74786cfb43a40f0e1da49943a9dd3ad672ca9fa2f5dee",
+      "to": "active"
+    }
+  ],
   "publicationAllowed": false,
   "records": [
     {
@@ -2535,9 +2544,18 @@
     {
       "approved": false,
       "catalogueStatus": "quarantined",
-      "decision": "await_repeated_continuity",
+      "decision": "restore_existing_stream_review",
       "goStationId": "go-station-000306",
-      "proof": [],
+      "proof": [
+        {
+          "positiveDates": [
+            "2026-12-29",
+            "2026-12-30"
+          ],
+          "streamId": "legacy-stream-001",
+          "streamSha256": "f31b1d3200d2c9e8743cf23e265e1e630ba2afdccd2c0a91cd2a897866f97c00"
+        }
+      ],
       "publicationAllowed": false,
       "stationSha256": "6fc8722411bcf81abdf74786cfb43a40f0e1da49943a9dd3ad672ca9fa2f5dee"
     },
@@ -2686,7 +2704,7 @@
       "stationSha256": "4e1b08aff15439b8d352a9dfb822c3f4657a82284eb84dd873282e18eed66485"
     }
   ],
-  "scanDate": "2026-12-29",
+  "scanDate": "2026-12-30",
   "schemaVersion": 1,
   "streams": [
     {
@@ -2750,6 +2768,11 @@
       "observations": [
         {
           "date": "2026-12-29",
+          "route": "direct",
+          "verdict": "continuous_icy_frame_indication"
+        },
+        {
+          "date": "2026-12-30",
           "route": "direct",
           "verdict": "continuous_icy_frame_indication"
         }

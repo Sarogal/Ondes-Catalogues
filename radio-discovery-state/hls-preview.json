@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "scanDate": "2026-12-29",
+  "scanDate": "2026-12-30",
   "publicationAllowed": false,
   "technicallyQualifiedCount": 0,
   "attemptedCount": 4,
@@ -20,82 +20,84 @@
     {
       "stationuuid": "0cd363a2-d26f-4957-bc69-9b1f85b5f173",
       "streamSha256": "0e61f2ea0afc5d375fa933b4e03084c37d10bacb40505709ffa8e2d9d5eb7a51",
-      "observedDate": "2026-12-29",
+      "observedDate": "2026-12-30",
       "positiveObservationDates": [
         "2026-11-25",
         "2026-11-26",
         "2026-11-27",
         "2026-12-28",
-        "2026-12-29"
+        "2026-12-29",
+        "2026-12-30"
       ],
       "observedInScan": true,
       "technicalQualified": false,
       "publicationAllowed": false,
       "verdict": "advancing_hls_audio_frame_indication",
-      "firstLastSequence": 180143048,
-      "secondLastSequence": 180143049,
+      "firstLastSequence": 180151436,
+      "secondLastSequence": 180151437,
       "targetDuration": 10,
       "segmentSampleBytes": 4096,
       "frameCodec": "aac_adts",
-      "firstManifestSha256": "5a669f736c0a6fdc6f7c7438eccf13525777b8f1ada6a4a7155a4fbb551831cb",
-      "secondManifestSha256": "2199274a1b1481c57fd1d4f825e7d24a9e3b999af3fb62f2329eb8451da08e97"
+      "firstManifestSha256": "81b33325fc68076ae8450d850a6cdb6ee1fb05e200b4e6a37c6e5635d64e5a2f",
+      "secondManifestSha256": "3092ad1e68f01eb1d2764a6b7709f5a8fd8f049f9c09dab7aef754f243b5f46c"
     },
     {
       "stationuuid": "1c6dcd6f-88c6-4fd4-8191-078435168e85",
       "streamSha256": "d8920caf1b7dfb954476c237a6f7007a3801a376f5e7357e1015c054b6bed0c8",
-      "observedDate": "2026-12-29",
+      "observedDate": "2026-12-30",
       "positiveObservationDates": [],
       "observedInScan": true,
       "technicalQualified": false,
       "publicationAllowed": false,
       "verdict": "advancing_hls_manifest_only",
-      "firstLastSequence": 281023158,
-      "secondLastSequence": 281023159,
+      "firstLastSequence": 281036244,
+      "secondLastSequence": 281036245,
       "targetDuration": 6,
       "segmentSampleBytes": 4096,
       "frameCodec": null,
-      "firstManifestSha256": "a4656e91a4c0ee9ad9ff14eac26544f9b37fd318b032fe13387f11d944ace3fd",
-      "secondManifestSha256": "2be6c3af08be808f633539ab1a706c4cbff0aaa2dbbd872f9710c8c626c8e346"
+      "firstManifestSha256": "76eb8d68298930df539341db9335ae46a27755eb0b6bcd6bbe8a24dada4530e7",
+      "secondManifestSha256": "f591e050e17c14f4df13a91bb58eeb86e75ace3b4fbb4965944f51dddc9dc72e"
     },
     {
       "stationuuid": "c123bef5-256a-427f-a942-570ae9836f68",
       "streamSha256": "ac5e132f18b64939b98ba589e2879817d636b09970400aa35b0dd01538f04016",
-      "observedDate": "2026-12-29",
+      "observedDate": "2026-12-30",
       "positiveObservationDates": [],
       "observedInScan": true,
       "technicalQualified": false,
       "publicationAllowed": false,
       "verdict": "advancing_hls_manifest_only",
-      "firstLastSequence": 152210,
-      "secondLastSequence": 152211,
+      "firstLastSequence": 12926,
+      "secondLastSequence": 12928,
       "targetDuration": 7,
       "segmentSampleBytes": 4096,
       "frameCodec": null,
-      "firstManifestSha256": "e43426e418b812a76a6f13be686f99fc0b0e1bc33f4a56f2b93a8486cfcf1620",
-      "secondManifestSha256": "676f5e37be8cd4013755b48ea4861ba17d951593cb4cd408e8f4cf99b44df8e5"
+      "firstManifestSha256": "c2e8e3350e09976224ef23aef0d6881668918d680a6e9f563f0c9dda95b10575",
+      "secondManifestSha256": "edde687624f076e8704690b6e03b5de6303a1fefa22a9512afd1b3aea5eb0d9a"
     },
     {
       "stationuuid": "c16ffe2f-a305-4f11-9d85-0aa615b9ed04",
       "streamSha256": "3f86508357456841a1d6c279e22b25814645649f6b65f238d4a1bdda0befde8b",
-      "observedDate": "2026-12-29",
+      "observedDate": "2026-12-30",
       "positiveObservationDates": [
         "2026-11-25",
         "2026-11-26",
         "2026-11-27",
         "2026-12-28",
-        "2026-12-29"
+        "2026-12-29",
+        "2026-12-30"
       ],
       "observedInScan": true,
       "technicalQualified": false,
       "publicationAllowed": false,
       "verdict": "advancing_hls_audio_frame_indication",
-      "firstLastSequence": 180143049,
-      "secondLastSequence": 180143050,
+      "firstLastSequence": 180151437,
+      "secondLastSequence": 180151438,
       "targetDuration": 10,
       "segmentSampleBytes": 4096,
       "frameCodec": "aac_adts",
-      "firstManifestSha256": "73049705e353329da3a15bb6db8c317b77c792fdc22a334646990295e836c437",
-      "secondManifestSha256": "c56c965f1dc2acd8eccdcf22682bdd859dc9f78087237d90903511d60f4ec566"
+      "firstManifestSha256": "c7923081d13e3170afa2b2630309e5e0f597716f3f9d2c4edd67545e292bf077",
+      "secondManifestSha256": "2d1f160d6e9963897e52c50aa8e2a177583b865533ff6871ebeb0f2090c54ed2"
     }
   ]
 }

@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "scanDate": "2026-12-29",
+  "scanDate": "2026-12-30",
   "catalogBaselineSha256": "08f25acfab1d8dd8617206939f50bb7d2c86d0e7f06d7ccaf064110db732ce67",
   "approvedCount": 0,
   "publicationAllowed": false,
-  "eligibleStationCount": 14,
-  "dueStationCount": 14,
+  "eligibleStationCount": 18,
+  "dueStationCount": 18,
   "attemptedCount": 4,
   "serviceFailureCount": 0,
   "stationsWithFreshHints": 0,
@@ -135,26 +135,26 @@
       "hintsFresh": true
     },
     {
-      "approved": false,
       "goStationId": "go-station-000027",
+      "lastAttemptDate": "2026-12-30",
+      "searchStatus": "no_candidate_observed",
+      "hintsObservedDate": "2026-12-30",
       "hints": [],
-      "hintsFresh": false,
-      "hintsObservedDate": "2026-11-27",
-      "lastAttemptDate": "2026-11-27",
-      "maintenanceEligible": false,
+      "approved": false,
       "publicationAllowed": false,
-      "searchStatus": "no_candidate_observed"
+      "maintenanceEligible": true,
+      "hintsFresh": true
     },
     {
-      "approved": false,
       "goStationId": "go-station-000030",
+      "lastAttemptDate": "2026-12-30",
+      "searchStatus": "no_candidate_observed",
+      "hintsObservedDate": "2026-12-30",
       "hints": [],
-      "hintsFresh": false,
-      "hintsObservedDate": "2026-11-27",
-      "lastAttemptDate": "2026-11-27",
-      "maintenanceEligible": false,
+      "approved": false,
       "publicationAllowed": false,
-      "searchStatus": "no_candidate_observed"
+      "maintenanceEligible": true,
+      "hintsFresh": true
     },
     {
       "approved": false,
@@ -1066,26 +1066,26 @@
       "searchStatus": "no_candidate_observed"
     },
     {
-      "approved": false,
       "goStationId": "go-station-900001",
+      "lastAttemptDate": "2026-12-30",
+      "searchStatus": "no_candidate_observed",
+      "hintsObservedDate": "2026-12-30",
       "hints": [],
-      "hintsFresh": false,
-      "hintsObservedDate": "2026-11-26",
-      "lastAttemptDate": "2026-11-26",
-      "maintenanceEligible": false,
+      "approved": false,
       "publicationAllowed": false,
-      "searchStatus": "no_candidate_observed"
+      "maintenanceEligible": true,
+      "hintsFresh": true
     },
     {
-      "approved": false,
       "goStationId": "go-station-900002",
+      "lastAttemptDate": "2026-12-30",
+      "searchStatus": "no_candidate_observed",
+      "hintsObservedDate": "2026-12-30",
       "hints": [],
-      "hintsFresh": false,
-      "hintsObservedDate": "2026-11-26",
-      "lastAttemptDate": "2026-11-26",
-      "maintenanceEligible": false,
+      "approved": false,
       "publicationAllowed": false,
-      "searchStatus": "no_candidate_observed"
+      "maintenanceEligible": true,
+      "hintsFresh": true
     },
     {
       "approved": false,

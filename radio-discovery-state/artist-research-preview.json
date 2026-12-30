@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "scanDate": "2026-12-29",
+  "scanDate": "2026-12-30",
   "publicationAllowed": false,
   "approvedCount": 0,
-  "observedNameCount": 181,
-  "dueNameCount": 180,
+  "observedNameCount": 184,
+  "dueNameCount": 182,
   "attemptedCount": 1,
   "serviceFailure": "http_503",
-  "retryAfterKey": "the cracked tapes",
+  "retryAfterKey": "the fright",
   "entries": {
     "2000 fm": {
       "artistName": "2000 FM",

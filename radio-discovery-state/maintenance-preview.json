@@ -1,26 +1,26 @@
 {
   "schemaVersion": 1,
-  "scanDate": "2026-12-29",
+  "scanDate": "2026-12-30",
   "catalogBaselineSha256": "08f25acfab1d8dd8617206939f50bb7d2c86d0e7f06d7ccaf064110db732ce67",
   "publicationAllowed": false,
   "approvedCount": 0,
   "stationCount": 297,
   "streamCount": 359,
   "checkedCount": 20,
-  "everObservedStreamCount": 35,
+  "everObservedStreamCount": 47,
   "sampleCounts": {
     "audio_hint": 7,
-    "inconclusive": 3,
-    "unavailable_hint": 10
+    "inconclusive": 5,
+    "unavailable_hint": 8
   },
   "hlsAttemptedCount": 0,
   "hlsDeferredCount": 0,
   "hlsVerdictCounts": {},
   "reviewCounts": {
-    "audio_sample_observed": 15,
+    "audio_sample_observed": 22,
     "availability_recheck": 9,
-    "awaiting_probe": 267,
-    "inconclusive": 5,
+    "awaiting_probe": 256,
+    "inconclusive": 9,
     "restoration_probe_review": 1
   },
   "streams": [
@@ -209,6 +209,11 @@
           "date": "2026-12-29",
           "outcome": "unavailable_hint",
           "route": "direct"
+        },
+        {
+          "date": "2026-12-30",
+          "outcome": "unavailable_hint",
+          "route": "direct"
         }
       ],
       "publicationAllowed": false
@@ -365,6 +370,11 @@
           "date": "2026-12-29",
           "outcome": "unavailable_hint",
           "route": "direct"
+        },
+        {
+          "date": "2026-12-30",
+          "outcome": "unavailable_hint",
+          "route": "direct"
         }
       ],
       "publicationAllowed": false
@@ -373,63 +383,117 @@
       "goStationId": "go-station-000026",
       "streamId": "legacy-stream-001",
       "streamSha256": "1d9f01a7af1f1b89077b3b5a4301123111ec27cac23ac308ed13f4942cc3c70a",
-      "observations": [],
+      "observations": [
+        {
+          "date": "2026-12-30",
+          "outcome": "audio_hint",
+          "route": "direct"
+        }
+      ],
       "publicationAllowed": false
     },
     {
       "goStationId": "go-station-000027",
       "streamId": "legacy-stream-001",
       "streamSha256": "c2e8f2329ce68246ea05ac23ebd20949e76cd1d6fb5b79fb9a7ec80421b61911",
-      "observations": [],
+      "observations": [
+        {
+          "date": "2026-12-30",
+          "outcome": "inconclusive",
+          "route": "direct"
+        }
+      ],
       "publicationAllowed": false
     },
     {
       "goStationId": "go-station-000028",
       "streamId": "legacy-stream-001",
       "streamSha256": "9c1ea198233891d229c1ba07210c48cddb8c5257044c73068fb34ea61ce58397",
-      "observations": [],
+      "observations": [
+        {
+          "date": "2026-12-30",
+          "outcome": "audio_hint",
+          "route": "direct"
+        }
+      ],
       "publicationAllowed": false
     },
     {
       "goStationId": "go-station-000029",
       "streamId": "legacy-stream-001",
       "streamSha256": "b59ba7cd3229b78de0b85c14ed55efde34d33f74fb653f78d301f5459dcb7807",
-      "observations": [],
+      "observations": [
+        {
+          "date": "2026-12-30",
+          "outcome": "audio_hint",
+          "route": "direct"
+        }
+      ],
       "publicationAllowed": false
     },
     {
       "goStationId": "go-station-000030",
       "streamId": "legacy-stream-001",
       "streamSha256": "e5536dde5c2e24d0ced1439bc22bb091a5b12979f56eed72f0c7924ff8360532",
-      "observations": [],
+      "observations": [
+        {
+          "date": "2026-12-30",
+          "outcome": "inconclusive",
+          "route": "direct"
+        }
+      ],
       "publicationAllowed": false
     },
     {
       "goStationId": "go-station-000031",
       "streamId": "legacy-stream-001",
       "streamSha256": "1cdf6b96cb641d240aacd83f882f52fc2c53b0295e06a19edece7a999469d212",
-      "observations": [],
+      "observations": [
+        {
+          "date": "2026-12-30",
+          "outcome": "inconclusive",
+          "route": "direct"
+        }
+      ],
       "publicationAllowed": false
     },
     {
       "goStationId": "go-station-000031",
       "streamId": "legacy-stream-002",
       "streamSha256": "d23d063f5d5d2ec11e71a208fbd48cef988654b0b63602335785f55f6555fac8",
-      "observations": [],
+      "observations": [
+        {
+          "date": "2026-12-30",
+          "outcome": "audio_hint",
+          "route": "direct"
+        }
+      ],
       "publicationAllowed": false
     },
     {
       "goStationId": "go-station-000032",
       "streamId": "legacy-stream-001",
       "streamSha256": "7f151083977ef0230a6ee1bb32fd23250480c44eb80d48180a7ff911e67f350a",
-      "observations": [],
+      "observations": [
+        {
+          "date": "2026-12-30",
+          "outcome": "audio_hint",
+          "route": "direct"
+        }
+      ],
       "publicationAllowed": false
     },
     {
       "goStationId": "go-station-000033",
       "streamId": "legacy-stream-001",
       "streamSha256": "0f0fef26d4ab6d6f84882f0f99bf814fec1a0e965d66fb79df163640595f90d6",
-      "observations": [],
+      "observations": [
+        {
+          "date": "2026-12-30",
+          "outcome": "audio_hint",
+          "route": "direct"
+        }
+      ],
       "publicationAllowed": false
     },
     {
@@ -446,6 +510,11 @@
           "date": "2026-12-29",
           "outcome": "unavailable_hint",
           "route": "direct"
+        },
+        {
+          "date": "2026-12-30",
+          "outcome": "unavailable_hint",
+          "route": "direct"
         }
       ],
       "publicationAllowed": false
@@ -454,7 +523,13 @@
       "goStationId": "go-station-000035",
       "streamId": "legacy-stream-001",
       "streamSha256": "69bf15004bd2e4f8189ba8416167bbd6dec08b110731a07ca586d36d20f5bb97",
-      "observations": [],
+      "observations": [
+        {
+          "date": "2026-12-30",
+          "outcome": "audio_hint",
+          "route": "direct"
+        }
+      ],
       "publicationAllowed": false
     },
     {
@@ -807,6 +882,11 @@
           "date": "2026-12-29",
           "outcome": "unavailable_hint",
           "route": "direct"
+        },
+        {
+          "date": "2026-12-30",
+          "outcome": "unavailable_hint",
+          "route": "direct"
         }
       ],
       "publicationAllowed": false
@@ -851,6 +931,11 @@
         },
         {
           "date": "2026-12-29",
+          "outcome": "unavailable_hint",
+          "route": "direct"
+        },
+        {
+          "date": "2026-12-30",
           "outcome": "unavailable_hint",
           "route": "direct"
         }
@@ -1170,6 +1255,11 @@
         },
         {
           "date": "2026-12-29",
+          "outcome": "unavailable_hint",
+          "route": "direct"
+        },
+        {
+          "date": "2026-12-30",
           "outcome": "unavailable_hint",
           "route": "direct"
         }
@@ -1619,6 +1709,11 @@
           "date": "2026-12-29",
           "outcome": "unavailable_hint",
           "route": "direct"
+        },
+        {
+          "date": "2026-12-30",
+          "outcome": "unavailable_hint",
+          "route": "direct"
         }
       ],
       "publicationAllowed": false
@@ -1847,6 +1942,11 @@
       "observations": [
         {
           "date": "2026-12-29",
+          "outcome": "unavailable_hint",
+          "route": "direct"
+        },
+        {
+          "date": "2026-12-30",
           "outcome": "unavailable_hint",
           "route": "direct"
         }
@@ -2736,14 +2836,26 @@
       "goStationId": "go-station-900001",
       "streamId": "test-candidate-1",
       "streamSha256": "8692f498a023bf15237f4c8b722179633a8bbe73f9ca11c4d438da0b745e6ae5",
-      "observations": [],
+      "observations": [
+        {
+          "date": "2026-12-30",
+          "outcome": "inconclusive",
+          "route": "direct"
+        }
+      ],
       "publicationAllowed": false
     },
     {
       "goStationId": "go-station-900002",
       "streamId": "test-candidate-1",
       "streamSha256": "0b667351ddb1904e27d037500da0669ff382aeca11f050d71243c938a7477802",
-      "observations": [],
+      "observations": [
+        {
+          "date": "2026-12-30",
+          "outcome": "inconclusive",
+          "route": "direct"
+        }
+      ],
       "publicationAllowed": false
     },
     {
@@ -2903,7 +3015,7 @@
       "streamCount": 1,
       "recentStreamCount": 1,
       "positiveStreamCount": 0,
-      "repeatedFailureStreamCount": 0,
+      "repeatedFailureStreamCount": 1,
       "reviewStatus": "availability_recheck",
       "approved": false,
       "publicationAllowed": false
@@ -3022,10 +3134,10 @@
       "goStationId": "go-station-000026",
       "catalogueStatus": "active",
       "streamCount": 1,
-      "recentStreamCount": 0,
-      "positiveStreamCount": 0,
+      "recentStreamCount": 1,
+      "positiveStreamCount": 1,
       "repeatedFailureStreamCount": 0,
-      "reviewStatus": "awaiting_probe",
+      "reviewStatus": "audio_sample_observed",
       "approved": false,
       "publicationAllowed": false
     },
@@ -3033,10 +3145,10 @@
       "goStationId": "go-station-000027",
       "catalogueStatus": "active",
       "streamCount": 1,
-      "recentStreamCount": 0,
+      "recentStreamCount": 1,
       "positiveStreamCount": 0,
       "repeatedFailureStreamCount": 0,
-      "reviewStatus": "awaiting_probe",
+      "reviewStatus": "inconclusive",
       "approved": false,
       "publicationAllowed": false
     },
@@ -3044,10 +3156,10 @@
       "goStationId": "go-station-000028",
       "catalogueStatus": "active",
       "streamCount": 1,
-      "recentStreamCount": 0,
-      "positiveStreamCount": 0,
+      "recentStreamCount": 1,
+      "positiveStreamCount": 1,
       "repeatedFailureStreamCount": 0,
-      "reviewStatus": "awaiting_probe",
+      "reviewStatus": "audio_sample_observed",
       "approved": false,
       "publicationAllowed": false
     },
@@ -3055,10 +3167,10 @@
       "goStationId": "go-station-000029",
       "catalogueStatus": "active",
       "streamCount": 1,
-      "recentStreamCount": 0,
-      "positiveStreamCount": 0,
+      "recentStreamCount": 1,
+      "positiveStreamCount": 1,
       "repeatedFailureStreamCount": 0,
-      "reviewStatus": "awaiting_probe",
+      "reviewStatus": "audio_sample_observed",
       "approved": false,
       "publicationAllowed": false
     },
@@ -3066,10 +3178,10 @@
       "goStationId": "go-station-000030",
       "catalogueStatus": "active",
       "streamCount": 1,
-      "recentStreamCount": 0,
+      "recentStreamCount": 1,
       "positiveStreamCount": 0,
       "repeatedFailureStreamCount": 0,
-      "reviewStatus": "awaiting_probe",
+      "reviewStatus": "inconclusive",
       "approved": false,
       "publicationAllowed": false
     },
@@ -3077,10 +3189,10 @@
       "goStationId": "go-station-000031",
       "catalogueStatus": "active",
       "streamCount": 2,
-      "recentStreamCount": 0,
-      "positiveStreamCount": 0,
+      "recentStreamCount": 2,
+      "positiveStreamCount": 1,
       "repeatedFailureStreamCount": 0,
-      "reviewStatus": "awaiting_probe",
+      "reviewStatus": "audio_sample_observed",
       "approved": false,
       "publicationAllowed": false
     },
@@ -3088,10 +3200,10 @@
       "goStationId": "go-station-000032",
       "catalogueStatus": "active",
       "streamCount": 1,
-      "recentStreamCount": 0,
-      "positiveStreamCount": 0,
+      "recentStreamCount": 1,
+      "positiveStreamCount": 1,
       "repeatedFailureStreamCount": 0,
-      "reviewStatus": "awaiting_probe",
+      "reviewStatus": "audio_sample_observed",
       "approved": false,
       "publicationAllowed": false
     },
@@ -3099,10 +3211,10 @@
       "goStationId": "go-station-000033",
       "catalogueStatus": "active",
       "streamCount": 1,
-      "recentStreamCount": 0,
-      "positiveStreamCount": 0,
+      "recentStreamCount": 1,
+      "positiveStreamCount": 1,
       "repeatedFailureStreamCount": 0,
-      "reviewStatus": "awaiting_probe",
+      "reviewStatus": "audio_sample_observed",
       "approved": false,
       "publicationAllowed": false
     },
@@ -3112,7 +3224,7 @@
       "streamCount": 1,
       "recentStreamCount": 1,
       "positiveStreamCount": 0,
-      "repeatedFailureStreamCount": 0,
+      "repeatedFailureStreamCount": 1,
       "reviewStatus": "availability_recheck",
       "approved": false,
       "publicationAllowed": false
@@ -3121,10 +3233,10 @@
       "goStationId": "go-station-000035",
       "catalogueStatus": "active",
       "streamCount": 1,
-      "recentStreamCount": 0,
-      "positiveStreamCount": 0,
+      "recentStreamCount": 1,
+      "positiveStreamCount": 1,
       "repeatedFailureStreamCount": 0,
-      "reviewStatus": "awaiting_probe",
+      "reviewStatus": "audio_sample_observed",
       "approved": false,
       "publicationAllowed": false
     },
@@ -3585,7 +3697,7 @@
       "streamCount": 1,
       "recentStreamCount": 1,
       "positiveStreamCount": 0,
-      "repeatedFailureStreamCount": 0,
+      "repeatedFailureStreamCount": 1,
       "reviewStatus": "availability_recheck",
       "approved": false,
       "publicationAllowed": false
@@ -3640,7 +3752,7 @@
       "streamCount": 1,
       "recentStreamCount": 1,
       "positiveStreamCount": 0,
-      "repeatedFailureStreamCount": 0,
+      "repeatedFailureStreamCount": 1,
       "reviewStatus": "availability_recheck",
       "approved": false,
       "publicationAllowed": false
@@ -4069,7 +4181,7 @@
       "streamCount": 1,
       "recentStreamCount": 1,
       "positiveStreamCount": 0,
-      "repeatedFailureStreamCount": 0,
+      "repeatedFailureStreamCount": 1,
       "reviewStatus": "availability_recheck",
       "approved": false,
       "publicationAllowed": false
@@ -6003,10 +6115,10 @@
       "goStationId": "go-station-900001",
       "catalogueStatus": "quarantined",
       "streamCount": 1,
-      "recentStreamCount": 0,
+      "recentStreamCount": 1,
       "positiveStreamCount": 0,
       "repeatedFailureStreamCount": 0,
-      "reviewStatus": "awaiting_probe",
+      "reviewStatus": "inconclusive",
       "approved": false,
       "publicationAllowed": false
     },
@@ -6014,10 +6126,10 @@
       "goStationId": "go-station-900002",
       "catalogueStatus": "quarantined",
       "streamCount": 1,
-      "recentStreamCount": 0,
+      "recentStreamCount": 1,
       "positiveStreamCount": 0,
       "repeatedFailureStreamCount": 0,
-      "reviewStatus": "awaiting_probe",
+      "reviewStatus": "inconclusive",
       "approved": false,
       "publicationAllowed": false
     },
