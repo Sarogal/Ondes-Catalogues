@@ -1,6 +1,7 @@
 """Private transport telemetry. Never supplies a URL, permission or fetch policy.
 
-A dispatch is an urllib HTTP(S) request preparation after cadence checks, not
+A dispatch is an urllib HTTP(S) request preparation after cadence checks, or
+a call to the existing DNS-pinned HTTPS reader after URL checks. It is not
 a successful response, a TCP packet, or a verified editorial result.
 """
 from contextlib import contextmanager
@@ -39,8 +40,12 @@ class DispatchCounter(BaseHandler):
     def __init__(self, row):
         self.row = row
 
-    def http_request(self, request):
+    def dispatch(self):
+        """Record one permitted request dispatch, including the pinned reader."""
         self.row["dispatches"] += 1
+
+    def http_request(self, request):
+        self.dispatch()
         return request
 
     https_request = http_request
@@ -94,3 +99,32 @@ def totals(cost):
     if clean is None:
         return None
     return {k: sum(row[k] for row in clean["kinds"].values()) for k in FIELDS}
+
+
+def regional_transport_fields(row, day, page_kind):
+    """Sanitize a private root/page diagnostic's optional transport envelope."""
+    from datetime import date, datetime, timezone
+    from zoneinfo import ZoneInfo
+
+    if not isinstance(row, dict) or page_kind not in ("ROOT", "PAGINATION"):
+        return {}
+    method = row.get("transportMethod")
+    cost = validate_cost(row.get("transportObservation"))
+    if method not in ("urllib", "dns_pinned") or cost is None:
+        return {}
+    try:
+        captured = datetime.fromisoformat(row.get("transportObservedAt"))
+        if captured.tzinfo is None or captured.astimezone(
+                ZoneInfo("Europe/Paris")).date() != date.fromisoformat(day):
+            return {}
+    except (ValueError, TypeError, OverflowError):
+        return {}
+    expected = "root" if page_kind == "ROOT" else "auxiliary"
+    if any(any(values.values()) for kind, values in cost["kinds"].items()
+           if kind != expected):
+        return {}
+    if cost["kinds"][expected]["logicalCalls"] > 1:
+        return {}
+    return {"transportObservation": cost,
+            "transportObservedAt": captured.astimezone(timezone.utc).isoformat(),
+            "transportMethod": method}
