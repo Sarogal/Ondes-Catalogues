@@ -639,3 +639,42 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
             self.assertTrue(candidate["futureConcertResearchEnabled"])
             for flag in ("identityAuthenticated", "genreAuthenticated", "concertVerified", "publicationAllowed"):
                 self.assertFalse(candidate[flag])
+
+        # Contemporary programs for 2002–2008: admission is exact, not blanket.
+        oldest = [r for r in editions if r["slug"] == "brutal-assault"
+                  and "2002" <= r["startDate"] < "2009"]
+        self.assertEqual([r["startDate"][:4] for r in oldest], [str(y) for y in range(2002, 2009)])
+        self.assertEqual([len(r["lineup"]) for r in oldest], [56, 58, 53, 33, 46, 33, 38])
+        for r in oldest:
+            raw = raw_years[r["startDate"][:4]]
+            self.assertEqual(r["corroboratingSource"], brutal.SOURCE)
+            self.assertTrue(set(r["lineup"]) <= set(raw["lineup"]))
+            self.assertEqual((r["startDate"], r["endDate"]), (raw["startDate"], raw["endDate"]))
+            self.assertFalse(r["performanceVerified"])
+            for altered in (dict(r, lineup=r["lineup"] + ["Injected artist"]),
+                            dict(r, source="https://brutalassault.cz/unreviewed"),
+                            dict(r, performanceVerified=True)):
+                self.assertEqual(editorial.membership({"schema": 2, "knownFestivals": [altered]}, DAY), {})
+        self.assertTrue({"Carnival in Coal", "Cephalic Carnage", "Poison Idea"}.isdisjoint(oldest[5]["lineup"]))
+        self.assertNotIn("~~Inner Fear", oldest[0]["lineup"])
+        self.assertNotIn("Septic Flesh 2008 auf dem Brutal Assault 1349", oldest[6]["lineup"])
+        a = merge_archives(a, {"schema": "grossesondes.music.historical-editions.v1",
+                               "publicationAllowed": False, "approvalsProposed": 0,
+                               "editions": oldest})
+        oldest_members = editorial.membership(a, DAY)
+        expected = {seed.stable_name_key(n) for row in oldest for n in row["lineup"]}
+        self.assertEqual(set(oldest_members), set(earlier_members) | expected)
+        self.assertEqual(len(expected), 246)
+        self.assertEqual(len(set(oldest_members) - set(earlier_members)), 98)
+        self.assertEqual(len(oldest_members), 5251)
+        oldest_report = seed.build(ENC, FEST, DAY, prior=earlier_report, archive=a)
+        oldest_projection = build(ENC, oldest_report, active(), today=DAY, revoked_events=set(), revoked_artists=set())
+        self.assertEqual(oldest_projection["counts"]["admittedReferences"], len(oldest_members))
+        self.assertEqual(oldest_projection["counts"]["concertResearchEligibleReferences"], len(oldest_members))
+        self.assertFalse(oldest_projection["publicationAllowed"])
+        self.assertEqual(oldest_projection["approvalsProposed"], 0)
+        for key in set(oldest_members) - set(earlier_members):
+            candidate = oldest_report["festivalNames"][key]
+            self.assertTrue(candidate["futureConcertResearchEnabled"])
+            for flag in ("identityAuthenticated", "genreAuthenticated", "concertVerified", "publicationAllowed"):
+                self.assertFalse(candidate[flag])

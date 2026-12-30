@@ -130,3 +130,36 @@ dans l'article du 3 août. Aucun contenu audio ou visuel n'est importé.
 dans le corpus de test cumulé (5 117 → 5 153). Dans l'audit hors réseau,
 5 149 / 7 406 références historiques sont désormais admissibles ; 2 257
 restent en attente. Aucun événement n'est proposé à la publication.
+
+### Brutal Assault — complément 2002–2008
+
+Les annonces et les horaires d'époque sont recoupés avec les libellés de
+l'inventaire CC BY-SA immuable, à la casse près, sans rapprochement approximatif.
+La couverture est partielle et une programmation ne prouve pas une prestation.
+
+| Édition | Libellés | Preuve |
+| --- | ---: | --- |
+| 2002 | 56 | Incipitum, annonce de l'organisateur |
+| 2003 | 58 | MarastMusic, entretien avec Martin Shindy et programmation |
+| 2004 | 53 | Incipitum, bilan et programmation d'époque |
+| 2005 | 33 | Incipitum, horaires de programmation |
+| 2006 | 46 | Metalopolis, guide et horaires |
+| 2007 | 33 | Fobiazine, horaires actualisés du 31/07 |
+| 2008 | 38 | Incipitum, horaires de programmation |
+
+Le rapprochement de 2004 est conforté par
+https://www.fobiazine.net/article/503/brutal-assault-2004 ; celui de 2008
+par https://www.incipitum.sk/REPORTS/0808ba3.htm. Les annulations 2007
+Cephalic Carnage, Poison Idea et Carnival in Coal sont signalées sur
+https://www.metalopolis.net/news/17240/BRUTAL-ASSAULT/ ;
+aucune n'est promue pour cette édition. Les libellés barrés, fusionnés ou
+divergents ne sont pas corrigés automatiquement. Les éditions 1999–2001
+restent en recherche faute de corroboration contemporaine suffisante ;
+1996–1998 restent sans dates exactes validées.
+
+317 mentions, 246 références nominales distinctes, 98 additions nettes
+dans le corpus de test cumulé (5 153 → 5 251).
+L'audit hors réseau retrouve 5 247 / 7 406 références historiques
+admissibles et 2 159 en attente. L'éligibilité Concerts est testée sans
+authentifier artificiellement les identités ni autoriser la publication.
+Ces chiffres ne mesurent pas la persistance de la mémoire privée.
