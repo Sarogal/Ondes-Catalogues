@@ -13,6 +13,55 @@ import json
 # Bloodstock: the 16 official archive / independent setlist intersections
 # already committed through PRs 1726, 1727 and 1729.
 REVIEWED_EDITIONS = {
+    # Wacken Metal Battle: retrospective international final roster intersections.
+    ('wacken-open-air', '2004-08-05', '2004-08-07') +
+    ('https://www.metal-battle.com/line-up/?ba_view=list',):
+        '77bf6f98da1a4a4d668b559f7f9e62cfe606b7225e2b6fd155c0f75d0719599f',
+    ('wacken-open-air', '2007-08-02', '2007-08-04') +
+    ('https://www.metal-battle.com/line-up/?ba_view=list',):
+        'bc2eabeec39e2cf35c6a5a2f5788f2d72f20f37831be3433b36d8cdd6544b387',
+    ('wacken-open-air', '2010-08-05', '2010-08-07') +
+    ('https://www.metal-battle.com/line-up/?ba_view=list',):
+        '4c57d4b9dc26f32d4f6fa23c571a6887cd8008f1f96087455d8614640da9fc1e',
+    ('wacken-open-air', '2011-08-04', '2011-08-06') +
+    ('https://www.metal-battle.com/line-up/?ba_view=list',):
+        '810664d87a9e95074d7fd61e2669cbe3333659117b76e235ce5db50a0c80b35b',
+    ('wacken-open-air', '2012-08-02', '2012-08-04') +
+    ('https://www.metal-battle.com/line-up/?ba_view=list',):
+        'd5a0b535c5d09aab8daaa07a948fb87b13873c9928dfeb4bb74ee4248f551892',
+    ('wacken-open-air', '2013-08-01', '2013-08-03') +
+    ('https://www.metal-battle.com/line-up/?ba_view=list',):
+        'eee888f17b6a1c1111b7cf52232a55a2aa23e4c5322fd122c6f38630bb38541c',
+    ('wacken-open-air', '2014-07-31', '2014-08-02') +
+    ('https://www.metal-battle.com/line-up/?ba_view=list',):
+        'aac08c9f00aef4d51fcebbd671c771ac060ee79e6cdab5a3d71ebcd22a8fa7e3',
+    ('wacken-open-air', '2015-07-30', '2015-08-01') +
+    ('https://www.metal-battle.com/line-up/?ba_view=list',):
+        '85afe55b6982534342e537a4fb21f830df125baf6091071d5986615608f55f60',
+    ('wacken-open-air', '2016-08-04', '2016-08-06') +
+    ('https://www.metal-battle.com/line-up/?ba_view=list',):
+        '28245ca394b9edada8fa2b9b1fd34cf3eefd686582659ff159a28137aac5e491',
+    ('wacken-open-air', '2017-08-03', '2017-08-05') +
+    ('https://www.metal-battle.com/line-up/?ba_view=list',):
+        '78d8f6817bd1a2d68bd5c49c76469e99441a5574d0e0b2a67a81a37a13def027',
+    ('wacken-open-air', '2018-08-02', '2018-08-04') +
+    ('https://www.metal-battle.com/line-up/?ba_view=list',):
+        'cfed4e63a5201085fac0b275e0b1c72df6b0a1e93b167b9d0f62f6de9e72fe9e',
+    ('wacken-open-air', '2022-08-03', '2022-08-07') +
+    ('https://www.metal-battle.com/line-up/?ba_view=list',):
+        'ee2cc19bcf8c1a75601d6883052cad8cf1b8b19385e35c0a4398a97b0b5ebec0',
+    ('wacken-open-air', '2023-08-02', '2023-08-05') +
+    ('https://www.metal-battle.com/line-up/?ba_view=list',):
+        '20dcbac30cbba0908ce16b7ad3ff6c34ed45d664dbbf679ad91c62b67e14664d',
+    ('wacken-open-air', '2024-07-31', '2024-08-03') +
+    ('https://www.metal-battle.com/line-up/?ba_view=list',):
+        'deab3b755e4f24322b73754802f264913be63a7482a5c18413370e8529e9886b',
+    ('wacken-open-air', '2025-07-30', '2025-08-02') +
+    ('https://www.metal-battle.com/line-up/?ba_view=list',):
+        '568ed3a207f85e42343e0c176de13eb6f98724accd41e23a008ce59755a269b4',
+    ('wacken-open-air', '2026-07-29', '2026-08-01') +
+    ('https://www.metal-battle.com/line-up/?ba_view=list',):
+        '3f3247b854be4f7c38a60cf276d064fec6c4dc0bb1962340f331a9e5aa31932d',
     # Brutal Assault: historical contemporary programs and announcements (2002–2008).
     ('brutal-assault', '2002-08-23', '2002-08-24') +
     ('https://www.incipitum.sk/koncerty_arch_2002.htm',):

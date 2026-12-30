@@ -195,3 +195,25 @@ effective n'est authentifié.
 (5 251 → 5 305). Audit hors réseau : 5 301 / 7 406 historiques admissibles,
 2 105 en attente, dont 932 au Wacken. Les chiffres décrivent le corpus
 et non la persistance de la mémoire privée.
+
+### Wacken — finales internationales Metal Battle (archives historiques)
+
+Le registre officiel de W:O:A Metal Battle, https://www.metal-battle.com/line-up/?ba_view=list,
+consulté le 30 décembre 2026, affiche 505 entrées historiques (2004–2019,
+2022–2026), plus une entrée 2027 exclue de cette revue. Cette archive est
+rétrospective, non exhaustive. Seule l'intersection nominale exacte (casse
+ignorée, ni alias ni rapprochement approximatif) avec les inventaires CC BY-SA
+immuables est promue. Les cinq éditions sans intersection restent inchangées.
+Les dates sont celles de l'édition de rattachement, pas les dates de passage
+sur scène ; une sélection en finale internationale constitue une preuve
+d'appartenance musicale, pas une preuve de prestation effective.
+
+16 éditions, 349 mentions et références nominales distinctes, 263 nouvelles
+références éditoriales nettes (5 305 → 5 568). Audit hors réseau :
+5 564 / 7 406 références historiques admissibles, 1 842 en attente, dont
+669 pour le Wacken (contre 932). Le registre de recherche et les preuves
+précédentes sont conservés sans écrasement. Les genres déclarés et pays
+représentés sont des pistes d'enrichissement, pas des faits authentifiés sur
+l'identité ou le pays d'origine. Les références sont éligibles à la recherche
+Concerts sans publication automatique. Ces nombres ne prouvent pas la
+persistance en production ni le nombre d'identités uniques authentifiées.
