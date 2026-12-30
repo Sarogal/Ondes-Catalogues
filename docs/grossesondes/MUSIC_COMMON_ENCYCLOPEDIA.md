@@ -217,3 +217,31 @@ représentés sont des pistes d'enrichissement, pas des faits authentifiés sur
 l'identité ou le pays d'origine. Les références sont éligibles à la recherche
 Concerts sans publication automatique. Ces nombres ne prouvent pas la
 persistance en production ni le nombre d'identités uniques authentifiées.
+
+### Motocultor 2026 — admission sélective de l'archive officielle existante
+
+L'édition du 13–16 août 2026 figure déjà dans l'historique public avec le
+programme de l'organisateur (110 noms). Elle ne figurait pas dans le corpus
+éditorial validé, contrairement aux éditions 2010–2025. Aucun fichier public
+n'est changé. La ligne d'origine est épinglée entièrement et seules les 26
+références encore en attente, revues individuellement, sont promues.
+
+Corroboration : programme publié le 19 février 2026
+(https://www.radiometal.com/article/le-motocultor-festival-devoile-laffiche-finale-de-son-edition-2026,539069)
+et inventaire rétrospectif
+(https://www.setlist.fm/festival/2026/motocultor-festival-2026-3d529e7.html).
+Les variantes graphiques (Bruit≤, Hrafngrimr, Heavy // Hitter, Steve'n'Seagulls,
+Komodrag & The Mounodor) ont été contrôlées dans le contexte de la même édition,
+sans règle de rapprochement approximatif. Les deux plateaux ponctuels
+Celkilt x Bagad Ar Meilhoù Glaz Quimper et Svinkels Family & Friends restent
+à qualifier séparément ; aucune annulation (dont Vader) n'est promue.
+Le nouveau mécanisme refuse tout changement de ligne source jusqu'à une
+nouvelle revue, sans effacer les observations originales de recherche.
+
+14 fiches officielles 2026 apportent des libellés genre/pays au registre
+festival-artist-evidence. Ces faits restent liés au nom ET à l'édition
+validée, ne fusionnent pas les homonymes et ne sont pas des preuves de logo,
+d'identité externe ou de concert. 26 additions nettes dans le corpus
+cumulé (5 568 → 5 594) ; 5 590 / 7 406 historiques admissibles, 1 816 en
+attente, dont 2 au Motocultor. Les résultats restent hors réseau, sans
+persistance privée ni cycle de production forcé.

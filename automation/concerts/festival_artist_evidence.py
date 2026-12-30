@@ -7,6 +7,7 @@ is performed here; collection can reuse the festival reader's page.
 """
 import re
 from collections import defaultdict
+from itertools import chain
 from copy import deepcopy
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
@@ -174,8 +175,10 @@ def matched(archive, today):
     if archive is None or FIELD not in archive:
         return {}
     rows = validate(archive[FIELD], today)
+    from automation.concerts.music_specialized_archive_admissions import reviewed_baseline_observations
     editions = {(stable_name_key(label), obs["slug"], int(obs["startDate"][:4]))
-                for label, obs in licensed_archive_observations(archive, today)}
+                for label, obs in chain(licensed_archive_observations(archive, today),
+                                        reviewed_baseline_observations(archive, today))}
     result = defaultdict(list)
     for row in rows:
         ident = stable_name_key(row["artistName"])

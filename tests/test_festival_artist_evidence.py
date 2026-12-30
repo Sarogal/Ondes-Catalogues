@@ -107,5 +107,58 @@ class FestivalArtistEvidence(unittest.TestCase):
         with self.assertRaises(ValueError):
             seed.build(ENC, FEST, TODAY, prior=old)
 
+
+    def test_motocultor_2026_selective_archive_admission_and_metadata(self):
+        import datetime as dt
+        from automation.concerts import music_specialized_archive_admissions as registry
+        from automation.concerts import music_editorial_profiles as editorial
+        from automation.concerts.music_admission_authority import build
+        from test_music_specialized_archive_admissions import active
+
+        day = dt.date(2026, 12, 30)
+        a = inputs()
+        original = copy.deepcopy(a)
+        row = next(r for r in read("docs/grossesondes/festival-history.json")["knownFestivals"]
+                   if r.get("slug") == "motocultor-festival" and r.get("startDate") == "2026-08-13")
+        snapshot = copy.deepcopy(row)
+        a["knownFestivals"].append(row)
+        previous = editorial.membership(original, day)
+        selected = dict(registry.reviewed_baseline_observations(a, day))
+        self.assertEqual(len(selected), 26)
+        self.assertTrue(set(selected) <= set(row["lineup"]))
+        self.assertTrue({"Vader", "Celkilt x Bagad Ar Meilhoù Glaz Quimper",
+                         "Svinkels Family & Friends"}.isdisjoint(selected))
+        self.assertTrue(all(not o["performanceVerified"] for o in selected.values()))
+        for altered in (dict(row, lineup=row["lineup"] + ["Injected artist"]),
+                        dict(row, source="https://www.motocultor-festival.com/unreviewed/"),
+                        dict(row, cancelled=True), dict(row, notes="changed")):
+            rejected = {"schema": 2, "knownFestivals": [altered]}
+            self.assertEqual(list(registry.reviewed_baseline_observations(rejected, day)), [])
+            self.assertEqual(editorial.membership(rejected, day), {})
+        self.assertEqual(list(registry.reviewed_baseline_observations(a, dt.date(2026, 8, 16))), [])
+        admitted = editorial.membership(a, day)
+        self.assertEqual(set(admitted), set(previous) | {seed.stable_name_key(n) for n in selected})
+        report = seed.build(ENC, FEST, day, archive=a, prior=seed.build(ENC, FEST, day, archive=original))
+        facts = evidence.matched(a, day)
+        enriched = {key for key, observations in facts.items()
+                    if any(o["editionYear"] == 2026 for o in observations)}
+        self.assertEqual(len(enriched), 14)
+        self.assertEqual(facts[seed.stable_name_key("Heavy // Hitter")][-1]["genreLabel"], "Deathcore")
+        for name in selected:
+            item = report["festivalNames"][seed.stable_name_key(name)]
+            self.assertTrue(item["futureConcertResearchEnabled"])
+            self.assertEqual(item["universeMembership"]["basis"], "validated_festival_archives")
+            for flag in ("identityAuthenticated", "genreAuthenticated", "concertVerified", "publicationAllowed"):
+                self.assertFalse(item[flag])
+        for key, value in evidence.matched(original, day).items():
+            self.assertTrue(all(item in facts[key] for item in value))
+        projection = build(ENC, report, active(), today=day, revoked_events=set(), revoked_artists=set())
+        self.assertEqual(projection["counts"]["admittedReferences"], len(admitted))
+        self.assertEqual(projection["counts"]["concertResearchEligibleReferences"], len(admitted))
+        self.assertFalse(projection["publicationAllowed"])
+        self.assertEqual(projection["approvalsProposed"], 0)
+        self.assertEqual(a["knownFestivals"][-1], snapshot)
+
+
 if __name__ == "__main__":
     unittest.main()
