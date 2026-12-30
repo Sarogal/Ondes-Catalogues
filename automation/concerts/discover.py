@@ -65,6 +65,7 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent / "common"))
 from ondes_robots_policy import excluded_source, origin, parse_policy
+from source_transport_observation import new_cost, observe, measure_download
 
 CATALOG = "https://sarogal.github.io/Ondes-Catalogues/grossesondes/concerts.json"
 FESTIVALS = "https://sarogal.github.io/Ondes-Catalogues/grossesondes/festivals.json"
@@ -227,27 +228,30 @@ class _CadenceRequestHandler(urllib.request.BaseHandler):
 def download(url, timeout=12, cap=3_000_000, *, cadence=None):
     if excluded_source(url):
         raise ValueError("Source excluded by Ondes editorial collection policy")
-    req = urllib.request.Request(url, headers={"User-Agent": AGENT, "Accept": "application/json,text/html,application/ld+json,*/*"})
-    pacing = _CadenceRequestHandler(cadence) if cadence is not None else None
-    handlers = [EditorialRedirectHandler()]
-    if pacing is not None:
-        handlers.append(pacing)
-    opener = urllib.request.build_opener(*handlers)
-    try:
-        with opener.open(req, timeout=timeout) as response:
-            body = response.read(cap + 1)
-            if len(body) > cap:
-                raise ValueError("Document trop volumineux")
-            return body.decode(response.headers.get_content_charset() or "utf-8", errors="replace"), response.geturl()
-    except urllib.error.HTTPError as error:
-        # The pilot uses response completion, including non-200 responses.
-        # This reader's consumers need only HTTPError metadata.
+    with measure_download() as counter:
+        req = urllib.request.Request(url, headers={"User-Agent": AGENT, "Accept": "application/json,text/html,application/ld+json,*/*"})
+        pacing = _CadenceRequestHandler(cadence) if cadence is not None else None
+        handlers = [EditorialRedirectHandler()]
         if pacing is not None:
-            error.close()
-        raise
-    finally:
-        if pacing is not None:
-            pacing.finish()
+            handlers.append(pacing)
+        if counter is not None:
+            handlers.append(counter)
+        opener = urllib.request.build_opener(*handlers)
+        try:
+            with opener.open(req, timeout=timeout) as response:
+                body = response.read(cap + 1)
+                if len(body) > cap:
+                    raise ValueError("Document trop volumineux")
+                return body.decode(response.headers.get_content_charset() or "utf-8", errors="replace"), response.geturl()
+        except urllib.error.HTTPError as error:
+            # The pilot uses response completion, including non-200 responses.
+            # This reader's consumers need only HTTPError metadata.
+            if pacing is not None:
+                error.close()
+            raise
+        finally:
+            if pacing is not None:
+                pacing.finish()
 
 
 def json_url(url):
@@ -1161,10 +1165,23 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
     robot_cache = robots_observation if robots_observation is not None else {}
     cadence = getattr(robot_cache, "cadence", None)
 
-    def fetch_page(url, *args, **kwargs):
-        if cadence is not None:
-            return download(url, *args, cadence=cadence, **kwargs)
-        return download(url, *args, **kwargs)
+    cost_by_source = {}
+    active_cost = None
+    active_base = None
+    deferred_rss = False
+
+    def fetch_page(url, *args, observation_kind=None, **kwargs):
+        kind = observation_kind or ("rss_detail" if deferred_rss else
+                                    "root" if url == active_base else "auxiliary")
+        with observe(active_cost, kind):
+            if cadence is not None:
+                return download(url, *args, cadence=cadence, **kwargs)
+            return download(url, *args, **kwargs)
+
+    def check_robots(url, cache):
+        # The existing cache still decides whether any robots request is needed.
+        with observe(active_cost, "robots"):
+            return robots_allow(url, cache)
 
     # Defer RSS detail reads until all official feeds have been inspected.
     # This keeps the 12-page request budget while preventing early P1 venues
@@ -1172,12 +1189,18 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
     rss_probe_queue = []
     for source in chosen:
         base = source["url"]
+        active_base = base
+        active_cost = new_cost()
+        cost_by_source[id(source)] = active_cost
         history_key = detail_key(base)
         recent = (detail_history.get(history_key, [])
                   if detail_history is not None else [])
-        info = {"venue": source["name"], "url": base}
+        info = {"venue": source["name"], "url": base,
+                "transportObservation": active_cost}
+        if isinstance(source.get("id"), str):
+            info["sourceId"] = source["id"]
         try:
-            if not robots_allow(base, robot_cache):
+            if not check_robots(base, robot_cache):
                 raise RuntimeError("robots.txt indisponible ou accès non autorisé")
             first, final = fetch_page(base)
             # A reviewed organizer's own itinerary has a dedicated review-only
@@ -1203,7 +1226,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
             if source.get("adapter") == helloasso_organizer_adapter.PROFILE:
                 rows, diag = helloasso_organizer_adapter.scan(
                     first, final, source, day, scan_slot,
-                    allow=lambda url: robots_allow(url, robot_cache), fetch=fetch_page)
+                    allow=lambda url: check_robots(url, robot_cache), fetch=fetch_page)
                 for record in rows:
                     mark_match(record, known)
                     collected[record["candidateId"]] = record
@@ -1323,7 +1346,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                                  ) if reviewed_generic_source else ()
                              ), recent_attempts=recent)):
                 attempted = True
-                if robots_allow(link, robot_cache):
+                if check_robots(link, robot_cache):
                     try:
                         text, url = fetch_page(link)
                         if same_host(url, base):
@@ -1358,7 +1381,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 }
                 for detail_url in chosen_urls:
                     try:
-                        if not robots_allow(detail_url, robot_cache):
+                        if not check_robots(detail_url, robot_cache):
                             diag["detailErrors"] += 1
                             continue
                         detail_html, actual = fetch_page(
@@ -1404,7 +1427,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 }
                 for detail_url in chosen_urls:
                     try:
-                        if not robots_allow(detail_url, robot_cache):
+                        if not check_robots(detail_url, robot_cache):
                             diag["detailErrors"] += 1
                             continue
                         html_detail, actual = fetch_page(
@@ -1437,7 +1460,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 for page_no in (1, 2):
                     page_url = adapter.GRILLEN_AGENDA + "&page=" + str(page_no)
                     try:
-                        if not robots_allow(page_url, robot_cache):
+                        if not check_robots(page_url, robot_cache):
                             agenda_errors += 1
                             continue
                         page_body, actual = fetch_page(page_url, timeout=11, cap=850_000)
@@ -1461,7 +1484,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 }
                 for detail_url in selected:
                     try:
-                        if not robots_allow(detail_url, robot_cache):
+                        if not check_robots(detail_url, robot_cache):
                             diag["detailErrors"] += 1
                             continue
                         page, actual = fetch_page(detail_url, timeout=11, cap=850_000)
@@ -1503,7 +1526,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 }
                 for detail_url in urls:
                     try:
-                        if not robots_allow(detail_url, robot_cache):
+                        if not check_robots(detail_url, robot_cache):
                             diag["detailErrors"] += 1
                             continue
                         page, actual = fetch_page(detail_url, timeout=11, cap=800_000)
@@ -1537,7 +1560,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 if (source.get("maxAgendaPagesPerRun", 2) >= 2
                         and letempsmachine_adapter.valid_agenda(extra_url)):
                     try:
-                        if robots_allow(extra_url, robot_cache):
+                        if check_robots(extra_url, robot_cache):
                             extra_html, actual = fetch_page(
                                 extra_url, timeout=11, cap=1_400_000)
                             if actual == extra_url:
@@ -1564,7 +1587,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 cached = {page_url: text for text, page_url in pages}
                 for url in selected:
                     try:
-                        if not robots_allow(url, robot_cache):
+                        if not check_robots(url, robot_cache):
                             diag["detailErrors"] += 1
                             continue
                         if url in cached:
@@ -1608,7 +1631,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 }
                 for detail_url in selected:
                     try:
-                        if not robots_allow(detail_url, robot_cache):
+                        if not check_robots(detail_url, robot_cache):
                             diag["detailErrors"] += 1
                             continue
                         page, actual = fetch_page(
@@ -1653,7 +1676,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 }
                 for detail_url in selected:
                     try:
-                        if not robots_allow(detail_url, robot_cache):
+                        if not check_robots(detail_url, robot_cache):
                             diag["detailErrors"] += 1
                             continue
                         page, actual = fetch_page(detail_url, timeout=11, cap=1_000_000)
@@ -1696,7 +1719,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 }
                 for detail_url in selected:
                     try:
-                        if not robots_allow(detail_url, robot_cache):
+                        if not check_robots(detail_url, robot_cache):
                             diag["detailErrors"] += 1
                             continue
                         page, actual = fetch_page(
@@ -1731,7 +1754,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         source.get("maxAgendaPagesPerRun", 2))) + 1)):
                     page_url = chatodo_adapter.AGENDA + "page/" + str(number) + "/"
                     try:
-                        if not chatodo_adapter.agenda_url(page_url) or not robots_allow(
+                        if not chatodo_adapter.agenda_url(page_url) or not check_robots(
                                 page_url, robot_cache):
                             page_errors += 1
                             continue
@@ -1758,7 +1781,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 cached = {u: t for t, u in pages}
                 for url in selected:
                     try:
-                        if not robots_allow(url, robot_cache):
+                        if not check_robots(url, robot_cache):
                             diag["detailErrors"] += 1
                             continue
                         if url in cached:
@@ -1803,7 +1826,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 }
                 for event_url in selected:
                     try:
-                        if not robots_allow(event_url, robot_cache):
+                        if not check_robots(event_url, robot_cache):
                             diag["fetchErrors"] += 1
                             continue
                         page, actual = fetch_page(event_url, timeout=10, cap=900_000)
@@ -1846,7 +1869,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 # No unverified load-more, archive, calendar or ticketing API.
                 for detail_url in selected:
                     try:
-                        if not bonjour_minuit_adapter.detail_url(detail_url) == detail_url or not robots_allow(
+                        if not bonjour_minuit_adapter.detail_url(detail_url) == detail_url or not check_robots(
                                 detail_url, robot_cache):
                             diag["detailErrors"] += 1
                             continue
@@ -1898,7 +1921,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 for card in selected:
                     link = card["url"]
                     try:
-                        if not antipode_adapter.official_link(link) == link or not robots_allow(
+                        if not antipode_adapter.official_link(link) == link or not check_robots(
                                 link,robot_cache):
                             diag["detailErrors"] += 1
                             continue
@@ -1941,7 +1964,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                     page_number = 1 + ((day.toordinal() + offset) % max_rotation)
                     page_url = le106_adapter.AGENDA + "?page=" + str(page_number)
                     try:
-                        if not le106_adapter.valid_agenda(page_url) or not robots_allow(
+                        if not le106_adapter.valid_agenda(page_url) or not check_robots(
                                 page_url, robot_cache):
                             agenda_errors += 1
                             continue
@@ -1973,7 +1996,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 for card in selected:
                     detail_url = card["url"]
                     try:
-                        if not robots_allow(detail_url, robot_cache):
+                        if not check_robots(detail_url, robot_cache):
                             diag["detailErrors"] += 1
                             continue
                         if detail_url in cached:
@@ -2014,7 +2037,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 if page_number:
                     second = f"https://www.artefact.org/la-laiterie/programmation/page/{page_number}/"
                     try:
-                        if robots_allow(second, robot_cache):
+                        if check_robots(second, robot_cache):
                             html2, actual2 = fetch_page(second, timeout=12, cap=1_200_000)
                             if actual2 == second:
                                 extra_agendas.append((html2, actual2))
@@ -2045,7 +2068,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                     selected.extend(pool[(offset+i) % len(pool)] for i in range(slots))
                 for url in selected:
                     try:
-                        if not robots_allow(url, robot_cache):
+                        if not check_robots(url, robot_cache):
                             diag["fetchErrors"] += 1
                             continue
                         page, actual = fetch_page(url, timeout=10, cap=900_000)
@@ -2082,7 +2105,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         urllib.parse.urljoin(final, href)
                         for href in parser.links]:
                     try:
-                        if robots_allow(next_page, robot_cache):
+                        if check_robots(next_page, robot_cache):
                             extra, actual = fetch_page(
                                 next_page, timeout=12, cap=900_000)
                             if actual == next_page:
@@ -2109,7 +2132,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                                     for i in range(slots))
                 for link in selected:
                     try:
-                        if not robots_allow(link, robot_cache):
+                        if not check_robots(link, robot_cache):
                             diag["unavailable"] += 1
                             continue
                         page, actual = fetch_page(
@@ -2151,7 +2174,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 }
                 for url in selected:
                     try:
-                        if not robots_allow(url, robot_cache):
+                        if not check_robots(url, robot_cache):
                             diag["unavailable"] += 1
                             continue
                         body, actual = fetch_page(url, timeout=10, cap=800_000)
@@ -2197,7 +2220,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 }
                 for url in selected:
                     try:
-                        if not robots_allow(url, robot_cache):
+                        if not check_robots(url, robot_cache):
                             diagnostic["blockedOrUnavailable"] += 1
                             continue
                         body, actual = fetch_page(url, timeout=10, cap=850_000)
@@ -2248,7 +2271,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 cache = {page_url:html_text for html_text,page_url in pages}
                 for url in inspect_urls:
                     try:
-                        if not robots_allow(url, robot_cache):
+                        if not check_robots(url, robot_cache):
                             diagnostics["detailErrors"] += 1
                             continue
                         if url in cache:
@@ -2303,7 +2326,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                       "unavailable":0,"publicationAllowed":False}
                 for link in selected:
                     try:
-                        if not robots_allow(link,robot_cache):
+                        if not check_robots(link,robot_cache):
                             diag["unavailable"]+=1
                             continue
                         body,redirected=fetch_page(link,timeout=10,cap=800_000)
@@ -2380,7 +2403,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 }
                 for link in inspected:
                     try:
-                        allowed=robots_allow(link,robot_cache)
+                        allowed=check_robots(link,robot_cache)
                     except Exception:
                         allowed=False
                     if not allowed:
@@ -2432,7 +2455,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 cache={page_url:html_text for html_text,page_url in pages}
                 for link in inspected:
                     try:
-                        if not robots_allow(link,robot_cache):
+                        if not check_robots(link,robot_cache):
                             diagnostics["detailErrors"]+=1
                             continue
                         if link in cache:
@@ -2499,7 +2522,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 existing_pages = {url: body for body, url in pages}
                 for link in chosen_links:
                     try:
-                        if not robots_allow(link, robot_cache):
+                        if not check_robots(link, robot_cache):
                             diagnostics["detailErrors"] += 1
                             continue
                         if link in existing_pages:
@@ -2542,7 +2565,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                     if i in check_ids:
                         url = record["sourceUrl"]
                         try:
-                            if robots_allow(url, robot_cache):
+                            if check_robots(url, robot_cache):
                                 detail_html, redirected = fetch_page(
                                     url, timeout=9, cap=450_000)
                                 if same_host(redirected, final):
@@ -2573,7 +2596,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 cache = {url:body for body,url in pages}
                 for link in inspect_urls:
                     try:
-                        if not robots_allow(link, robot_cache):
+                        if not check_robots(link, robot_cache):
                             diagnostics["detailErrors"] += 1
                             continue
                         if link in cache:
@@ -2632,7 +2655,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 for card in take:
                     url=card["url"]
                     try:
-                        if not robots_allow(url,robot_cache):
+                        if not check_robots(url,robot_cache):
                             stats["detailErrors"]+=1
                             continue
                         if url in cache:
@@ -2685,7 +2708,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 for card in inspect:
                     url=card["url"]
                     try:
-                        if not robots_allow(url,robot_cache):
+                        if not check_robots(url,robot_cache):
                             stats["detailErrors"]+=1
                             continue
                         if url in cached:
@@ -2722,7 +2745,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 for offset in (25,):
                     second=carene_adapter.BASE+"?debut_agenda="+str(offset)
                     try:
-                        if not robots_allow(second,robot_cache):
+                        if not check_robots(second,robot_cache):
                             page_errors+=1
                             continue
                         body,final_url=fetch_page(second,timeout=12,cap=1_200_000)
@@ -2758,7 +2781,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 for card in first_choices:
                     url=card["url"]
                     try:
-                        if not robots_allow(url,robot_cache):
+                        if not check_robots(url,robot_cache):
                             stats["detailErrors"]+=1
                             continue
                         if url in cached:
@@ -2810,7 +2833,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 for card in lead:
                     url=card["url"]
                     try:
-                        if not robots_allow(url,robot_cache):
+                        if not check_robots(url,robot_cache):
                             stats["detailErrors"]+=1
                             continue
                         if url in cached:
@@ -2850,7 +2873,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                     number=extra_pages[(offset+i)%len(extra_pages)]
                     url=rocher_palmer_adapter.AGENDA+"?page="+str(number)
                     try:
-                        if not robots_allow(url,robot_cache):
+                        if not check_robots(url,robot_cache):
                             unavailable+=1
                             continue
                         html_page,redirected=fetch_page(url,timeout=12,cap=1_500_000)
@@ -2894,7 +2917,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 for card in selected:
                     url=card["url"]
                     try:
-                        if not robots_allow(url,robot_cache):
+                        if not check_robots(url,robot_cache):
                             diagnostics["detailErrors"]+=1
                             continue
                         if url in cache:
@@ -2929,7 +2952,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                                "datedMetalPunkLeads": 0}
                 if ticket_url == brin_de_zinc_adapter.TICKETING:
                     try:
-                        if not robots_allow(ticket_url, robot_cache):
+                        if not check_robots(ticket_url, robot_cache):
                             diagnostics["status"] = "blocked_by_robots"
                         else:
                             ticket_html, redirected = fetch_page(
@@ -3059,9 +3082,9 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
             for kind in ("ics", "rss"):
                 for feed_url in all_links[kind]:
                     try:
-                        if not robots_allow(feed_url, robot_cache):
+                        if not check_robots(feed_url, robot_cache):
                             continue
-                        feed_text, feed_final = fetch_page(feed_url, timeout=10, cap=2_000_000)
+                        feed_text, feed_final = fetch_page(feed_url, timeout=10, cap=2_000_000, observation_kind="feed")
                         if not same_host(feed_final, base):
                             continue
                         if kind == "ics":
@@ -3099,10 +3122,13 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
     # discovered official feeds. No extra network calls versus the former cap.
     for source, base, stats, lead in official_rss_jsonld_bridge.select_venue_probes(
             rss_probe_queue, day, scan_slot, limit=12, per_venue=2):
+        active_cost = cost_by_source[id(source)]
+        active_base = base
+        deferred_rss = True
         stats["attempted"] += 1
         try:
             link = lead["sourceUrl"]
-            if not robots_allow(link, robot_cache):
+            if not check_robots(link, robot_cache):
                 stats["held"] += 1
                 continue
             body, actual = fetch_page(link, timeout=10, cap=900_000)
