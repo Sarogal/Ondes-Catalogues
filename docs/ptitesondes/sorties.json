@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-30T11:51:30+01:00",
+  "updated_at": "2026-12-30T14:15:30+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -48947,6 +48947,48 @@
       "geo_precision": "venue",
       "lat": 43.456508,
       "lng": 6.68714
+    },
+    {
+      "id": "openagenda-45468862-2027-01-29",
+      "title": "Babborco, l’Ogre-Roi - L’Oiseau Manivelle",
+      "category": "spectacle-jeunesse",
+      "category_label": "Spectacle jeune public",
+      "date_start": "2027-01-29",
+      "date_end": "2027-01-29",
+      "time": "14:00",
+      "city": "Bassens",
+      "department": "Gironde",
+      "region": "Nouvelle-Aquitaine",
+      "venue": "Médiathèque de Bassens",
+      "source_url": "https://openagenda.com/marionnette-et-arts-associes-en-nouvelle-aquitaine/events/45468862_babborco-logre-roi-loiseau-manivelle-8252080",
+      "source_label": "Marionnette et arts associés en Nouvelle-Aquitaine — Licence Ouverte 2.0 — données mises à jour le 16/11/2026",
+      "verified_at": "2026-12-30",
+      "geo_verified_at": "2026-12-30",
+      "geo_precision": "venue",
+      "lat": 44.9015,
+      "lng": -0.516322,
+      "age_min": 6,
+      "age_label": "Dès 6 ans"
+    },
+    {
+      "id": "openagenda-38388336-2027-03-10",
+      "title": "Auprès de mon arbre par la Cie Préface",
+      "category": "spectacle-jeunesse",
+      "category_label": "Spectacle jeune public",
+      "date_start": "2027-03-10",
+      "date_end": "2027-03-10",
+      "time": "16:00",
+      "city": "Biesles",
+      "department": "Haute-Marne",
+      "region": "Grand Est",
+      "venue": "Mediathèque",
+      "source_url": "https://openagenda.com/conseildepartemental52/events/38388336_aupres-de-mon-arbre-par-la-cie-preface-4901134",
+      "source_label": "Département de la Haute-Marne — Licence Ouverte 2.0 — données mises à jour le 04/12/2026",
+      "verified_at": "2026-12-30",
+      "geo_verified_at": "2026-12-30",
+      "geo_precision": "venue",
+      "lat": 48.086554,
+      "lng": 5.295526
     }
   ]
 }
