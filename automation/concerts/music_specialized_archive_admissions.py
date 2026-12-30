@@ -61,6 +61,80 @@ REVIEWED_EDITIONS = {
     ('bloodstock-open-air', '2026-08-06', '2026-08-09') +
     ('https://bloodstock.uk.com/events/boa-2026/history',):
         'f70a241d81f00668c9ced2b6cf41e3e8723b41186d1b8802292b4d5f63ec28ba',
+    # Graspop: strict exact-name intersection of the immutable reviewed
+    # CC BY-SA historical artifact and the organizer's edition archives.
+    ('graspop-metal-meeting', '1996-06-30', '1996-06-30') +
+    ('https://www.graspop.be/en/history/1996',):
+        '75c984e4720459e4f62a7640bea9e5f6ce1590babb997ee3745a5435d53af26d',
+    ('graspop-metal-meeting', '1997-06-29', '1997-06-29') +
+    ('https://www.graspop.be/en/history/1997',):
+        '544e488591e48b15c5bf18a775a387f85b9eaa4da059e640bd61b7ee06271381',
+    ('graspop-metal-meeting', '1998-06-28', '1998-06-28') +
+    ('https://www.graspop.be/en/history/1998',):
+        'f7778ccc1406ca7cb537189dff8205da64909476fe51e58c00b61c4e0974e214',
+    ('graspop-metal-meeting', '1999-06-27', '1999-06-27') +
+    ('https://www.graspop.be/en/history/1999',):
+        'c8ec59c8b296cde774e62e612ef4b4dbf3c1898f94e29592e9fd2628db2aa3c1',
+    ('graspop-metal-meeting', '2000-06-24', '2000-06-24') +
+    ('https://www.graspop.be/en/history/2000',):
+        '3eef75c9043464a6a70b99796587a6a55d3939e182208ed6f268ade04e902802',
+    ('graspop-metal-meeting', '2001-06-22', '2001-06-23') +
+    ('https://www.graspop.be/en/history/2001',):
+        '30db3fef157417501e631ff234418cb63014ee2f94907b1997ecf0e1707de8ef',
+    ('graspop-metal-meeting', '2002-07-05', '2002-07-06') +
+    ('https://www.graspop.be/en/history/2002',):
+        '2f447b2494b12b57af67ced3590bd0f1eca6c02f139dbae3ceca3e07096843c7',
+    ('graspop-metal-meeting', '2003-07-04', '2003-07-05') +
+    ('https://www.graspop.be/en/history/2003',):
+        'fd67bd450f18a97d8e3b566ac29478240b3ea0fbf194e34881025e93ff5a6b82',
+    ('graspop-metal-meeting', '2004-06-25', '2004-06-27') +
+    ('https://www.graspop.be/en/history/2004',):
+        '2c6132c89c44f68159fbdd3195cc54d756d4d2f85ef05e7871d1c85289e9f7be',
+    ('graspop-metal-meeting', '2005-06-24', '2005-06-26') +
+    ('https://www.graspop.be/en/history/2005',):
+        'd64d4e6bb739f6bdb3c84ff1b7ee67855909f7555bdf8abd0df5ee55ccb3fc09',
+    ('graspop-metal-meeting', '2006-06-23', '2006-06-25') +
+    ('https://www.graspop.be/en/history/2006',):
+        '64a5c8f42222dd3f61cb2e66ff5ae6a7b0e38dd0c515deff829c583795c179c3',
+    ('graspop-metal-meeting', '2007-06-22', '2007-06-24') +
+    ('https://www.graspop.be/en/history/2007',):
+        '80132d94c4119a47fdae76bfc5119f2e9dcf88280e7b8496357d22654eb159d8',
+    ('graspop-metal-meeting', '2008-06-27', '2008-06-29') +
+    ('https://www.graspop.be/en/history/2008',):
+        '7d6d586312a0534d53311ebd154855c615dcd8114a2bf05ef1211f629c5e5ae7',
+    ('graspop-metal-meeting', '2009-06-26', '2009-06-28') +
+    ('https://www.graspop.be/en/history/2009',):
+        'e39ae5c086749c178800095cfaa4e30eb64b12993b04744c6eb9dd2abf43df7e',
+    ('graspop-metal-meeting', '2010-06-25', '2010-06-27') +
+    ('https://www.graspop.be/en/history/2010',):
+        'fd960944193e6fe333575e8855deeb3a549390d6dbf11322f5a0a081e9714f81',
+    ('graspop-metal-meeting', '2011-06-23', '2011-06-26') +
+    ('https://www.graspop.be/en/history/2011',):
+        'cefe8abb88509bdb1552442454067073a5d1210f39c644f08119133167db7ada',
+    ('graspop-metal-meeting', '2012-06-21', '2012-06-24') +
+    ('https://www.graspop.be/en/history/2012',):
+        'e73e4cb75b2c679729941131e272ab9157f8bea5458c78d3e1157a49e1ae3cf4',
+    ('graspop-metal-meeting', '2013-06-27', '2013-06-30') +
+    ('https://www.graspop.be/en/history/2013',):
+        '9fdcdf8d47ff87b99fe2602030ea1f0bf967ab0deb439d45a842e532bf00cf0f',
+    ('graspop-metal-meeting', '2014-06-26', '2014-06-29') +
+    ('https://www.graspop.be/en/history/2014',):
+        'd4fb331591e33b6286ee7788ab350fc93b6d31960f30e4b48cccb164629866fb',
+    ('graspop-metal-meeting', '2015-06-18', '2015-06-21') +
+    ('https://www.graspop.be/en/history/2015',):
+        'a40050fa6459582b0490f01ba4bba21de89e90ed01db406e243879586976ecde',
+    ('graspop-metal-meeting', '2022-06-16', '2022-06-19') +
+    ('https://www.graspop.be/en/history/2022',):
+        '5c097e8b2afe2197c33f2881d2e9824c8352c3e7d05c0b547a4b45827d71614a',
+    ('graspop-metal-meeting', '2023-06-15', '2023-06-18') +
+    ('https://www.graspop.be/en/history/2023',):
+        'bec04501a61edfee043458306dc05955949d2821f36cf8a6d4adf68cb5264f7e',
+    ('graspop-metal-meeting', '2024-06-20', '2024-06-23') +
+    ('https://www.graspop.be/en/history/2024',):
+        'efeaea3588950dfc0a10686b0d760a22afda61b89e88c55ea6f2229124c26073',
+    ('graspop-metal-meeting', '2025-06-19', '2025-06-22') +
+    ('https://www.graspop.be/en/history/2025',):
+        '53968b5f608066a1af559bb5b856e01b53396cf1e1a3b18f0fa21276500930db',
 }
 # These immutable artifacts already verify the complete input (including
 # lineup, provenance and cancellations). Pin each output edition's date/source
