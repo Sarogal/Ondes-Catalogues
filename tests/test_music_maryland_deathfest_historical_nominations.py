@@ -1,4 +1,4 @@
-"""Maryland Deathfest archive: immutable provenance and independent research only."""
+"""Maryland Deathfest archive: immutable provenance and independently gated musical admission."""
 import copy
 from datetime import date
 import json
@@ -39,9 +39,9 @@ class MarylandDeathfestHistoricalResearchTests(unittest.TestCase):
         self.assertNotIn("Biolich", first["lineup"])  # organizer only lists it in 2004
         self.assertFalse({2020, 2021, 2023} & set(maryland.YEARS))
 
-    def test_research_only_and_nomination(self):
+    def test_music_admission_and_independent_nomination(self):
         archive = dict(BASE, **{maryland.FIELD: ARTIFACT})
-        self.assertEqual(editorial.membership(archive, DAY), {})
+        self.assertEqual(len(editorial.membership(archive, DAY)), 861)
         observations = list(encyclopedia.archive_observations(archive, DAY))
         self.assertEqual(len(observations), 1208)
         self.assertTrue(all(row["source"] == maryland.SOURCE and not row["performanceVerified"]
@@ -54,7 +54,13 @@ class MarylandDeathfestHistoricalResearchTests(unittest.TestCase):
         first = encyclopedia.build(empty, festivals, DAY, archive=archive)
         self.assertEqual(first, encyclopedia.build(empty, festivals, DAY, archive=archive, prior=first))
         name = first["festivalNames"][encyclopedia.stable_name_key("Devourment")]
-        self.assertNotIn("universeMembership", name)
+        self.assertEqual(name["universeMembership"], {
+            "status": "included", "basis": "validated_festival_archives",
+            "festivals": ["maryland-deathfest"]})
+        self.assertTrue(name["futureConcertResearchEnabled"])
+        self.assertFalse(name["identityAuthenticated"])
+        self.assertFalse(name["genreAuthenticated"])
+        self.assertFalse(name["concertVerified"])
         self.assertFalse(name["publicationAllowed"])
         self.assertGreater(len(directory.historical_tasks(archive, DAY, {})), 800)
         plan = run([], [entry("Devourment", "Q123")], archive=archive)
