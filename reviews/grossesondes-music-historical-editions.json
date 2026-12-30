@@ -9624,6 +9624,68 @@
       "coverage": "partial",
       "performanceVerified": false,
       "corroboratingSource": "https://de.wikipedia.org/w/index.php?oldid=272287265&title=Wacken_Open_Air%2FLine-ups"
+    },
+    {
+      "slug": "wacken-open-air",
+      "startDate": "2018-08-02",
+      "endDate": "2018-08-04",
+      "source": "https://rot.brainscorch.net/?c=RunningOrder&f=66&t=default",
+      "lineup": [
+        "Chuan-Tzu",
+        "Dokken",
+        "Exit Eden",
+        "Hate Squad",
+        "Herrschaft",
+        "Ingrimm",
+        "John Diva & The Rockets of Love",
+        "Lee Aaron",
+        "Metusa",
+        "Rogers",
+        "The Fright",
+        "Walking Dead on Broadway"
+      ],
+      "coverage": "partial",
+      "performanceVerified": false,
+      "corroboratingSource": "https://de.wikipedia.org/w/index.php?oldid=272287265&title=Wacken_Open_Air%2FLine-ups"
+    },
+    {
+      "slug": "wacken-open-air",
+      "startDate": "2018-08-02",
+      "endDate": "2018-08-04",
+      "source": "https://www.wacken.com/en/news-details/running-order-update-new-acts-for-woa-2018/",
+      "lineup": [
+        "AWS",
+        "The Privateer"
+      ],
+      "coverage": "partial",
+      "performanceVerified": false,
+      "corroboratingSource": "https://de.wikipedia.org/w/index.php?oldid=272287265&title=Wacken_Open_Air%2FLine-ups"
+    },
+    {
+      "slug": "wacken-open-air",
+      "startDate": "2024-07-31",
+      "endDate": "2024-08-03",
+      "source": "https://www.wacken.com/en/news-details/heavy-easter-new-bands-for-woa-2024/",
+      "lineup": [
+        "Black Sabbitch",
+        "Cherie Currie",
+        "Metaklapa"
+      ],
+      "coverage": "partial",
+      "performanceVerified": false,
+      "corroboratingSource": "https://de.wikipedia.org/w/index.php?oldid=272287265&title=Wacken_Open_Air%2FLine-ups"
+    },
+    {
+      "slug": "wacken-open-air",
+      "startDate": "2024-07-31",
+      "endDate": "2024-08-03",
+      "source": "https://www.wacken.com/en/news-details/something-sweet-for-you-sweeties-on-valentines-day-were-announcing-the-next-acts-for-2024/",
+      "lineup": [
+        "Gene Simmons"
+      ],
+      "coverage": "partial",
+      "performanceVerified": false,
+      "corroboratingSource": "https://de.wikipedia.org/w/index.php?oldid=272287265&title=Wacken_Open_Air%2FLine-ups"
     }
   ]
 }

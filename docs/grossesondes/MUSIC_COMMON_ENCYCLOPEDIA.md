@@ -298,3 +298,33 @@ Audit hors réseau cumulé : 5 638 → 5 655 références éditoriales ;
 toutes éditions et 45 rattachées à 2025. Ces chiffres ne prouvent pas
 la persistance privée. Aucune modification du catalogue public ni
 déclenchement manuel d'un cycle.
+
+### Wacken 2018 et 2024 — contre-vérification des programmations
+
+18 références encore en attente sont promues après revue : 14 pour 2018
+et quatre pour 2024. En 2018, le programme indépendant détaillé
+(https://rot.brainscorch.net/?c=RunningOrder&f=66&t=default) et l'annonce
+officielle du 30 mai sont recoupés avec l'archive épinglée et le registre
+rétrospectif https://www.setlist.fm/festival/2018/wacken-open-air-2018-6bd7f632.html.
+Les dates épinglées sont du 2 au 4 août ; les seuls concerts recensés le
+1er août ne sont pas promus, même si ce préprogramme figure au registre
+rétrospectif. La programmation seule ne certifie pas la prestation.
+
+En 2024, les annonces officielles de Pâques et de la Saint-Valentin
+sont recoupées avec le registre du 31 juillet au 3 août
+(https://www.setlist.fm/festival/2024/wacken-open-air-2024-23d44433.html).
+Le programme solo de Gene Simmons est explicitement annoncé par le festival,
+et le registre rétrospectif identifie son groupe d'accompagnement ; le libellé
+historique Gene Simmons est conservé sans fusion avec Kiss. Metaklapa
+et Black Sabbitch sont des formations de reprises distinctes des artistes
+qu'elles reprennent. Les graphies Chuan Tzu et Chuan-Tzu décrivent ici
+la même entrée déjà prise en compte dans le lot 2018, sans seconde admission.
+
+Trois profils sont complétés à partir des sites officiels des artistes :
+The Privateer (Allemagne, folk/heavy metal), Ingrimm (Allemagne,
+Regensburg, medieval metal) et Metaklapa (Croatie, metal a cappella).
+Les entrées périphériques, animations et références sans recoupement
+suffisant restent en attente. Aucun identifiant externe ni logo authentifié.
+Audit complet hors réseau : 5 655 → 5 673 références éditoriales,
+5 669 / 7 406 historiques admissibles, 1 737 en attente dont 589 Wacken
+toutes éditions, 43 rattachées à 2018 et 27 à 2024.

@@ -13,6 +13,19 @@ import json
 # Bloodstock: the 16 official archive / independent setlist intersections
 # already committed through PRs 1726, 1727 and 1729.
 REVIEWED_EDITIONS = {
+    # Wacken 2018/2024: dated bill corroborated by the retrospective rosters.
+    ('wacken-open-air', '2018-08-02', '2018-08-04') +
+    ('https://rot.brainscorch.net/?c=RunningOrder&f=66&t=default',):
+        '1ff21af60c96550a9217622cc01de1425a273e1a650a0028ac08f3d367dcb30e',
+    ('wacken-open-air', '2018-08-02', '2018-08-04') +
+    ('https://www.wacken.com/en/news-details/running-order-update-new-acts-for-woa-2018/',):
+        'f7129e9e9516b28b7b538dedc3d120f9a151150e1672a3eb6e29fc402486e892',
+    ('wacken-open-air', '2024-07-31', '2024-08-03') +
+    ('https://www.wacken.com/en/news-details/heavy-easter-new-bands-for-woa-2024/',):
+        '100ca40a207f40a4380d992e1d46da9e88171d3a524386c428360a58f28b4794',
+    ('wacken-open-air', '2024-07-31', '2024-08-03') +
+    ('https://www.wacken.com/en/news-details/something-sweet-for-you-sweeties-on-valentines-day-were-announcing-the-next-acts-for-2024/',):
+        '748ce6cde428f4b82dd5d7287ca6d8d513e82e74644bc98473d97708931ba7f0',
     # Wacken 2025: official dated announcements and retrospective roster intersection.
     ('wacken-open-air', '2025-07-30', '2025-08-02') +
     ('https://www.wacken.com/en/news-details/of-lutes-bagpipes-and-old-folklore-the-program-of-the-wackinger-stage-2025/',):

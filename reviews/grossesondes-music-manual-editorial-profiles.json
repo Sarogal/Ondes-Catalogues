@@ -987,6 +987,34 @@
         }
       }
     },
+    "festival-name-91113cfa976349ff3a46bbb4cf7ff0ca": {
+      "archiveName": "Ingrimm",
+      "facts": {
+        "city": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.ingrimm.com/cms4/index.php/en/bandinfo"
+          ],
+          "value": "Regensburg"
+        },
+        "country": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.ingrimm.com/cms4/index.php/en/bandinfo"
+          ],
+          "value": "Germany"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.ingrimm.com/cms4/index.php/en/bandinfo"
+          ],
+          "value": [
+            "Medieval metal"
+          ]
+        }
+      }
+    },
     "festival-name-922c039cdca97a1080fc117b3c1c8b4a": {
       "archiveName": "Helsott",
       "facts": {
@@ -1198,6 +1226,28 @@
           "value": [
             "rock metal",
             "metal mélodique"
+          ]
+        }
+      }
+    },
+    "festival-name-ad5c0d5e07da210eba4e96f5da39c1d5": {
+      "archiveName": "The Privateer",
+      "facts": {
+        "country": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.theprivateer.de/music/"
+          ],
+          "value": "Germany"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://www.theprivateer.de/music/"
+          ],
+          "value": [
+            "Folk metal",
+            "Heavy metal"
           ]
         }
       }
@@ -1416,6 +1466,27 @@
             "https://peaceville.com/bands/anathema-2/"
           ],
           "value": "Anathema"
+        }
+      }
+    },
+    "festival-name-dc30076c51e781da0c32d0924d16cb65": {
+      "archiveName": "Metaklapa",
+      "facts": {
+        "country": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://metaklapa.com/"
+          ],
+          "value": "Croatia"
+        },
+        "genres": {
+          "reviewedAt": "2026-12-30",
+          "sources": [
+            "https://metaklapa.com/"
+          ],
+          "value": [
+            "A cappella metal"
+          ]
         }
       }
     },

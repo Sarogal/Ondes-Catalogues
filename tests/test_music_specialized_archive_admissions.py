@@ -885,3 +885,54 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
                 self.assertFalse(candidate[flag])
         for key in profile_ids2025 | profile_ids:
             self.assertEqual(refreshed2025["festivalNames"][key]["manualProfile"], full_profiles["profiles"][key])
+
+        # The 2018 pre-day belongs to the retrospective site but not the
+        # reviewed edition dates. 2024 solo and tribute acts are retained under
+        # their own archive labels, never their original bands' identity.
+        review_sources = (
+            "https://rot.brainscorch.net/?c=RunningOrder&f=66&t=default",
+            "https://www.wacken.com/en/news-details/running-order-update-new-acts-for-woa-2018/",
+            "https://www.wacken.com/en/news-details/heavy-easter-new-bands-for-woa-2024/",
+            "https://www.wacken.com/en/news-details/something-sweet-for-you-sweeties-on-valentines-day-were-announcing-the-next-acts-for-2024/",
+        )
+        more2018_2024 = [r for r in editions if r["source"] in review_sources]
+        self.assertEqual([r["source"] for r in more2018_2024], list(review_sources))
+        self.assertEqual([len(r["lineup"]) for r in more2018_2024], [12, 2, 3, 1])
+        for r in more2018_2024:
+            raw = wacken_rows[r["startDate"]]
+            self.assertEqual(r["endDate"], raw["endDate"])
+            self.assertEqual(r["corroboratingSource"], wacken.SOURCE)
+            self.assertTrue(set(r["lineup"]) <= set(raw["lineup"]))
+            self.assertTrue(registry.exact_reviewed_edition(r))
+            self.assertFalse(r["performanceVerified"])
+            self.assertEqual(editorial.membership({"schema": 2, "knownFestivals": [
+                dict(r, lineup=r["lineup"]+["Injected artist"])]}, DAY), {})
+        self.assertEqual(more2018_2024[0]["startDate"], "2018-08-02")
+        names18_24 = {n for r in more2018_2024 for n in r["lineup"]}
+        self.assertEqual(len(names18_24), 18)
+        self.assertTrue({"Nazareth", "Stiff Little Fingers", "Rezet", "Mambo Kurt",
+                         "Alligatoah", "Growling Creatures", "Die Happy"}.isdisjoint(names18_24))
+        a = merge_archives(a, supplement(more2018_2024))
+        members18_24 = editorial.membership(a, DAY)
+        expected18_24 = {seed.stable_name_key(n) for n in names18_24}
+        self.assertEqual(set(members18_24), set(members2025) | expected18_24)
+        self.assertEqual(len(set(members18_24)-set(members2025)), 18)
+        self.assertEqual(len(members18_24), 5647)
+        profile_ids18_24 = {seed.stable_name_key(n) for n in ("The Privateer", "Ingrimm", "Metaklapa")}
+        a["manualEditorialProfiles"]["profiles"].update(
+            {k: full_profiles["profiles"][k] for k in profile_ids18_24})
+        report18_24 = seed.build(ENC, FEST, DAY, prior=report2025, archive=a)
+        projection18_24 = build(ENC, report18_24, active(), today=DAY,
+                               revoked_events=set(), revoked_artists=set())
+        self.assertEqual(projection18_24["counts"]["admittedReferences"], len(members18_24))
+        self.assertEqual(projection18_24["counts"]["concertResearchEligibleReferences"], len(members18_24))
+        self.assertFalse(projection18_24["publicationAllowed"])
+        self.assertEqual(projection18_24["approvalsProposed"], 0)
+        refreshed18_24 = seed.build(ENC, FEST, DAY, prior=report18_24, archive=a)
+        for key in expected18_24:
+            candidate = refreshed18_24["festivalNames"][key]
+            self.assertTrue(candidate["futureConcertResearchEnabled"])
+            for flag in ("identityAuthenticated", "genreAuthenticated", "concertVerified", "publicationAllowed"):
+                self.assertFalse(candidate[flag])
+        for key in profile_ids18_24 | profile_ids2025 | profile_ids:
+            self.assertEqual(refreshed18_24["festivalNames"][key]["manualProfile"], full_profiles["profiles"][key])
