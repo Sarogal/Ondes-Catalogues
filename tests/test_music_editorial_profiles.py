@@ -26,12 +26,19 @@ def archive():
              "licensedHistoricalReview2020s": "hellfest-2022-2026",
              "licensedMotocultorReview": "motocultor-2023-2025",
              "licensedMotocultorAnnualReview": "motocultor-2010-2019-2022"}
-    return {"schema": 2, "knownFestivals": [
+    fixture = {"schema": 2, "knownFestivals": [
         {"slug": "hellfest", "startDate": "2010-06-01", "endDate": "2010-06-02",
          "source": "https://example.org/", "lineup": ["Unreviewed Example"]}],
         **{k: read(f"reviews/grossesondes-music-{v}-cc-by-sa.json") for k,v in paths.items()},
         "manualEditorialProfiles": read("reviews/grossesondes-music-manual-editorial-profiles.json"),
         "manualEditorialAdmissions": read("reviews/grossesondes-music-manual-editorial-admissions.json")}
+    # This fixture deliberately includes only the original French archive scope.
+    # Expanded archive profiles are exercised independently with their pinned rows.
+    members = editorial.membership(fixture, TODAY)
+    doc = fixture["manualEditorialProfiles"]
+    fixture["manualEditorialProfiles"] = dict(
+        doc, profiles={k: v for k, v in doc["profiles"].items() if k in members})
+    return fixture
 
 
 class EditorialProfiles(unittest.TestCase):
