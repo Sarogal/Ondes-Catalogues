@@ -260,7 +260,7 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
         raw = read("reviews/grossesondes-music-wacken-2022-2026-cc-by-sa.json")
         original = {r["startDate"]: r for r in wacken.review_recent_artifact(raw)}
         editions = read("reviews/grossesondes-music-historical-editions.json")["editions"]
-        rows = [r for r in editions if r["slug"] == "wacken-open-air" and r["startDate"] >= "2022"]
+        rows = [r for r in editions if r["slug"] == "wacken-open-air" and r["startDate"] >= "2022" and r["source"].endswith(".pdf")]
         self.assertEqual([len(r["lineup"]) for r in rows], [94, 127])
         labels = {seed.stable_name_key(n) for row in rows for n in row["lineup"]}
         self.assertEqual(len(labels), 217)
@@ -316,7 +316,7 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
 
         # 2019 is an independent bounded review of the original frozen archive.
         older = [r for r in editions if r["slug"] == "wacken-open-air"
-                 and r["startDate"] < "2020"]
+                 and r["startDate"] < "2020" and r["source"].endswith(".pdf")]
         self.assertEqual(len(older), 1)
         row = older[0]
         self.assertEqual(row["source"], "https://www.wacken.com/fileadmin/user_upload/pdf/WOA2019-RunningOrder-Tage-20190724.pdf")
@@ -512,3 +512,39 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
         self.assertEqual(oldest_projection["counts"]["concertResearchEligibleReferences"], len(oldest_members))
         self.assertFalse(oldest_projection["publicationAllowed"])
         self.assertEqual(oldest_projection["approvalsProposed"], 0)
+
+        # Dated organizer posters: separate, restricted evidence from both pinned datasets.
+        posters = [r for r in editions if r["slug"] == "wacken-open-air"
+                   and r["source"].startswith("https://www.wacken.com/fileadmin/_processed_/")]
+        self.assertEqual([r["startDate"][:4] for r in posters], ['1991', '1993', '1994', '1996', '1997', '1998', '1999', '2001', '2002', '2003', '2004', '2005', '2006', '2007', '2008', '2009', '2012', '2013', '2014', '2015', '2016', '2017', '2018', '2023', '2025'])
+        self.assertEqual([len(r["lineup"]) for r in posters], [5, 11, 11, 12, 22, 36, 55, 17, 17, 35, 32, 36, 32, 43, 36, 37, 36, 33, 33, 33, 36, 35, 40, 27, 32])
+        pinned = {r["startDate"]: r for r in wacken.review_artifact(historical)}
+        pinned.update(original)
+        for r in posters:
+            self.assertEqual(r["corroboratingSource"], wacken.SOURCE)
+            self.assertIn("csm_woa_" + r["startDate"][:4] + "_", r["source"])
+            self.assertEqual(r["endDate"], pinned[r["startDate"]]["endDate"])
+            self.assertTrue(set(r["lineup"]) <= set(pinned[r["startDate"]]["lineup"]))
+            self.assertFalse(r["performanceVerified"])
+            self.assertNotIn("Wacken Firefighters", r["lineup"])
+            self.assertNotIn("Karaoke Till Death", r["lineup"])
+            self.assertEqual(editorial.membership({"schema": 2, "knownFestivals":
+                [dict(r, lineup=r["lineup"] + ["Injected artist"])]}, DAY), {})
+        a["knownFestivals"].extend(posters)
+        poster_members = editorial.membership(a, DAY)
+        expected = {seed.stable_name_key(n) for row in posters for n in row["lineup"]}
+        self.assertEqual(set(poster_members), set(oldest_members) | expected)
+        self.assertEqual(len(expected), 395)
+        self.assertEqual(len(set(poster_members) - set(oldest_members)), 79)
+        self.assertEqual(len(poster_members), 5055)
+        poster_report = seed.build(ENC, FEST, DAY, prior=oldest_report, archive=a)
+        poster_projection = build(ENC, poster_report, active(), today=DAY, revoked_events=set(), revoked_artists=set())
+        self.assertEqual(poster_projection["counts"]["admittedReferences"], len(poster_members))
+        self.assertEqual(poster_projection["counts"]["concertResearchEligibleReferences"], len(poster_members))
+        self.assertFalse(poster_projection["publicationAllowed"])
+        self.assertEqual(poster_projection["approvalsProposed"], 0)
+        for key in set(poster_members) - set(oldest_members):
+            candidate = poster_report["festivalNames"][key]
+            self.assertTrue(candidate["futureConcertResearchEnabled"])
+            for flag in ("identityAuthenticated", "genreAuthenticated", "concertVerified", "publicationAllowed"):
+                self.assertFalse(candidate[flag])
