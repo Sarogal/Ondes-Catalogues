@@ -245,3 +245,30 @@ d'identité externe ou de concert. 26 additions nettes dans le corpus
 cumulé (5 568 → 5 594) ; 5 590 / 7 406 historiques admissibles, 1 816 en
 attente, dont 2 au Motocultor. Les résultats restent hors réseau, sans
 persistance privée ni cycle de production forcé.
+
+### Wacken 2026 — annonces officielles et recoupement rétrospectif
+
+Les 85 références Wacken 2026 encore en attente sont examinées en croisant
+l'archive immuable, 14 annonces et fiches individuelles officielles datées,
+et le registre rétrospectif https://www.setlist.fm/festival/2026/wacken-open-air-2026-3bd53810.html.
+Les 44 libellés retenus figurent dans les trois ensembles pour les dates
+29 juillet–1er août. Les graphies des archives sont conservées ; les
+variantes ambiguës (Specrtal Wound, Blanket Hilkl, Bear Me Creary) ne sont pas
+corrigées par rapprochement automatique. La source officielle du 11 mars
+(49 nouvelles formations) est lisible via son index public et son résultat
+mis en cache ; l'ouverture directe n'a pas abouti lors de la revue.
+
+Les concerts du 26–28 juillet sont hors dates épinglées ; les animations,
+projets électroniques sans preuve musicale compatible et cas périphériques
+restent en attente. Les formations de reprises identifiées comme groupes
+constitués (Megalive, Ragetrack, Mother, Ozzyfied, Acoustic Steel) sont admises
+sans confusion avec leurs modèles. Les annonces de retrait de President,
+Nothing More, Of Mice & Men et Nita Strauss ne sont pas utilisées comme
+preuves de participation. Aucune prestation individuelle n'est authentifiée.
+
+44 additions nettes, 14 nouvelles lignes indépendantes épinglées ; 5 594 →
+5 638 références éditoriales dans le corpus complet. Trois profils
+supplémentaires (Diabolisches Werk, Give Me Rain, The Hebridean Sheep) sont
+enrichis à partir de leur fiche officielle genre/pays, sans identifiant
+externe authentifié ni logo. Les mémoires, sources et profils précédents
+restent intacts ; aucun cycle de production n'est forcé.

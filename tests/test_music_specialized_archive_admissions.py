@@ -785,3 +785,46 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
             self.assertTrue(candidate["futureConcertResearchEnabled"])
             for flag in ("identityAuthenticated", "genreAuthenticated", "concertVerified", "publicationAllowed"):
                 self.assertFalse(candidate[flag])
+
+        # Wacken 2026: 14 independent official sources corroborated against the
+        # fixed research artifact and the retrospective July 29–August 1 roster.
+        recent = [r for r in editions if r["slug"] == "wacken-open-air"
+                  and r["startDate"] == "2026-07-29" and r["source"] != battle_url]
+        self.assertEqual(len(recent), 14)
+        self.assertEqual([len(r["lineup"]) for r in recent], [3, 8, 15, 3, 2, 2, 4, 1, 1, 1, 1, 1, 1, 1])
+        raw_row = wacken_rows["2026-07-29"]
+        for r in recent:
+            self.assertEqual(r["endDate"], "2026-08-01")
+            self.assertEqual(r["corroboratingSource"], wacken.SOURCE)
+            self.assertTrue(set(r["lineup"]) <= set(raw_row["lineup"]))
+            self.assertTrue(registry.exact_reviewed_edition(r))
+            self.assertFalse(r["performanceVerified"])
+            self.assertEqual(editorial.membership({"schema": 2, "knownFestivals": [dict(r, lineup=r["lineup"] + ["Injected artist"])]}, DAY), {})
+        names = {n for r in recent for n in r["lineup"]}
+        self.assertEqual(len(names), 44)
+        self.assertTrue({"Pentastone", "Mawiza", "Cevret", "Mambo Kurt", "Electric Bassboy",
+                         "Jazz Sabbath", "Nita Strauss", "Of Mice & Men"}.isdisjoint(names))
+        a = merge_archives(a, supplement(recent))
+        final_members = editorial.membership(a, DAY)
+        expected = {seed.stable_name_key(n) for n in names}
+        self.assertEqual(set(final_members), set(battle_members) | expected)
+        self.assertEqual(len(set(final_members)-set(battle_members)), 44)
+        self.assertEqual(len(final_members), 5612)
+        profile_ids = {seed.stable_name_key(n) for n in ("Diabolisches Werk", "Give Me Rain", "The Hebridean Sheep")}
+        full_profiles = read("reviews/grossesondes-music-manual-editorial-profiles.json")
+        a["manualEditorialProfiles"]["profiles"].update({k: full_profiles["profiles"][k] for k in profile_ids})
+        final_report = seed.build(ENC, FEST, DAY, prior=battle_report, archive=a)
+        final_projection = build(ENC, final_report, active(), today=DAY, revoked_events=set(), revoked_artists=set())
+        self.assertEqual(final_projection["counts"]["admittedReferences"], len(final_members))
+        self.assertEqual(final_projection["counts"]["concertResearchEligibleReferences"], len(final_members))
+        self.assertFalse(final_projection["publicationAllowed"])
+        self.assertEqual(final_projection["approvalsProposed"], 0)
+        for key in expected:
+            candidate = final_report["festivalNames"][key]
+            self.assertTrue(candidate["futureConcertResearchEnabled"])
+            for flag in ("identityAuthenticated", "genreAuthenticated", "concertVerified", "publicationAllowed"):
+                self.assertFalse(candidate[flag])
+        refreshed = seed.build(ENC, FEST, DAY, prior=final_report, archive=a)
+        for key in profile_ids:
+            self.assertEqual(final_report["festivalNames"][key]["manualProfile"], full_profiles["profiles"][key])
+            self.assertEqual(refreshed["festivalNames"][key]["manualProfile"], full_profiles["profiles"][key])
