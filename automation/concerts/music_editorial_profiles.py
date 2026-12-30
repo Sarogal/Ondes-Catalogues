@@ -6,6 +6,9 @@ identity. The separately committed manual facts are never written by collectors.
 import re
 from collections import defaultdict
 from copy import deepcopy
+from itertools import chain
+
+from automation.concerts import music_specialized_archive_admissions as specialized
 
 from automation.concerts.festival_music_encyclopedia import (
     licensed_archive_observations, stable_name_key, name_key, website, date, mbid,
@@ -21,7 +24,8 @@ FIELDS = {"officialName", "genres", "country", "city", "wikidataId", "musicbrain
 def membership(archive, today):
     sources = defaultdict(set)
     labels = defaultdict(set)
-    for label, obs in licensed_archive_observations(archive, today):
+    for label, obs in chain(licensed_archive_observations(archive, today),
+                            specialized.observations(archive, today)):
         ident = stable_name_key(label)
         sources[ident].add(obs["slug"])
         labels[ident].add(label)
