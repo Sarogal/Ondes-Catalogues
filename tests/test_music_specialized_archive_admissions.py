@@ -463,7 +463,7 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
         self.assertEqual(expanded_projection["approvalsProposed"], 0)
 
         # Dated organizer galleries (2006–2010), using pinned row digests.
-        early_gallery = [r for r in editions if r["slug"] == "summer-breeze" and r["startDate"] < "2011"]
+        early_gallery = [r for r in editions if r["slug"] == "summer-breeze" and "2006" <= r["startDate"] < "2011"]
         self.assertEqual([len(r["lineup"]) for r in early_gallery], [47, 62, 82, 86, 93])
         for r in early_gallery:
             self.assertEqual(r["source"], "https://www.summer-breeze.de/en/bilder/festival/summer-breeze-" + r["startDate"][:4] + "/")
@@ -486,3 +486,29 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
         self.assertEqual(extended_projection["counts"]["concertResearchEligibleReferences"], len(extended))
         self.assertFalse(extended_projection["publicationAllowed"])
         self.assertEqual(extended_projection["approvalsProposed"], 0)
+
+        # Oldest available gallery editions; no uncorroborated 1997 admission.
+        oldest_gallery = [r for r in editions if r["slug"] == "summer-breeze" and r["startDate"] < "2006"]
+        self.assertEqual([r["startDate"][:4] for r in oldest_gallery],
+                         ["1999", "2000", "2001", "2002", "2003", "2004", "2005"])
+        self.assertEqual([len(r["lineup"]) for r in oldest_gallery], [10, 34, 38, 60, 44, 46, 50])
+        for r in oldest_gallery:
+            self.assertEqual(r["source"], "https://www.summer-breeze.de/en/bilder/festival/summer-breeze-" + r["startDate"][:4] + "/")
+            self.assertEqual(r["corroboratingSource"], summer.SOURCE)
+            self.assertEqual(r["endDate"], source_summer[r["startDate"]]["endDate"])
+            self.assertTrue(set(r["lineup"]) <= set(source_summer[r["startDate"]]["lineup"]))
+            self.assertEqual(editorial.membership({"schema": 2, "knownFestivals":
+                [dict(r, lineup=r["lineup"] + ["Injected artist"])]}, DAY), {})
+        a["knownFestivals"].extend(oldest_gallery)
+        oldest_members = editorial.membership(a, DAY)
+        expected = {seed.stable_name_key(n) for row in oldest_gallery for n in row["lineup"]}
+        self.assertEqual(set(oldest_members), set(extended) | expected)
+        self.assertEqual(len(expected), 211)
+        self.assertEqual(len(set(oldest_members) - set(extended)), 89)
+        self.assertEqual(len(oldest_members), 4976)
+        oldest_report = seed.build(ENC, FEST, DAY, prior=extended_report, archive=a)
+        oldest_projection = build(ENC, oldest_report, active(), today=DAY, revoked_events=set(), revoked_artists=set())
+        self.assertEqual(oldest_projection["counts"]["admittedReferences"], len(oldest_members))
+        self.assertEqual(oldest_projection["counts"]["concertResearchEligibleReferences"], len(oldest_members))
+        self.assertFalse(oldest_projection["publicationAllowed"])
+        self.assertEqual(oldest_projection["approvalsProposed"], 0)
