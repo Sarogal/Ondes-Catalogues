@@ -1,4 +1,4 @@
-"""Obscene Extreme archive: immutable provenance and independent research only."""
+"""Obscene Extreme archive: immutable provenance and independently gated musical admission."""
 import copy
 from datetime import date
 import json
@@ -40,9 +40,9 @@ class ObsceneExtremeHistoricalResearchTests(unittest.TestCase):
         self.assertEqual(sum(r["unmatchedSecondaryLabels"] for r in ARTIFACT["editions"]), 386)
         self.assertFalse({2020} & set(obscene.YEARS))
 
-    def test_research_only_and_nomination(self):
+    def test_music_admission_and_independent_nomination(self):
         archive = dict(BASE, **{obscene.FIELD: ARTIFACT})
-        self.assertEqual(editorial.membership(archive, DAY), {})
+        self.assertEqual(len(editorial.membership(archive, DAY)), 943)
         observations = list(encyclopedia.archive_observations(archive, DAY))
         self.assertEqual(len(observations), 1337)
         self.assertTrue(all(row["source"] == obscene.SOURCE and not row["performanceVerified"]
@@ -55,7 +55,13 @@ class ObsceneExtremeHistoricalResearchTests(unittest.TestCase):
         first = encyclopedia.build(empty, festivals, DAY, archive=archive)
         self.assertEqual(first, encyclopedia.build(empty, festivals, DAY, archive=archive, prior=first))
         name = first["festivalNames"][encyclopedia.stable_name_key("Gride")]
-        self.assertNotIn("universeMembership", name)
+        self.assertEqual(name["universeMembership"], {
+            "status": "included", "basis": "validated_festival_archives",
+            "festivals": ["obscene-extreme"]})
+        self.assertTrue(name["futureConcertResearchEnabled"])
+        self.assertFalse(name["identityAuthenticated"])
+        self.assertFalse(name["genreAuthenticated"])
+        self.assertFalse(name["concertVerified"])
         self.assertFalse(name["publicationAllowed"])
         self.assertGreater(len(directory.historical_tasks(archive, DAY, {})), 900)
         plan = run([], [entry("Gride", "Q123")], archive=archive)

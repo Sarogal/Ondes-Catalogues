@@ -89,3 +89,59 @@ class SpecializedArchiveAdmissions(unittest.TestCase):
         match = navigation.lookup(projection["nameIndex"], row["observedNames"][0])
         self.assertEqual(match["references"], [])
         self.assertEqual(projection["counts"]["admittedReferences"], 880)
+
+    def test_artifact_admission_requires_exact_reviewed_input_and_keeps_music_scope(self):
+        from automation.concerts import (
+            music_obscene_extreme_historical_nominations as obscene,
+            music_party_san_historical_nominations as party,
+            music_maryland_deathfest_historical_nominations as maryland,
+        )
+        sources = (
+            (obscene, "reviews/grossesondes-music-obscene-extreme-1999-2026-research.json", 943, 813),
+            (party, "reviews/grossesondes-music-party-san-1998-2026-research.json", 683, 357),
+            (maryland, "reviews/grossesondes-music-maryland-deathfest-2003-2026-cc-by-sa.json", 861, 474),
+        )
+        a = archive()
+        a["knownFestivals"].extend(reviewed_rows())
+        before = editorial.membership(a, DAY)
+        self.assertEqual(len(before), 2496)
+        for module, path, count, gain in sources:
+            raw = read(path)
+            a[module.FIELD] = raw
+            editions = module.review_artifact(raw)
+            labels = {seed.stable_name_key(name) for row in editions for name in row["lineup"]}
+            self.assertEqual(len(labels), count)
+            members = editorial.membership(a, DAY)
+            self.assertEqual(set(members), set(before) | labels)
+            self.assertEqual(len(set(members) - set(before)), gain)
+            self.assertTrue(all(registry.reviewed_observation({
+                "slug": row["slug"], "startDate": row["startDate"], "endDate": row["endDate"],
+                "source": row["source"], "performanceVerified": False}) for row in editions))
+            # The exact source dates alone are not authorization for a generic row.
+            fake = dict(editions[0], lineup=["Injected artist"])
+            self.assertEqual(editorial.membership({"schema": 2, "knownFestivals": [fake]}, DAY), {})
+            modified = copy.deepcopy(raw)
+            modified["editions"][0]["lineup"].append("Injected artist")
+            with self.assertRaises(ValueError):
+                editorial.membership({"schema": 2, "knownFestivals": [], module.FIELD: modified}, DAY)
+            before = members
+        report = seed.build(ENC, FEST, DAY, archive=a)
+        projection = build(ENC, report, active(), today=DAY,
+                           revoked_events=set(), revoked_artists=set())
+        self.assertEqual(projection["counts"]["admittedReferences"], 4140)
+        self.assertEqual(projection["counts"]["concertResearchEligibleReferences"], 4140)
+        self.assertFalse(projection["publicationAllowed"])
+        self.assertEqual(projection["approvalsProposed"], 0)
+        self.assertNotIn("Injected artist", {v["name"] for v in before.values()})
+        for label in ("Gride", "Ferox", "Devourment"):
+            key = seed.stable_name_key(label)
+            row = report["festivalNames"][key]
+            self.assertTrue(row["futureConcertResearchEnabled"])
+            for flag in ("identityAuthenticated", "genreAuthenticated", "concertVerified", "publicationAllowed"):
+                self.assertFalse(row[flag])
+            self.assertFalse(navigation.lookup(projection["nameIndex"], label)["eventPublicationAllowed"])
+        # The existing editorial manual facts must remain untouched.
+        old = seed.build(ENC, FEST, DAY, archive=archive())
+        for key, row in old["festivalNames"].items():
+            if "manualProfile" in row:
+                self.assertEqual(report["festivalNames"][key]["manualProfile"], row["manualProfile"])
