@@ -1,0 +1,27 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2026-12-30",
+  "slot": 3,
+  "source_series_checked": 30,
+  "total_source_series": 346,
+  "before_count": 2403,
+  "after_count": 2404,
+  "source_summary": {
+    "official_future_date_missing": 1,
+    "official_new_session_admitted": 1,
+    "official_new_session_held": 1,
+    "official_unchanged": 28
+  },
+  "catalogue_before_sha256": "e405a78ba22e942fd38a8ad97b0bfff5b03ae882898644d1a221675bee93db96",
+  "catalogue_after_sha256": "7af8171104e2bc185704826fff9fa7fa66ad4d0a3867b61981b83613aad3f9b3",
+  "operations": [
+    {
+      "id": "openagenda-28928715-2027-01-03",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/seeticket/events/28928715_lucie-et-la-promesse-de-noel",
+      "new_event_sha256": "ccac6ce4268963a5ff0e977cc9998b3789efa2cbf3360a7617a4961750609c04"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}
