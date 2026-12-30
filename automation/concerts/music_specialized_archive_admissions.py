@@ -28,6 +28,16 @@ REVIEWED_EDITIONS = {
     ('wacken-open-air', '2024-07-31', '2024-08-03') +
     ('https://www.wacken.com/fileadmin/user_upload/pdf/woa_24_running-order_print_A3_240726.pdf',):
         'e369a8aa3edbfbba08109789a2bfbf7b0823108ce1cf5c54a46512d7af12dc2c',
+    # Summer Breeze: dated organizer retrospectives, strict intersection with frozen research.
+    ('summer-breeze', '2016-08-17', '2016-08-20') +
+    ('https://www.summer-breeze.de/en/rueckblick/summer-breeze-2016/',):
+        '0610d52aaec4f1fe74ba6c49f239cc9339c9234285d9868cf318478b59402161',
+    ('summer-breeze', '2017-08-16', '2017-08-19') +
+    ('https://www.summer-breeze.de/en/rueckblick/summer-breeze-2017/',):
+        'a896dc9c15fc54178b4d1962f691f9c542c6973522bb3a1b151a46cd0a2232f2',
+    ('summer-breeze', '2018-08-15', '2018-08-18') +
+    ('https://www.summer-breeze.de/en/rueckblick/summer-breeze-2018-208275/',):
+        '72d9ac430e00a60f513671146eb565f6f6030a35bc787ecbd857fdad0e3bd773',
     # Summer Breeze: dated official gallery labels intersected with the pinned CC BY-SA source.
     ('summer-breeze', '2019-08-14', '2019-08-17') +
     ('https://www.summer-breeze.de/en/bilder/festival/summer-breeze-2019/',):
