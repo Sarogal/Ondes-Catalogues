@@ -5,7 +5,10 @@ import music_reviewed_identity_links as links
 import music_encyclopedia_navigation as navigation
 from festival_music_encyclopedia import date, stable_name_key
 
-FESTIVALS = {"hellfest", "motocultor-festival"}
+from automation.concerts import music_specialized_archive_admissions as specialized
+
+LICENSED_FESTIVALS = frozenset({"hellfest", "motocultor-festival"})
+FESTIVALS = LICENSED_FESTIVALS | specialized.SPECIALIZED_FESTIVALS
 
 
 def _archive(row, today):
@@ -22,7 +25,8 @@ def _archive(row, today):
             or not row.get("observedNames")
             or any(stable_name_key(n) != row["festivalNameId"] for n in row["observedNames"])):
         return False
-    return any(obs.get("slug") in slugs and obs.get("source")
+    return any(isinstance(obs, dict) and obs.get("slug") in slugs and obs.get("source")
+               and (obs["slug"] in LICENSED_FESTIVALS or specialized.reviewed_observation(obs))
                and date(obs.get("startDate")) and date(obs.get("endDate"))
                and obs["startDate"] <= obs["endDate"] <= today.isoformat()
                for obs in row.get("archiveObservations", []))
