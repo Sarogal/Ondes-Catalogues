@@ -882,6 +882,22 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Reprojeter les admissions musicales après actualisation (privé, sans réseau)
+        if: steps.access.outputs.ready == 'true' && steps.music_common_research.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The seed cycle uses the initial artist projection; now use the
+          # refreshed private research state, without a second discovery cycle.
+          if ! timeout 30s python public/automation/concerts/music_encyclopedia_active_profiles.py \
+              --encyclopedia confidential/automation/concerts/intake/artist-encyclopedia.json \
+              --international public/automation/music/international-admissions.json \
+              --music-research confidential/automation/concerts/intake/music-encyclopedia-research.json \
+              --visual-names confidential/automation/concerts/intake/wikidata-research.json \
+              > "$RUNNER_TEMP/concerts-private-logs/music-common-projection.log" 2>&1; then
+            echo "::warning::Projection musicale différée ; encyclopédie précédente conservée."
+          fi
+
       - name: Indexer les mémoires musicales existantes (privé, sans réseau)
         if: steps.access.outputs.ready == 'true' && steps.music_common_research.outputs.ready == 'true'
         shell: bash
