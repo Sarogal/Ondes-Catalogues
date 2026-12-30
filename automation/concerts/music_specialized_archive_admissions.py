@@ -606,6 +606,46 @@ def _key(row):
     return fields if all(isinstance(value, str) for value in fields) else None
 
 
+# Official archived baseline rows are research-only unless their complete row
+# and explicitly selected names have been reviewed. Do not duplicate or edit
+# the published history to apply a selective editorial decision.
+# Motocultor 2026: original official program, corroborated by the published
+# program and retrospective roster (see MUSIC_COMMON_ENCYCLOPEDIA.md).
+REVIEWED_BASELINE_SUBSETS = {
+    ('motocultor-festival', '2026-08-13', '2026-08-16', 'https://www.motocultor-festival.com/programmation-motocultor-2025-13-14-15-16-aout-2026-carhaix-29-bzh/'): (
+        'efcb22b0e5b83592c71ad1ca0cf2068708b7bdfbb4f1ffa0f2304b5999eaa929',
+        (
+            'Komodrag & The Mounodor',
+            'Pilori',
+            'Gravity',
+            'Hrafngrimr',
+            'Ice Sealed Eyes',
+            'Nawather',
+            'Vansind',
+            'Basaalt',
+            'Bruit≤',
+            'Hollow Jan',
+            'Jetsex',
+            'Les 3 Fromages',
+            'Monde de Merde',
+            'Múr',
+            'Shady Fat Kats',
+            'Sierra Veins',
+            "Steve'n'Seagulls",
+            'Coltaine',
+            'Heavy // Hitter',
+            'Holy Mother',
+            'John Cxnnor',
+            'Jools',
+            'Les Hommes Crabes',
+            'Modder',
+            'Monkeys on Mars',
+            'Pain Magazine',
+        ),
+    ),
+}
+
+
 def reviewed_observation(row):
     """Check that the stored observation belongs to a reviewed edition."""
     return (isinstance(row, dict) and row.get("performanceVerified") is False
@@ -632,6 +672,35 @@ def independent_review_rows(previous, row):
                     _key(prior)[3] != _key(row)[3] for prior in previous))
 
 
+def reviewed_baseline_observations(archive, today):
+    """Select only individually reviewed labels from a pinned baseline row.
+
+    A changed public row stays discovery-only until a new explicit review.
+    No source-domain or festival-slug wildcard can promote it.
+    """
+    if archive is None:
+        return
+    from automation.concerts.festival_music_encyclopedia import archive_observations
+    rows = archive.get("knownFestivals", [])
+    if not isinstance(rows, list) or len(rows) > 5000:
+        raise ValueError("Invalid archive for baseline editorial review")
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        review = REVIEWED_BASELINE_SUBSETS.get(_key(row))
+        if review is None:
+            continue
+        digest, labels = review
+        actual = hashlib.sha256(json.dumps(row, sort_keys=True, ensure_ascii=False,
+            separators=(",", ":")).encode("utf-8")).hexdigest()
+        if actual != digest:
+            continue
+        if not set(labels) <= set(row["lineup"]):
+            raise ValueError("Reviewed baseline labels missing")
+        selected = dict(row, lineup=list(labels))
+        yield from archive_observations({"schema": 2, "knownFestivals": [selected]}, today)
+
+
 def observations(archive, today):
     """Only exact reviewed rows may confer scope; use the normal date filters."""
     if archive is None:
@@ -645,6 +714,8 @@ def observations(archive, today):
         if exact_reviewed_edition(row):
             reviewed.append(row)
     yield from archive_observations({"schema": 2, "knownFestivals": reviewed}, today)
+
+    yield from reviewed_baseline_observations(archive, today)
 
     # A generic knownFestivals row cannot impersonate an approved artifact.
     # Only the existing immutable validators open these three streams.

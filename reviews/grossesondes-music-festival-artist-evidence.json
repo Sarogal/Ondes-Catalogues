@@ -440,6 +440,132 @@
       "genreLabel": "Antiquity Doom",
       "observedOn": "2026-12-19",
       "sourceUrl": "https://www.motocultor-festival.com/27-groupes-rejoignent-laffiche-de-ledition-2025/"
+    },
+    {
+      "artistName": "Holy Mother",
+      "countryLabel": "USA",
+      "editionYear": 2026,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Power / Heavy Metal",
+      "observedOn": "2026-12-30",
+      "sourceUrl": "https://www.motocultor-festival.com/en_en/artiste/holy-mother/"
+    },
+    {
+      "artistName": "Ice Sealed Eyes",
+      "countryLabel": "Belgique",
+      "editionYear": 2026,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Newcore",
+      "observedOn": "2026-12-30",
+      "sourceUrl": "https://www.motocultor-festival.com/en_en/artiste/ice-sealed-eyes/"
+    },
+    {
+      "artistName": "Hollow Jan",
+      "countryLabel": "Corée du Sud",
+      "editionYear": 2026,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Screamo / Post-Rock",
+      "observedOn": "2026-12-30",
+      "sourceUrl": "https://www.motocultor-festival.com/artiste/hollow-jan/"
+    },
+    {
+      "artistName": "Steve'n'Seagulls",
+      "countryLabel": "Finlande",
+      "editionYear": 2026,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Rock / Bluegrass",
+      "observedOn": "2026-12-30",
+      "sourceUrl": "https://www.motocultor-festival.com/en_en/artiste/stevenseagulls/"
+    },
+    {
+      "artistName": "Hrafngrimr",
+      "countryLabel": "France",
+      "editionYear": 2026,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Folk Metal",
+      "observedOn": "2026-12-30",
+      "sourceUrl": "https://www.motocultor-festival.com/en_en/artiste/hrafngrimr/"
+    },
+    {
+      "artistName": "Heavy // Hitter",
+      "countryLabel": "USA",
+      "editionYear": 2026,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Deathcore",
+      "observedOn": "2026-12-30",
+      "sourceUrl": "https://www.motocultor-festival.com/artiste/heavy-hitter/"
+    },
+    {
+      "artistName": "Shady Fat Kats",
+      "countryLabel": "France",
+      "editionYear": 2026,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Pop Punk",
+      "observedOn": "2026-12-30",
+      "sourceUrl": "https://www.motocultor-festival.com/artiste/shady-fat-kats/"
+    },
+    {
+      "artistName": "Monde de Merde",
+      "countryLabel": "France",
+      "editionYear": 2026,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Punk",
+      "observedOn": "2026-12-30",
+      "sourceUrl": "https://www.motocultor-festival.com/artiste/monde-de-merde/"
+    },
+    {
+      "artistName": "Les 3 Fromages",
+      "countryLabel": "France",
+      "editionYear": 2026,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Pop / Rock humoristique",
+      "observedOn": "2026-12-30",
+      "sourceUrl": "https://www.motocultor-festival.com/artiste/les-3-fromages/"
+    },
+    {
+      "artistName": "Basaalt",
+      "countryLabel": "France",
+      "editionYear": 2026,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Alternative Metal",
+      "observedOn": "2026-12-30",
+      "sourceUrl": "https://www.motocultor-festival.com/artiste/basaalt/"
+    },
+    {
+      "artistName": "Komodrag & The Mounodor",
+      "countryLabel": "France",
+      "editionYear": 2026,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Rock / Heavy / Psych",
+      "observedOn": "2026-12-30",
+      "sourceUrl": "https://www.motocultor-festival.com/artiste/komodrag-and-the-mounodor/"
+    },
+    {
+      "artistName": "John Cxnnor",
+      "countryLabel": "Danemark",
+      "editionYear": 2026,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Industrial Doom Rave",
+      "observedOn": "2026-12-30",
+      "sourceUrl": "https://www.motocultor-festival.com/artiste/john-cxnnor/"
+    },
+    {
+      "artistName": "Jools",
+      "countryLabel": "Angleterre",
+      "editionYear": 2026,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Punk / UK",
+      "observedOn": "2026-12-30",
+      "sourceUrl": "https://www.motocultor-festival.com/artiste/jools/"
+    },
+    {
+      "artistName": "Vansind",
+      "countryLabel": "Danemark",
+      "editionYear": 2026,
+      "festivalSlug": "motocultor-festival",
+      "genreLabel": "Folk Metal",
+      "observedOn": "2026-12-30",
+      "sourceUrl": "https://www.motocultor-festival.com/artiste/vansind/"
     }
   ],
   "schema": "grossesondes.music.festival-artist-evidence.v1"
