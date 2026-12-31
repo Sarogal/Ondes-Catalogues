@@ -813,6 +813,15 @@ def run(folder, today, phase="primary", limit=24, download_json=None,
             adaptive_watch.save(folder, adaptive_samples, inventory, datetime.now(timezone.utc))
         except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError):
             report["adaptiveOfficialWatchHeld"] = True
+    # Reuse the already validated live Pages/Git reads. The trusted main
+    # checkout must also match its pinned publication head. Fixtures cannot
+    # claim deployment; the optional observer never changes intake authority.
+    if download_json is get_json and download_origin is load_verified_origin:
+        try:
+            from adaptive_regional_publication import save as save_publication_observation
+            save_publication_observation(folder, pages, git, today)
+        except (ImportError, OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError):
+            report["adaptiveRegionalPublicationHeld"] = True
     return report
 
 
