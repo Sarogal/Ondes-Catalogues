@@ -1662,6 +1662,9 @@ jobs:
           if [ -f automation/concerts/intake/adaptive-efficiency-shadow.json ]; then
             git add --sparse -- automation/concerts/intake/adaptive-efficiency-shadow.json
           fi
+          if [ -f automation/concerts/intake/adaptive-efficiency-history.json ]; then
+            git add --sparse -- automation/concerts/intake/adaptive-efficiency-history.json
+          fi
           if [ -f automation/concerts/intake/published-lineup-audit.json ]; then
             git add --sparse -- automation/concerts/intake/published-lineup-audit.json
           fi
