@@ -12,9 +12,9 @@ from pathlib import Path
 import tempfile
 
 if __package__:
-    from .source_transport_observation import totals as transport_totals
+    from .source_transport_observation import totals as transport_totals, regional_transport_fields
 else:
-    from source_transport_observation import totals as transport_totals
+    from source_transport_observation import totals as transport_totals, regional_transport_fields
 
 SCHEMA = "grossesondes.adaptive-source-shadow.v1"
 WINDOW = 90
@@ -153,10 +153,17 @@ def festival_inputs(state, registry):
             continue
         status = {"SCANNED": "read", "INACCESSIBLE": "error"}[item["status"]]
         day = date.fromisoformat(item["lastAttempted"])
+        envelope = regional_transport_fields(item, day.isoformat(), "ROOT")
+        cost = transport_totals(envelope.get("transportObservation"))
+        # Keep the existing per-source/Paris-date snapshot identity (one root
+        # per day). The exact attempt timestamp remains in private diagnostics;
+        # pagination is not an independent root and is not scored here.
         rows.append(observation(urls[url], "regional_index_root",
                                 day.isoformat() + "T00:00:00+00:00", status,
                                 pages_read=1 if status == "read" else None,
-                                raw_leads=item.get("thematic_links") if status == "read" else None))
+                                raw_leads=item.get("thematic_links") if status == "read" else None,
+                                requests=cost["dispatches"] if cost is not None else None,
+                                elapsed_ms=cost["elapsedMs"] if cost is not None else None))
     return pool, rows, unmatched
 
 
