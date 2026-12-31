@@ -1511,7 +1511,8 @@ jobs:
             else
               if ! (cd public && python -m automation.concerts.adaptive_concert_efficiency \
                   --private-checkout ../confidential \
-                  --sources automation/concerts/sources.json) \
+                  --sources automation/concerts/sources.json \
+                  --trigger "${{ github.event_name }}") \
                   > "$RUNNER_TEMP/concerts-private-logs/adaptive-efficiency-shadow.log" 2>&1; then
                 echo "::warning::Comparaison adaptative indisponible, collecte inchangée."
               fi
