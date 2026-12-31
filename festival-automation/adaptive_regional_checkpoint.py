@@ -21,6 +21,7 @@ from automation.common.source_transport_observation import regional_transport_fi
 from regional_festival_discovery import load_indexes, SHARED_INDEX_URLS, permitted_url, MAX_INDEXES
 from regional_agenda_pagination import canonical_page_url
 from regional_source_diagnostics import KEY
+import adaptive_regional_comparison as comparison
 
 SCHEMA = "grossesondes.festival.adaptive-regional.v1"
 FILE = "adaptive-regional-shadow.json"
@@ -150,6 +151,8 @@ def build(previous, report, state, seeds, now, shared_urls):
         counts["errors"] += int(row["status"] == "error")
         counts["held"] += int(row["status"] == "held")
     return {"schema": SCHEMA, "ledger": ledger,
+            "comparisonRegistryDigest": comparison.digest(pool),
+            "comparisonHistory": comparison.compare(previous, incoming, unknown, pool, now),
             "latest": {**ranking, "selectionApplied": False, "sourceRewards": None,
                        "publicationAllowed": False, "currentMeasuredRoots": root_ids,
                        "currentMeasuredPaginationAttempts": sum(r["method"].startswith(PAGE + ":")
