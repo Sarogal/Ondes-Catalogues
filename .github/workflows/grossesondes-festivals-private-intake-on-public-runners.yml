@@ -340,6 +340,10 @@ jobs:
           # are validated without named-festival whitelists or any HTTP.
           # Only the separate cloud publisher may authorize real additions.
           run_private generic_publisher_funnel python "$ENGINE/national_generic_publisher_funnel.py" --intake "$INTAKE" --catalog application/docs/grossesondes/festivals.json
+          if ! python "$ENGINE/adaptive_regional_lineage.py" --intake "$INTAKE" --catalog application/docs/grossesondes/festivals.json \
+              > /tmp/grossesondes-private-logs/adaptive-regional-lineage.log 2>&1; then
+            echo "::warning::Provenance adaptative régionale indisponible ; collecte inchangée."
+          fi
           run_private blocker_inventory python "$ENGINE/national_blocker_inventory.py" --intake "$INTAKE" --catalog application/docs/grossesondes/festivals.json
           test -s "$REPORT"
           python - "$REPORT" <<'PY'
@@ -443,6 +447,9 @@ jobs:
           fi
           if [[ -f automation-intake/grossesondes/adaptive-regional-shadow.json ]]; then
             git add -- automation-intake/grossesondes/adaptive-regional-shadow.json
+          fi
+          if [[ -f automation-intake/grossesondes/adaptive-regional-lineage.json ]]; then
+            git add -- automation-intake/grossesondes/adaptive-regional-lineage.json
           fi
           if git diff --cached --quiet; then
             echo "Aucun changement des états privés ; rien à envoyer."
