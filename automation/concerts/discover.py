@@ -1260,6 +1260,21 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                              "nautilusIndexLeads": len(rows)})
                 report.append(info)
                 continue
+            # Fixed-venue mixed programmes may expose dated article cards
+            # whose artist links have no event keywords or datetime tags.
+            # Discover from this already guarded P2 index, not from a guessed
+            # genre or an entire festival edition. No new detail requests here.
+            import fixed_venue_dated_programme
+            if source.get("adapter") == fixed_venue_dated_programme.PROFILE:
+                rows = fixed_venue_dated_programme.index_candidates(first, final, source, day)
+                for record in rows:
+                    mark_match(record, known)
+                    remember(source, record)
+                info.update({"pagesChecked": 1, "candidatesDetected": len(rows),
+                             "eventDetailLinksFound": len(rows), "eventDetailPagesFetched": 0,
+                             "htmlVisibleBillLeads": len(rows)})
+                report.append(info)
+                continue
             parser = EventHtml()
             parser.feed(first)
             pages = [(first, final)]
