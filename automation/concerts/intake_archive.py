@@ -39,6 +39,10 @@ def identity_signature(candidate):
     if (candidate.get("source") == "grillen_official_detail_review"
             and "artistNamesToVerify" in candidate):
         fields += ("artistNamesToVerify",)
+    if candidate.get("source") == "official_fixed_venue_dated_card_review":
+        # A changed supporting act or individual detail claim is a new
+        # observation, even if the lead and public title have not changed.
+        fields += ("artistNamesToVerify", "eventDetailUrl", "lineupToConfirm")
     return json.dumps(
         {field: candidate.get(field) for field in fields},
         sort_keys=True, ensure_ascii=False, separators=(",", ":"))
