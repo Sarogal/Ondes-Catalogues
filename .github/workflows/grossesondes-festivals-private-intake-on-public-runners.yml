@@ -265,6 +265,10 @@ jobs:
           # No OpenData URL may authorize a detail fetch or a publisher.
           run_private openagenda_public_research python "$ENGINE/national_openagenda_research.py" --intake "$INTAKE" --catalog application/docs/grossesondes/festivals.json
           run_private regions python "$ENGINE/regional_festival_discovery.py" --intake "$INTAKE" --report "$REPORT" --limit 8
+          if ! python "$ENGINE/adaptive_regional_checkpoint.py" --intake "$INTAKE" --report "$REPORT" \
+              > /tmp/grossesondes-private-logs/adaptive-regional-shadow.log 2>&1; then
+            echo "::warning::Historique adaptatif régional indisponible ; collecte inchangée."
+          fi
           run_private future python "$ENGINE/curated_future_lead_watch.py" --intake "$INTAKE" --report "$REPORT" --limit 2
           run_private future_review python "$ENGINE/curated_future_review.py" --intake "$INTAKE" --report "$REPORT"
           run_private corroboration python "$ENGINE/curated_corroboration.py" --intake "$INTAKE" --report "$REPORT" --limit 2
@@ -436,6 +440,9 @@ jobs:
             automation-intake/grossesondes/future-festival-city-review.json
           if [[ -f automation-intake/grossesondes/official-poster-ocr-cache.json ]]; then
             git add -- automation-intake/grossesondes/official-poster-ocr-cache.json
+          fi
+          if [[ -f automation-intake/grossesondes/adaptive-regional-shadow.json ]]; then
+            git add -- automation-intake/grossesondes/adaptive-regional-shadow.json
           fi
           if git diff --cached --quiet; then
             echo "Aucun changement des états privés ; rien à envoyer."
