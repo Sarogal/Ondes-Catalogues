@@ -703,6 +703,7 @@ def main():
     p.add_argument("--approvals", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--report", required=True)
+    p.add_argument("--adaptive-baseline-out", help="Optional private snapshot of the exact review catalogue")
     p.add_argument("--scan-slot", type=int, choices=(0, 1, 2), default=0,
                    help="Different independent cohorts on the 3 daily UTC slots")
     p.add_argument("--review-limit", type=int, choices=range(1, 41), default=16,
@@ -717,7 +718,14 @@ def main():
                 return json.load(r)
         return json.loads(Path(value).read_text(encoding="utf-8"))
     original = load(args.approvals)
-    reviewed, report = process(load(args.registry), load(args.catalogue), original,
+    catalogue = load(args.catalogue)
+    if args.adaptive_baseline_out:
+        try:
+            Path(args.adaptive_baseline_out).write_text(
+                json.dumps(catalogue, ensure_ascii=False) + "\n", encoding="utf-8")
+        except OSError:
+            print("Optional adaptive baseline unavailable; existing review continued.")
+    reviewed, report = process(load(args.registry), catalogue, original,
                                discover.today_fr(), limit=args.review_limit, scan_slot=args.scan_slot)
     Path(args.out).write_text(json.dumps(reviewed, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     Path(args.report).write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
