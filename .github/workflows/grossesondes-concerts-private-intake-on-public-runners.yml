@@ -1000,9 +1000,27 @@ jobs:
               --approvals confidential/automation/concerts/approved.json \
               --out "$RUNNER_TEMP/concerts-official-approvals-preview.json" \
               --report "$RUNNER_TEMP/concerts-official-review.json" \
+              --adaptive-baseline-out "$RUNNER_TEMP/concerts-adaptive-review-baseline.json" \
               > "$RUNNER_TEMP/concerts-private-logs/official-review.log" 2>&1; then
             echo "::error::La revue officielle Concerts a échoué : approbation suspendue"
             exit 1
+          fi
+          # Observe only the committed ledger and clean Git catalogue before
+          # this run can apply any new approval. Keep evidence private.
+          if git -C public diff --quiet HEAD -- docs/grossesondes/concerts.json &&
+              git -C confidential diff --quiet HEAD -- automation/concerts/approved.json &&
+              [ -s "$RUNNER_TEMP/concerts-adaptive-review-baseline.json" ]; then
+            if ! (cd public && python -m automation.concerts.adaptive_publication_checkpoint \
+                --private-checkout ../confidential \
+                --review "$RUNNER_TEMP/concerts-official-review.json" \
+                --preview "$RUNNER_TEMP/concerts-official-approvals-preview.json" \
+                --review-baseline "$RUNNER_TEMP/concerts-adaptive-review-baseline.json" \
+                --public docs/grossesondes/concerts.json \
+                --public-revision "$(git rev-parse HEAD)" \
+                --sources automation/concerts/sources.json) \
+                > "$RUNNER_TEMP/concerts-private-logs/adaptive-publication-checkpoint.log" 2>&1; then
+              echo "::warning::Rapprochement adaptatif indisponible, revue poursuivie."
+            fi
           fi
           if [ "$GROSSES_ONDES_CONCERTS_AUTOREVIEW" = "enabled" ]; then
             echo "Contrôles privés et revue officielle validés ; approbations stockées uniquement en privé." >> "$GITHUB_STEP_SUMMARY"
@@ -1630,6 +1648,9 @@ jobs:
           fi
           if [ -f automation/concerts/intake/adaptive-result-journal.json ]; then
             git add --sparse -- automation/concerts/intake/adaptive-result-journal.json
+          fi
+          if [ -f automation/concerts/intake/adaptive-pending-publications.json ]; then
+            git add --sparse -- automation/concerts/intake/adaptive-pending-publications.json
           fi
           if [ -f automation/concerts/intake/published-lineup-audit.json ]; then
             git add --sparse -- automation/concerts/intake/published-lineup-audit.json
