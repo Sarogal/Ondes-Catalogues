@@ -92,6 +92,43 @@ class TourDiscoveryTests(unittest.TestCase):
         self.assertNotIn("time", candidate)
         self.assertTrue(candidate["candidateId"].startswith("artist-tour:"))
 
+    def test_tournee_salles_inconnues_puis_referencees_sans_redecouverte_artificielle(self):
+        # The tour, not a venue allowlist, supplies two previously unknown
+        # physical venues. Even identical room names in different cities
+        # must remain separate pending leads.
+        first=dict(RAW,location={"name":"Salle Synthétique Nouvelle", "address":{
+            "addressLocality":"Brest","addressCountry":"FR"}})
+        second=dict(first,location={"name":"Salle Synthétique Nouvelle", "address":{
+            "addressLocality":"Rennes","addressCountry":"FR"}})
+        page="<script type='application/ld+json'>"+json.dumps({"@graph":[first,second]})+"</script>"
+        candidates,checks=tour.scan(CATALOG,CONFIG,DAY,fetch=lambda url,**kw:(page,url),
+                                    robots=lambda url,cache:True)
+        self.assertEqual(len(candidates),2)
+        self.assertEqual(len({c["candidateId"] for c in candidates}),2)
+        self.assertEqual({c["city"] for c in candidates},{"Brest","Rennes"})
+        for c in candidates:
+            self.assertTrue(c["newVenueToReview"])
+            self.assertIsNone(c["venueIdIfKnown"])
+            self.assertTrue(c["coordinatesToVerify"])
+            self.assertFalse(c["publicationAllowed"])
+            self.assertNotIn("latitude",c)
+        report=tour.build_report(CATALOG,CONFIG,DAY,candidates,checks)
+        state,summary=intake_archive.merge(None,report,"2026-11-04T12:00:00Z")
+        self.assertEqual(summary["added"],2)
+        self.assertTrue(all(r["status"]=="pending_review" for r in state["items"].values()))
+        # Simulate the independent venue admission, not a new concert nor an
+        # authorization granted by this test/collector.
+        later=dict(CATALOG,venues=CATALOG["venues"]+[{
+            "id":"independently-verified-brest", "name":"Salle Synthétique Nouvelle", "city":"Brest"}])
+        updated=tour.event_candidate(first,SOURCE,"Resolve",later,DAY)
+        before=next(c for c in candidates if c["city"]=="Brest")
+        self.assertEqual(updated["candidateId"],before["candidateId"])
+        self.assertEqual(updated["venueIdIfKnown"],"independently-verified-brest")
+        self.assertFalse(updated["newVenueToReview"])
+        self.assertFalse(updated["publicationAllowed"])
+        untouched=tour.event_candidate(second,SOURCE,"Resolve",later,DAY)
+        self.assertTrue(untouched["newVenueToReview"])
+
     def test_annee_pays_ville_et_salle_obligatoires(self):
         for change in [
             {"startDate": "février 2027"},
@@ -180,3 +217,4 @@ class TourDiscoveryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
