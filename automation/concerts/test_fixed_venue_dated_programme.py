@@ -7,6 +7,8 @@ import unittest
 from unittest.mock import patch
 
 import discover
+import intake_archive
+import source_admission_intake
 import fixed_venue_dated_programme as programme
 import triage
 
@@ -103,6 +105,32 @@ class ProgrammeTests(unittest.TestCase):
         self.assertEqual(report[0]["sourceId"],SOURCE["id"])
         self.assertEqual(report[0]["eventDetailPagesFetched"],0)
         self.assertEqual(len(tracker._seen),7)
+
+    def test_private_observation_restarts_when_only_support_changes(self):
+        row=triage.triage(read(card(*CASES[2]))[0])
+        def remember(previous, candidate, instant):
+            return intake_archive.merge(previous, {
+                "schema": intake_archive.DISCOVERY_SCHEMA,
+                "candidates": [candidate], "triageCounts": {candidate["reviewBucket"]: 1},
+            }, instant)[0]
+        state=remember({},row,"2026-12-29T10:00:00+00:00")
+        state=remember(state,row,"2026-12-30T10:00:00+00:00")
+        self.assertEqual(state["items"][row["candidateId"]]["stableObservations"],2)
+        changed={**row,"artistNamesToVerify":[row["leadArtist"],"ZEP"]}
+        state=remember(state,changed,"2026-12-31T10:00:00+00:00")
+        record=state["items"][row["candidateId"]]
+        self.assertEqual(record["stableObservations"],1)
+        self.assertEqual(record["status"],"pending_review")
+        self.assertEqual(record["candidate"]["artistNamesToVerify"],[row["leadArtist"],"ZEP"])
+        self.assertFalse(record["candidate"]["publicationAllowed"])
+        queue=source_admission_intake.build(state,{"schemaVersion":1,"events":[]},TODAY,
+                                           organizer_sources=[],reviewed_venues={})
+        self.assertEqual(queue["previouslyUnreviewedHosts"],1)
+        self.assertFalse(queue["automaticTrustGranted"])
+        self.assertEqual(queue["reviewQueue"][0]["individualDetailClaimed"],0)
+        self.assertEqual(queue["reviewQueue"][0]["examples"][0]["artistNamesToVerify"],
+                         [row["leadArtist"],"ZEP"])
+        self.assertTrue(queue["reviewQueue"][0]["examples"][0]["lineupToConfirm"])
 
     def test_source_registration_no_publisher_or_festival_authority(self):
         self.assertTrue(programme.source_matches(SOURCE))
