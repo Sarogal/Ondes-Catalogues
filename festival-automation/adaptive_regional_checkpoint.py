@@ -22,6 +22,7 @@ from regional_festival_discovery import load_indexes, SHARED_INDEX_URLS, permitt
 from regional_agenda_pagination import canonical_page_url
 from regional_source_diagnostics import KEY
 import adaptive_regional_comparison as comparison
+import adaptive_regional_discovery_links as discovery_links
 
 SCHEMA = "grossesondes.festival.adaptive-regional.v1"
 FILE = "adaptive-regional-shadow.json"
@@ -153,6 +154,8 @@ def build(previous, report, state, seeds, now, shared_urls):
     return {"schema": SCHEMA, "ledger": ledger,
             "comparisonRegistryDigest": comparison.digest(pool),
             "comparisonHistory": comparison.compare(previous, incoming, unknown, pool, now),
+            "discoveryLinks": discovery_links.build(previous.get("discoveryLinks") if previous else None,
+                                                    report, state, incoming, ledger, seeds, now),
             "latest": {**ranking, "selectionApplied": False, "sourceRewards": None,
                        "publicationAllowed": False, "currentMeasuredRoots": root_ids,
                        "currentMeasuredPaginationAttempts": sum(r["method"].startswith(PAGE + ":")
