@@ -24,11 +24,14 @@ class BloodstockEditorialProfiles(unittest.TestCase):
         a = committed_seed_archive(ROOT)
         self.assertEqual(a["manualEditorialProfiles"],
                          read("reviews/grossesondes-music-manual-editorial-profiles.json"))
-        today = max(TODAY, DAY)
+        # Explicitly exercise a rebuild after the pinned Bloodstock review day.
+        # Never pass a future-dated prior state to the historical validator.
+        today = max(TODAY, DAY + dt.timedelta(days=1))
+        next_day = today + dt.timedelta(days=1)
         members = editorial.membership(a, today)
         profiles = editorial.manual_profiles(a, members, today)
         first = seed.build(ENC, FEST, today, archive=a)
-        fresh = seed.build(ENC, FEST, DAY, prior=first)
+        fresh = seed.build(ENC, FEST, next_day, prior=first)
         self.assertEqual(len(profiles), len(a["manualEditorialProfiles"]["profiles"]))
         for key, profile in profiles.items():
             self.assertEqual(first["festivalNames"][key]["manualProfile"], profile)
@@ -55,7 +58,7 @@ class BloodstockEditorialProfiles(unittest.TestCase):
         active = {"schema": "grossesondes.music.international-admissions.v1",
                   "eventPublicationAllowed": False, "artists": {},
                   "revokedWikidataIds": [], "revokedMusicBrainzIds": []}
-        projection = build(ENC, fresh, active, today=today,
+        projection = build(ENC, fresh, active, today=next_day,
                            revoked_events=set(), revoked_artists=set())
         self.assertEqual(projection["counts"]["admittedReferences"], len(members))
         self.assertEqual(projection["counts"]["concertResearchEligibleReferences"], len(members))
