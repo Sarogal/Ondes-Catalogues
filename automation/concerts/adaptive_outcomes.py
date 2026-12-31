@@ -89,7 +89,7 @@ def _same_slot(left, right):
             and isinstance(ids, list) and any(isinstance(v, str) and v in right["artistIds"] for v in ids))
 
 
-def reconcile(registry, review, approvals, baseline, current, deployed=None):
+def reconcile(registry, review, approvals, baseline, current, deployed=None, *, _observed=None):
     if not isinstance(registry, dict) or registry.get("schema") != "grossesondes.concert.intake.v1" or not isinstance(registry.get("items"), dict):
         raise ValueError("Invalid private intake schema")
     if not isinstance(approvals, dict) or approvals.get("schema") != "grossesondes.concert.approvals.v1":
@@ -181,6 +181,7 @@ def reconcile(registry, review, approvals, baseline, current, deployed=None):
             outcomes["unresolved_public_match"] += 1
             continue
         outcomes["observed_catalogue_delta"] += 1
+        deployed_match = False
         if deployment is not None:
             deployed_day, deployed_id, deployed_pair = deployment
             rows = deployed_id[eid]
@@ -188,6 +189,10 @@ def reconcile(registry, review, approvals, baseline, current, deployed=None):
                     and len(deployed_pair[_pair(event)]) == 1
                     and _same(observed, rows[0]) and rows[0].get("history") == history):
                 outcomes["also_observed_in_supplied_deployment"] += 1
+                deployed_match = True
+        if _observed is not None:
+            # Internal, offline-only evidence hook; the CLI remains aggregate.
+            _observed(eid, cids[0], approval, deployed_match)
 
     return {"schema": "grossesondes.concert.adaptive-outcomes.v1",
             "publicationAllowed": False, "sourceAttributionAvailable": False,
