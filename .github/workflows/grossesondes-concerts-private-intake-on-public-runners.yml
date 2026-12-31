@@ -1508,6 +1508,13 @@ jobs:
                 --sources automation/concerts/sources.json) \
                 > "$RUNNER_TEMP/concerts-private-logs/adaptive-cost-checkpoint.log" 2>&1; then
               echo "::warning::Mémoire privée des coûts indisponible, archivage poursuivi."
+            else
+              if ! (cd public && python -m automation.concerts.adaptive_concert_efficiency \
+                  --private-checkout ../confidential \
+                  --sources automation/concerts/sources.json) \
+                  > "$RUNNER_TEMP/concerts-private-logs/adaptive-efficiency-shadow.log" 2>&1; then
+                echo "::warning::Comparaison adaptative indisponible, collecte inchangée."
+              fi
             fi
           fi
 
@@ -1651,6 +1658,9 @@ jobs:
           fi
           if [ -f automation/concerts/intake/adaptive-pending-publications.json ]; then
             git add --sparse -- automation/concerts/intake/adaptive-pending-publications.json
+          fi
+          if [ -f automation/concerts/intake/adaptive-efficiency-shadow.json ]; then
+            git add --sparse -- automation/concerts/intake/adaptive-efficiency-shadow.json
           fi
           if [ -f automation/concerts/intake/published-lineup-audit.json ]; then
             git add --sparse -- automation/concerts/intake/published-lineup-audit.json
