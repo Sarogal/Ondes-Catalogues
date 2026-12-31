@@ -12,8 +12,8 @@ class VenueAuditTests(unittest.TestCase):
         self.registry=json.loads((Path(__file__).resolve().parent/"venues-national.json").read_text(encoding="utf-8"))
         self.sources=json.loads((Path(__file__).resolve().parent/"sources.json").read_text(encoding="utf-8"))
 
-    def test_119_ids_uniques_et_repartition_coherente(self):
-        self.assertEqual(len(audit.load_registry(self.registry)),119)
+    def test_120_ids_uniques_et_repartition_coherente(self):
+        self.assertEqual(len(audit.load_registry(self.registry)),120)
         tampered=json.loads(json.dumps(self.registry))
         tampered["venues"].append(dict(tampered["venues"][0]))
         with self.assertRaises(ValueError):
@@ -26,7 +26,7 @@ class VenueAuditTests(unittest.TestCase):
     def test_repartition_de_provenance(self):
         from collections import Counter
         self.assertEqual(Counter(v["sourceType"] for v in self.registry["venues"]),
-                         Counter({"existing":43,"directory":33,"official":41,"institutional":2}))
+                         Counter({"existing":43,"directory":33,"official":42,"institutional":2}))
 
     def test_annuaire_ne_deviens_jamais_agenda_officiel(self):
         x=next(v for v in self.registry["venues"] if v["sourceType"]=="directory" and not v.get("verifiedAgendaUrl"))
@@ -41,14 +41,23 @@ class VenueAuditTests(unittest.TestCase):
         row=audit.inspect(x,{})
         self.assertEqual(row["status"],"missing_official_agenda")
 
-    def test_dix_neuf_agendas_identifies(self):
+    def test_vingt_agendas_identifies(self):
         found=[v for v in self.registry["venues"] if v.get("verifiedAgendaUrl")]
-        self.assertEqual(len(found),19)
+        self.assertEqual(len(found),20)
         self.assertTrue(all(v["verifiedAgendaUrl"].startswith("https://") for v in found))
         vauban=next(v for v in self.registry["venues"] if v["name"]=="Cabaret Vauban")
         self.assertFalse(vauban["enabled"])
         self.assertIn("live",vauban["agendaStatus"])
         self.assertFalse(any(v.get("publish_automatically") for v in self.sources["venues"]))
+
+    def test_programmation_mixte_arenes_sans_autorite_de_publication(self):
+        venue=next(v for v in self.registry["venues"] if v["id"]=="salle-arenes-nimes-30")
+        self.assertEqual((venue["city"], venue["department"], venue["sourceType"]),("Nîmes","30","official"))
+        self.assertFalse(venue["enabled"])
+        source=next(v for v in self.sources["venues"] if v["id"]=="official-20261231-arenes-nimes-programme")
+        self.assertEqual(venue["verifiedAgendaUrl"],source["url"])
+        self.assertEqual(source["kind"],"official_fixed_venue_programme_review")
+        self.assertIs(source["publish_automatically"],False)
 
     def test_signaux_flux(self):
         parser=audit.Signals()
