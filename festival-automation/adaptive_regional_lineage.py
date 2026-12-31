@@ -21,7 +21,8 @@ from grossesondes_institutional_edition import (
     PROOF_MODE, PUBLISHED_CONFIDENCE, PUBLISHED_STATUS, validate_private_proposal,
 )
 from national_detail_qualification import _eligible_sources
-from adaptive_regional_checkpoint import pool_for, safe_path, read, require, shadow
+from adaptive_regional_checkpoint import pool_for, safe_path, read, require, shadow, FILE as TRANSPORT_FILE
+import adaptive_regional_proof_attempts as proof_attempts
 from regional_festival_discovery import load_indexes
 
 SCHEMA = "grossesondes.festival.adaptive-regional-lineage.v1"
@@ -56,7 +57,7 @@ def proof_digest(source, proposal):
                    "dates": (proposal["startDate"], proposal["endDate"])})
 
 
-def proofs(state, queue, patch, seeds, today):
+def proofs(state, queue, patch, seeds, today, witnesses=None):
     require(state.get("schema") == "grossesondes.source-watch.v1"
             and patch.get("schema") == "grossesondes.patch.v1"
             and patch.get("generated_at") == today
@@ -102,9 +103,15 @@ def proofs(state, queue, patch, seeds, today):
                 continue
         except (ValueError, KeyError, TypeError):
             continue
-        output.append({"source": urls[spec["index_url"]],
-                       "pageDigest": digest(spec["index_page"]),
-                       "editionDigest": edition_digest(proposal), "slug": proposal["slug"]})
+        proof = {"source": urls[spec["index_url"]],
+                 "pageDigest": digest(spec["index_page"]),
+                 "editionDigest": edition_digest(proposal), "slug": proposal["slug"]}
+        output.append(proof)
+        if witnesses is not None:
+            lead = state["regional_festival_candidates_review_only"][spec["url"]]
+            witnesses[row_key(proof)] = {"detailDigest": digest(spec["url"]),
+                                         "titleDigest": digest(spec["title"]),
+                                         "firstSeen": lead["firstSeen"], "proofDigest": record["digest"]}
     return output
 
 
@@ -157,10 +164,11 @@ def valid_row(row, today):
             "Invalid retained snapshot transition")
 
 
-def build(previous, state, queue, patch, catalog, seeds, today):
+def build(previous, state, queue, patch, catalog, seeds, today, *, checkpoint=None):
     now = day(today)
     published_day, by_slug = snapshot(catalog, today)
-    incoming = proofs(state, queue, patch, seeds, today)
+    witnesses = {}
+    incoming = proofs(state, queue, patch, seeds, today, witnesses)
     if previous is None and not incoming:
         return None
     rows = {}
@@ -175,11 +183,13 @@ def build(previous, state, queue, patch, catalog, seeds, today):
             require(key not in rows, "Duplicate retained lineage")
             if now - day(row["latestProofDay"]) < timedelta(days=90):
                 rows[key] = dict(row)
+    new_keys = set()
     for proof in incoming:
         key = row_key(proof)
         if key in rows:
             rows[key]["latestProofDay"] = today
         else:
+            new_keys.add(key)
             row = {**proof, "firstProofDay": today, "latestProofDay": today,
                    "baselineSnapshotDay": published_day.isoformat(), "firstLaterMatch": None}
             row["baseline"] = snapshot_status(row, by_slug, published_day)
@@ -210,6 +220,8 @@ def build(previous, state, queue, patch, catalog, seeds, today):
                                                and status == "exact_match")
     return {"schema": SCHEMA, "asOf": today, "snapshotDay": published_day.isoformat(),
             "rows": [rows[k] for k in sorted(rows)],
+            "attemptLinks": proof_attempts.bind(previous.get("attemptLinks") if previous else None,
+                                                rows, witnesses, new_keys, checkpoint, pool, today),
             "latest": {"mode": "shadow", "sourceRewards": None, "publicationsAttributed": None,
                        "snapshotSignatureChecked": False, "selectionApplied": False,
                        "publicationAllowed": False, "currentPrivateProofs": len(incoming),
@@ -222,11 +234,12 @@ def run(intake, catalog, seeds, today):
     fd = os.open(lock, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, "w") as stream:
         fcntl.flock(stream, fcntl.LOCK_EX)
+        transport = safe_path(intake, TRANSPORT_FILE)
         result = build(read(path) if path.exists() else None,
                        read(safe_path(intake, "source-watch-state.json")),
                        read(safe_path(intake, "national-festival-discovery-review.json")),
                        read(safe_path(intake, "patch-" + today + ".json")),
-                       catalog, seeds, today)
+                       catalog, seeds, today, checkpoint=read(transport) if transport.exists() else None)
         if result is None:
             return False
         shadow.atomic_json(path, result)
