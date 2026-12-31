@@ -17,7 +17,8 @@ import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 import grossesondes_institutional_receipts as receipts
 import adaptive_regional_lineage as lineage
-from adaptive_regional_checkpoint import pool_for, safe_path, read, require, shadow
+from adaptive_regional_checkpoint import pool_for, safe_path, read, require, shadow, FILE as TRANSPORT_FILE
+import adaptive_regional_publication_attempts as publication_attempts
 from regional_festival_discovery import load_indexes
 
 SCHEMA="grossesondes.festival.adaptive-regional-publication.v1"
@@ -74,7 +75,7 @@ def validate_history(row,today):
             "Invalid retained public confirmation")
 
 
-def build(previous, private, pages, git, data, head, seeds, today):
+def build(previous, private, pages, git, data, head, seeds, today, *, checkpoint=None):
     now=lineage.day(today)
     snapshot=verified_snapshot(pages,git,data,head,today)
     if snapshot is None:
@@ -113,6 +114,7 @@ def build(previous, private, pages, git, data, head, seeds, today):
             if now-lineage.day(row["publishedAt"])<timedelta(days=90):
                 retained[row["receiptId"]]=dict(row)
     current=Counter()
+    current_matches=[]
     by_source=Counter()
     receipt_counts=Counter(r["slug"] for r in registered_receipts)
     retained_slugs={r["slug"]:k for k,r in retained.items()}
@@ -152,13 +154,20 @@ def build(previous, private, pages, git, data, head, seeds, today):
         else:
             retained[rid]={**identity,"firstConfirmedDay":today,"confirmedHeadBlobSha":blob}
             retained_slugs[slug]=rid
+        current_matches.append((receipt,proof,row))
         current["exactPublishedMatches"]+=1
         by_source[proof["source"]]+=1
         # The catalogue is deployed; map visibility is a separate field.
         current["declaredMapVisible"]+=int(row.get("showOnMap") is True)
     require(len(retained)<=MAX_ROWS,"Confirmation capacity exceeded")
+    try:
+        attempt_matches=publication_attempts.build(private,checkpoint,current_matches,pool,today)
+    except (ValueError,TypeError,KeyError,AttributeError,OverflowError):
+        # Optional attribution must not erase independent Pages confirmations.
+        attempt_matches=publication_attempts.empty("invalid_private_linkage")
     return {"schema":SCHEMA,"asOf":today,"snapshotDay":as_of.isoformat(),"headBlobSha":blob,
             "rows":[retained[k] for k in sorted(retained)],
+            "attemptMatches":attempt_matches,
             "latest":{"mode":"shadow","pagesAndGitAndPinnedHeadMatched":True,
                       "selectionApplied":False,"publicationAllowed":False,"sourceRewards":None,
                       "causalityProven":False,"publisherReceipts":len(registered_receipts),
@@ -182,8 +191,13 @@ def save(folder,pages,git,today,*,checkout=None):
     fd=os.open(lock,os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
     with os.fdopen(fd,"w") as stream:
         fcntl.flock(stream,fcntl.LOCK_EX)
+        try:
+            transport=safe_path(folder,TRANSPORT_FILE)
+            checkpoint=read(transport) if transport.exists() else None
+        except (OSError,ValueError,TypeError):
+            checkpoint=None
         result=build(read(target) if target.exists() else None,read(private_path),
-                     pages,git,data,head,seeds,today)
+                     pages,git,data,head,seeds,today,checkpoint=checkpoint)
         if result is None:
             return False
         shadow.atomic_json(target,result)
