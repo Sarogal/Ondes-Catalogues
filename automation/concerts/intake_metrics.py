@@ -429,6 +429,9 @@ def build(discovery, tours, registry, official, watch, archive_summaries, when,
         **describe_open_world(open_world),
         "generatedAt": when,
         "venueObservationAt": discovery.get("generatedAt"),
+        "venueScanSlot": (discovery.get("scanSlot")
+                          if type(discovery.get("scanSlot")) is int
+                          and discovery["scanSlot"] in (0, 1, 2) else None),
         "openAgendaDiscovery": oa,
         "additionalArchiveChannels": optional_archives,
         "additionalArchiveCoverageComplete": all(v is not None for v in optional_archives.values()),
