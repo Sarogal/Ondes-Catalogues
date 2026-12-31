@@ -30,6 +30,7 @@ FIELDS = {"observedAt", "scanSlot", "asOf", "registryDigest", "policy",
           "coverage", "optionalCost", "mandatoryCost", "positiveEvidenceSources",
           "eligibleOptional", "cohort"}
 COST_FIELDS = {"dispatches", "elapsedMs", "failedCalls"}
+TRIGGERS = {"schedule", "push", "workflow_dispatch", "unknown"}
 
 
 def require(ok, message):
@@ -49,7 +50,7 @@ def cost(rows):
     return {key: sum(row[key] for row in measured) for key in sorted(COST_FIELDS)}
 
 
-def entry(report, metrics, sources, as_of):
+def entry(report, metrics, sources, as_of, trigger="unknown"):
     require(report.get("schema") == REPORT_SCHEMA and report.get("mode") == "shadow"
             and report.get("selectionApplied") is False and report.get("publicationAllowed") is False
             and report.get("sourceRewards") is None and report.get("asOf") == as_of.isoformat()
@@ -95,6 +96,7 @@ def entry(report, metrics, sources, as_of):
     return validate_entry({
         "observedAt": journal._utc(metrics["venueObservationAt"]), "scanSlot": slot,
         "asOf": as_of.isoformat(), "registryDigest": digest(sources), "policy": POLICY,
+        "trigger": trigger,
         "actual": actual, "control": control, "proposed": proposed,
         "eligibleOptional": sorted(optional), "cohort": cohort,
         "mandatoryMeasured": mandatory_actual, "explorationSlots": report["explorationSlots"],
@@ -105,7 +107,9 @@ def entry(report, metrics, sources, as_of):
 
 
 def validate_entry(row, as_of):
-    require(isinstance(row, dict) and set(row) == FIELDS and row["policy"] == POLICY
+    # Old shadow entries have no authenticated trigger; never infer schedule.
+    require(isinstance(row, dict) and set(row) in (FIELDS, FIELDS | {"trigger"})
+            and row.get("trigger", "unknown") in TRIGGERS and row["policy"] == POLICY
             and isinstance(row["registryDigest"], str)
             and re.fullmatch(r"[a-f0-9]{64}", row["registryDigest"]) is not None
             and journal._slot(row["scanSlot"]), "Invalid history entry")
@@ -153,7 +157,7 @@ def validate_entry(row, as_of):
                  or (cohort["measuredAttempts"] > 0 and type(cohort["dispatches"]) is int
                      and 0 <= cohort["dispatches"] <= 100_000_000 * cohort["measuredAttempts"])),
             "Invalid mature cohort snapshot")
-    return {**row, "observedAt": observed}
+    return {**row, "observedAt": observed, "trigger": row.get("trigger", "unknown")}
 
 
 def merge(previous, rows, as_of):
@@ -190,6 +194,7 @@ def summarize(history):
         require(all(set(r["eligibleOptional"]) == eligible for r in rows), "Registry partition conflict")
         summaries.append({
             "policy": policy, "registryDigest": registry, "cycles": len(rows),
+            "cyclesByTrigger": dict(sorted(Counter(r.get("trigger", "unknown") for r in rows).items())),
             "cyclesWithoutMeasuredOptional": sum(not r["actual"] for r in rows),
             "cyclesWithPositiveEvidence": sum(r["positiveEvidenceSources"] > 0 for r in rows),
             "cyclesWithDifferentProposal": sum(r["control"] != r["proposed"] for r in rows),
@@ -214,8 +219,8 @@ def summarize(history):
             "causalGain": None, "retainedCycles": len(history["cycles"]), "partitions": summaries}
 
 
-def record(root, report, metrics, sources, as_of):
-    row = entry(report, metrics, sources, as_of)
+def record(root, report, metrics, sources, as_of, trigger="unknown"):
+    row = entry(report, metrics, sources, as_of, trigger)
     path = private_path(root, HISTORY)
     lock = private_path(root, Path(str(HISTORY) + ".lock"))
     fd = os.open(lock, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
