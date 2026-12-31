@@ -12,6 +12,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from . import adaptive_result_journal as journal
+from . import adaptive_efficiency_history as history
 from .adaptive_cost_checkpoint import CHECKPOINT, INTAKE, METRICS, private_path, read
 from ..common import adaptive_source_shadow as shadow
 from ..common.source_transport_observation import totals
@@ -135,8 +136,9 @@ def run(root, sources, now):
     if not state_path.exists():
         return False
     metrics = read(private_path(root, METRICS))
-    result = build(read(state_path), sources, metrics,
-                   now.astimezone(ZoneInfo("Europe/Paris")).date())
+    as_of = now.astimezone(ZoneInfo("Europe/Paris")).date()
+    result = build(read(state_path), sources, metrics, as_of)
+    result["historySummary"] = history.record(root, result, metrics, sources, as_of)
     shadow.atomic_json(private_path(root, REPORT), result)
     return True
 
