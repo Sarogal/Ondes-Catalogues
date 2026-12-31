@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 from . import adaptive_result_journal as journal
 from . import adaptive_efficiency_history as history
+from . import adaptive_pilot_readiness as pilot
 from .adaptive_cost_checkpoint import CHECKPOINT, INTAKE, METRICS, private_path, read
 from ..common import adaptive_source_shadow as shadow
 from ..common.source_transport_observation import totals
@@ -131,14 +132,16 @@ def build(state, sources, metrics, as_of):
     }
 
 
-def run(root, sources, now):
+def run(root, sources, now, trigger="unknown"):
     state_path = private_path(root, CHECKPOINT)
     if not state_path.exists():
         return False
     metrics = read(private_path(root, METRICS))
     as_of = now.astimezone(ZoneInfo("Europe/Paris")).date()
     result = build(read(state_path), sources, metrics, as_of)
-    result["historySummary"] = history.record(root, result, metrics, sources, as_of)
+    result["historySummary"] = history.record(root, result, metrics, sources, as_of, trigger)
+    result["pilotReadiness"] = pilot.assess(read(private_path(root, history.HISTORY)),
+                                               result, sources, metrics["venueObservationAt"], as_of)
     shadow.atomic_json(private_path(root, REPORT), result)
     return True
 
@@ -147,9 +150,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--private-checkout", type=Path, required=True)
     parser.add_argument("--sources", type=Path, required=True)
+    parser.add_argument("--trigger", choices=sorted(history.TRIGGERS), default="unknown")
     args = parser.parse_args()
     try:
-        changed = run(args.private_checkout, read(args.sources), datetime.now(timezone.utc))
+        changed = run(args.private_checkout, read(args.sources), datetime.now(timezone.utc), args.trigger)
     except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError):
         print("Adaptive efficiency comparison held; previous report preserved.")
         return 1
