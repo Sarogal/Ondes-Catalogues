@@ -451,6 +451,9 @@ jobs:
           if [[ -f automation-intake/grossesondes/adaptive-regional-lineage.json ]]; then
             git add -- automation-intake/grossesondes/adaptive-regional-lineage.json
           fi
+          if [[ -f automation-intake/grossesondes/adaptive-official-watch.json ]]; then
+            git add -- automation-intake/grossesondes/adaptive-official-watch.json
+          fi
           if git diff --cached --quiet; then
             echo "Aucun changement des états privés ; rien à envoyer."
           else
