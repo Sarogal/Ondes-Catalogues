@@ -1,7 +1,7 @@
 """Read-only editorial discovery for P'tites Ondes' radio/children universe.
 
-Only storytelling and performing-arts proposals complement the existing
-musical pipeline. Ordinary leisure, sport, science, nature, meals and crafts
+Storytelling and performing-arts proposals complement the existing
+musical pipeline; immersive family outings are research-only. Ordinary leisure, sport, science, nature, meals and crafts
 are NOT relevant merely because the audience includes children.
 
 No city, venue, organizer or agenda whitelist. A proposed category NEVER
@@ -34,6 +34,22 @@ ACTIVITY_PATTERNS = {
         r"\bpiece de theatre pour enfants\b",
     ),
 }
+
+# Deliberately separate from ACTIVITY_PATTERNS: merge_policy derives its
+# publishable categories from that mapping. A research hint must not enlarge it.
+IMMERSIVE_PRIMARY = re.compile(
+    r"\b(?:"
+    r"(?:parcours|balade|promenade|odyssee|sentier|jardin|foret) "
+    r"(?:lumineux|lumineuse|illumine[es]?|de lumieres)"
+    r"|festival (?:des? |de )?lanternes"
+    r"|exposition immersive|spectacle (?:de lumieres|lumineux)"
+    r")\b"
+)
+IMMERSIVE_NON_VISIT = re.compile(
+    r"\b(?:atelier|fabrication|construction|vente|location|formation|"
+    r"cours|recrutement)\b"
+)
+IMMERSIVE_FAMILY = re.compile(r"\b(?:petits et grands|toute la famille)\b")
 
 AUDIENCE = re.compile(
     r"\b(?:enfants?|jeune public|tout petits?|bebes?|familles?|"
@@ -89,11 +105,27 @@ def propose_family_activity(title, description):
     if ADULT_ONLY.search(body):
         outcome["decision"] = "adult_only_or_contradictory_audience"
         return outcome
-    if not AUDIENCE.search(audience_text(title, description)):
+    # Require the format in the title, not a side activity in a generic
+    # programme, and treat explicit all-generations wording as a research cue.
+    immersive = bool(IMMERSIVE_PRIMARY.search(name)
+                     and not IMMERSIVE_NON_VISIT.search(name))
+    audience = audience_text(title, description)
+    if not (AUDIENCE.search(audience)
+            or (immersive and IMMERSIVE_FAMILY.search(audience))):
         outcome["decision"] = "no_explicit_family_audience_cue"
         return outcome
     if MUSICAL.search(name):
         outcome["decision"] = "existing_musical_path_only"
+        return outcome
+    if immersive and re.search(
+            r"\b(?:interdit aux moins de 18 ans|a partir de 18 ans|"
+            r"18 ans et plus|majeurs uniquement)\b", body):
+        outcome["decision"] = "adult_only_or_contradictory_audience"
+        return outcome
+    if immersive:
+        outcome["category_proposal"] = "parcours-immersif"
+        outcome["category_label_proposal"] = FAMILY_TYPES["parcours-immersif"][0]
+        outcome["decision"] = "read_only_proposal_requires_full_proof"
         return outcome
     found = _category_matches(name) or _category_matches(body)
     if not found:
