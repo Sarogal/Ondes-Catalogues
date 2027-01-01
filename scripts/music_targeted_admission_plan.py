@@ -289,6 +289,18 @@ def historical_dates(archive, today, current_names):
             if len(spellings[scope.folded(key)]) == 1}
 
 
+def historical_review_ranks(archive, today):
+    """Reuse the read-only editorial backlog plan as a scheduling hint only."""
+    from scripts.music_historical_admission_audit import audit
+    result = audit(archive, today)
+    by_festival = {row["festival"]: rank for rank, row in enumerate(result["reviewPriority"])}
+    # An observation shared by several festivals belongs to the earliest
+    # planned review that covers it, not to several separate queue slots.
+    return {row["reference"]: min(by_festival[obs["festival"]]
+            for obs in row["observations"] if obs["festival"] in by_festival)
+            for row in result["pending"]}
+
+
 def plan(intake, memory, single_state, international_state, festivals=None, archive=None, booking_names=None, wacken_names=None, summer_breeze_names=None, *,
          today, limit=MAX_LIMIT, route=None):
     """Prioritize distinct future blocked dates, not duplicate observations.
@@ -389,9 +401,28 @@ def plan(intake, memory, single_state, international_state, festivals=None, arch
                 if (route is None or row["route"] == route)
                 and (row["route"] != "wikidata_only" or not attempts.held(
                     retry_rows, row["wikidataIdHint"], today=today))]
+    # Do not displace urgent event candidates or change any eligibility
+    # gate. Only history-only candidates use the offline backlog priorities.
+    # Known editorial names remain eligible for identity review, not a new
+    # editorial admission. The existing enrichment lanes are unchanged.
+    from automation.concerts.festival_music_encyclopedia import stable_name_key
+    ranks = (historical_review_ranks(archive, today)
+             if archive is not None and any(r["historicalNomination"] and
+                not (r["distinctBlockedDates"] or r["festivalNomination"])
+                for r in eligible) else {})
+    fallback_rank = max(ranks.values(), default=-1) + 1
+
+    def history_rank(row):
+        if row["distinctBlockedDates"] or row["festivalNomination"]:
+            return 0
+        if not row["historicalNomination"]:
+            return fallback_rank
+        return ranks.get(stable_name_key(row["artistNameHint"]), fallback_rank)
+
     eligible.sort(key=lambda r: (-r["distinctBlockedDates"],
                                  r["earliestFestivalDate"] is None if not r["distinctBlockedDates"] else False,
                                  r["earliestBlockedDate"] or r["earliestFestivalDate"] or "",
+                                 history_rank(r),
                                  -dt.date.fromisoformat(r["latestHistoricalDate"]).toordinal()
                                  if r["latestHistoricalDate"] else 0,
                                  (r.get("bookingNomination", False) or r.get("wackenNomination", False) or r.get("summerBreezeNomination", False) or r.get("archiveRosterNomination", False)) and not (r["distinctBlockedDates"] or
