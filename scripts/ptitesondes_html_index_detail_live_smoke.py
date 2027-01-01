@@ -27,12 +27,22 @@ MPT_INDEX = {
 }
 
 
+# Match the existing public catalogue drift limit (8 MB). This caps local
+# snapshot I/O, not live-source requests, and does not permit publication.
+MAX_SNAPSHOT_BYTES = 8_000_000
+
+
+def _read_catalogue_snapshot(snapshot_path):
+    with snapshot_path.open("rb") as stream:
+        data = stream.read(MAX_SNAPSHOT_BYTES + 1)
+    if len(data) > MAX_SNAPSHOT_BYTES:
+        raise ValueError("historical_snapshot_oversize")
+    return json.loads(data.decode("utf-8"))
+
+
 def _independent_context():
     snapshot_path = Path(__file__).resolve().parents[1] / "docs/ptitesondes/sorties.json"
-    data = snapshot_path.read_bytes()
-    if len(data) > 1_000_000:
-        raise ValueError("historical_snapshot_oversize")
-    catalogue = json.loads(data.decode("utf-8"))
+    catalogue = _read_catalogue_snapshot(snapshot_path)
     places = approved_public_venues()
     if (not isinstance(catalogue, dict)
             or not isinstance(catalogue.get("events"), list)
