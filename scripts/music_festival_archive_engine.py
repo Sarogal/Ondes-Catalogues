@@ -242,18 +242,23 @@ def validate(state, rows, today):
                 and page["status"] in {"pending", "index", "collected", "held"}
                 and isinstance(page["snapshots"], list) and len(page["snapshots"]) <= MAX_SNAPSHOTS)
         require((page["attempts"] == 0) == (page["lastAttempt"] is None))
-        seen = set()
+        seen = {}
+        occurrences = set()
         for obs in page["snapshots"]:
             require(url != root and isinstance(obs, dict)
                     and set(obs) == {"observedOn", "documentSha256", "names"}
                     and date(obs["observedOn"]) <= today
                     and isinstance(obs["documentSha256"], str)
                     and HASH.fullmatch(obs["documentSha256"])
-                    and obs["documentSha256"] not in seen
                     and isinstance(obs["names"], list) and 1 <= len(obs["names"]) <= MAX_NAMES
                     and all(label(n) for n in obs["names"])
                     and len(obs["names"]) == len(set(obs["names"])))
-            seen.add(obs["documentSha256"])
+            digest = obs["documentSha256"]
+            occurrence = (obs["observedOn"], digest)
+            require(occurrence not in occurrences
+                    and (digest not in seen or seen[digest] == obs["names"]))
+            occurrences.add(occurrence)
+            seen[digest] = obs["names"]
 
 
 def cycle(config, history, prior, *, today, fetch=None, limit=MAX_PER_CYCLE, checkpoint=None):
@@ -303,7 +308,15 @@ def cycle(config, history, prior, *, today, fetch=None, limit=MAX_PER_CYCLE, che
                     page["status"] = "index"
                 else:
                     digest = hashlib.sha256(html.encode("utf-8")).hexdigest()
-                    if not any(o["documentSha256"] == digest for o in page["snapshots"]):
+                    # A previously seen document may not acquire different labels
+                    # (e.g. after parser drift) without an explicit review.
+                    require(all(o["names"] == names for o in page["snapshots"]
+                                if o["documentSha256"] == digest))
+                    # An earlier digest may recur after a changed roster. Only
+                    # the sole latest observation can make this fetch redundant.
+                    newest = max((o["observedOn"] for o in page["snapshots"]), default=None)
+                    latest = [o for o in page["snapshots"] if o["observedOn"] == newest]
+                    if len(latest) != 1 or latest[0]["documentSha256"] != digest:
                         require(len(page["snapshots"]) < MAX_SNAPSHOTS)
                         page["snapshots"].append({"observedOn": today.isoformat(),
                                                   "documentSha256": digest, "names": names})
