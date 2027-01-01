@@ -185,6 +185,38 @@ class HistoricalTargetedAdmissionPlanTests(unittest.TestCase):
                          ["Concert Band","Future","Historical"])
         self.assertEqual(report["candidates"][0]["distinctBlockedDates"],1)
 
+    def test_backlog_rank_applies_only_to_eligible_historical_work(self):
+        archive=historical_catalogue("Small Recent", "Existing")
+        recent=archive["knownFestivals"][0]
+        archive["knownFestivals"].append(dict(recent, slug="large-history",
+            startDate="2001-06-01", endDate="2001-06-02", lineup=[
+                "Big Old", "Shared", "Extra A", "Extra B", "Revoked", "Ambiguous", "Ambíguous"]))
+        recent["lineup"].append("Shared")
+        from automation.concerts.festival_music_encyclopedia import stable_name_key
+        archive["manualEditorialAdmissions"] = {
+            "schema":"grossesondes.music.manual-editorial-admissions.v1",
+            "admissions":{stable_name_key("Existing"):{"name":"Existing",
+                "reviewedAt":"2024-06-01","sources":["https://example.org/existing"]}}}
+        ranks=planner.historical_review_ranks(archive,DAY)
+        self.assertEqual(ranks[stable_name_key("Big Old")], ranks[stable_name_key("Shared")])
+        self.assertLess(ranks[stable_name_key("Big Old")],ranks[stable_name_key("Small Recent")])
+        self.assertNotIn(stable_name_key("Existing"),ranks)
+        ss=single.empty();ss["revoked"]=["wikidata:Q6"]
+        rows=[entry("Small Recent","Q1"),entry("Big Old","Q2"),entry("Existing","Q3"),
+              entry("Future","Q4"),entry("Concert Band","Q5"),entry("Revoked","Q6"),
+              entry("Ambiguous","Q7"),entry("Shared","Q8")]
+        report=run([lead("Concert Band")],rows,ss=ss,
+                   festivals=festival_catalogue("Future"),archive=archive)
+        self.assertEqual([x["artistNameHint"] for x in report["candidates"]],
+                         ["Concert Band","Future","Shared","Big Old","Small Recent","Existing"])
+        self.assertFalse(report["admissionAllowed"])
+        self.assertFalse(report["networkQualificationAllowed"])
+        self.assertFalse(report["eventPublicationAllowed"])
+        # A future blocker still wins even when its historical backlog rank
+        # is lower, and the same limit applies.
+        report=run([lead("Small Recent")],rows,ss=ss,archive=archive,limit=1)
+        self.assertEqual([x["artistNameHint"] for x in report["candidates"]],["Small Recent"])
+
     def test_generic_concert_label_never_counts_as_blocker(self):
         rows=[entry("Historical","Q1"),entry("Future","Q2"),entry("Concert","Q3")]
         report=run([lead("Concert")],rows,festivals=festival_catalogue("Future"),

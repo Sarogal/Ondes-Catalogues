@@ -58,6 +58,33 @@ class TargetedSingleSourceReviewTests(unittest.TestCase):
         self.assertFalse(out["eventPublicationAllowed"])
         self.assertFalse(out["persistencePerformed"])
 
+    def test_historical_priority_selects_one_target_but_requires_fresh_evidence(self):
+        args=inputs()
+        args[0]["items"].clear()
+        args[1]["entries"]["other"]=entry("Recent Band","Q99")
+        from test_music_targeted_admission_plan import historical_catalogue
+        archive=historical_catalogue("Recent Band")
+        archive["knownFestivals"].append(dict(archive["knownFestivals"][0],
+            slug="larger-old-history", startDate="2001-06-01", endDate="2001-06-02",
+            lineup=["Example Band","Other A","Other B"]))
+        args=args+(None,archive)
+        raw=fresh()
+        raw["claims"].pop("P136")
+        request,calls=directory(raw)
+        out=run(args,request)
+        self.assertEqual(out["status"],"evidence_unconfirmed")
+        self.assertEqual(out["registry"],single.empty())
+        self.assertEqual([x.get("search") for x in calls[:2]],["Example Band"]*2)
+        self.assertEqual(len(calls),3)
+        self.assertFalse(out["eventPublicationAllowed"])
+        self.assertFalse(out["persistencePerformed"])
+        request,calls=directory(fresh())
+        out=run(args,request)
+        self.assertEqual(out["status"],"admission_proposed")
+        self.assertEqual(set(out["registry"]["artists"]),{"wikidata:"+Q})
+        self.assertEqual(len(calls),3)
+        self.assertFalse(out["persistencePerformed"])
+
     def test_new_cross_link_routes_to_reciprocal_without_admission(self):
         req, calls = directory(WD)
         out = run(inputs(), req)
