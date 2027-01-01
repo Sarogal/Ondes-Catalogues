@@ -2,12 +2,44 @@
 import argparse
 import datetime as dt
 import json
+import heapq
 import subprocess
 from collections import defaultdict
 
 from automation.concerts import festival_music_encyclopedia as seed
 from automation.concerts import music_editorial_profiles as editorial
 from automation.concerts import music_specialized_archive_admissions as specialized
+
+
+def review_priority(by_festival, by_name, pending):
+    """Rank research work by marginal distinct pending names, never approval.
+
+    A reference already covered by an earlier *planned* festival is excluded
+    from later marginal counts; these are potential review opportunities, not
+    admissions or even proof that a review will succeed.
+    """
+    remaining = {slug: keys & pending for slug, keys in by_festival.items()}
+    heap = [(-len(keys), slug) for slug, keys in remaining.items() if keys]
+    heapq.heapify(heap)
+    total = 0
+    plan = []
+    while heap:
+        negative, slug = heapq.heappop(heap)
+        keys = remaining[slug]
+        if not keys:
+            continue
+        if -negative != len(keys):
+            heapq.heappush(heap, (-len(keys), slug))
+            continue
+        total += len(keys)
+        plan.append({"festival": slug, "marginalPendingReferences": len(keys),
+                     "cumulativePendingReferences": total})
+        for key in list(keys):
+            for related in {obs[0] for obs in by_name[key]}:
+                remaining[related].discard(key)
+    if total != len(pending):
+        raise ValueError("Incomplete historical review priority coverage")
+    return plan
 
 
 def audit(archive, today):
@@ -55,6 +87,7 @@ def audit(archive, today):
                        "editorialReferences": len(members),
                        "editorialReferencesOutsideHistory": len(set(members) - all_names)},
             "festivals": rows,
+            "reviewPriority": review_priority(by_festival, by_name, pending),
             "pending": [{"reference": k, "observedNames": sorted(labels[k]),
                          "observations": [{"festival": slug, "startDate": start,
                                            "endDate": end, "source": url}
