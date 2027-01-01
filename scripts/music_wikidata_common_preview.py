@@ -91,7 +91,7 @@ def name_action(registry, names, single, reciprocal, *, now, festivals=None, arc
                            today=day, limit=1, route="wikidata_only")
     due = names["dueNames"]
     scope.require(type(due) is int and due >= 0)
-    directory_due = bool(due) or nominations.directory_due(nominations.combined_labels(booking_names, wacken_names, summer_breeze_names), names, today=day)
+    directory_due = bool(due) or nominations.directory_due(nominations.combined_labels(booking_names, wacken_names, summer_breeze_names, nominations.archive_roster.labels(archive)), names, today=day)
     if report["candidates"] and (not directory_due or (now // 7200) % 2 == 1):
         return "targeted"
     return "directory" if directory_due else None
@@ -136,6 +136,7 @@ def run(public_repo, public_base, private_repo, private_base, *, now, archive_sh
                                                       today=day, archive=archive)
     summer_labels = summer_nominations.committed_names(public, public_base, private, private_base,
                                                       today=day, archive=archive)
+    archive = nominations.archive_roster.attach(public, public_base, private, private_base, archive, today=day)
     pairs, qualified_bootstrap = handoff.choose(
         handoff.combined_hints(history, discovery, single, reciprocal, today=day,
                                intake=registry, names=names, festivals=festivals,

@@ -12,10 +12,11 @@ from scripts import music_booking_roster_memory as memory
 from scripts import music_booking_roster_discovery as discovery
 from scripts import music_wacken_lineup_preview as wacken_reader
 from scripts import music_summer_breeze_preview as summer_reader
+from scripts import music_festival_archive_nominations as archive_roster
 
 MAX_AGE_DAYS = 30
 MAX_PER_DIRECTORY = 2
-MAX_COMBINED_ROWS = discovery.MAX_ROWS + wacken_reader.MAX_ROWS + summer_reader.MAX_ROWS
+MAX_COMBINED_ROWS = discovery.MAX_ROWS + wacken_reader.MAX_ROWS + summer_reader.MAX_ROWS + archive_roster.MAX_NAMES
 
 
 def latest(state, *, today):
@@ -80,7 +81,7 @@ def committed_index(public, public_base, private, private_base, *, today, archiv
                             genre_attested=genre, today=today, reviewed_archive=archive)
 
 
-def combined_labels(booking_names, wacken_names, summer_breeze_names=None):
+def combined_labels(booking_names, wacken_names, summer_breeze_names=None, archive_names=None):
     """Deduplicate exact labels across sources; withhold folded collisions.
 
     Individual source collisions remain excluded. A combined roster does
@@ -90,7 +91,8 @@ def combined_labels(booking_names, wacken_names, summer_breeze_names=None):
     blocked = set()
     for labels, cap in ((booking_names, discovery.MAX_ROWS),
                         (wacken_names, wacken_reader.MAX_ROWS),
-                        (summer_breeze_names, summer_reader.MAX_ROWS)):
+                        (summer_breeze_names, summer_reader.MAX_ROWS),
+                        (archive_names, archive_roster.MAX_NAMES)):
         labels = [] if labels is None else labels
         scope.require(isinstance(labels, list) and len(labels) <= cap)
         tasks = directory_tasks(labels, {}, exact=scope.exact)

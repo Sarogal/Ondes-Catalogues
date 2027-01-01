@@ -65,6 +65,8 @@ def nominated_hints(discovery, intake, names, single, state, festivals, archive,
             result[-1]["wackenNomination"] = True
         if row.get("summerBreezeNomination"):
             result[-1]["summerBreezeNomination"] = True
+        if row.get("archiveRosterNomination"):
+            result[-1]["archiveRosterNomination"] = True
     return result
 
 
@@ -121,7 +123,7 @@ def choose(hints, envelope, state, *, now):
         count = row.get("blockedDates", 0)
         scope.require(type(count) is int and 0 <= count <= 100_000
                       and all(type(row.get(k, False)) is bool for k in (
-                          "festivalNomination", "historicalNomination", "bookingNomination", "wackenNomination", "summerBreezeNomination")))
+                          "festivalNomination", "historicalNomination", "bookingNomination", "wackenNomination", "summerBreezeNomination", "archiveRosterNomination")))
     if state["admissions"]["artists"]:
         targeted = [row for row in unique if row.get("blockedDates",0)>0]
         _, ticket = scheduler.reserve(state,targeted,now=now)
@@ -152,7 +154,7 @@ def choose(hints, envelope, state, *, now):
     if ticket is not None:
         return proven,True
     if state["admissions"]["artists"]:
-        roster = [row for row in unique if row.get("bookingNomination", False) or row.get("wackenNomination", False) or row.get("summerBreezeNomination", False)]
+        roster = [row for row in unique if row.get("bookingNomination", False) or row.get("wackenNomination", False) or row.get("summerBreezeNomination", False) or row.get("archiveRosterNomination", False)]
         _, ticket = scheduler.reserve(state, roster, now=now)
         if ticket is not None:
             return roster, False
@@ -180,6 +182,8 @@ def committed(repo, base, state, *, now, public=None, public_base=None):
                                              archive=archive) if public is not None else []
     summer_labels = summer_breeze.committed_names(public, public_base, repo, base, today=day,
                                                  archive=archive) if public is not None else []
+    if public is not None:
+        archive = booking.archive_roster.attach(public, public_base, repo, base, archive, today=day)
     hints = combined_hints(read(match.TARGET), read(match.SOURCE), single, state,
                            today=scheduler.day_for(now),
                            intake=git_store.decode(raw) if raw is not None else None,

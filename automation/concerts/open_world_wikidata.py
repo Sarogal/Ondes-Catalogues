@@ -300,7 +300,7 @@ def build(registry, today, *, prior=None, limit=MAX_NAMES, request=None,
     names.update(festival_names)
     historical_names = historical_tasks(archive, today, names) if archive is not None else {}
     names.update(historical_names)
-    booking_tasks = booking.directory_tasks(booking.combined_labels(booking_names, wacken_names, summer_breeze_names),
+    booking_tasks = booking.directory_tasks(booking.combined_labels(booking_names, wacken_names, summer_breeze_names, booking.archive_roster.labels(archive)),
                                              names, exact=mb.exact)
     names.update(booking_tasks)
     due = []

@@ -106,7 +106,6 @@ def execute(receipt, public_repo, public_base, *, clock):
     festivals = git_store.encode(git_store.read_blob(public_repo, festival_oid))
     history = targeted.committed_archive(public_repo, public_base)
     scope.require(history is not None)
-    archive = git_store.encode(history)
     today = dt.datetime.fromtimestamp(receipt._ticket["reservedAt"],
                                       ZoneInfo("Europe/Paris")).date()
     booking_names = booking.committed_names(public_repo, public_base, private_repo, base,
@@ -116,6 +115,9 @@ def execute(receipt, public_repo, public_base, *, clock):
     summer_names = summer_breeze.committed_names(public_repo, public_base, private_repo, base,
                                                   today=today, archive=history)
     scope.require(remote.remote_head(public_repo) == public_base)
+    history = booking.archive_roster.attach(public_repo, public_base, private_repo, base, history, today=today)
+    scope.require(remote.remote_head(public_repo) == public_base)
+    archive = git_store.encode(history)
     with tempfile.TemporaryDirectory(prefix="music-name-") as folder:
         root = Path(folder)
         (root / "registry.json").write_bytes(registry)
