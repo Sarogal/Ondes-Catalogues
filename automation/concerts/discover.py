@@ -58,6 +58,7 @@ import bbc_adapter
 import mapado_adapter
 import helloasso_organizer_adapter
 import organizer_visible_itinerary
+import adaptive_candidate_origins
 import urllib.robotparser
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -65,6 +66,7 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent / "common"))
 from ondes_robots_policy import excluded_source, origin, parse_policy
+from source_transport_observation import new_cost, observe, measure_download
 
 CATALOG = "https://sarogal.github.io/Ondes-Catalogues/grossesondes/concerts.json"
 FESTIVALS = "https://sarogal.github.io/Ondes-Catalogues/grossesondes/festivals.json"
@@ -227,27 +229,30 @@ class _CadenceRequestHandler(urllib.request.BaseHandler):
 def download(url, timeout=12, cap=3_000_000, *, cadence=None):
     if excluded_source(url):
         raise ValueError("Source excluded by Ondes editorial collection policy")
-    req = urllib.request.Request(url, headers={"User-Agent": AGENT, "Accept": "application/json,text/html,application/ld+json,*/*"})
-    pacing = _CadenceRequestHandler(cadence) if cadence is not None else None
-    handlers = [EditorialRedirectHandler()]
-    if pacing is not None:
-        handlers.append(pacing)
-    opener = urllib.request.build_opener(*handlers)
-    try:
-        with opener.open(req, timeout=timeout) as response:
-            body = response.read(cap + 1)
-            if len(body) > cap:
-                raise ValueError("Document trop volumineux")
-            return body.decode(response.headers.get_content_charset() or "utf-8", errors="replace"), response.geturl()
-    except urllib.error.HTTPError as error:
-        # The pilot uses response completion, including non-200 responses.
-        # This reader's consumers need only HTTPError metadata.
+    with measure_download() as counter:
+        req = urllib.request.Request(url, headers={"User-Agent": AGENT, "Accept": "application/json,text/html,application/ld+json,*/*"})
+        pacing = _CadenceRequestHandler(cadence) if cadence is not None else None
+        handlers = [EditorialRedirectHandler()]
         if pacing is not None:
-            error.close()
-        raise
-    finally:
-        if pacing is not None:
-            pacing.finish()
+            handlers.append(pacing)
+        if counter is not None:
+            handlers.append(counter)
+        opener = urllib.request.build_opener(*handlers)
+        try:
+            with opener.open(req, timeout=timeout) as response:
+                body = response.read(cap + 1)
+                if len(body) > cap:
+                    raise ValueError("Document trop volumineux")
+                return body.decode(response.headers.get_content_charset() or "utf-8", errors="replace"), response.geturl()
+        except urllib.error.HTTPError as error:
+            # The pilot uses response completion, including non-200 responses.
+            # This reader's consumers need only HTTPError metadata.
+            if pacing is not None:
+                error.close()
+            raise
+        finally:
+            if pacing is not None:
+                pacing.finish()
 
 
 def json_url(url):
@@ -1147,7 +1152,7 @@ def select_generic_official_detail_links(links, day, scan_slot, limit=3,
 def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 artist_names=(), published_artists_by_venue=None,
                 detail_history=None, robots_observation=None,
-                venue_identity_hints=()):
+                venue_identity_hints=(), origin_tracker=None):
     if scan_slot not in (0, 1, 2):
         raise ValueError("Only the three bounded local scan windows are allowed")
     sites = sources.get("venues") or []
@@ -1158,13 +1163,31 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
     start = ((day.toordinal() + scan_slot) * max_p2) % len(p2) if p2 else 0
     chosen = p1 + [p2[(start + i) % len(p2)] for i in range(min(max_p2, len(p2)))]
     collected = {}
+
+    def remember(source, record):
+        if origin_tracker is not None:
+            origin_tracker.capture(source, record)
+        collected[record["candidateId"]] = record
     robot_cache = robots_observation if robots_observation is not None else {}
     cadence = getattr(robot_cache, "cadence", None)
 
-    def fetch_page(url, *args, **kwargs):
-        if cadence is not None:
-            return download(url, *args, cadence=cadence, **kwargs)
-        return download(url, *args, **kwargs)
+    cost_by_source = {}
+    active_cost = None
+    active_base = None
+    deferred_rss = False
+
+    def fetch_page(url, *args, observation_kind=None, **kwargs):
+        kind = observation_kind or ("rss_detail" if deferred_rss else
+                                    "root" if url == active_base else "auxiliary")
+        with observe(active_cost, kind):
+            if cadence is not None:
+                return download(url, *args, cadence=cadence, **kwargs)
+            return download(url, *args, **kwargs)
+
+    def check_robots(url, cache):
+        # The existing cache still decides whether any robots request is needed.
+        with observe(active_cost, "robots"):
+            return robots_allow(url, cache)
 
     # Defer RSS detail reads until all official feeds have been inspected.
     # This keeps the 12-page request budget while preventing early P1 venues
@@ -1172,12 +1195,18 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
     rss_probe_queue = []
     for source in chosen:
         base = source["url"]
+        active_base = base
+        active_cost = new_cost()
+        cost_by_source[id(source)] = active_cost
         history_key = detail_key(base)
         recent = (detail_history.get(history_key, [])
                   if detail_history is not None else [])
-        info = {"venue": source["name"], "url": base}
+        info = {"venue": source["name"], "url": base,
+                "transportObservation": active_cost}
+        if isinstance(source.get("id"), str):
+            info["sourceId"] = source["id"]
         try:
-            if not robots_allow(base, robot_cache):
+            if not check_robots(base, robot_cache):
                 raise RuntimeError("robots.txt indisponible ou accès non autorisé")
             first, final = fetch_page(base)
             # A reviewed organizer's own itinerary has a dedicated review-only
@@ -1191,7 +1220,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                     match = mark_match(dict(record, sourceUrl=record["ticketUrl"]), known)
                     record["possibleExistingConcert"] = match["possibleExistingConcert"]
                     record["sameCityArtistCollisionAdvisory"] = match["sameCityArtistCollisionAdvisory"]
-                    collected[record["candidateId"]] = record
+                    remember(source, record)
                 info.update({"pagesChecked": 1, "candidatesDetected": len(rows),
                              "eventDetailLinksFound": len(rows),
                              "eventDetailPagesFetched": 0,
@@ -1203,10 +1232,10 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
             if source.get("adapter") == helloasso_organizer_adapter.PROFILE:
                 rows, diag = helloasso_organizer_adapter.scan(
                     first, final, source, day, scan_slot,
-                    allow=lambda url: robots_allow(url, robot_cache), fetch=fetch_page)
+                    allow=lambda url: check_robots(url, robot_cache), fetch=fetch_page)
                 for record in rows:
                     mark_match(record, known)
-                    collected[record["candidateId"]] = record
+                    remember(source, record)
                 info.update({"adapterDiagnostic": diag,
                              "pagesChecked": 1 + diag["detailPagesRead"],
                              "candidatesDetected": len(rows),
@@ -1224,11 +1253,26 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 rows = nautilus_openagenda_review.index_candidates(first, final, source, day)
                 for row in rows:
                     mark_match(row, known)
-                    collected[row["candidateId"]] = row
+                    remember(source, row)
                 info.update({"pagesChecked": 1, "candidatesDetected": len(rows),
                              "eventDetailLinksFound": len(rows),
                              "eventDetailPagesFetched": 0, "htmlVisibleBillLeads": len(rows),
                              "nautilusIndexLeads": len(rows)})
+                report.append(info)
+                continue
+            # Fixed-venue mixed programmes may expose dated article cards
+            # whose artist links have no event keywords or datetime tags.
+            # Discover from this already guarded P2 index, not from a guessed
+            # genre or an entire festival edition. No new detail requests here.
+            import fixed_venue_dated_programme
+            if source.get("adapter") == fixed_venue_dated_programme.PROFILE:
+                rows = fixed_venue_dated_programme.index_candidates(first, final, source, day)
+                for record in rows:
+                    mark_match(record, known)
+                    remember(source, record)
+                info.update({"pagesChecked": 1, "candidatesDetected": len(rows),
+                             "eventDetailLinksFound": len(rows), "eventDetailPagesFetched": 0,
+                             "htmlVisibleBillLeads": len(rows)})
                 report.append(info)
                 continue
             parser = EventHtml()
@@ -1323,7 +1367,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                                  ) if reviewed_generic_source else ()
                              ), recent_attempts=recent)):
                 attempted = True
-                if robots_allow(link, robot_cache):
+                if check_robots(link, robot_cache):
                     try:
                         text, url = fetch_page(link)
                         if same_host(url, base):
@@ -1358,7 +1402,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 }
                 for detail_url in chosen_urls:
                     try:
-                        if not robots_allow(detail_url, robot_cache):
+                        if not check_robots(detail_url, robot_cache):
                             diag["detailErrors"] += 1
                             continue
                         detail_html, actual = fetch_page(
@@ -1376,7 +1420,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         mark_match(record, known)
                         diag["alreadyLikelyPublished"] += int(
                             record["possibleExistingConcert"])
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         diag["datedGenreLeads"] += 1
                         count += 1
                     except Exception:
@@ -1404,7 +1448,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 }
                 for detail_url in chosen_urls:
                     try:
-                        if not robots_allow(detail_url, robot_cache):
+                        if not check_robots(detail_url, robot_cache):
                             diag["detailErrors"] += 1
                             continue
                         html_detail, actual = fetch_page(
@@ -1422,7 +1466,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         mark_match(item, known)
                         diag["alreadyLikelyPublished"] += int(
                             item["possibleExistingConcert"])
-                        collected[item["candidateId"]] = item
+                        remember(source, item)
                         diag["datedGenreLeads"] += 1
                         count += 1
                     except Exception:
@@ -1437,7 +1481,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 for page_no in (1, 2):
                     page_url = adapter.GRILLEN_AGENDA + "&page=" + str(page_no)
                     try:
-                        if not robots_allow(page_url, robot_cache):
+                        if not check_robots(page_url, robot_cache):
                             agenda_errors += 1
                             continue
                         page_body, actual = fetch_page(page_url, timeout=11, cap=850_000)
@@ -1461,7 +1505,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 }
                 for detail_url in selected:
                     try:
-                        if not robots_allow(detail_url, robot_cache):
+                        if not check_robots(detail_url, robot_cache):
                             diag["detailErrors"] += 1
                             continue
                         page, actual = fetch_page(detail_url, timeout=11, cap=850_000)
@@ -1478,7 +1522,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         mark_match(record, known)
                         diag["alreadyLikelyPublished"] += int(
                             record["possibleExistingConcert"])
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         diag["datedGenreLeads"] += 1
                         count += 1
                     except Exception:
@@ -1503,7 +1547,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 }
                 for detail_url in urls:
                     try:
-                        if not robots_allow(detail_url, robot_cache):
+                        if not check_robots(detail_url, robot_cache):
                             diag["detailErrors"] += 1
                             continue
                         page, actual = fetch_page(detail_url, timeout=11, cap=800_000)
@@ -1521,7 +1565,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         mark_match(record, known)
                         diag["alreadyLikelyPublished"] += int(
                             record["possibleExistingConcert"])
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         diag["datedGenreLeads"] += 1
                         count += 1
                     except Exception:
@@ -1537,7 +1581,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 if (source.get("maxAgendaPagesPerRun", 2) >= 2
                         and letempsmachine_adapter.valid_agenda(extra_url)):
                     try:
-                        if robots_allow(extra_url, robot_cache):
+                        if check_robots(extra_url, robot_cache):
                             extra_html, actual = fetch_page(
                                 extra_url, timeout=11, cap=1_400_000)
                             if actual == extra_url:
@@ -1564,7 +1608,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 cached = {page_url: text for text, page_url in pages}
                 for url in selected:
                     try:
-                        if not robots_allow(url, robot_cache):
+                        if not check_robots(url, robot_cache):
                             diag["detailErrors"] += 1
                             continue
                         if url in cached:
@@ -1584,7 +1628,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         mark_match(record, known)
                         diag["alreadyLikelyPublished"] += int(
                             record["possibleExistingConcert"])
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         diag["datedGenreLeads"] += 1
                         count += 1
                     except Exception:
@@ -1608,7 +1652,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 }
                 for detail_url in selected:
                     try:
-                        if not robots_allow(detail_url, robot_cache):
+                        if not check_robots(detail_url, robot_cache):
                             diag["detailErrors"] += 1
                             continue
                         page, actual = fetch_page(
@@ -1624,7 +1668,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             diag["heldOrIrrelevant"] += 1
                             continue
                         mark_match(record, known)
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         diag["alreadyLikelyPublished"] += int(
                             record["possibleExistingConcert"])
                         if record["date"]:
@@ -1653,7 +1697,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 }
                 for detail_url in selected:
                     try:
-                        if not robots_allow(detail_url, robot_cache):
+                        if not check_robots(detail_url, robot_cache):
                             diag["detailErrors"] += 1
                             continue
                         page, actual = fetch_page(detail_url, timeout=11, cap=1_000_000)
@@ -1672,7 +1716,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             record["possibleExistingConcert"])
                         diag["explicitConcertStart"] += int(
                             record["timeMeaning"] == "explicit_first_party_concert_start")
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         diag["datedGenreLeads"] += 1
                         count += 1
                     except Exception:
@@ -1696,7 +1740,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 }
                 for detail_url in selected:
                     try:
-                        if not robots_allow(detail_url, robot_cache):
+                        if not check_robots(detail_url, robot_cache):
                             diag["detailErrors"] += 1
                             continue
                         page, actual = fetch_page(
@@ -1716,7 +1760,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             record["possibleExistingConcert"])
                         diag["unqualifiedDisplayClocks"] += int(
                             record["announcedClock"] is not None)
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         diag["datedGenreLeads"] += 1
                         count += 1
                     except Exception:
@@ -1731,7 +1775,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         source.get("maxAgendaPagesPerRun", 2))) + 1)):
                     page_url = chatodo_adapter.AGENDA + "page/" + str(number) + "/"
                     try:
-                        if not chatodo_adapter.agenda_url(page_url) or not robots_allow(
+                        if not chatodo_adapter.agenda_url(page_url) or not check_robots(
                                 page_url, robot_cache):
                             page_errors += 1
                             continue
@@ -1758,7 +1802,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 cached = {u: t for t, u in pages}
                 for url in selected:
                     try:
-                        if not robots_allow(url, robot_cache):
+                        if not check_robots(url, robot_cache):
                             diag["detailErrors"] += 1
                             continue
                         if url in cached:
@@ -1778,7 +1822,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         mark_match(record, known)
                         diag["alreadyLikelyPublished"] += int(
                             record["possibleExistingConcert"])
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         diag["datedGenreLeads"] += 1
                         count += 1
                     except Exception:
@@ -1803,7 +1847,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 }
                 for event_url in selected:
                     try:
-                        if not robots_allow(event_url, robot_cache):
+                        if not check_robots(event_url, robot_cache):
                             diag["fetchErrors"] += 1
                             continue
                         page, actual = fetch_page(event_url, timeout=10, cap=900_000)
@@ -1818,7 +1862,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             diag["heldOrIrrelevant"] += 1
                             continue
                         mark_match(record, known)
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         count += 1
                         diag["datedGenreLeads"] += 1
                     except Exception:
@@ -1846,7 +1890,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 # No unverified load-more, archive, calendar or ticketing API.
                 for detail_url in selected:
                     try:
-                        if not bonjour_minuit_adapter.detail_url(detail_url) == detail_url or not robots_allow(
+                        if not bonjour_minuit_adapter.detail_url(detail_url) == detail_url or not check_robots(
                                 detail_url, robot_cache):
                             diag["detailErrors"] += 1
                             continue
@@ -1867,7 +1911,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         diag["soldOutReviewNotices"] += int(item["soldOutNotice"])
                         diag["cancellationReviewNotices"] += int(
                             item["cancellationNotice"])
-                        collected[item["candidateId"]] = item
+                        remember(source, item)
                         diag["datedGenreLeads"] += 1
                         count += 1
                     except Exception:
@@ -1898,7 +1942,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 for card in selected:
                     link = card["url"]
                     try:
-                        if not antipode_adapter.official_link(link) == link or not robots_allow(
+                        if not antipode_adapter.official_link(link) == link or not check_robots(
                                 link,robot_cache):
                             diag["detailErrors"] += 1
                             continue
@@ -1923,7 +1967,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             item["cancellationNotice"])
                         diag["soldOutReviewNotices"] += int(
                             item["soldOutNotice"])
-                        collected[item["candidateId"]] = item
+                        remember(source, item)
                         diag["datedGenreLeads"] += 1
                         count += 1
                     except Exception:
@@ -1941,7 +1985,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                     page_number = 1 + ((day.toordinal() + offset) % max_rotation)
                     page_url = le106_adapter.AGENDA + "?page=" + str(page_number)
                     try:
-                        if not le106_adapter.valid_agenda(page_url) or not robots_allow(
+                        if not le106_adapter.valid_agenda(page_url) or not check_robots(
                                 page_url, robot_cache):
                             agenda_errors += 1
                             continue
@@ -1973,7 +2017,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 for card in selected:
                     detail_url = card["url"]
                     try:
-                        if not robots_allow(detail_url, robot_cache):
+                        if not check_robots(detail_url, robot_cache):
                             diag["detailErrors"] += 1
                             continue
                         if detail_url in cached:
@@ -1993,7 +2037,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         mark_match(candidate, known)
                         diag["alreadyLikelyPublished"] += int(
                             candidate["possibleExistingConcert"])
-                        collected[candidate["candidateId"]] = candidate
+                        remember(source, candidate)
                         diag["datedGenreLeads"] += 1
                         count += 1
                     except Exception:
@@ -2014,7 +2058,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 if page_number:
                     second = f"https://www.artefact.org/la-laiterie/programmation/page/{page_number}/"
                     try:
-                        if robots_allow(second, robot_cache):
+                        if check_robots(second, robot_cache):
                             html2, actual2 = fetch_page(second, timeout=12, cap=1_200_000)
                             if actual2 == second:
                                 extra_agendas.append((html2, actual2))
@@ -2045,7 +2089,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                     selected.extend(pool[(offset+i) % len(pool)] for i in range(slots))
                 for url in selected:
                     try:
-                        if not robots_allow(url, robot_cache):
+                        if not check_robots(url, robot_cache):
                             diag["fetchErrors"] += 1
                             continue
                         page, actual = fetch_page(url, timeout=10, cap=900_000)
@@ -2060,7 +2104,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             diag["heldOrIrrelevant"] += 1
                             continue
                         mark_match(record, known)
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         count += 1
                         diag["datedGenreLeads"] += 1
                     except Exception:
@@ -2082,7 +2126,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         urllib.parse.urljoin(final, href)
                         for href in parser.links]:
                     try:
-                        if robots_allow(next_page, robot_cache):
+                        if check_robots(next_page, robot_cache):
                             extra, actual = fetch_page(
                                 next_page, timeout=12, cap=900_000)
                             if actual == next_page:
@@ -2109,7 +2153,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                                     for i in range(slots))
                 for link in selected:
                     try:
-                        if not robots_allow(link, robot_cache):
+                        if not check_robots(link, robot_cache):
                             diag["unavailable"] += 1
                             continue
                         page, actual = fetch_page(
@@ -2125,7 +2169,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             diag["yearMissingOrIrrelevant"] += 1
                             continue
                         mark_match(record, known)
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         count += 1
                         diag["datedGenreLeads"] += 1
                     except Exception:
@@ -2151,7 +2195,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 }
                 for url in selected:
                     try:
-                        if not robots_allow(url, robot_cache):
+                        if not check_robots(url, robot_cache):
                             diag["unavailable"] += 1
                             continue
                         body, actual = fetch_page(url, timeout=10, cap=800_000)
@@ -2166,7 +2210,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             diag["heldOrIrrelevant"] += 1
                             continue
                         mark_match(record, known)
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         count += 1
                         diag["datedGenreLeads"] += 1
                         diag["possibleExisting"] += int(
@@ -2197,7 +2241,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 }
                 for url in selected:
                     try:
-                        if not robots_allow(url, robot_cache):
+                        if not check_robots(url, robot_cache):
                             diagnostic["blockedOrUnavailable"] += 1
                             continue
                         body, actual = fetch_page(url, timeout=10, cap=850_000)
@@ -2212,7 +2256,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             diagnostic["rejectedOrIrrelevant"] += 1
                             continue
                         mark_match(record, known)
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         count += 1
                         diagnostic["datedReviewLeads"] += 1
                         diagnostic["possibleExisting"] += int(
@@ -2248,7 +2292,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 cache = {page_url:html_text for html_text,page_url in pages}
                 for url in inspect_urls:
                     try:
-                        if not robots_allow(url, robot_cache):
+                        if not check_robots(url, robot_cache):
                             diagnostics["detailErrors"] += 1
                             continue
                         if url in cache:
@@ -2268,7 +2312,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         mark_match(record, known)
                         if record["possibleExistingConcert"]:
                             diagnostics["likelyExisting"] += 1
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         diagnostics["datedGenreLeads"] += 1
                         count += 1
                     except Exception:
@@ -2303,7 +2347,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                       "unavailable":0,"publicationAllowed":False}
                 for link in selected:
                     try:
-                        if not robots_allow(link,robot_cache):
+                        if not check_robots(link,robot_cache):
                             diag["unavailable"]+=1
                             continue
                         body,redirected=fetch_page(link,timeout=10,cap=800_000)
@@ -2323,7 +2367,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             diag["undatedOrIrrelevant"]+=1
                             continue
                         mark_match(row,known)
-                        collected[row["candidateId"]]=row
+                        remember(source, row)
                         diag["datedReviewLeads"]+=1
                         count+=1
                     except Exception:
@@ -2380,7 +2424,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 }
                 for link in inspected:
                     try:
-                        allowed=robots_allow(link,robot_cache)
+                        allowed=check_robots(link,robot_cache)
                     except Exception:
                         allowed=False
                     if not allowed:
@@ -2409,7 +2453,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         counts[reason]=counts.get(reason,0)+1
                         continue
                     mark_match(row,known)
-                    collected[row["candidateId"]]=row
+                    remember(source, row)
                     diag["datedReviewLeads"]+=1
                     count+=1
                 info["adapterDiagnostic"]=diag
@@ -2432,7 +2476,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 cache={page_url:html_text for html_text,page_url in pages}
                 for link in inspected:
                     try:
-                        if not robots_allow(link,robot_cache):
+                        if not check_robots(link,robot_cache):
                             diagnostics["detailErrors"]+=1
                             continue
                         if link in cache:
@@ -2454,7 +2498,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             diagnostics["likelyExisting"]+=1
                         if row.get("artistNamesToVerify"):
                             diagnostics["lineupHints"]+=1
-                        collected[row["candidateId"]]=row
+                        remember(source, row)
                         diagnostics["datedReviewLeads"]+=1
                         count+=1
                     except Exception:
@@ -2475,7 +2519,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                     cap=min(25,max(1,int(source.get("maxListingLeadsPerRun",20)))))
                 for record in leads:
                     mark_match(record, known)
-                    collected[record["candidateId"]] = record
+                    remember(source, record)
                     count += 1
                 info["adapterDiagnostic"] = {
                     "method":"official_first_party_list_read_only",
@@ -2499,7 +2543,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 existing_pages = {url: body for body, url in pages}
                 for link in chosen_links:
                     try:
-                        if not robots_allow(link, robot_cache):
+                        if not check_robots(link, robot_cache):
                             diagnostics["detailErrors"] += 1
                             continue
                         if link in existing_pages:
@@ -2514,7 +2558,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         for record in malterie_adapter.list_fallback_candidates(
                                 detail_html, detail_url, source, day.isoformat()):
                             mark_match(record, known)
-                            collected[record["candidateId"]] = record
+                            remember(source, record)
                             diagnostics["datedGenreLeads"] += 1
                             count += 1
                     except Exception:
@@ -2542,7 +2586,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                     if i in check_ids:
                         url = record["sourceUrl"]
                         try:
-                            if robots_allow(url, robot_cache):
+                            if check_robots(url, robot_cache):
                                 detail_html, redirected = fetch_page(
                                     url, timeout=9, cap=450_000)
                                 if same_host(redirected, final):
@@ -2554,7 +2598,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         except Exception:
                             diagnostics["detailErrors"] += 1
                     mark_match(record, known)
-                    collected[record["candidateId"]] = record
+                    remember(source, record)
                     count += 1
                 info["adapterDiagnostic"] = diagnostics
             if source.get("adapter") == "echo_system_official_detail":
@@ -2573,7 +2617,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 cache = {url:body for body,url in pages}
                 for link in inspect_urls:
                     try:
-                        if not robots_allow(link, robot_cache):
+                        if not check_robots(link, robot_cache):
                             diagnostics["detailErrors"] += 1
                             continue
                         if link in cache:
@@ -2593,7 +2637,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         mark_match(record, known)
                         if record.get("possibleExistingConcert"):
                             diagnostics["alreadyLikelyPublished"] += 1
-                        collected[record["candidateId"]] = record
+                        remember(source, record)
                         diagnostics["datedMetalPunkLeads"] += 1
                         count += 1
                     except Exception:
@@ -2632,7 +2676,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 for card in take:
                     url=card["url"]
                     try:
-                        if not robots_allow(url,robot_cache):
+                        if not check_robots(url,robot_cache):
                             stats["detailErrors"]+=1
                             continue
                         if url in cache:
@@ -2651,7 +2695,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         mark_match(item,known)
                         stats["alreadyLikelyPublished"]+=int(
                             item["possibleExistingConcert"])
-                        collected[item["candidateId"]]=item
+                        remember(source, item)
                         stats["datedGenreLeads"]+=1
                         count+=1
                     except Exception:
@@ -2685,7 +2729,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 for card in inspect:
                     url=card["url"]
                     try:
-                        if not robots_allow(url,robot_cache):
+                        if not check_robots(url,robot_cache):
                             stats["detailErrors"]+=1
                             continue
                         if url in cached:
@@ -2706,7 +2750,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         mark_match(proposal,known)
                         stats["alreadyLikelyPublished"]+=int(
                             proposal["possibleExistingConcert"])
-                        collected[proposal["candidateId"]]=proposal
+                        remember(source, proposal)
                         stats["datedGenreLeads"]+=1
                         count+=1
                     except Exception:
@@ -2722,7 +2766,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 for offset in (25,):
                     second=carene_adapter.BASE+"?debut_agenda="+str(offset)
                     try:
-                        if not robots_allow(second,robot_cache):
+                        if not check_robots(second,robot_cache):
                             page_errors+=1
                             continue
                         body,final_url=fetch_page(second,timeout=12,cap=1_200_000)
@@ -2758,7 +2802,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 for card in first_choices:
                     url=card["url"]
                     try:
-                        if not robots_allow(url,robot_cache):
+                        if not check_robots(url,robot_cache):
                             stats["detailErrors"]+=1
                             continue
                         if url in cached:
@@ -2778,7 +2822,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         mark_match(proposal,known)
                         stats["alreadyLikelyPublished"]+=int(
                             proposal["possibleExistingConcert"])
-                        collected[proposal["candidateId"]]=proposal
+                        remember(source, proposal)
                         stats["datedGenreLeads"]+=1
                         count+=1
                     except Exception:
@@ -2810,7 +2854,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 for card in lead:
                     url=card["url"]
                     try:
-                        if not robots_allow(url,robot_cache):
+                        if not check_robots(url,robot_cache):
                             stats["detailErrors"]+=1
                             continue
                         if url in cached:
@@ -2828,7 +2872,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             continue
                         mark_match(row,known)
                         stats["possibleExisting"]+=int(row["possibleExistingConcert"])
-                        collected[row["candidateId"]]=row
+                        remember(source, row)
                         stats["datedGenreLeads"]+=1
                         count+=1
                     except Exception:
@@ -2850,7 +2894,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                     number=extra_pages[(offset+i)%len(extra_pages)]
                     url=rocher_palmer_adapter.AGENDA+"?page="+str(number)
                     try:
-                        if not robots_allow(url,robot_cache):
+                        if not check_robots(url,robot_cache):
                             unavailable+=1
                             continue
                         html_page,redirected=fetch_page(url,timeout=12,cap=1_500_000)
@@ -2894,7 +2938,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                 for card in selected:
                     url=card["url"]
                     try:
-                        if not robots_allow(url,robot_cache):
+                        if not check_robots(url,robot_cache):
                             diagnostics["detailErrors"]+=1
                             continue
                         if url in cache:
@@ -2913,7 +2957,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         mark_match(record,known)
                         diagnostics["alreadyLikelyPublished"]+=int(
                             record["possibleExistingConcert"])
-                        collected[record["candidateId"]]=record
+                        remember(source, record)
                         diagnostics["datedGenreLeads"]+=1
                         count+=1
                     except Exception:
@@ -2929,7 +2973,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                                "datedMetalPunkLeads": 0}
                 if ticket_url == brin_de_zinc_adapter.TICKETING:
                     try:
-                        if not robots_allow(ticket_url, robot_cache):
+                        if not check_robots(ticket_url, robot_cache):
                             diagnostics["status"] = "blocked_by_robots"
                         else:
                             ticket_html, redirected = fetch_page(
@@ -2939,7 +2983,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             diagnostics["status"] = "readable"
                             for record in leads:
                                 mark_match(record, known)
-                                collected[record["candidateId"]] = record
+                                remember(source, record)
                                 count += 1
                             diagnostics["datedMetalPunkLeads"] = len(leads)
                     except (ValueError, TimeoutError, OSError, urllib.error.URLError):
@@ -2950,20 +2994,20 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
             if source.get("adapter") == "le_rex":
                 for record in venue_adapters.rex_candidates(first, final, source, day.isoformat()):
                     mark_match(record, known)
-                    collected[record["candidateId"]] = record
+                    remember(source, record)
                     count += 1
             if source.get("adapter") == "le_molotov":
                 for record in molotov_adapter.molotov_candidates(
                         first, final, source, day.isoformat()):
                     mark_match(record, known)
-                    collected[record["candidateId"]] = record
+                    remember(source, record)
                     count += 1
             if source.get("adapter") == "le_ferrailleur":
                 info["adapterDiagnostic"] = ferrailleur_adapter.diagnose_markup(first)
                 for record in ferrailleur_adapter.extract_ferrailleur(
                         first, final, source, day.isoformat()):
                     mark_match(record, known)
-                    collected[record["candidateId"]] = record
+                    remember(source, record)
                     count += 1
             # Existing individually fetched pages may have a complete
             # visible first-party event bill but no usable MusicEvent JSON-LD.
@@ -2989,7 +3033,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             if enriched is not None:
                                 candidate = mark_match(enriched, known)
                                 html_bill_detected += 1
-                        collected[candidate["candidateId"]] = candidate
+                        remember(source, candidate)
                         count += 1
                 if source.get("detailProfile") == mapado_adapter.PROFILE:
                     mapado_candidate = mapado_adapter.candidate(body, url, source, day)
@@ -2997,7 +3041,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                             r.get("sourcePage") == url or r.get("sourceUrl") == url
                             for r in collected.values()):
                         mark_match(mapado_candidate, known)
-                        collected[mapado_candidate["candidateId"]] = mapado_candidate
+                        remember(source, mapado_candidate)
                         html_bill_detected += 1
                         count += 1
                 # Read only pages already obtained by the ordinary scanner.
@@ -3007,7 +3051,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                         r.get("sourcePage") == url or r.get("sourceUrl") == url
                         for r in collected.values()):
                     mark_match(drupal_candidate, known)
-                    collected[drupal_candidate["candidateId"]] = drupal_candidate
+                    remember(source, drupal_candidate)
                     html_bill_detected += 1
                     count += 1
                 import generic_visible_bill
@@ -3015,7 +3059,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                     body, url, source, day, known)
                 if (html_candidate is not None and
                         html_candidate["candidateId"] not in collected):
-                    collected[html_candidate["candidateId"]] = html_candidate
+                    remember(source, html_candidate)
                     html_bill_detected += 1
                     count += 1
             if machine_source:
@@ -3038,7 +3082,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                     if url in existing_urls:
                         continue
                     mark_match(row, known)
-                    collected[row["candidateId"]] = row
+                    remember(source, row)
                     count += 1
                     if row["officialDetailFound"]:
                         html_bill_detected += 1
@@ -3059,9 +3103,9 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
             for kind in ("ics", "rss"):
                 for feed_url in all_links[kind]:
                     try:
-                        if not robots_allow(feed_url, robot_cache):
+                        if not check_robots(feed_url, robot_cache):
                             continue
-                        feed_text, feed_final = fetch_page(feed_url, timeout=10, cap=2_000_000)
+                        feed_text, feed_final = fetch_page(feed_url, timeout=10, cap=2_000_000, observation_kind="feed")
                         if not same_host(feed_final, base):
                             continue
                         if kind == "ics":
@@ -3073,7 +3117,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
                                 mark_match(candidate, known)
                             else:
                                 rss_leads.append(candidate)
-                            collected[candidate["candidateId"]] = candidate
+                            remember(source, candidate)
                         feed_stats[kind] += len(candidates)
                     except Exception as feed_error:
                         feed_stats["feedErrors"].append({
@@ -3099,10 +3143,13 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
     # discovered official feeds. No extra network calls versus the former cap.
     for source, base, stats, lead in official_rss_jsonld_bridge.select_venue_probes(
             rss_probe_queue, day, scan_slot, limit=12, per_venue=2):
+        active_cost = cost_by_source[id(source)]
+        active_base = base
+        deferred_rss = True
         stats["attempted"] += 1
         try:
             link = lead["sourceUrl"]
-            if not robots_allow(link, robot_cache):
+            if not check_robots(link, robot_cache):
                 stats["held"] += 1
                 continue
             body, actual = fetch_page(link, timeout=10, cap=900_000)
@@ -3113,7 +3160,7 @@ def scan_venues(sources, known, day, report, max_p2=7, scan_slot=0,
             if record is None:
                 stats["held"] += 1
                 continue
-            collected[record["candidateId"]] = record
+            remember(source, record)
             stats["dated"] += 1
         except Exception:
             stats["held"] += 1
@@ -3384,6 +3431,7 @@ def main():
         venue_identity_hints.extend(json.loads((ROOT / "venues-national.json").read_text(encoding="utf-8"))["venues"])
     except (OSError, ValueError, KeyError, TypeError):
         pass
+    origin_tracker = adaptive_candidate_origins.Tracker()
     venue_started = time.monotonic()
     venue_candidates = scan_venues(
         source_file, known, day, venues_checks, scan_slot=scan_slot,
@@ -3391,7 +3439,7 @@ def main():
                       if isinstance(a, dict)] + editorial_names,
         published_artists_by_venue=published_venue_artist_hints(catalog, day),
         detail_history=detail_history, robots_observation=robots_observation,
-        venue_identity_hints=venue_identity_hints)
+        venue_identity_hints=venue_identity_hints, origin_tracker=origin_tracker)
     venue_elapsed = round(time.monotonic() - venue_started, 3)
     pilot_report = {"status": "not_requested"}
     if pilot_requested:
@@ -3434,6 +3482,7 @@ def main():
         "publicationAllowed": False, "automaticPublication": False,
         "scanSlot": scan_slot,
         "venueChecks": venues_checks, "partnerChecks": partner_checks, "ticketmasterChecks": ticket_checks,
+        "venueCandidateOrigins": origin_tracker.export(classified, partner_candidates + api_candidates, venues_checks),
         "robotsPolicyObservation": robots_observation.summary(),
         "shortCadencePilot": pilot_report,
         "venueScanElapsedSeconds": venue_elapsed,

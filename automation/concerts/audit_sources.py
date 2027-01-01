@@ -13,6 +13,10 @@ from pathlib import Path
 import discover as d
 
 ROOT=Path(__file__).resolve().parent
+# Preserve the historical audit request budget, not a ceiling on knowledge.
+MAX_AUDIT_BATCH=300
+MIN_NATIONAL_INVENTORY=115  # anti-truncation safeguard for this national snapshot
+PROVENANCES=frozenset({"existing","official","institutional","directory"})
 
 class Signals(html.parser.HTMLParser):
     def __init__(self):
@@ -29,17 +33,36 @@ class Signals(html.parser.HTMLParser):
         if tag=="script" and a.get("src",""): self.javascript=True
 
 def load_registry(document):
-    if document.get("schema")!="grossesondes.concert.venues.v1":raise ValueError("Schema inconnu")
-    v=document.get("venues",[])
-    ids=[x.get("id") for x in v]
-    if not 115 <= len(v) <= 300 or not all(isinstance(x,str) and x for x in ids) or len(ids)!=len(set(ids)):
-        raise ValueError("Registre national de salles vide, dupliqué ou hors limites")
-    counts=collections.Counter(x.get("sourceType") for x in v)
-    if counts!=document.get("counts"):
-        raise ValueError("Répartition des provenances incohérente avec le registre")
-    if any(x.get("sourceType") not in ("existing","official","institutional","directory") for x in v):
+    if not isinstance(document,dict) or document.get("schema")!="grossesondes.concert.venues.v1":
+        raise ValueError("Schema inconnu")
+    venues=document.get("venues")
+    if (not isinstance(venues,list) or len(venues)<MIN_NATIONAL_INVENTORY
+            or not all(isinstance(row,dict) for row in venues)):
+        raise ValueError("Registre national de salles vide ou tronqué")
+    ids=[row.get("id") for row in venues]
+    if not all(isinstance(value,str) and value.strip() for value in ids) or len(ids)!=len(set(ids)):
+        raise ValueError("Identifiants de salles vides ou dupliqués")
+    if any(not isinstance(row.get("sourceType"),str) or row["sourceType"] not in PROVENANCES for row in venues):
         raise ValueError("Provenance invalide")
-    return v
+    counts=collections.Counter(row["sourceType"] for row in venues)
+    declared=document.get("counts")
+    if (not isinstance(declared,dict) or any(type(value) is not int or value<1 for value in declared.values())
+            or counts!=declared):
+        raise ValueError("Répartition des provenances incohérente avec le registre")
+    return venues
+
+
+def audit_batch(venues, offset=0, limit=MAX_AUDIT_BATCH):
+    """Select a bounded, deterministic slice without limiting the inventory."""
+    if (type(offset) is not int or not 0<=offset<len(venues)
+            or type(limit) is not int or not 1<=limit<=MAX_AUDIT_BATCH):
+        raise ValueError("Lot d'audit invalide")
+    rows=venues[offset:offset+limit]
+    end=offset+len(rows)
+    return rows,{"inventoryCount":len(venues),"offset":offset,"auditedCount":len(rows),
+                 "nextOffset":end if end<len(venues) else None,
+                 "completeInventory":offset==0 and end==len(venues)}
+
 
 def inspect(venue,known):
     key=(d.norm(venue["name"]),venue["department"])
@@ -73,12 +96,14 @@ def inspect(venue,known):
     return row
 
 def analyze(venues,sources,workers=5):
+    if len(venues)>MAX_AUDIT_BATCH:
+        raise ValueError("Sélectionner un lot borné avant les requêtes réseau")
     known={(d.norm(x["name"]),x["department"]):x for x in sources["venues"]}
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
         results=list(pool.map(lambda v:inspect(v,known),venues))
     return results
 
-def save(out,results):
+def save(out,results,batch=None):
     out.mkdir(parents=True,exist_ok=True)
     stat=dict(collections.Counter(x["status"] for x in results))
     methods=dict(collections.Counter(x.get("suggestedMethod") for x in results if x.get("suggestedMethod")))
@@ -87,10 +112,14 @@ def save(out,results):
             "count":len(results),"statusCounts":stat,"methodSuggestions":methods,
             "publishesNothing":True,"venues":results,
             "warning":"HTTP 200 ou lien ICS/RSS ne signifie pas qu'un concert est confirmé ou surveillé"}
+    if batch is not None:
+        report["batch"]=batch
     (out/"salles_audit.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     lines=[f"# Audit des {len(results)} salles Grosses Ondes","",
            "**Diagnostic uniquement : aucun catalogue modifié, aucun concert publié.**","",
            "## Statuts",""]
+    if batch is not None:
+        lines[2:2]=[f"Inventaire : {batch['inventoryCount']} salles ; lot à partir de {batch['offset']}, {batch['auditedCount']} auditées ; prochain offset : {batch['nextOffset']}.",""]
     lines += ["- "+k+" : "+str(v) for k,v in sorted(stat.items())]
     lines += ["","## Méthodes suggérées, à valider sur données réelles",""]
     lines += ["- "+k+" : "+str(v) for k,v in sorted(methods.items())]
@@ -101,10 +130,14 @@ def save(out,results):
     return report
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument("--output",required=True);args=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("--output",required=True)
+    p.add_argument("--offset",type=int,default=0);p.add_argument("--limit",type=int,default=MAX_AUDIT_BATCH)
+    args=p.parse_args()
     venues=load_registry(json.loads((ROOT/"venues-national.json").read_text(encoding="utf-8")))
     sources=json.loads((ROOT/"sources.json").read_text(encoding="utf-8"))
-    report=save(Path(args.output),analyze(venues,sources))
-    print("Audit :",report["count"],"salles.",report["statusCounts"]," Aucun déploiement.")
+    rows,batch=audit_batch(venues,args.offset,args.limit)
+    report=save(Path(args.output),analyze(rows,sources),batch)
+    print("Audit :",report["count"],"sur",batch["inventoryCount"],"salles.",report["statusCounts"],
+          "Prochain offset :",batch["nextOffset"],"Aucun déploiement.")
 
 if __name__=="__main__":main()

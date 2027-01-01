@@ -5,6 +5,11 @@ no HTML, candidate names, arbitrary discovered links, secrets or publishing flag
 It is persisted exclusively by the private intake checkout in the public runner.
 """
 from datetime import date
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "automation" / "common"))
+from source_transport_observation import regional_transport_fields
 from urllib.parse import urlsplit
 
 from regional_agenda_pagination import canonical_page_url
@@ -90,6 +95,7 @@ def _safe_previous(key, row, approved, today, permitted_url):
             else "UNKNOWN"
         ) if status == "INACCESSIBLE" else None,
         "publication_authorized": False,
+        **regional_transport_fields(row, attempted.isoformat(), row["page_kind"]),
     }
 
 
@@ -148,6 +154,8 @@ def record_regional_diagnostics(state, outcomes, approved, today, permitted_url)
                 else "UNKNOWN"
             ) if status == "INACCESSIBLE" else None,
             "publication_authorized": False,
+            **regional_transport_fields(row, today,
+                                         "ROOT" if url == origin else "PAGINATION"),
         }
     # Bound private storage even if an older state contained excessive rows.
     newest = sorted(safe.items(),
@@ -155,3 +163,4 @@ def record_regional_diagnostics(state, outcomes, approved, today, permitted_url)
                     reverse=True)[:MAX_RECORDS]
     state[KEY] = dict(newest)
     return len(newest)
+

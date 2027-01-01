@@ -199,12 +199,26 @@ def verify_published_head(published):
     return record
 
 
-def record_published_head(candidate, previous):
+def record_published_head(candidate, previous, *, previous_calendar=None, institutional_proofs=None):
     data=ROOT.joinpath("festivals.json").read_bytes()
     record=dict(previous)
     record["currentBlobSha"]=git_blob_sha(data)
     record["calendarCount"]=len(candidate["festivals"])
     record["generatedAt"]=candidate["generatedAt"]
+    # Optional observation only. The existing pinned calendar is still the
+    # authority, and an unavailable observer cannot permit or block publication.
+    if previous_calendar is not None:
+        try:
+            from grossesondes_institutional_receipts import KEY, advance
+            if institutional_proofs or KEY in previous:
+                require(candidate == json.loads(data.decode("utf-8-sig")),
+                        "receipt candidate differs from pinned calendar")
+                record[KEY] = advance(previous, record, previous_calendar, candidate,
+                                      institutional_proofs or [])
+        except (ImportError, ValueError, TypeError, KeyError, AttributeError, OSError):
+            # Preserve the old journal rather than erasing it or creating
+            # false credit. Its older head binding will fail closed downstream.
+            print("Journal de reçus institutionnels indisponible ; publication inchangée.")
     PUBLISHED_HEAD.write_text(json.dumps(record,ensure_ascii=False,indent=2)+"\n",
                               encoding="utf-8")
 
@@ -1746,6 +1760,8 @@ def main():
         official_update_sitemap_reader=read_sitemap,
         official_update_tick=rotation_tick,
         official_update_limit=official_update_scan_limit(event_name, retry_limit))
+    # Keep observational proof digests out of the preview/report artifact.
+    institutional_proofs = report.pop("institutional_accepted_proofs", [])
     report["official_update_scan_tick"] = rotation_tick
     report["official_update_scan_limit"] = official_update_scan_limit(event_name, retry_limit)
     report["patch"]=path
@@ -1764,7 +1780,8 @@ def main():
                 "variable GROSSES_ONDES_CLOUD_SYNC différente de enabled")
         ROOT.joinpath("festivals.json").write_text(
             json.dumps(out,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
-        record_published_head(out,head)
+        record_published_head(out,head,previous_calendar=published["festivals.json"],
+                              institutional_proofs=institutional_proofs)
         print("Calendrier et registre de publication préparés pour commit atomique.")
     elif args.mode=="preview":
         print("PREVIEW : aucune donnée publique modifiée.")

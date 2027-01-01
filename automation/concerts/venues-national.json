@@ -11,7 +11,7 @@
   ],
   "counts": {
     "existing": 43,
-    "official": 41,
+    "official": 42,
     "directory": 33,
     "institutional": 2
   },
@@ -1393,6 +1393,21 @@
       "addressEvidenceUrl": "https://www.6mic-aix.fr/contact/",
       "confirmedEventDate": "2027-04-02",
       "sourceNotes": "Agenda officiel Club Indé Howlin' Jaws + Gloria, créneau 20 h 30 ; ne pas supposer un début musical tant qu'il n'est pas explicitement qualifié. Geolocalisation indépendante du bâtiment à vérifier. Collecteur et publication inactifs."
+    },
+    {
+      "id": "salle-arenes-nimes-30",
+      "name": "Arènes de Nîmes",
+      "city": "Nîmes",
+      "department": "30",
+      "priority": "P2",
+      "sourceType": "official",
+      "sourceUrl": "https://festivaldenimes.com/programmation/",
+      "discoveryStatus": "official_mixed_programme_identified_live_probe_pending",
+      "enabled": false,
+      "verifiedAgendaUrl": "https://festivaldenimes.com/programmation/",
+      "verifiedAt": "2026-12-31",
+      "agendaStatus": "official_dated_individual_cards_reviewed",
+      "sourceNotes": "Ville de Nîmes confirme les concerts aux Arènes : https://www.nimes.fr/que-faire-a-nimes/evenements/toute-la-programmation-du-festival-de-nimes-2027 ; géolocalisation indépendante et qualification requises."
     }
   ]
 }
