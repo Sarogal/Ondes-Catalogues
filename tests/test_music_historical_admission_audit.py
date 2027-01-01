@@ -34,6 +34,9 @@ class HistoricalAdmissionAudit(unittest.TestCase):
         self.assertEqual(rows["fest-b"]["pendingReferences"], 2)
         self.assertEqual(rows["fest-a"]["exclusivePendingReferences"], 0)
         self.assertEqual(rows["fest-b"]["exclusivePendingReferences"], 1)
+        self.assertEqual(result["reviewPriority"], [
+            {"festival":"fest-b", "marginalPendingReferences":2,
+             "cumulativePendingReferences":2}])
         pending = {r["reference"]: r for r in result["pending"]}
         self.assertEqual(len(pending[stable_name_key("Pending")]["observations"]), 2)
         self.assertFalse(result["publicationAllowed"])
@@ -47,6 +50,26 @@ class HistoricalAdmissionAudit(unittest.TestCase):
         self.assertEqual(result["counts"]["historicalPendingReferences"], 1)
         self.assertEqual(result["pending"][0]["observedNames"], ["Unreviewed Example"])
         self.assertEqual(result["counts"]["editorialReferencesOutsideHistory"], 4)
+
+    def test_priority_recomputes_marginal_coverage_and_stable_ties(self):
+        archive = {"schema":2, "knownFestivals":[
+            row("fest-a", ["A", "B", "C"]),
+            row("fest-b", ["A", "B", "D"]),
+            row("fest-c", ["E", "F"]),
+            row("fest-d", ["D", "E"])]}
+        expected = [
+            {"festival":"fest-a", "marginalPendingReferences":3,
+             "cumulativePendingReferences":3},
+            {"festival":"fest-c", "marginalPendingReferences":2,
+             "cumulativePendingReferences":5},
+            {"festival":"fest-b", "marginalPendingReferences":1,
+             "cumulativePendingReferences":6},
+        ]
+        for rows in (archive["knownFestivals"], list(reversed(archive["knownFestivals"]))):
+            result = audit({"schema":2, "knownFestivals":rows}, DAY)
+            self.assertEqual(result["reviewPriority"], expected)
+            self.assertEqual(result["counts"]["historicalPendingReferences"], 6)
+            self.assertEqual(result["approvalsProposed"], 0)
 
     def test_invalid_archive_fails_closed(self):
         with self.assertRaises(ValueError):
