@@ -128,6 +128,50 @@ class TestPrivateArchiveProduction(unittest.TestCase):
             self.assertEqual(third["rosterPages"],2)
             self.assertFalse(third["publicationAllowed"])
 
+    def test_daily_budget_shared_across_origins_and_restarts(self):
+        calls = []
+        graspop = engine.ADAPTERS["graspop-history"][0]
+        summer = engine.ADAPTERS["summer-breeze-history"][0]
+
+        def fetch(public, url):
+            calls.append(url)
+            state = json.loads(git(self.remote, "show", "main:" + prod.TARGET))
+            self.assertEqual(sum(p["lastAttempt"] == self.day.isoformat()
+                                 for p in state["pages"].values()), 1)
+            if url == graspop:
+                return '<a href="/en/history/2024">2024</a>'
+            raise TimeoutError("second origin held")
+
+        # Fixture only: do not activate the overlapping Summer Breeze host
+        # in production. Two distinct origins must share the same daily cap.
+        with patch.object(prod, "ACTIVE_ADAPTERS",
+                          {"graspop-history", "summer-breeze-history"}):
+            first = self.run_cycle(fetch)
+            self.assertEqual(first["requestsAttempted"], 1)
+            self.assertEqual(calls, [graspop])
+            head = git(self.remote, "rev-parse", "main")
+            repeated = self.run_cycle(fetch)
+            self.assertEqual((repeated["requestsAttempted"],
+                              repeated["committedCheckpoints"]), (0, 0))
+            self.assertEqual(git(self.remote, "rev-parse", "main"), head)
+            self.day += dt.timedelta(days=1)
+            held = self.run_cycle(fetch)
+            self.assertEqual(calls, [graspop, summer])
+            self.assertEqual((held["requestsAttempted"],
+                              held["committedCheckpoints"]), (1, 1))
+            self.assertTrue(held["privatePersistenceVerified"])
+            head = git(self.remote, "rev-parse", "main")
+            repeated = self.run_cycle(fetch)
+            self.assertEqual((repeated["requestsAttempted"],
+                              repeated["committedCheckpoints"]), (0, 0))
+            self.assertEqual(git(self.remote, "rev-parse", "main"), head)
+            self.day += dt.timedelta(days=1)
+            result = self.run_cycle(lambda public, url:
+                '<h2>Played AT GMM in 2024</h2><ul><li>Example</li></ul>')
+            self.assertEqual((result["requestsAttempted"], result["observedLabels"],
+                              result["admissionsAdded"]), (1, 1, 0))
+            self.assertFalse(result["publicationAllowed"])
+
     def test_hold_committed_once(self):
         def held(*args):
             raise TimeoutError("fixture")

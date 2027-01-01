@@ -177,7 +177,8 @@ def run(public, public_base, private, private_base, *, clock=utc_day, transport=
             raise TimeoutError("Archive transport timed out") from None
 
     state, report = engine.cycle(config, history, prior, today=today, fetch=fetch,
-                                 limit=1, checkpoint=checkpoint, archive=archive)
+                                 limit=1, checkpoint=checkpoint, archive=archive,
+                                 daily_total_limit=1)
     requests = report["requestsAttempted"]
     engine.require((requests == 0 and writes == checkpoints == 0) or
                    (requests == 1 and checkpoints == 2 and 1 <= writes <= 2))
