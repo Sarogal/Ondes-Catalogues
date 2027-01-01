@@ -85,6 +85,12 @@ jobs:
                       "rosterPages", "observedLabels", "distinctObservedReferences", "committedCheckpoints",
                       "privatePersistenceVerified", "admissionsAdded"):
               print(f"- {key}: {r[key]}")
+          assert sum(r["attemptOutcomes"].values()) == r["requestsAttempted"]
+          print(f"- noRequestReason: {r['noRequestReason']}")
+          for key in ("pending", "index", "collected", "held"):
+              print(f"- pages_{key}: {r['statuses'].get(key, 0)}")
+          for key, count in sorted(r["attemptOutcomes"].items()):
+              print(f"- attempt_{key}: {count}")
           for key in ("already_admitted_reference", "historical_corroboration_candidate",
                       "new_archive_candidate"):
               print(f"- {key}: {r['reviewCounts'].get(key, 0)}")

@@ -46,6 +46,21 @@ SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 HASH = re.compile(r"[a-f0-9]{64}")
 
 
+# Stable diagnostic vocabulary; no URL, exception text or HTML in reports.
+TRANSPORT_HOLD_CODES = (
+    "unsafe_origin", "unsafe_dns", "transport_unavailable", "robots_denied",
+    "robots_delay_deferred", "http_redirect", "http_rate_limit", "http_access_denied",
+    "http_other_status", "response_over_cap", "page_missing", "network_error",
+    "unclassified_fetch_hold",
+)
+
+
+class ArchiveTransportHeld(ValueError):
+    def __init__(self, code):
+        self.code = code if code in TRANSPORT_HOLD_CODES else "unclassified_fetch_hold"
+        super().__init__(self.code)
+
+
 def require(ok):
     if not ok:
         raise ValueError("Invalid archive engine input")
@@ -354,6 +369,7 @@ def cycle(config, history, prior, *, today, fetch=None, limit=MAX_PER_CYCLE,
     due = sorted((u for u, p in pages.items() if date(p["nextAttempt"]) <= today),
                  key=priority)
     attempts = 0
+    outcomes = Counter()
     if fetch is not None:
         for url in due:
             host = urlsplit(url).netloc
@@ -372,8 +388,10 @@ def cycle(config, history, prior, *, today, fetch=None, limit=MAX_PER_CYCLE,
             if checkpoint is not None:
                 checkpoint(copy.deepcopy(state))
             adapter = rows[page["slug"]]["adapter"]
+            phase = "transport"
             try:
                 html = fetch(url)
+                phase = "document"
                 links, names = extract(adapter, url, html, today)
                 if links:
                     require(len(pages) + len(set(links) - pages.keys()) <= MAX_PAGES)
@@ -396,16 +414,26 @@ def cycle(config, history, prior, *, today, fetch=None, limit=MAX_PER_CYCLE,
                                                   "documentSha256": digest, "names": names})
                     page["status"] = "collected"
                 delay = 30 if links else 180
-            except (OSError, ValueError, TimeoutError):
+                outcome = page["status"]
+            except (OSError, ValueError, TimeoutError) as exc:
                 page["status"] = "held"
                 delay = 14  # includes rate limits, robots holds and parse failures
+                outcome = ("document_held" if phase == "document" else
+                           exc.code if isinstance(exc, ArchiveTransportHeld) else
+                           "transport_timeout" if isinstance(exc, TimeoutError) else
+                           "unclassified_fetch_hold")
+            outcomes[outcome] += 1
             page["nextAttempt"] = (today + dt.timedelta(days=delay)).isoformat()
             if checkpoint is not None:
                 checkpoint(copy.deepcopy(state))
     validate(state, rows, today)
     counts = Counter(p["status"] for p in pages.values())
+    no_request = (None if attempts else "plan_only" if fetch is None else
+                  "daily_budget_exhausted" if limit == 0 else
+                  "no_due_pages" if not due else "origin_budget_exhausted")
     report = {"festivals": len(rows), "reviewedSources": sum(bool(r["adapter"]) for r in rows.values()),
               "pages": len(pages), "statuses": dict(counts), "requestsAttempted": attempts,
+              "attemptOutcomes": dict(outcomes), "noRequestReason": no_request,
               "rosterPages": sum(bool(p["snapshots"]) for p in pages.values()),
               "observedLabels": sum(len(o["names"]) for p in pages.values() for o in p["snapshots"]),
               "admissionsAdded": 0, "publicationAllowed": False, "eventPublicationAllowed": False}
