@@ -261,7 +261,22 @@ def validate(state, rows, today):
             seen[digest] = obs["names"]
 
 
-def cycle(config, history, prior, *, today, fetch=None, limit=MAX_PER_CYCLE, checkpoint=None):
+def reviewed_edition_years(archive, today):
+    """Use only the established editorial archive gates for queue priority.
+
+    Even a partially reviewed edition remains due; this merely puts missing
+    years ahead of partially covered years on their first visit.
+    """
+    from itertools import chain
+    from automation.concerts import festival_music_encyclopedia as seed
+    from automation.concerts import music_specialized_archive_admissions as specialized
+    return {(obs["slug"], int(obs["startDate"][:4])) for _, obs in chain(
+        seed.licensed_archive_observations(archive, today),
+        specialized.observations(archive, today))}
+
+
+def cycle(config, history, prior, *, today, fetch=None, limit=MAX_PER_CYCLE,
+          checkpoint=None, archive=None):
     """One bounded private pass. No callback means plan-only, no requests.
 
     One page per origin per UTC day (even after failure or restart); a failed
@@ -277,8 +292,23 @@ def cycle(config, history, prior, *, today, fetch=None, limit=MAX_PER_CYCLE, che
         if row["adapter"]:
             pages.setdefault(ADAPTERS[row["adapter"]][0], new_page(row["slug"], today))
     hosts = {urlsplit(u).netloc for u, p in pages.items() if p["lastAttempt"] == today.isoformat()}
+    reviewed = reviewed_edition_years(archive, today) if archive is not None else set()
+
+    def priority(url):
+        page = pages[url]
+        # Preserve the existing oldest-attempt policy for retries/refreshes.
+        # Prioritize only never-visited pages; a root is needed to discover
+        # edition URLs, then unreviewed years precede reviewed partial ones.
+        first_visit = 0
+        if page["lastAttempt"] is None:
+            adapter = rows[page["slug"]]["adapter"]
+            year = edition_year(adapter, url)
+            first_visit = (0 if year is None else
+                           2 if (page["slug"], year) in reviewed else 1)
+        return (page["lastAttempt"] or "", first_visit, url)
+
     due = sorted((u for u, p in pages.items() if date(p["nextAttempt"]) <= today),
-                 key=lambda u: (pages[u]["lastAttempt"] or "", u))
+                 key=priority)
     attempts = 0
     if fetch is not None:
         for url in due:
