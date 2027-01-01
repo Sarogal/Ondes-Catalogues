@@ -133,9 +133,29 @@ class MultiEditionArchiveTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             engine.validate(bad, rows, DAY)
 
-    def test_production_allowlist_does_not_activate_new_source(self):
+    def test_production_allowlist_activates_only_reviewed_alcatraz_root(self):
+        import sys
+        import tempfile
+        from pathlib import Path
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+
         config = production.config_for_production(CONFIG)
-        self.assertIsNone(config["festivals"][0]["adapter"])
+        self.assertEqual(config["festivals"][0]["adapter"], "alcatraz-history")
         self.assertEqual(config["festivals"][1]["adapter"], "graspop-history")
-        with self.assertRaises(ValueError):
-            production.child(ALCATRAZ, None)
+        self.assertNotIn("summer-breeze-history", production.ACTIVE_ADAPTERS)
+        fetch = Mock(return_value=HTML)
+        fake = SimpleNamespace(FetchHeld=ValueError, safe_fetch=fetch)
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.dict(sys.modules, {"source_evidence_probe": fake}), \
+                patch.object(sys, "path", list(sys.path)):
+            output = Path(tmp) / "document.html"
+            for url in (ALCATRAZ + "/2008", ALCATRAZ + "?year=2008", ALCATRAZ + "#2008",
+                        "https://www.alcatraz.be/en/history", "http://alcatraz.be/en/history"):
+                with self.assertRaises(ValueError):
+                    production.child(url, output)
+            fetch.assert_not_called()
+            self.assertFalse(output.exists())
+            production.child(ALCATRAZ, output)
+            fetch.assert_called_once_with(ALCATRAZ, {})
+            self.assertEqual(output.read_text(), HTML)

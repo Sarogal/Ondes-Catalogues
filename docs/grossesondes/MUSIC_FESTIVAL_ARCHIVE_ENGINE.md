@@ -83,3 +83,29 @@ pas une validation du transport ni du HTML intégral en production.
 Aucun cycle forcé, aucune fiche publique modifiée, aucune admission attribuée
 au seul fait de figurer dans ce registre. La première PR est un socle de
 collecte et de reprise, pas l'automatisation complète de l'admission.
+
+
+## Evolution du 1er janvier 2027 — archive multi-éditions
+
+Le socle a évolué depuis le lot initial : collecte privée naturelle via
+`.github/workflows/music-festival-archive-collection.yml` (03:23 UTC),
+réservation durable avant accès réseau, **une seule page par jour UTC au
+total**, rotation entre origines, aucun déclenchement manuel du workflow.
+
+- Graspop et Party.San : adaptateurs actifs en lecture privée.
+- Alcatraz : https://alcatraz.be/en/history, 19 cartes annuelles constatées
+  de 2008 à 2026 dont 18 non vides et 910 libellés bruts (avant dédoublonnage)
+  lors de la revue du 1er janvier. L'unique URL officielle est autorisée,
+  aucun chemin par année n'est inventé. Activation dans la rotation existante.
+- Summer Breeze : non activé pour ce collecteur, sa collecte d'annonces ayant
+  déjà un budget protégé sur la même origine.
+
+Le checkpoint multi-éditions conserve les libellés par année sous la même
+empreinte du document. Les anciennes observations à année définie par URL
+restent compatibles ; aucune migration destructive. Une lecture réussie
+n'est pas une validation d'identité ou une admission : les dernières
+observations exploitables alimentent la file de qualification existante,
+dans le budget de recherche déjà partagé. Les 910 libellés observés lors
+de la revue ne sont ni une collecte persistée ni 910 nouveaux artistes.
+La validation effective reste soumise au prochain créneau naturel et à la
+lecture de la mémoire privée après celui-ci.

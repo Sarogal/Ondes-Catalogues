@@ -221,6 +221,73 @@ class TestPrivateArchiveProduction(unittest.TestCase):
         self.assertEqual(result["reviewCounts"], {"new_archive_candidate":3})
         self.assertFalse(state["admissionAllowed"])
 
+    def test_alcatraz_natural_rotation_and_durable_multi_edition_checkpoint(self):
+        path = self.public / engine.REGISTRY
+        config = json.loads(path.read_text())
+        config["festivals"].extend([
+            {"slug": "party-san", "name": "Party.San", "country": "Germany", "adapter": "party-san-history"},
+            {"slug": "alcatraz", "name": "Alcatraz", "country": "Belgium", "adapter": "alcatraz-history"},
+        ])
+        path.write_text(json.dumps(config))
+        git(self.public, "add", engine.REGISTRY)
+        git(self.public, "commit", "-m", "fixture: three protected archive origins")
+        self.pub_base = git(self.public, "rev-parse", "HEAD")
+        alcatraz = engine.ADAPTERS["alcatraz-history"][0]
+        graspop = engine.ADAPTERS["graspop-history"][0]
+        party = engine.ADAPTERS["party-san-history"][0]
+
+        def card(year, names):
+            return (f'<div class="card-body"><h2 class="card-title">{year}</h2>'
+                    f'<p class="card-text small">{names}</p></div>')
+
+        documents = {
+            alcatraz: card(2008, "Shared / Old Band") + card(2025, "Shared / Other Band")
+                      + card(2020, "") + card(2026, "Current One / Current Two"),
+            graspop: '<a href="/en/history/2024">2024</a>',
+            party: '<a href="/en/history/2025">2025</a>',
+            graspop+"/2024": '<h2>Played AT GMM in 2024</h2><ul><li>Graspop Band</li></ul>',
+            party+"/2025": '<a href="/en/history/bands-2025">Bands</a>',
+        }
+        calls = []
+
+        def fetch(public, url):
+            reserved = json.loads(git(self.remote, "show", "main:" + prod.TARGET))
+            self.assertEqual(reserved["pages"][url]["status"], "held")
+            self.assertEqual(sum(p["lastAttempt"] == self.day.isoformat()
+                                 for p in reserved["pages"].values()), 1)
+            calls.append(url)
+            return documents[url]
+
+        for offset, expected in enumerate([alcatraz, graspop, party, graspop+"/2024", party+"/2025"]):
+            if offset:
+                self.day += dt.timedelta(days=1)
+            result = self.run_cycle(fetch)
+            self.assertEqual(calls[-1], expected)
+            self.assertEqual(result["requestsAttempted"], 1)
+            self.assertEqual(result["reviewedSources"], 3)
+            self.assertEqual(result["admissionsAdded"], 0)
+            self.assertFalse(result["publicationAllowed"])
+            self.assertFalse(result["eventPublicationAllowed"])
+            self.assertTrue(result["privatePersistenceVerified"])
+            if not offset:
+                # The actual private Git remote contains both years after one page.
+                self.assertEqual(result["observedLabels"], 4)
+                self.assertEqual(result["distinctObservedReferences"], 3)
+                self.assertEqual(result["committedCheckpoints"], 2)
+            before = git(self.remote, "rev-parse", "main")
+            repeated = self.run_cycle(fetch)
+            self.assertEqual((repeated["requestsAttempted"], repeated["committedCheckpoints"]), (0, 0))
+            self.assertEqual(git(self.remote, "rev-parse", "main"), before)
+        self.assertEqual(len(calls), 5)
+        state = json.loads(git(self.remote, "show", "main:" + prod.TARGET))
+        self.assertEqual(state["pages"][alcatraz]["snapshots"][0]["editions"],
+                         {"2008": ["Shared", "Old Band"], "2025": ["Shared", "Other Band"]})
+        self.assertEqual(result["observedLabels"], 5)
+        self.assertEqual(result["distinctObservedReferences"], 4)
+        self.assertFalse(state["admissionAllowed"])
+        self.assertEqual(git(self.remote, "show", "main:automation/concerts/intake/existing.json"),
+                         '{"protected":true}')
+
     def test_aggregate_hold_diagnostics_without_replay(self):
         def rate_limit(*args):
             raise engine.ArchiveTransportHeld("http_rate_limit")
