@@ -133,6 +133,46 @@ class FestivalArchiveEngineTests(unittest.TestCase):
         self.assertEqual(result["pages"][G1996]["snapshots"], old)
         self.assertEqual(result["pages"][G1996]["status"], "held")
 
+    def test_recurrent_roster_remains_latest_without_losing_history(self):
+        config = dict(CONFIG, festivals=[CONFIG["festivals"][0]])
+        first, _ = engine.cycle(config, HISTORY, engine.empty(), today=DAY,
+                               fetch=PAGES.__getitem__)
+        day = DAY + dt.timedelta(days=1)
+        state, _ = engine.cycle(config, HISTORY, first, today=day,
+                               fetch=PAGES.__getitem__)
+        original = copy.deepcopy(state["pages"][G1996]["snapshots"][0])
+        changed = '<h2>Played AT GMM in 1996</h2><ul><li>Different Band</li></ul>'
+        for html in (changed, PAGES[G1996], PAGES[G1996]):
+            day += dt.timedelta(days=180)
+            for url, page in state["pages"].items():
+                if url != G1996:
+                    page["nextAttempt"] = (day + dt.timedelta(days=1)).isoformat()
+            state, report = engine.cycle(config, HISTORY, state, today=day,
+                                        fetch=lambda url: html, limit=1)
+            self.assertEqual(report["requestsAttempted"], 1)
+        snapshots = state["pages"][G1996]["snapshots"]
+        self.assertEqual(len(snapshots), 3)
+        self.assertEqual(snapshots[0], original)
+        self.assertEqual(snapshots[1]["names"], ["Different Band"])
+        self.assertEqual(snapshots[2]["documentSha256"], original["documentSha256"])
+        self.assertEqual(snapshots[2]["names"], original["names"])
+        self.assertGreater(snapshots[2]["observedOn"], snapshots[1]["observedOn"])
+        from scripts import music_festival_archive_nominations as bridge
+        class Index:
+            def lookup(self, name):
+                return {"status": "unknown"}
+        self.assertEqual(bridge.eligible(state, config, HISTORY, today=day,
+                                         name_index=Index()),
+                         ["Iron Maiden", "Morbid Angel"])
+        bad_duplicate = copy.deepcopy(state)
+        bad_duplicate["pages"][G1996]["snapshots"].append(copy.deepcopy(snapshots[2]))
+        bad_names = copy.deepcopy(state)
+        bad_names["pages"][G1996]["snapshots"][2]["names"] = ["Forged Band"]
+        rows = engine.registry(config, HISTORY)
+        for invalid in (bad_duplicate, bad_names):
+            with self.assertRaises(ValueError):
+                engine.validate(invalid, rows, day)
+
     def test_reject_unsafe_urls_and_malformed_rosters(self):
         for url in (GRASPOP+"/2025?x=1", GRASPOP+"/2025#x",
                     "https://www.graspop.be.evil.example/en/history/2025",
