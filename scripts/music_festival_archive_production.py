@@ -203,7 +203,8 @@ def run(public, public_base, private, private_base, *, clock=utc_day, transport=
     plan = engine.review_plan(state, config, history, archive, today=today)
     return dict(report, committedCheckpoints=writes, reviewCounts=plan["counts"],
                 privatePersistenceVerified=bool(writes), sourceCommit=public_base,
-                distinctObservedReferences=len({row["reference"] for row in plan["observations"]}))
+                distinctObservedReferences=len({row["reference"] for row in plan["observations"]}),
+                **plan["currentSummary"])
 
 
 def main():

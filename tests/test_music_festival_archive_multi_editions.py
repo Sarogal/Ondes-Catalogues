@@ -71,6 +71,10 @@ class MultiEditionArchiveTests(unittest.TestCase):
         self.assertEqual(report["admissionsAdded"], 0)
         plan = engine.review_plan(state, CONFIG, HISTORY, HISTORY, today=DAY)
         self.assertEqual(plan["counts"], {"new_archive_candidate": 8})
+        self.assertEqual(plan["currentSummary"],
+                         {"currentRosterPages": 1, "currentRosterEditions": 2,
+                          "currentRosterLabels": 8, "currentRosterReferences": 7,
+                          "currentReferenceCounts": {"new_archive_candidate": 7}})
         self.assertTrue(all(not row["identityAuthenticated"] and not row["eventPublicationAllowed"]
                             for row in plan["observations"]))
         # Re-entry the same day cannot consume an extra page, even another host.
@@ -102,12 +106,54 @@ class MultiEditionArchiveTests(unittest.TestCase):
         self.assertEqual(report["attemptOutcomes"], {"document_held": 1})
         self.assertEqual(state["pages"][ALCATRAZ]["snapshots"], first)
         self.assertEqual(bridge.eligible(state, config, HISTORY, today=day, name_index=Index()), [])
+        held = engine.review_plan(state, config, HISTORY, HISTORY, today=day)
+        self.assertEqual(held["counts"], {"new_archive_candidate": 8})
+        self.assertEqual(held["currentSummary"]["currentRosterReferences"], 0)
         day += dt.timedelta(days=14)
         state, _, _, _ = self.collect(prior=state, cfg=config, day=day,
                                       html=card(2026, "Replacement One / Replacement Two"))
         self.assertEqual(state["pages"][ALCATRAZ]["snapshots"][:1], first)
         self.assertEqual(bridge.eligible(state, config, HISTORY, today=day, name_index=Index()),
                          ["Replacement One", "Replacement Two"])
+        refreshed = engine.review_plan(state, config, HISTORY, HISTORY, today=day)
+        self.assertEqual(refreshed["counts"], {"new_archive_candidate": 10})
+        self.assertEqual(refreshed["currentSummary"],
+                         {"currentRosterPages": 1, "currentRosterEditions": 1,
+                          "currentRosterLabels": 2, "currentRosterReferences": 2,
+                          "currentReferenceCounts": {"new_archive_candidate": 2}})
+
+    def test_current_reference_partition_uses_strongest_nominal_status_only_once(self):
+        from automation.concerts.festival_music_encyclopedia import stable_name_key
+        state, _, _, _ = self.collect()
+        archive = {"schema": 2, "knownFestivals": [
+            {"slug": "alcatraz", "startDate": "2008-08-03", "endDate": "2008-08-03",
+             "source": "https://example.invalid/fixture", "lineup": ["Shared"]}],
+            "manualEditorialAdmissions": {
+                "schema": "grossesondes.music.manual-editorial-admissions.v1",
+                "admissions": {stable_name_key("Known"): {
+                    "name": "Known", "reviewedAt": DAY.isoformat(),
+                    "sources": ["https://example.invalid/editorial"]}}}}
+        summary = engine.review_plan(state, CONFIG, HISTORY, archive, today=DAY)
+        self.assertEqual(summary["counts"], {"historical_corroboration_candidate": 1,
+                         "already_admitted_reference": 1, "new_archive_candidate": 6})
+        self.assertEqual(summary["currentSummary"]["currentReferenceCounts"],
+                         {"historical_corroboration_candidate": 1,
+                          "already_admitted_reference": 1, "new_archive_candidate": 5})
+        self.assertEqual(summary["currentSummary"]["currentRosterReferences"], 7)
+        self.assertEqual(summary["admissionsAdded"], 0)
+
+    def test_ambiguous_latest_snapshot_not_counted_as_current(self):
+        state, _, _, _ = self.collect()
+        page = state["pages"][ALCATRAZ]
+        page["snapshots"].append({"observedOn": DAY.isoformat(), "documentSha256": "0"*64,
+                                  "editions": {"2008": ["Second Observation"]}})
+        plan = engine.review_plan(state, CONFIG, HISTORY, HISTORY, today=DAY)
+        self.assertEqual(plan["counts"], {"new_archive_candidate": 9})
+        self.assertEqual(plan["currentSummary"],
+                         {"currentRosterPages": 0, "currentRosterEditions": 0,
+                          "currentRosterLabels": 0, "currentRosterReferences": 0,
+                          "currentReferenceCounts": {}})
+        self.assertEqual(bridge.eligible(state, CONFIG, HISTORY, today=DAY, name_index=Index()), [])
 
     def test_unsafe_targets_and_forged_years_held(self):
         state, _, _, _ = self.collect()

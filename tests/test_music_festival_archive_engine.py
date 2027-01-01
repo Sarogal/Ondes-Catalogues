@@ -205,6 +205,19 @@ class FestivalArchiveEngineTests(unittest.TestCase):
         self.assertNotIn("party-san-metal-open-air", rows)
 
 class ArchiveAuthorityJoinTests(unittest.TestCase):
+    def test_current_year_legacy_roster_is_historical_observation_not_yet_current(self):
+        config = dict(CONFIG, festivals=[CONFIG["festivals"][0]])
+        state, _ = engine.cycle(config, HISTORY, engine.empty(), today=DAY,
+                               fetch=lambda _: '<a href="/en/history/2026">2026</a>')
+        day = DAY + dt.timedelta(days=1)
+        state, _ = engine.cycle(config, HISTORY, state, today=day,
+                               fetch=lambda _: '<h2>Played AT GMM in 2026</h2><ul><li>Example</li></ul>')
+        plan = engine.review_plan(state, config, HISTORY, HISTORY, today=day)
+        self.assertEqual(plan["counts"], {"new_archive_candidate": 1})
+        self.assertEqual(plan["currentSummary"]["currentRosterLabels"], 0)
+        later = engine.review_plan(state, config, HISTORY, HISTORY, today=day+dt.timedelta(days=1))
+        self.assertEqual(later["currentSummary"]["currentRosterLabels"], 1)
+
     def test_existing_membership_survives_unknown_and_homonymous_candidates(self):
         state, _ = engine.cycle(CONFIG, HISTORY, engine.empty(), today=DAY,
                                fetch=PAGES.__getitem__)

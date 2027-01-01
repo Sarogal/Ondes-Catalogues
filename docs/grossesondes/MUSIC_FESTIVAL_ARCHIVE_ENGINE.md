@@ -109,3 +109,18 @@ dans le budget de recherche déjà partagé. Les 910 libellés observés lors
 de la revue ne sont ni une collecte persistée ni 910 nouveaux artistes.
 La validation effective reste soumise au prochain créneau naturel et à la
 lecture de la mémoire privée après celui-ci.
+
+### Mesure des résultats
+
+Les compteurs historiques `observedLabels`, `distinctObservedReferences`
+et `reviewCounts` restent cumulatifs (versions conservées). En complément,
+`currentRosterPages`, `currentRosterEditions`, `currentRosterLabels` et
+`currentRosterReferences` ne prennent que la dernière observation non
+ambiguë des pages collectées, en excluant les éditions de l'année courante
+et les pages held. Une ancienne version reste dans la mémoire, mais ne
+gonfle pas ces compteurs. `currentReferenceCounts` partitionne les références
+nominales distinctes selon le rapprochement éditorial le plus fort constaté
+parmi ces observations. Il ne s'agit pas d'identités résolues, de candidats
+effectivement éligibles après le contrôle d'homonymies/du registre privé, ou
+d'admissions nouvelles. Seuls des compteurs agrégés sont affichés par le
+workflow ; aucun libellé, aucune URL privée, aucun budget supplémentaire.
