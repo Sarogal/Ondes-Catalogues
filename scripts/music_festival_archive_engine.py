@@ -29,6 +29,9 @@ MAX_HTML = 400000
 MAX_PER_CYCLE = 6
 MAX_NAMES = 1000
 MAX_SNAPSHOTS = 8
+MULTI_EDITION_ADAPTERS = {"alcatraz-history"}
+MAX_EDITION_YEARS = 100
+MAX_MULTI_NAMES = 10_000
 ADAPTERS = {
     # The paths, not only the hosts, are pinned. Query strings, fragments,
     # arbitrary redirects, and any unreviewed host remain out of scope.
@@ -38,10 +41,12 @@ ADAPTERS = {
                               r"/en/rueckblick/summer-breeze-(\d{4})-\d+/?"),
     "party-san-history": ("https://www.party-san.de/en/history",
                           r"/en/history/(\d{4})(?:/bands-\1)?/?"),
+    "alcatraz-history": ("https://alcatraz.be/en/history", None),
 }
 ADAPTER_SLUGS = {"graspop-history": "graspop-metal-meeting",
                  "summer-breeze-history": "summer-breeze",
-                 "party-san-history": "party-san"}
+                 "party-san-history": "party-san",
+                 "alcatraz-history": "alcatraz"}
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 HASH = re.compile(r"[a-f0-9]{64}")
 
@@ -81,6 +86,8 @@ def date(value):
 
 def edition_year(adapter, url):
     root, pattern = ADAPTERS[adapter]
+    if pattern is None:
+        return None  # The root is the only authorized URL; no inferred year paths.
     if not isinstance(url, str) or len(url) > 1024 or any(ord(c) < 33 for c in url):
         return None
     try:
@@ -197,6 +204,7 @@ def party_san_roster_url(url):
 
 
 def extract(adapter, url, html, today):
+    require(adapter not in MULTI_EDITION_ADAPTERS)
     require(isinstance(html, str) and 0 < len(html.encode("utf-8")) <= MAX_HTML)
     parser = ArchiveHTML()
     parser.feed(html)
@@ -287,21 +295,53 @@ def validate(state, rows, today):
         seen = {}
         occurrences = set()
         for obs in page["snapshots"]:
-            require(url != root and (adapter != "party-san-history" or party_san_roster_url(url))
-                    and isinstance(obs, dict)
-                    and set(obs) == {"observedOn", "documentSha256", "names"}
+            multi = adapter in MULTI_EDITION_ADAPTERS
+            field = "editions" if multi else "names"
+            require(isinstance(obs, dict)
+                    and set(obs) == {"observedOn", "documentSha256", field}
                     and date(obs["observedOn"]) <= today
                     and isinstance(obs["documentSha256"], str)
-                    and HASH.fullmatch(obs["documentSha256"])
-                    and isinstance(obs["names"], list) and 1 <= len(obs["names"]) <= MAX_NAMES
-                    and all(label(n) for n in obs["names"])
-                    and len(obs["names"]) == len(set(obs["names"])))
+                    and HASH.fullmatch(obs["documentSha256"]))
+            if multi:
+                require(url == root and isinstance(obs[field], dict)
+                        and 1 <= len(obs[field]) <= MAX_EDITION_YEARS)
+                for y, names in obs[field].items():
+                    require(isinstance(y, str) and re.fullmatch(r"[0-9]{4}", y)
+                            and 2008 <= int(y) < date(obs["observedOn"]).year
+                            and int(y) <= 2100)
+                    validate_names(names)
+                require(sum(map(len, obs[field].values())) <= MAX_MULTI_NAMES)
+            else:
+                require(url != root and (adapter != "party-san-history" or party_san_roster_url(url)))
+                validate_names(obs[field])
             digest = obs["documentSha256"]
             occurrence = (obs["observedOn"], digest)
             require(occurrence not in occurrences
-                    and (digest not in seen or seen[digest] == obs["names"]))
+                    and (digest not in seen or seen[digest] == obs[field]))
             occurrences.add(occurrence)
-            seen[digest] = obs["names"]
+            seen[digest] = obs[field]
+
+
+def validate_names(names):
+    require(isinstance(names, list) and 1 <= len(names) <= MAX_NAMES
+            and all(label(n) for n in names) and len(names) == len(set(names)))
+
+
+def snapshot_editions(adapter, url, snapshot):
+    """Read one validated snapshot without inventing a URL for each year."""
+    if adapter in MULTI_EDITION_ADAPTERS:
+        return [(int(y), names) for y, names in sorted(snapshot["editions"].items())]
+    return [(edition_year(adapter, url), snapshot["names"])]
+
+
+def capture(adapter, url, html, today):
+    """Return discovered links or one observation payload, never both."""
+    if adapter == "alcatraz-history":
+        from scripts import music_alcatraz_archive_reader as reader
+        require(url == ADAPTERS[adapter][0])
+        return [], {"editions": {str(year): names for year, names in reader.editions(html, today).items()}}
+    links, names = extract(adapter, url, html, today)
+    return links, {"names": names} if names else {}
 
 
 def reviewed_edition_years(archive, today):
@@ -392,7 +432,7 @@ def cycle(config, history, prior, *, today, fetch=None, limit=MAX_PER_CYCLE,
             try:
                 html = fetch(url)
                 phase = "document"
-                links, names = extract(adapter, url, html, today)
+                links, payload = capture(adapter, url, html, today)
                 if links:
                     require(len(pages) + len(set(links) - pages.keys()) <= MAX_PAGES)
                     for link in links:
@@ -402,8 +442,8 @@ def cycle(config, history, prior, *, today, fetch=None, limit=MAX_PER_CYCLE,
                     digest = hashlib.sha256(html.encode("utf-8")).hexdigest()
                     # A previously seen document may not acquire different labels
                     # (e.g. after parser drift) without an explicit review.
-                    require(all(o["names"] == names for o in page["snapshots"]
-                                if o["documentSha256"] == digest))
+                    require(bool(payload) and all(all(o.get(k) == v for k, v in payload.items())
+                                for o in page["snapshots"] if o["documentSha256"] == digest))
                     # An earlier digest may recur after a changed roster. Only
                     # the sole latest observation can make this fetch redundant.
                     newest = max((o["observedOn"] for o in page["snapshots"]), default=None)
@@ -411,7 +451,7 @@ def cycle(config, history, prior, *, today, fetch=None, limit=MAX_PER_CYCLE,
                     if len(latest) != 1 or latest[0]["documentSha256"] != digest:
                         require(len(page["snapshots"]) < MAX_SNAPSHOTS)
                         page["snapshots"].append({"observedOn": today.isoformat(),
-                                                  "documentSha256": digest, "names": names})
+                                                  "documentSha256": digest, **payload})
                     page["status"] = "collected"
                 delay = 30 if links else 180
                 outcome = page["status"]
@@ -435,7 +475,8 @@ def cycle(config, history, prior, *, today, fetch=None, limit=MAX_PER_CYCLE,
               "pages": len(pages), "statuses": dict(counts), "requestsAttempted": attempts,
               "attemptOutcomes": dict(outcomes), "noRequestReason": no_request,
               "rosterPages": sum(bool(p["snapshots"]) for p in pages.values()),
-              "observedLabels": sum(len(o["names"]) for p in pages.values() for o in p["snapshots"]),
+              "observedLabels": sum(len(names) for url, p in pages.items() for o in p["snapshots"]
+                                    for _, names in snapshot_editions(rows[p["slug"]]["adapter"], url, o)),
               "admissionsAdded": 0, "publicationAllowed": False, "eventPublicationAllowed": False}
     return state, report
 
@@ -444,10 +485,11 @@ def nominations(state, config, history, *, today):
     """Private, dated-by-year candidates only; never grant archive membership."""
     rows = registry(config, history)
     validate(state, rows, today)
-    return [{"festivalSlug": p["slug"], "editionYear": edition_year(rows[p["slug"]]["adapter"], url),
+    return [{"festivalSlug": p["slug"], "editionYear": year,
              "sourceUrl": url, "observedOn": o["observedOn"], "documentSha256": o["documentSha256"],
              "artistName": n, "performanceVerified": False, "admissionAllowed": False}
-            for url, p in sorted(state["pages"].items()) for o in p["snapshots"] for n in o["names"]]
+            for url, p in sorted(state["pages"].items()) for o in p["snapshots"]
+            for year, names in snapshot_editions(rows[p["slug"]]["adapter"], url, o) for n in names]
 
 
 def review_plan(state, config, history, archive, *, today):

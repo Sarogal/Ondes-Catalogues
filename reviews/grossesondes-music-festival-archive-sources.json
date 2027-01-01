@@ -89,7 +89,7 @@
       "slug": "alcatraz",
       "name": "Alcatraz",
       "country": "Belgium",
-      "adapter": null
+      "adapter": "alcatraz-history"
     },
     {
       "slug": "ieperfest",

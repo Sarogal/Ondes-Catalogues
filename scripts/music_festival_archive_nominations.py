@@ -39,15 +39,15 @@ def eligible(state, config, history, *, today, name_index):
     for url, page in state["pages"].items():
         if not page["snapshots"] or page["status"] != "collected":
             continue
-        year = engine.edition_year(rows[page["slug"]]["adapter"], url)
-        # A current-year archive may still include a not-yet-played edition.
-        if year is None or year >= today.year:
-            continue
         newest = max(row["observedOn"] for row in page["snapshots"])
         observations = [row for row in page["snapshots"] if row["observedOn"] == newest]
         if len(observations) != 1:
             continue
-        names.update(observations[0]["names"])
+        adapter = rows[page["slug"]]["adapter"]
+        for year, labels in engine.snapshot_editions(adapter, url, observations[0]):
+            # A current-year archive may still include a not-yet-played edition.
+            if year is not None and year < today.year:
+                names.update(labels)
     spellings = defaultdict(set)
     for name in names:
         key = scope.folded(name)
