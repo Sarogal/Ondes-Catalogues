@@ -304,16 +304,23 @@ def reviewed_edition_years(archive, today):
 
 
 def cycle(config, history, prior, *, today, fetch=None, limit=MAX_PER_CYCLE,
-          checkpoint=None, archive=None):
+          checkpoint=None, archive=None, daily_total_limit=None):
     """One bounded private pass. No callback means plan-only, no requests.
 
     One page per origin per UTC day (even after failure or restart); a failed
     fetch never removes previous snapshots. Root pages revisit every 30 days.
+    A caller may also impose a total daily cap across all origins, counted
+    from the durable pre-fetch reservations (including failed requests).
     """
     require(type(today) is dt.date and type(limit) is int and 1 <= limit <= MAX_PER_CYCLE)
     require(checkpoint is None or (fetch is not None and callable(checkpoint)))
+    require(daily_total_limit is None or (type(daily_total_limit) is int
+            and 1 <= daily_total_limit <= MAX_PER_CYCLE and checkpoint is not None))
     rows = registry(config, history)
     validate(prior, rows, today)
+    if daily_total_limit is not None:
+        used = sum(p["lastAttempt"] == today.isoformat() for p in prior["pages"].values())
+        limit = min(limit, max(0, daily_total_limit - used))
     state = copy.deepcopy(prior)
     pages = state["pages"]
     for row in rows.values():
