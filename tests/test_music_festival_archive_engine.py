@@ -197,9 +197,11 @@ class FestivalArchiveEngineTests(unittest.TestCase):
         history = json.loads((root / engine.HISTORY).read_text(encoding="utf-8"))
         rows = engine.registry(config, history)
         self.assertGreaterEqual(len(rows), 200)
-        self.assertEqual(sum(bool(r["adapter"]) for r in rows.values()), 2)
+        self.assertEqual(sum(bool(r["adapter"]) for r in rows.values()), 3)
         self.assertIn("hellfest", rows)
         self.assertIn("motocultor-festival", rows)
+        self.assertEqual(rows["party-san"]["adapter"], "party-san-history")
+        self.assertNotIn("party-san-metal-open-air", rows)
 
 class ArchiveAuthorityJoinTests(unittest.TestCase):
     def test_existing_membership_survives_unknown_and_homonymous_candidates(self):

@@ -36,9 +36,12 @@ ADAPTERS = {
                        r"/en/history/(\d{4})"),
     "summer-breeze-history": ("https://www.summer-breeze.de/en/rueckblick/",
                               r"/en/rueckblick/summer-breeze-(\d{4})-\d+/?"),
+    "party-san-history": ("https://www.party-san.de/en/history",
+                          r"/en/history/(\d{4})(?:/bands-\1)?/?"),
 }
 ADAPTER_SLUGS = {"graspop-history": "graspop-metal-meeting",
-                 "summer-breeze-history": "summer-breeze"}
+                 "summer-breeze-history": "summer-breeze",
+                 "party-san-history": "party-san"}
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 HASH = re.compile(r"[a-f0-9]{64}")
 
@@ -70,6 +73,10 @@ def edition_year(adapter, url):
         origin = urlsplit(root)
         if p.scheme != "https" or p.netloc != origin.netloc or p.query or p.fragment:
             return None
+        if adapter == "party-san-history":
+            # 2025 uses a flat roster URL; other editions use a dated child.
+            if p.path in ("/en/history/bands-2025", "/en/history/bands-2025/"):
+                return 2025
         match = re.fullmatch(pattern, p.path)
         return int(match[1]) if match and 1900 <= int(match[1]) <= 2100 else None
     except ValueError:
@@ -169,6 +176,11 @@ class ArchiveHTML(HTMLParser):
                 self.item.append(data)
 
 
+def party_san_roster_url(url):
+    path = urlsplit(url).path.rstrip("/")
+    return bool(re.fullmatch(r"/en/history/(?:\d{4}/bands-\d{4}|bands-2025)", path))
+
+
 def extract(adapter, url, html, today):
     require(isinstance(html, str) and 0 < len(html.encode("utf-8")) <= MAX_HTML)
     parser = ArchiveHTML()
@@ -180,7 +192,9 @@ def extract(adapter, url, html, today):
         for href in parser.links:
             target = urljoin(root, href)
             year = edition_year(adapter, target)
-            if year is not None and year <= today.year:
+            if (year is not None and year <= today.year
+                    and (adapter != "party-san-history" or
+                         (2005 <= year < today.year and not party_san_roster_url(target)))):
                 links.add(target)
         require(0 < len(links) <= 150)
         years = [edition_year(adapter, u) for u in links]
@@ -188,6 +202,18 @@ def extract(adapter, url, html, today):
         return sorted(links), []
     year = edition_year(adapter, url)
     require(year is not None and year <= today.year)
+    if adapter == "party-san-history":
+        from scripts import music_party_san_archive_reader as party
+        require(2005 <= year < today.year)
+        if party_san_roster_url(url):
+            return [], party.roster(html, year)
+        # Do not synthesize child URLs. Follow only a same-year roster link
+        # actually present on the organizer's edition page.
+        links = {urljoin(url, href) for href in parser.links}
+        links = {target for target in links if edition_year(adapter, target) == year
+                 and party_san_roster_url(target)}
+        require(len(links) == 1)
+        return sorted(links), []
     names = []
     waiting = False
     sections = 0
@@ -235,7 +261,8 @@ def validate(state, rows, today):
         adapter = row["adapter"]
         root = ADAPTERS[adapter][0]
         year = edition_year(adapter, url)
-        require(url == root or (year is not None and year <= today.year))
+        require(url == root or (year is not None and year <= today.year
+                and (adapter != "party-san-history" or 2005 <= year < today.year)))
         require(type(page["attempts"]) is int and 0 <= page["attempts"] <= 100000
                 and (page["lastAttempt"] is None or date(page["lastAttempt"]) <= today)
                 and date(page["nextAttempt"]) <= today + dt.timedelta(days=365)
@@ -245,7 +272,8 @@ def validate(state, rows, today):
         seen = {}
         occurrences = set()
         for obs in page["snapshots"]:
-            require(url != root and isinstance(obs, dict)
+            require(url != root and (adapter != "party-san-history" or party_san_roster_url(url))
+                    and isinstance(obs, dict)
                     and set(obs) == {"observedOn", "documentSha256", "names"}
                     and date(obs["observedOn"]) <= today
                     and isinstance(obs["documentSha256"], str)
