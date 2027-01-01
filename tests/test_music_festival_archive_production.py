@@ -88,6 +88,46 @@ class TestPrivateArchiveProduction(unittest.TestCase):
         self.assertEqual(result["admissionsAdded"],0)
         self.assertEqual(git(self.remote,"show","main:automation/concerts/intake/existing.json"),'{"protected":true}')
 
+    def test_missing_edition_prioritized_without_extra_request_or_admission(self):
+        import hashlib
+        from automation.concerts import music_specialized_archive_admissions as specialized
+        # This fixture is a fully pinned *partial* editorial archive. A bare
+        # row from another year is research-only and cannot influence priority.
+        reviewed = {"slug":"graspop-metal-meeting","startDate":"1996-06-30",
+                    "endDate":"1996-06-30","source":"https://www.graspop.be/en/history/1996",
+                    "corroboratingSource":"https://example.invalid/1996","coverage":"partial",
+                    "performanceVerified":False,"lineup":["Known Band"]}
+        digest = hashlib.sha256(json.dumps(reviewed, sort_keys=True, ensure_ascii=False,
+            separators=(",", ":")).encode("utf-8")).hexdigest()
+        candidate = dict(reviewed, startDate="1997-06-29", endDate="1997-06-29",
+                         source="https://www.graspop.be/en/history/1997", lineup=["Other Band"])
+        archive = {"schema":2,"knownFestivals":[reviewed, candidate]}
+        calls = []
+        root = engine.ADAPTERS["graspop-history"][0]
+
+        def fetch(public, url):
+            calls.append(url)
+            if url == root:
+                return '<a href="/en/history/1996">1996</a><a href="/en/history/1997">1997</a>'
+            return '<h2>Played AT GMM in '+url[-4:]+'</h2><ul><li>New Band</li></ul>'
+
+        with patch.dict(specialized.REVIEWED_EDITIONS, {specialized._key(reviewed):digest}), \
+                patch("scripts.music_targeted_admission_plan.committed_archive", return_value=archive):
+            self.assertEqual(engine.reviewed_edition_years(archive, self.day),
+                             {("graspop-metal-meeting", 1996)})
+            self.run_cycle(fetch)
+            self.day += dt.timedelta(days=1)
+            second = self.run_cycle(fetch)
+            self.assertEqual(calls, [root, root+"/1997"])
+            self.assertEqual(second["requestsAttempted"],1)
+            self.assertEqual(second["admissionsAdded"],0)
+            self.assertEqual(self.run_cycle(fetch)["requestsAttempted"],0)
+            self.day += dt.timedelta(days=1)
+            third = self.run_cycle(fetch)
+            self.assertEqual(calls[-1],root+"/1996")
+            self.assertEqual(third["rosterPages"],2)
+            self.assertFalse(third["publicationAllowed"])
+
     def test_hold_committed_once(self):
         def held(*args):
             raise TimeoutError("fixture")
