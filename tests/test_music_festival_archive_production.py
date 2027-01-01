@@ -172,6 +172,55 @@ class TestPrivateArchiveProduction(unittest.TestCase):
                               result["admissionsAdded"]), (1, 1, 0))
             self.assertFalse(result["publicationAllowed"])
 
+    def test_party_san_natural_rotation_and_private_roster(self):
+        path = self.public / engine.REGISTRY
+        config = json.loads(path.read_text())
+        config["festivals"].append({"slug":"party-san", "name":"Party.San",
+                                    "country":"Germany", "adapter":"party-san-history"})
+        path.write_text(json.dumps(config))
+        git(self.public, "add", engine.REGISTRY)
+        git(self.public, "commit", "-m", "fixture: second active archive")
+        self.pub_base = git(self.public, "rev-parse", "HEAD")
+        # No mock of the active adapter configuration. This checks the
+        # actual production allowlist, scheduler and Git checkpoint together.
+        graspop = engine.ADAPTERS["graspop-history"][0]
+        party = engine.ADAPTERS["party-san-history"][0]
+        documents = {
+            graspop: '<a href="/en/history/2024">2024</a><a href="/en/history/2025">2025</a>',
+            graspop+"/2024": '<h2>Played AT GMM in 2024</h2><ul><li>Example A</li></ul>',
+            graspop+"/2025": '<h2>Played AT GMM in 2025</h2><ul><li>Example B</li></ul>',
+            party: '<a href="/en/history/2025">2025</a>',
+            party+"/2025": '<a href="/en/history/bands-2025">Bands</a>',
+            party+"/bands-2025": (
+                '<div class="card"><div class="card-body"><h3><a href="/en/banddetail/2025-example">Example C</a></h3>'
+                '</div><div>Style: Death Metal<br>added on: 01.01.2025</div></div>'
+                '<div class="card"><div class="card-body"><h3><a href="/en/banddetail/2025-cancelled">Cancelled</a></h3>'
+                '</div><div>Style: Death Metal<br>has canceled</div></div>'),
+        }
+        calls = []
+        def fetch(public, url):
+            state = json.loads(git(self.remote, "show", "main:" + prod.TARGET))
+            self.assertEqual(state["pages"][url]["status"], "held")
+            self.assertEqual(sum(p["lastAttempt"] == self.day.isoformat()
+                                 for p in state["pages"].values()), 1)
+            calls.append(url)
+            return documents[url]
+        for offset in range(6):
+            if offset:
+                self.day += dt.timedelta(days=1)
+            result = self.run_cycle(fetch)
+            self.assertEqual((result["requestsAttempted"], result["admissionsAdded"]), (1, 0))
+            self.assertFalse(result["publicationAllowed"])
+            self.assertTrue(result["privatePersistenceVerified"])
+            self.assertEqual(self.run_cycle(fetch)["requestsAttempted"], 0)
+        self.assertEqual(calls, [graspop, party, graspop+"/2024", party+"/2025",
+                                 graspop+"/2025", party+"/bands-2025"])
+        state = json.loads(git(self.remote, "show", "main:" + prod.TARGET))
+        self.assertEqual(state["pages"][party+"/bands-2025"]["snapshots"][0]["names"], ["Example C"])
+        self.assertEqual(result["observedLabels"], 3)
+        self.assertEqual(result["reviewCounts"], {"new_archive_candidate":3})
+        self.assertFalse(state["admissionAllowed"])
+
     def test_hold_committed_once(self):
         def held(*args):
             raise TimeoutError("fixture")

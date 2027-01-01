@@ -21,7 +21,8 @@ MAX_STATE = 16_000_000
 PUBLIC_ORIGINS = {"https://github.com/Sarogal/Ondes-Catalogues",
                   "https://github.com/Sarogal/Ondes-Catalogues.git"}
 # Summer Breeze's host already has a protected announcement consumer.
-ACTIVE_ADAPTERS = {"graspop-history"}
+# Party.San joins the protected discovery pilot, not the admission authority.
+ACTIVE_ADAPTERS = {"graspop-history", "party-san-history"}
 
 
 def utc_day():
