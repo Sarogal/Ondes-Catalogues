@@ -23,6 +23,7 @@ from private_intake import BRANCH, PATH, github
 from official_organizer_proof import canonical_event_title
 from proof import norm, meters
 from ptitesondes_primary_editorial import primary_out_of_scope
+from ptitesondes_family_activity_classification import immersive_primary_title
 from proof_text import verify_event
 from venue_registry import VENUES
 from ptitesondes_public_place_venues import lookup_public_venue
@@ -254,7 +255,7 @@ def api_record(uid, get=None):
 
 def category_for(title, description):
     """Explicit family-music categories only; reject adult events by default."""
-    if primary_out_of_scope(title, description):
+    if primary_out_of_scope(title, description) or immersive_primary_title(title):
         return None
     name = norm(title)
     body = norm(title + " " + description)

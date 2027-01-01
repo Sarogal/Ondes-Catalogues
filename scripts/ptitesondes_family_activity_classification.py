@@ -68,6 +68,14 @@ if not set(ACTIVITY_PATTERNS).issubset(FAMILY_TYPES):
     raise RuntimeError("radio_editorial_categories_missing_in_national_taxonomy")
 
 
+def immersive_primary_title(title):
+    """Recognize the named immersive visit, even if its audience is unknown."""
+    name = norm(title)
+    return bool(IMMERSIVE_PRIMARY.search(name)
+                and not IMMERSIVE_NON_VISIT.search(name)
+                and not MUSICAL.search(name))
+
+
 def _category_matches(text):
     return sorted(
         key for key, patterns in ACTIVITY_PATTERNS.items()
@@ -107,8 +115,7 @@ def propose_family_activity(title, description):
         return outcome
     # Require the format in the title, not a side activity in a generic
     # programme, and treat explicit all-generations wording as a research cue.
-    immersive = bool(IMMERSIVE_PRIMARY.search(name)
-                     and not IMMERSIVE_NON_VISIT.search(name))
+    immersive = immersive_primary_title(title)
     audience = audience_text(title, description)
     if not (AUDIENCE.search(audience)
             or (immersive and IMMERSIVE_FAMILY.search(audience))):

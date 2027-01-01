@@ -1,7 +1,7 @@
 """Offline discovery regressions for immersive family outings, issue #1807."""
 import unittest
 from ptitesondes_family_activity_classification import (
-    ACTIVITY_PATTERNS, propose_family_activity,
+    ACTIVITY_PATTERNS, propose_family_activity, immersive_primary_title,
 )
 from ptitesondes_family_national_scope import FAMILY_TYPES
 
@@ -44,6 +44,11 @@ class ImmersiveDiscoveryTests(unittest.TestCase):
             with self.subTest(title=title):
                 self.assertNotEqual(propose_family_activity(title, description)
                                     ["category_proposal"], "parcours-immersif")
+
+    def test_primary_format_detected_even_without_audience(self):
+        self.assertTrue(immersive_primary_title("Parcours lumineux"))
+        self.assertFalse(immersive_primary_title("Concert pour enfants"))
+        self.assertFalse(immersive_primary_title("Atelier festival des lanternes"))
 
     def test_proposal_cannot_enlarge_publisher_allowlist(self):
         self.assertEqual(set(ACTIVITY_PATTERNS),

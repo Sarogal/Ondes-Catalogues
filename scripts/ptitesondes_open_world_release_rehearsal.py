@@ -20,7 +20,9 @@ from merge_policy import (
 from official_organizer_proof import canonical_event_title
 from proof import norm, meters
 from ptitesondes_candidate_promotion import category_for
-from ptitesondes_family_activity_classification import propose_family_activity
+from ptitesondes_family_activity_classification import (
+    propose_family_activity, immersive_primary_title,
+)
 from ptitesondes_dila_municipal_domains import (
     approved_municipal_page_host, fetch_dila,
 )
@@ -221,6 +223,8 @@ def rehearse_open_world_municipal_event(
         return _blank("not_confirmed_public_family_access")
     title = _french_text(live, "title")
     desc = _french_text(live, "description") + " " + _french_text(live, "longDescription")
+    if immersive_primary_title(title):
+        return _blank("immersive_research_only")
     category = category_for(title, desc)
     if category is None:
         # The national discovery already recognizes storytelling, children's
