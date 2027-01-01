@@ -20,10 +20,10 @@
       "adapter": null
     },
     {
-      "slug": "party-san-metal-open-air",
+      "slug": "party-san",
       "name": "Party.San Metal Open Air",
       "country": "Germany",
-      "adapter": null
+      "adapter": "party-san-history"
     },
     {
       "slug": "brutal-assault",
