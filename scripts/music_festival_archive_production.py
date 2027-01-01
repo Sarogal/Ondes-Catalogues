@@ -124,7 +124,14 @@ def fetch_child(public, url):
                                  "--fetch", url, str(path)], cwd=public, env=env,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                 timeout=120, check=False)
-        engine.require(result.returncode == 0 and path.is_file() and not path.is_symlink()
+        if result.returncode:
+            # Only a fixed numeric vocabulary is accepted from the child.
+            index = result.returncode - 40
+            code = (engine.TRANSPORT_HOLD_CODES[index]
+                    if 0 <= index < len(engine.TRANSPORT_HOLD_CODES) else
+                    "unclassified_fetch_hold")
+            raise engine.ArchiveTransportHeld(code)
+        engine.require(path.is_file() and not path.is_symlink()
                        and 0 < path.stat().st_size <= engine.MAX_HTML)
         return path.read_text(encoding="utf-8")
 
@@ -134,8 +141,13 @@ def child(url, output):
                        for a in ACTIVE_ADAPTERS))
     engine.require(not output.exists() and not output.is_symlink())
     sys.path.insert(0, str(engine.ROOT / "automation/concerts"))
-    from source_evidence_probe import safe_fetch
-    document = safe_fetch(url, {})
+    from source_evidence_probe import FetchHeld, safe_fetch
+    try:
+        document = safe_fetch(url, {})
+    except FetchHeld as exc:
+        # Never pass exception messages, URLs, response bodies or credentials.
+        code = engine.ArchiveTransportHeld(exc.code).code
+        raise SystemExit(40 + engine.TRANSPORT_HOLD_CODES.index(code)) from None
     engine.require(isinstance(document, str) and 0 < len(document.encode("utf-8")) <= engine.MAX_HTML)
     output.write_text(document, encoding="utf-8")
 

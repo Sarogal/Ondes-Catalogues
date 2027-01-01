@@ -221,12 +221,64 @@ class TestPrivateArchiveProduction(unittest.TestCase):
         self.assertEqual(result["reviewCounts"], {"new_archive_candidate":3})
         self.assertFalse(state["admissionAllowed"])
 
+    def test_aggregate_hold_diagnostics_without_replay(self):
+        def rate_limit(*args):
+            raise engine.ArchiveTransportHeld("http_rate_limit")
+        first = self.run_cycle(rate_limit)
+        self.assertEqual(first["attemptOutcomes"], {"http_rate_limit":1})
+        self.assertIsNone(first["noRequestReason"])
+        self.assertEqual(first["committedCheckpoints"], 1)
+        repeated = self.run_cycle(lambda *args: self.fail("must not fetch"))
+        self.assertEqual(repeated["attemptOutcomes"], {})
+        self.assertEqual(repeated["noRequestReason"], "daily_budget_exhausted")
+        self.day += dt.timedelta(days=1)
+        waiting = self.run_cycle(lambda *args: self.fail("must not fetch"))
+        self.assertEqual(waiting["noRequestReason"], "no_due_pages")
+        self.day += dt.timedelta(days=14)
+        malformed = self.run_cycle(lambda *args: "<html>NO ROSTER</html>")
+        self.assertEqual(malformed["attemptOutcomes"], {"document_held":1})
+        self.assertEqual(malformed["admissionsAdded"], 0)
+        self.assertFalse(malformed["publicationAllowed"])
+
+    def test_transport_child_fixed_exit_codes(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        import sys
+        class FixtureFetchHeld(ValueError):
+            def __init__(self, code):
+                self.code = code
+                super().__init__("private diagnostic must not escape")
+        target = self.public / "response.html"
+        for code in engine.TRANSPORT_HOLD_CODES:
+            fake_module = SimpleNamespace(FetchHeld=FixtureFetchHeld,
+                                          safe_fetch=Mock(side_effect=FixtureFetchHeld(code)))
+            with patch.dict(sys.modules, {"source_evidence_probe":fake_module}), \
+                    patch.object(sys, "path", list(sys.path)):
+                with self.assertRaises(SystemExit) as exited:
+                    prod.child(engine.ADAPTERS["graspop-history"][0], target)
+                self.assertEqual(exited.exception.code, 40 + engine.TRANSPORT_HOLD_CODES.index(code))
+                self.assertFalse(target.exists())
+                fake_module.safe_fetch.assert_called_once()
+        for code in engine.TRANSPORT_HOLD_CODES:
+            exit_code = 40 + engine.TRANSPORT_HOLD_CODES.index(code)
+            with patch.object(prod.subprocess, "run",
+                              return_value=SimpleNamespace(returncode=exit_code)):
+                with self.assertRaises(engine.ArchiveTransportHeld) as caught:
+                    prod.fetch_child(self.public, engine.ADAPTERS["graspop-history"][0])
+                self.assertEqual(caught.exception.code, code)
+        with patch.object(prod.subprocess, "run",
+                          return_value=SimpleNamespace(returncode=1)):
+            with self.assertRaises(engine.ArchiveTransportHeld) as caught:
+                prod.fetch_child(self.public, engine.ADAPTERS["graspop-history"][0])
+            self.assertEqual(caught.exception.code, "unclassified_fetch_hold")
+
     def test_hold_committed_once(self):
         def held(*args):
             raise TimeoutError("fixture")
         r=self.run_cycle(held)
         self.assertEqual((r["requestsAttempted"],r["committedCheckpoints"]),(1,1))
         self.assertTrue(r["privatePersistenceVerified"])
+        self.assertEqual(r["attemptOutcomes"], {"transport_timeout":1})
         self.assertEqual(self.run_cycle(held)["requestsAttempted"],0)
 
     def test_checkpoint_deleted_is_not_recreated(self):
