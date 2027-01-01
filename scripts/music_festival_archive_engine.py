@@ -328,6 +328,14 @@ def cycle(config, history, prior, *, today, fetch=None, limit=MAX_PER_CYCLE,
             pages.setdefault(ADAPTERS[row["adapter"]][0], new_page(row["slug"], today))
     hosts = {urlsplit(u).netloc for u, p in pages.items() if p["lastAttempt"] == today.isoformat()}
     reviewed = reviewed_edition_years(archive, today) if archive is not None else set()
+    # With a shared daily cap, rotate origins by their most recent reserved
+    # attempt. Otherwise a domain sorting first could monopolize an entire
+    # historical backlog. Within each origin keep the existing page policy.
+    origin_last = {}
+    if daily_total_limit is not None:
+        for url, page in pages.items():
+            host = urlsplit(url).netloc
+            origin_last[host] = max(origin_last.get(host, ""), page["lastAttempt"] or "")
 
     def priority(url):
         page = pages[url]
@@ -340,7 +348,8 @@ def cycle(config, history, prior, *, today, fetch=None, limit=MAX_PER_CYCLE,
             year = edition_year(adapter, url)
             first_visit = (0 if year is None else
                            2 if (page["slug"], year) in reviewed else 1)
-        return (page["lastAttempt"] or "", first_visit, url)
+        return (origin_last.get(urlsplit(url).netloc, ""),
+                page["lastAttempt"] or "", first_visit, url)
 
     due = sorted((u for u, p in pages.items() if date(p["nextAttempt"]) <= today),
                  key=priority)

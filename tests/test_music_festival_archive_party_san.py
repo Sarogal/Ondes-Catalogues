@@ -70,8 +70,11 @@ class PartySanArchiveTests(unittest.TestCase):
             engine.extract("party-san-history",ROOT+"/bands-2025",
                            band("Wrong date","added on: 04.08.2026"),DAY)
 
-    def test_not_activated_in_production(self):
-        self.assertIsNone(prod.config_for_production(CONFIG)["festivals"][0]["adapter"])
+    def test_activated_for_private_discovery_only(self):
+        self.assertEqual(prod.config_for_production(CONFIG)["festivals"][0]["adapter"],
+                         "party-san-history")
+        self.assertNotIn("summer-breeze-history", prod.ACTIVE_ADAPTERS)
+        self.assertFalse(engine.empty()["admissionAllowed"])
 
 
 if __name__ == "__main__":

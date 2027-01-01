@@ -19,7 +19,15 @@ composées et années en cours sont exclus ; les éditions groupées 1996–2004
 nécessitent un autre lecteur. Le style n'est jamais importé comme genre
 authentifié par ce canal.
 
-Le lecteur n'est PAS ajouté à ACTIVE_ADAPTERS : la validation de la structure
-HTML réelle via le transport protégé, de la couverture et du budget partagé
-reste nécessaire avant activation planifiée. Les tests utilisent des fixtures
-synthétiques représentant les structures visibles, sans requête réseau.
+Le lecteur est autorisé pour le pilote planifié de découverte privée, dans
+le même créneau UTC et le même plafond global d'une page réservée par jour
+que Graspop. Le domaine le moins récemment sollicité est prioritaire ;
+le budget et les mémoires restent communs. Summer Breeze reste inactif
+à cause du consommateur réseau existant.
+
+La structure des cartes a été vérifiée sur l'affichage officiel 2026.
+Les tests de bout en bout utilisent des documents synthétiques, des dépôts
+Git de test et un transport simulé ; la première collecte naturelle par
+le transport protégé est encore à observer. Une erreur de transport ou de
+lecture conserve les archives précédentes et bloque une nouvelle tentative
+le même jour. Aucun accès au réseau supplémentaire ou cycle forcé.
