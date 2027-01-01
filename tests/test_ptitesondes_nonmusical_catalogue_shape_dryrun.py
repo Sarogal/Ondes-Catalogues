@@ -127,10 +127,10 @@ class GenericNonmusicalShapeTests(unittest.TestCase):
         self.assertEqual(before, CATALOGUE)
         self.assert_not_a_publisher(out)
 
-    def test_all_fourteen_explicit_nonmusical_categories_are_structural_only(self):
+    def test_all_fifteen_explicit_nonmusical_categories_are_structural_only(self):
         from merge_policy import valid
         from ptitesondes_family_national_scope import FAMILY_TYPES, LEGACY_MUSICAL
-        self.assertEqual(len(FAMILY_TYPES), 14)
+        self.assertEqual(len(FAMILY_TYPES), 15)
         self.assertTrue(set(FAMILY_TYPES).isdisjoint(LEGACY_MUSICAL))
         sample = packet()
         event, err = _prototype(
