@@ -3,7 +3,7 @@ Only writes to the private intake branch. No published JSON is modified.
 """
 import argparse
 from contextlib import contextmanager
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from hashlib import sha256
 from html.parser import HTMLParser
 import ipaddress
@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "automation" / "common"))
 from ondes_robots_policy import excluded_source
+from source_transport_observation import measure_download, new_cost, observe
 
 from structured_evidence import inspect_official_html
 from roster_candidates import roster_proposal, merge_proposals
@@ -100,19 +101,23 @@ class SafeRedirects(HTTPRedirectHandler):
 def get_page(url, maximum=MAX_HTML):
     if not permitted_url(url):
         raise ValueError("URL non admissible")
-    req = Request(url, headers={"User-Agent": "GrossesOndesOfficialMonitor/1.0",
-                                "Accept": "text/html,application/xhtml+xml"})
-    with build_opener(SafeRedirects()).open(req, timeout=12) as response:
-        if not permitted_url(response.geturl()):
-            raise ValueError("destination non admissible")
-        content_type = response.headers.get_content_type()
-        if content_type not in ("text/html", "application/xhtml+xml"):
-            raise ValueError("contenu non HTML")
-        raw = response.read(maximum + 1)
-        if len(raw) > maximum:
-            raise ValueError("page trop volumineuse")
-        charset = response.headers.get_content_charset() or "utf-8"
-        return raw.decode(charset, errors="replace")
+    with measure_download() as counter:
+        req = Request(url, headers={"User-Agent": "GrossesOndesOfficialMonitor/1.0",
+                                    "Accept": "text/html,application/xhtml+xml"})
+        handlers = [SafeRedirects()]
+        if counter is not None:
+            handlers.append(counter)
+        with build_opener(*handlers).open(req, timeout=12) as response:
+            if not permitted_url(response.geturl()):
+                raise ValueError("destination non admissible")
+            content_type = response.headers.get_content_type()
+            if content_type not in ("text/html", "application/xhtml+xml"):
+                raise ValueError("contenu non HTML")
+            raw = response.read(maximum + 1)
+            if len(raw) > maximum:
+                raise ValueError("page trop volumineuse")
+            charset = response.headers.get_content_charset() or "utf-8"
+            return raw.decode(charset, errors="replace")
 
 
 def get_json(url):
@@ -510,14 +515,29 @@ def run(folder, today, phase="primary", limit=24, download_json=None,
     proposed_tickets = []
     original = indexed(origin)
     live = indexed(pages)
+    # Reuse the existing root request only; never give the observer a fetch
+    # callback, the scheduler, or publication authority.
+    try:
+        import adaptive_official_watch as adaptive_watch
+    except ImportError:
+        adaptive_watch = None
+    adaptive_samples = []
     for slug, url in choose_pending_rechecks(
             pages, date.fromisoformat(today), phase, limit, state,
             tick_override=rotation_tick):
+        measured = adaptive_watch is not None and download_page is get_page
+        cost = new_cost() if measured else None
+        captured = datetime.now(timezone.utc) if measured else None
+        starts = adaptive_watch.begin(report) if measured else None
+        html_received, root_outcome, completed = False, None, False
         try:
-            html = download_page(url)
+            with observe(cost, "root"):
+                html = download_page(url)
+            html_received = True
             digest = fingerprint(html)
             previous_state = state["sources"].get(url)
             outcome, finding = analyze(state, slug, url, digest, today)
+            root_outcome = outcome
             report["scanned"].append({"slug": slug, "url": url, "state": outcome})
             if outcome == "baseline":
                 report["baselines"].append(slug)
@@ -643,9 +663,15 @@ def run(folder, today, phase="primary", limit=24, download_json=None,
                         "proofMode": candidates[0]["proofMode"],
                         "publication_authorized": False,
                     })
+            completed = True
         except (OSError, ValueError, UnicodeError) as error:
             report["unavailable"].append({"slug": slug, "url": url,
                                           "reason": (type(error).__name__ + ": " + str(error))[:180]})
+        finally:
+            if measured:
+                adaptive_watch.capture(adaptive_samples, report, starts, url,
+                                       inventory[url]["slugs"], today, cost, captured,
+                                       html_received, root_outcome, completed)
     # Only freshly read registered-root links may nominate a detail fetch.
     # One extra request per existing watcher pass, no new schedule or stale
     # private URL authority. Rotate the single slot across the fresh leads.
@@ -780,6 +806,22 @@ def run(folder, today, phase="primary", limit=24, download_json=None,
     old_state = json.loads(statefile.read_text(encoding="utf-8")) if statefile.exists() else None
     if state != old_state:
         statefile.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    # Save only after the existing private state/patch persistence succeeded.
+    # A missing or malformed observer checkpoint never blocks the watcher.
+    if adaptive_samples:
+        try:
+            adaptive_watch.save(folder, adaptive_samples, inventory, datetime.now(timezone.utc))
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError):
+            report["adaptiveOfficialWatchHeld"] = True
+    # Reuse the already validated live Pages/Git reads. The trusted main
+    # checkout must also match its pinned publication head. Fixtures cannot
+    # claim deployment; the optional observer never changes intake authority.
+    if download_json is get_json and download_origin is load_verified_origin:
+        try:
+            from adaptive_regional_publication import save as save_publication_observation
+            save_publication_observation(folder, pages, git, today)
+        except (ImportError, OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError):
+            report["adaptiveRegionalPublicationHeld"] = True
     return report
 
 
@@ -815,3 +857,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

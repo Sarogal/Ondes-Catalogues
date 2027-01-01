@@ -483,6 +483,14 @@ def stage(calendar,history,patch,sources,today,production_calendar=None,producti
             report["source_proofs"].append(
                 sources.get("registered-institutional-proof-url:"+slug,
                             proposed["source"]))
+            # This receipt is derived only after independent acceptance.
+            # It is observational, and no private URL is included in it.
+            try:
+                from grossesondes_institutional_receipts import accepted_proof
+                proof = accepted_proof(e, proposed)
+                report.setdefault("institutional_accepted_proofs", []).append(proof)
+            except (ImportError, ValueError, TypeError, KeyError, AttributeError):
+                pass
         elif e.get("proofMode") == ARCHIVED_UNDATED_PROOF_MODE:
             origin = e.get("originSlug")
             parent = next(

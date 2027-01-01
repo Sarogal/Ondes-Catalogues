@@ -36,6 +36,57 @@ def proposed():
 
 
 class InstitutionalPublisherTests(unittest.TestCase):
+    def test_receipt_is_pinned_only_after_independent_stage_acceptance(self):
+        import tempfile
+        from unittest.mock import patch as mock_patch
+        import grossesondes_cloud_sync as publisher
+        from grossesondes_institutional_receipts import KEY, edition_digest
+        p = proposed()
+        cal, hist, private_patch = fixtures()
+        private_patch["additions"] = [p]
+        private_patch["updates"] = []
+        snapshot = {"festivals.json": cal, "festival-history.json": hist}
+        held, held_report = build_candidate(
+            snapshot, snapshot, private_patch, {}, TODAY, trusted_published=True)
+        self.assertNotIn(p["slug"], held_report["accepted_additions"])
+        self.assertFalse(held_report.get("institutional_accepted_proofs"))
+        sources = collect_registered_institutional_sources(
+            private_patch, set(), TODAY,
+            fetcher=lambda url: {INDEX: INDEX_HTML, DETAIL: DETAIL_HTML}[url])
+        candidate, report = build_candidate(
+            snapshot, snapshot, private_patch, sources, TODAY, trusted_published=True)
+        self.assertEqual(report["accepted_additions"], [p["slug"]])
+        proofs = report["institutional_accepted_proofs"]
+        self.assertEqual(len(proofs), 1)
+        row = next(r for r in candidate["festivals"] if r["slug"] == p["slug"])
+        self.assertEqual(proofs[0]["editionDigest"], edition_digest(row))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "festivals.json"
+            record = root / "published-head.json"
+            prior_bytes = (json.dumps(cal, ensure_ascii=False, indent=2) + "\n").encode()
+            path.write_bytes(prior_bytes)
+            head = {"schema": "grossesondes.published-head.v1",
+                    "genesisBlobSha": publisher.GENESIS_BLOB_SHA,
+                    "currentBlobSha": publisher.git_blob_sha(prior_bytes),
+                    "calendarCount": len(cal["festivals"]),
+                    "generatedAt": cal["generatedAt"]}
+            record.write_text(json.dumps(head), encoding="utf-8")
+            with mock_patch.object(publisher, "ROOT", root), mock_patch.object(publisher, "PUBLISHED_HEAD", record):
+                self.assertEqual(publisher.verify_published_head(cal), head)
+                data = (json.dumps(candidate, ensure_ascii=False, indent=2) + "\n").encode()
+                path.write_bytes(data)
+                publisher.record_published_head(candidate, head,
+                      previous_calendar=cal, institutional_proofs=proofs)
+                pinned = publisher.verify_published_head(candidate)
+                journal = pinned[KEY]
+                self.assertEqual(journal["headBlobSha"], publisher.git_blob_sha(data))
+                self.assertEqual(len(journal["receipts"]), 1)
+                self.assertEqual(journal["receipts"][0]["publishedBlobSha"], pinned["currentBlobSha"])
+                self.assertEqual(journal["receipts"][0]["slug"], p["slug"])
+                self.assertNotIn(INDEX, json.dumps(journal))
+                self.assertNotIn(DETAIL, json.dumps(journal))
+
     def test_music_category_is_only_a_lead_not_independent_genre_proof(self):
         from regional_festival_discovery import (
             candidate_links, MUSIC_CATEGORY_PENDING_SIGNAL)

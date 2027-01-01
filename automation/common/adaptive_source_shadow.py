@@ -11,6 +11,11 @@ import os
 from pathlib import Path
 import tempfile
 
+if __package__:
+    from .source_transport_observation import totals as transport_totals, regional_transport_fields
+else:
+    from source_transport_observation import totals as transport_totals, regional_transport_fields
+
 SCHEMA = "grossesondes.adaptive-source-shadow.v1"
 WINDOW = 90
 MAX_ROWS = 100_000
@@ -94,16 +99,36 @@ def concert_inputs(metrics, registry):
     rows, unmatched = [], 0
     for item in metrics["venueSources"]:
         matches = names[item["name"]]
-        if len(matches) != 1:
-            unmatched += 1
-            continue
+        if "sourceId" in item:
+            # Stable IDs are authoritative only when the current local registry
+            # confirms the same name; ambiguous names then need not be dropped.
+            source = "concert:" + str(item["sourceId"])
+            if source not in matches:
+                unmatched += 1
+                continue
+        else:
+            if len(matches) != 1:
+                unmatched += 1
+                continue
+            source = matches[0]
         status = {"fetched": "read", "source_error": "error",
                   "robots_denied_or_unavailable": "held"}[item["status"]]
-        # pagesChecked is not an HTTP request count; robots, redirects and
-        # failures may be absent. Preserve the observed counter separately.
-        rows.append(observation(matches[0], "venue_scan_mixed", metrics["generatedAt"],
+        cost = transport_totals(item.get("transportObservation")) if "sourceId" in item else None
+        # A rebuilt metrics report must not create another transport sample.
+        when = metrics.get("venueObservationAt")
+        if cost is not None:
+            try:
+                when = timestamp(when)
+            except (TypeError, ValueError):
+                cost = None
+        # Without a source-attributed, validated transport counter the true
+        # request cost remains unknown; pagesChecked is not a request count.
+        rows.append(observation(source, "venue_scan_mixed",
+                                when if cost is not None else metrics["generatedAt"],
                                 status, pages_read=item.get("pagesChecked") if status == "read" else None,
-                                raw_leads=item.get("candidatesDetected") if status == "read" else None))
+                                raw_leads=item.get("candidatesDetected") if status == "read" else None,
+                                requests=cost["dispatches"] if cost is not None else None,
+                                elapsed_ms=cost["elapsedMs"] if cost is not None else None))
     return pool, rows, unmatched
 
 
@@ -128,14 +153,21 @@ def festival_inputs(state, registry):
             continue
         status = {"SCANNED": "read", "INACCESSIBLE": "error"}[item["status"]]
         day = date.fromisoformat(item["lastAttempted"])
+        envelope = regional_transport_fields(item, day.isoformat(), "ROOT")
+        cost = transport_totals(envelope.get("transportObservation"))
+        # Keep the existing per-source/Paris-date snapshot identity (one root
+        # per day). The exact attempt timestamp remains in private diagnostics;
+        # pagination is not an independent root and is not scored here.
         rows.append(observation(urls[url], "regional_index_root",
                                 day.isoformat() + "T00:00:00+00:00", status,
                                 pages_read=1 if status == "read" else None,
-                                raw_leads=item.get("thematic_links") if status == "read" else None))
+                                raw_leads=item.get("thematic_links") if status == "read" else None,
+                                requests=cost["dispatches"] if cost is not None else None,
+                                elapsed_ms=cost["elapsedMs"] if cost is not None else None))
     return pool, rows, unmatched
 
 
-def ranking(ledger, pool, limit, as_of):
+def ranking(ledger, pool, limit, as_of, *, evidence_bonus=None):
     """Recommend only registered eligible rows. No scheduler consumes output.
 
     Reserve half the optional slots (at least one) for least recently sampled
@@ -143,6 +175,10 @@ def ranking(ledger, pool, limit, as_of):
     Recent transient errors cannot permanently exclude a source.
     """
     require(type(limit) is int and limit >= 0, "invalid limit")
+    bonus = {} if evidence_bonus is None else evidence_bonus
+    require(isinstance(bonus, dict) and set(bonus) <= set(pool)
+            and all(type(value) is Fraction and 0 <= value <= Fraction(1, 10)
+                    for value in bonus.values()), "invalid shadow evidence bonus")
     stats = {}
     by_source = defaultdict(list)
     for row in ledger["rows"]:
@@ -158,7 +194,7 @@ def ranking(ledger, pool, limit, as_of):
         useful = sum(r["verified_new"] + r["verified_corrections"] for r in measured)
         requests = sum(r["requests"] for r in measured)
         # 1/10 prior: smoothing, recent window; no raw-lead reward.
-        score = Fraction(1 + useful, 10 + requests)
+        score = Fraction(1 + useful, 10 + requests) + bonus.get(source, 0)
         # Totals are null where not measured; counts of measured samples
         # prevent consumers from reading partial totals as complete.
         totals = {k: {"total": sum(r[k] for r in recent if r[k] is not None)

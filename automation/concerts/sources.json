@@ -1,6 +1,6 @@
 {
   "schema": "grossesondes.concert.sourcelist.v1",
-  "updated_at": "2026-12-29",
+  "updated_at": "2026-12-31",
   "use": "Découverte uniquement. Toute publication exige une confirmation indépendante.",
   "venues": [
     {
@@ -1232,6 +1232,21 @@
       "ticketAssociationUrl": "https://www.helloasso.com/associations/ar-vran-productions",
       "verifiedOn": "2026-12-29",
       "note": "Official organizer announces touring concerts separately from its festival; only dated ticket links in this exact association scope. Organizer city is not concert city."
+    },
+    {
+      "id": "official-20261231-arenes-nimes-programme",
+      "name": "Arènes de Nîmes",
+      "city": "Nîmes",
+      "department": "30",
+      "priority": "P2",
+      "url": "https://festivaldenimes.com/programmation/",
+      "kind": "official_fixed_venue_programme_review",
+      "status": "source_to_probe",
+      "publish_automatically": false,
+      "adapter": "fixed_venue_dated_programme_review",
+      "detailPathPrefix": "/artiste/",
+      "verifiedOn": "2026-12-31",
+      "note": "Programme officiel par soirée; lieu confirmé par la Ville de Nîmes. Calendrier généraliste : qualification musicale, fiche individuelle et géolocalisation indépendantes requises. Source municipale : https://www.nimes.fr/que-faire-a-nimes/evenements/toute-la-programmation-du-festival-de-nimes-2027"
     }
   ]
 }

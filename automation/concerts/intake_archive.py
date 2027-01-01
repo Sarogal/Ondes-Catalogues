@@ -12,6 +12,11 @@ import json
 import pathlib
 import sys
 
+if __package__:
+    from .adaptive_candidate_origins import receipts
+else:
+    from adaptive_candidate_origins import receipts
+
 SCHEMA = "grossesondes.concert.intake.v1"
 DISCOVERY_SCHEMA = "grossesondes.concert.discovery.v1"
 
@@ -34,6 +39,10 @@ def identity_signature(candidate):
     if (candidate.get("source") == "grillen_official_detail_review"
             and "artistNamesToVerify" in candidate):
         fields += ("artistNamesToVerify",)
+    if candidate.get("source") == "official_fixed_venue_dated_card_review":
+        # A changed supporting act or individual detail claim is a new
+        # observation, even if the lead and public title have not changed.
+        fields += ("artistNamesToVerify", "eventDetailUrl", "lineupToConfirm")
     return json.dumps(
         {field: candidate.get(field) for field in fields},
         sort_keys=True, ensure_ascii=False, separators=(",", ":"))
@@ -67,6 +76,7 @@ def merge(previous, discovery, now):
     entries = registry.get("items")
     if not isinstance(entries, dict):
         raise ValueError("Registre invalide")
+    origin_receipts = receipts(discovery, items, now)
     seen = set()
     added = 0
     updated = 0
@@ -93,6 +103,9 @@ def merge(previous, discovery, now):
                 "lastStableObservationDay": day,
                 "identitySignature": identity_signature(candidate),
             }
+            # Do not backfill a first-discovery origin for historical candidates.
+            if cid in origin_receipts:
+                entries[cid]["firstDiscoveryOrigin"] = origin_receipts[cid]
             added += 1
         else:
             record = entries[cid]
@@ -118,6 +131,11 @@ def merge(previous, discovery, now):
             record["observations"] = int(record.get("observations", 0)) + 1
             record["candidate"] = candidate
             updated += 1
+        # Latest receipt describes only this batch and may be unknown.
+        if cid in origin_receipts:
+            entries[cid]["latestDiscoveryOrigin"] = origin_receipts[cid]
+        else:
+            entries[cid].pop("latestDiscoveryOrigin", None)
     registry["lastRunAt"] = now
     registry["lastRunCandidates"] = len(items)
     registry["total"] = len(entries)

@@ -52,7 +52,8 @@ def official_claim(source):
              or source.startswith("artist_official_")
              or source.startswith("promoter_official_")
              or "_official_" in source
-             or source == "festival_published_tour_research"))
+             or source in {"festival_published_tour_research",
+                           "official_fixed_venue_dated_card_review"}))
 
 
 def valid_https(value):
@@ -196,6 +197,15 @@ def build(registry, catalogue, today, *, organizer_sources=None,
                     "venueCityHintOnly": candidate.get("venueCityHintOnly"),
                     "stableOnDistinctDays": (type(record.get("stableObservations")) is int
                                              and record["stableObservations"] >= 2),
+                })
+            if candidate.get("source") == "official_fixed_venue_dated_card_review":
+                # Preserve the exact asserted bill for subsequent research;
+                # the index alone is neither a detail witness nor authority.
+                example.update({
+                    "sourceLabel": candidate["source"],
+                    "department": candidate.get("department"),
+                    "artistNamesToVerify": candidate.get("artistNamesToVerify"),
+                    "lineupToConfirm": candidate.get("lineupToConfirm"),
                 })
             row["examples"].append(example)
 
