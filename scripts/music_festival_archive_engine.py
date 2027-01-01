@@ -327,6 +327,15 @@ def validate_names(names):
             and all(label(n) for n in names) and len(names) == len(set(names)))
 
 
+def current_snapshot(page):
+    """The same latest unambiguous collected observation as qualification."""
+    if page["status"] != "collected" or not page["snapshots"]:
+        return None
+    newest = max(row["observedOn"] for row in page["snapshots"])
+    latest = [row for row in page["snapshots"] if row["observedOn"] == newest]
+    return latest[0] if len(latest) == 1 else None
+
+
 def snapshot_editions(adapter, url, snapshot):
     """Read one validated snapshot without inventing a URL for each year."""
     if adapter in MULTI_EDITION_ADAPTERS:
@@ -505,18 +514,41 @@ def review_plan(state, config, history, archive, *, today):
     dated = set()
     for name, obs in seed.archive_observations(archive, today):
         dated.add((obs["slug"], int(obs["startDate"][:4]), seed.stable_name_key(name)))
+    observed = nominations(state, config, history, today=today)
+    latest = {url: (obs["observedOn"], obs["documentSha256"])
+              for url, page in state["pages"].items()
+              if (obs := current_snapshot(page)) is not None}
+    # Partition by the strongest existing nominal status across current source
+    # years; a reference is not an authenticated artist identity or eligible job.
+    precedence = {"new_archive_candidate": 0, "historical_corroboration_candidate": 1,
+                  "already_admitted_reference": 2}
+    latest_status = {}
+    latest_pages, latest_editions = set(), set()
+    latest_labels = 0
     result = []
     counts = Counter()
-    for row in nominations(state, config, history, today=today):
+    for row in observed:
         key = seed.stable_name_key(row["artistName"])
         match = (row["festivalSlug"], row["editionYear"], key) in dated
         status = ("already_admitted_reference" if key in members
                   else "historical_corroboration_candidate" if match
                   else "new_archive_candidate")
         counts[status] += 1
+        if (row["editionYear"] < today.year and latest.get(row["sourceUrl"]) ==
+                (row["observedOn"], row["documentSha256"])):
+            latest_labels += 1
+            latest_pages.add(row["sourceUrl"])
+            latest_editions.add((row["festivalSlug"], row["editionYear"]))
+            if key not in latest_status or precedence[status] > precedence[latest_status[key]]:
+                latest_status[key] = status
         result.append(dict(row, reference=key, historicalNameMatch=match, status=status,
                            identityAuthenticated=False, eventPublicationAllowed=False))
     return {"counts": dict(counts), "observations": result,
+            "currentSummary": {"currentRosterPages": len(latest_pages),
+                               "currentRosterEditions": len(latest_editions),
+                               "currentRosterLabels": latest_labels,
+                               "currentRosterReferences": len(latest_status),
+                               "currentReferenceCounts": dict(Counter(latest_status.values()))},
             "admissionsAdded": 0, "publicationAllowed": False, "eventPublicationAllowed": False}
 
 
@@ -541,6 +573,7 @@ def main():
             base = storage.git(ROOT, "rev-parse", "--verify", "HEAD").decode("ascii").strip()
             plan = review_plan(state, config, history, committed_archive(ROOT, base), today=args.as_of)
             report["reviewCounts"] = plan["counts"]
+            report.update(plan["currentSummary"])
             report["sourceCommit"] = base
         print(json.dumps(report, ensure_ascii=False, sort_keys=True))
         return

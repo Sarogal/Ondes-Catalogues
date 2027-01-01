@@ -37,14 +37,11 @@ def eligible(state, config, history, *, today, name_index):
     engine.validate(state, rows, today)
     names = set()
     for url, page in state["pages"].items():
-        if not page["snapshots"] or page["status"] != "collected":
-            continue
-        newest = max(row["observedOn"] for row in page["snapshots"])
-        observations = [row for row in page["snapshots"] if row["observedOn"] == newest]
-        if len(observations) != 1:
+        observation = engine.current_snapshot(page)
+        if observation is None:
             continue
         adapter = rows[page["slug"]]["adapter"]
-        for year, labels in engine.snapshot_editions(adapter, url, observations[0]):
+        for year, labels in engine.snapshot_editions(adapter, url, observation):
             # A current-year archive may still include a not-yet-played edition.
             if year is not None and year < today.year:
                 names.update(labels)

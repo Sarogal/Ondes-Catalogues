@@ -273,6 +273,11 @@ class TestPrivateArchiveProduction(unittest.TestCase):
                 # The actual private Git remote contains both years after one page.
                 self.assertEqual(result["observedLabels"], 4)
                 self.assertEqual(result["distinctObservedReferences"], 3)
+                self.assertEqual(result["currentRosterPages"], 1)
+                self.assertEqual(result["currentRosterEditions"], 2)
+                self.assertEqual(result["currentRosterLabels"], 4)
+                self.assertEqual(result["currentRosterReferences"], 3)
+                self.assertEqual(result["currentReferenceCounts"], {"new_archive_candidate": 3})
                 self.assertEqual(result["committedCheckpoints"], 2)
             before = git(self.remote, "rev-parse", "main")
             repeated = self.run_cycle(fetch)
@@ -284,9 +289,29 @@ class TestPrivateArchiveProduction(unittest.TestCase):
                          {"2008": ["Shared", "Old Band"], "2025": ["Shared", "Other Band"]})
         self.assertEqual(result["observedLabels"], 5)
         self.assertEqual(result["distinctObservedReferences"], 4)
+        self.assertEqual(result["currentRosterReferences"], 4)
+        self.assertEqual(result["currentRosterEditions"], 3)
         self.assertFalse(state["admissionAllowed"])
         self.assertEqual(git(self.remote, "show", "main:automation/concerts/intake/existing.json"),
                          '{"protected":true}')
+
+    def test_workflow_summary_uses_only_aggregate_current_counters(self):
+        import textwrap
+        workflow = (Path(__file__).resolve().parents[1] /
+                    ".github/workflows/music-festival-archive-collection.yml").read_text()
+        snippet = textwrap.dedent(workflow.split(
+            "<<'PY' | tee -a \"$GITHUB_STEP_SUMMARY\"\n", 1)[1].split("\n          PY", 1)[0])
+        self.run_cycle(lambda *_: '<a href="/en/history/2024">2024</a>')
+        self.day += dt.timedelta(days=1)
+        result = self.run_cycle(lambda *_: '<h2>Played AT GMM in 2024</h2><ul><li>Private Fixture Label</li></ul>')
+        self.assertNotIn("Private Fixture Label", json.dumps(result))
+        path = Path(self.temp.name) / "summary.json"
+        path.write_text(json.dumps(result))
+        import sys
+        output = subprocess.check_output([sys.executable, "-c", snippet, str(path)], text=True)
+        self.assertIn("currentRosterReferences: 1", output)
+        self.assertIn("current_new_archive_candidate: 1", output)
+        self.assertNotIn("Private Fixture Label", output)
 
     def test_aggregate_hold_diagnostics_without_replay(self):
         def rate_limit(*args):

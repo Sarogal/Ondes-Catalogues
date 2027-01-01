@@ -83,9 +83,14 @@ jobs:
           print("### Archives spécialisées — mémoire privée")
           for key in ("festivals", "reviewedSources", "pages", "requestsAttempted",
                       "rosterPages", "observedLabels", "distinctObservedReferences", "committedCheckpoints",
-                      "privatePersistenceVerified", "admissionsAdded"):
+                      "currentRosterPages", "currentRosterEditions", "currentRosterLabels",
+                      "currentRosterReferences", "privatePersistenceVerified", "admissionsAdded"):
               print(f"- {key}: {r[key]}")
           assert sum(r["attemptOutcomes"].values()) == r["requestsAttempted"]
+          assert 0 <= r["currentRosterPages"] <= r["rosterPages"]
+          assert 0 <= r["currentRosterReferences"] <= r["currentRosterLabels"] <= r["observedLabels"]
+          assert r["currentRosterReferences"] <= r["distinctObservedReferences"]
+          assert sum(r["currentReferenceCounts"].values()) == r["currentRosterReferences"]
           print(f"- noRequestReason: {r['noRequestReason']}")
           for key in ("pending", "index", "collected", "held"):
               print(f"- pages_{key}: {r['statuses'].get(key, 0)}")
@@ -94,6 +99,7 @@ jobs:
           for key in ("already_admitted_reference", "historical_corroboration_candidate",
                       "new_archive_candidate"):
               print(f"- {key}: {r['reviewCounts'].get(key, 0)}")
+              print(f"- current_{key}: {r['currentReferenceCounts'].get(key, 0)}")
           PY
       - name: Nettoyage
         if: always()
