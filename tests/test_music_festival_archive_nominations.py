@@ -1,7 +1,15 @@
 """Private archive to existing qualification route; no extra network budget."""
 import datetime as dt
+from pathlib import Path
+import sys
 import unittest
 from unittest.mock import patch
+
+# The production preflight runs this subset in a fresh Python process.
+# Concert collectors use sibling imports in both CLI and package contexts.
+CONCERTS = str(Path(__file__).resolve().parents[1] / "automation" / "concerts")
+if CONCERTS not in sys.path:
+    sys.path.insert(0, CONCERTS)
 
 from automation.concerts import open_world_wikidata as directory
 from scripts import music_booking_roster_nominations as roster
