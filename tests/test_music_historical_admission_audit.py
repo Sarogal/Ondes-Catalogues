@@ -1,7 +1,7 @@
 import datetime as dt
 import unittest
 from automation.concerts.festival_music_encyclopedia import stable_name_key
-from scripts.music_historical_admission_audit import audit
+from scripts.music_historical_admission_audit import audit, reconcile_private
 
 DAY = dt.date(2026, 12, 30)
 
@@ -76,3 +76,61 @@ class HistoricalAdmissionAudit(unittest.TestCase):
             audit(None, DAY)
         with self.assertRaises(ValueError):
             audit({"schema": 9}, DAY)
+
+
+    def test_exact_edition_and_source_are_not_wildcard_authority(self):
+        from unittest.mock import patch
+        from automation.concerts import music_specialized_archive_admissions as registry
+        reviewed = row("reviewed", ["Accepted", "Same Source"])
+        other_year = row("reviewed", ["Other Year"], startDate="2023-06-01", endDate="2023-06-02")
+        other = row("unreviewed", ["Other Festival"])
+        # Membership and audit each consume the review stream.
+        observation = {"slug":"reviewed", "startDate":"2024-06-01",
+                       "endDate":"2024-06-02", "source":"https://example.org/reviewed"}
+        with patch.object(registry, "observations", side_effect=lambda *a: iter([("Accepted", observation)])):
+            result = audit({"schema":2, "knownFestivals":[reviewed, other_year, other]}, DAY)
+        self.assertEqual(result["pendingReasonCounts"], {
+            "source_partially_reviewed_label_not_approved": 1,
+            "edition_without_review_in_reviewed_festival": 1,
+            "festival_without_editorial_archive_review": 1})
+        self.assertEqual(sum(result["pendingReasonCounts"].values()), 3)
+        self.assertEqual(len(result["editionReviewWork"]), 3)
+        self.assertFalse(result["admissionAllowed"])
+
+    def test_private_pending_overlap_is_not_an_admission(self):
+        result = audit({"schema":2, "knownFestivals":[row("fest", ["A"])]}, DAY)
+        def record(name, **kwargs):
+            ident = stable_name_key(name)
+            return ident, dict(festivalNameId=ident, publicationAllowed=False,
+                               observedNames=[name], **kwargs)
+        rows = dict([record("A", archiveObservations=[{}]), record("B", festivalSlugs=["current"]),
+                     record("C", universeMembership={"status": "included"})])
+        research = {"schema":"grossesondes.music.festival-wikidata-research.v1",
+                    "publicationAllowed":False, "approvalsProposed":0, "festivalNames":rows}
+        authority = {"schema":"grossesondes.music.admission-authority.v1", "asOf":DAY.isoformat(),
+                     "publicationAllowed":False, "approvalsProposed":0,
+                     "nameIndex":{"schema":"grossesondes.music.common-name-index.v1",
+                                  "publicationAllowed":False, "approvalsProposed":0, "nameBuckets": {
+                        "b":[{"source":"international","reference":"Q1"}],
+                        "c":[{"source":"festival_name","reference":stable_name_key("C")}]}}}
+        report = reconcile_private(result, research, authority)
+        self.assertEqual(report["counts"]["pending"], 2)
+        self.assertEqual(report["counts"]["membershipIncluded"], 1)
+        self.assertEqual(report["counts"]["includedNotInAuthority"], 0)
+        self.assertEqual(report["counts"]["pendingReasonCounts"], {
+            "current_programme_without_historical_provenance":1,
+            "festival_without_editorial_archive_review":1})
+        self.assertTrue(next(x for x in report["pending"] if x["reference"] == stable_name_key("B"))["admittedNameOverlap"])
+        self.assertFalse(report["admissionAllowed"])
+        self.assertNotIn("universeMembership", rows[stable_name_key("B")])
+
+    def test_other_reviewed_source_is_only_edition_coverage(self):
+        from unittest.mock import patch
+        from automation.concerts import music_specialized_archive_admissions as registry
+        seen = {"slug":"fest", "startDate":"2024-06-01", "endDate":"2024-06-02",
+                "source":"https://other.example/review"}
+        with patch.object(registry, "observations", side_effect=lambda *a: iter([("Accepted Elsewhere", seen)])):
+            report = audit({"schema":2, "knownFestivals":[row("fest", ["Other Label"])]}, DAY)
+        self.assertEqual(report["pendingReasonCounts"],
+                         {"edition_reviewed_other_source_label_not_approved":1})
+        self.assertFalse(report["admissionAllowed"])
