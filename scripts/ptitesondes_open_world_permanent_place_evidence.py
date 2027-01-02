@@ -67,12 +67,30 @@ class VenuePage(_Visibility):
 
 
 def corroborate_place(city, venue, postcode, official_url, html, osm):
-    """Return a conservative private evidence record or None.
+    """Existing permanent cultural-place path, unchanged admission scope."""
+    return _corroborate_place(city, venue, postcode, official_url, html, osm)
 
-    Exact named OSM nodes for libraries, toy libraries, museums, theatres
-    and arts centres. Other geometry and unresolved identities stay pending.
-    A numberless address may be corroborated by the exact named node and
-    independently visible street, postcode and city; no street centroid.
+
+def _mapped_farm_visit_hint(tags):
+    # These are map hints for a visitor attraction, never farm identity or
+    # family-access proof. Do not extend the active mapped_place_kind allowlist.
+    return (mapped_place_kind(tags) is None
+            and (tags.get("tourism") == "attraction"
+                 or (tags.get("tourism") == "zoo" and tags.get("zoo") == "petting_zoo")))
+
+
+def private_teaching_farm_location(city, venue, postcode, official_url, html, osm):
+    """Private location evidence only; no category or audience qualification."""
+    return _corroborate_place(city, venue, postcode, official_url, html, osm,
+                              private_farm=True)
+
+
+def _corroborate_place(city, venue, postcode, official_url, html, osm, *,
+                       private_farm=False):
+    """Exact named OSM node, official host/address; no centroid fallback.
+
+    Only the explicitly private farm pathway delegates the audience and access
+    checks to a stricter, main-content farm-specific evidence primitive.
     """
     try:
         city_n, name = norm_text(city), norm_text(venue)
@@ -105,7 +123,8 @@ def corroborate_place(city, venue, postcode, official_url, html, osm):
         street = norm_text(tags.get("addr:street"))
         number = tags.get("addr:housenumber")
         if (obj.get("type") != "node" or type(oid) is not int or oid <= 0
-                or mapped_place_kind(tags) is None
+                or (not _mapped_farm_visit_hint(tags) if private_farm
+                    else mapped_place_kind(tags) is None)
                 or norm_text(tags.get("addr:city")) != city_n
                 or tags.get("addr:postcode") != postcode or not street
                 or tags.get("access") in ("private", "no", "customers")
@@ -130,11 +149,13 @@ def corroborate_place(city, venue, postcode, official_url, html, osm):
         street_address = (norm_text(number) + " " + street).strip() if number else street
         if (parser.headings != [name] or not contains(body, street_address)
                 or not contains(body, postcode + " " + city_n)
-                or not CHILDREN.search(body) or not PUBLIC_ACCESS.search(body)
+                or (not private_farm
+                    and (not CHILDREN.search(body) or not PUBLIC_ACCESS.search(body)))
                 or CLOSED.search(body)):
             return None
         return {
-            "status": "independent_place_evidence_requires_publication_review",
+            "status": ("private_farm_location_only" if private_farm
+                       else "independent_place_evidence_requires_publication_review"),
             "city": city, "venue": venue, "postal_code": postcode,
             "official_url": official_url, "osm_object": f"node/{oid}",
             "geo_source_url": f"https://www.openstreetmap.org/node/{oid}",
