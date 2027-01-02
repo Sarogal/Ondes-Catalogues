@@ -117,7 +117,11 @@ class OpenWorldRotationTests(unittest.TestCase):
     def test_independent_puppet_programme_from_municipal_link_without_oa_match(self):
         html = ("<main><h1>Guignol au jardin</h1><p>Tout public dès 3 ans.</p>"
                 "<p>Spectacle de marionnettes.</p><h2>Décembre 2026</h2>"
-                "<p>5 et 12 à 15h</p></main>")
+                "<p>5 et 12 à 15h</p></main>"
+                '<script type="application/ld+json">'
+                '{"@type":"TheaterEvent","name":"Guignol au jardin",'
+                '"startDate":"2026-12-05T15:00+01:00","eventStatus":"EventCancelled"}'
+                '</script>')
         pages = {HOME: menu("agenda/sorties"),
                  MUNICIPAL: menu(SOURCE), SOURCE: html}
         reads = []
@@ -133,7 +137,9 @@ class OpenWorldRotationTests(unittest.TestCase):
                          "municipal_link_but_no_exact_program_session")
         hint = row["private_puppet_programme_hint"]
         self.assertEqual(hint["title_hint"], "Guignol au jardin")
-        self.assertEqual(len(hint["exact_start_claims"]), 2)
+        self.assertEqual(hint["exact_start_claims"], [{"date": "2026-12-12", "start_local": "15:00"}])
+        screen = row["private_puppet_qualification_screen"]
+        self.assertEqual(screen["held_adverse_or_ambiguous_date_count"], 1)
         self.assertEqual(reads.count(SOURCE), 1)
         self.assertFalse(hint["publication_ready"])
         self.assertEqual(second["public_writes"], 0)
@@ -146,13 +152,23 @@ class OpenWorldRotationTests(unittest.TestCase):
         oa["canonicalUrl"] = "https://unlisted-puppetry.fr/show"
         html = ("<main><h1>Guignol au jardin</h1><p>Tout public dès 3 ans.</p>"
                 "<p>Spectacle de marionnettes.</p><h2>Décembre 2026</h2>"
-                "<p>5 et 12 à 15h</p></main>")
+                "<p>5 et 12 à 15h</p></main>"
+                '<script type="application/ld+json">'
+                '{"@type":"TheaterEvent","name":"Guignol au jardin",'
+                '"startDate":"2026-12-05T15:00+01:00",'
+                '"location":{"name":"Théâtre Exemple","address":{"addressLocality":"Commune Exemple"}},'
+                '"organizer":{"name":"Compagnie Exemple"}}'
+                '</script>')
         read = Mock(return_value=html)
         result = cycle(item, event=oa, directory={"total_count": 0, "results": []},
                        oa_source_reader=read)
         hint = result["private_oa_url_reviews"][0]["private_puppet_programme_hint"]
         self.assertEqual(hint["title_hint"], "Guignol au jardin")
         self.assertEqual(len(hint["exact_start_claims"]), 2)
+        screen = result["private_oa_url_reviews"][0]["private_puppet_qualification_screen"]
+        self.assertEqual(screen["private_session_claims"][0]["venue_claim"], "Théâtre Exemple")
+        self.assertEqual(screen["private_session_claims"][0]["city_claim"], "Commune Exemple")
+        self.assertFalse(screen["location_verified"])
         self.assertEqual(result["oa_visible_exact_session_claims_unverified"], 0)
         self.assertEqual(result["oa_exact_session_claims_unverified"], 0)
         self.assertEqual(result["public_writes"], 0)

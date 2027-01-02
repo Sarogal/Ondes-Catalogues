@@ -1,5 +1,6 @@
 """Synthetic compact show schedules; no source access or publication."""
 from datetime import date
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -7,6 +8,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from ptitesondes_private_puppet_sessions import (
     compact_puppet_sessions, compact_puppet_claim_count, independent_puppet_programme_hint,
+    inspect_independent_puppet_programme,
 )
 
 TITLE = "Guignol au jardin"
@@ -22,7 +24,83 @@ def page(schedule=None, *, title=TITLE, audience="Tout public dès 3 ans.",
             f"<p>{venue}</p>{schedule}{extra}</main>")
 
 
+def structured(*nodes):
+    return '<script type="application/ld+json">' + json.dumps(list(nodes)) + '</script>'
+
+
+def node(**kwargs):
+    return {"@type": "TheaterEvent", "name": TITLE,
+            "startDate": "2027-02-10T15:30:00+01:00", **kwargs}
+
+
 class CompactPuppetTests(unittest.TestCase):
+    def test_structured_cancelled_without_end_holds_date_not_unrelated_day(self):
+        html = page("<h2>Février 2027</h2><p>10 et 13 à 15h30</p>",
+                    extra=structured(node(eventStatus="https://schema.org/EventCancelled")))
+        hint, screen = inspect_independent_puppet_programme(html, date(2027, 1, 2))
+        self.assertEqual(hint["exact_start_claims"], [{"date": "2027-02-13", "start_local": "15:30"}])
+        self.assertEqual(screen["held_adverse_or_ambiguous_date_count"], 1)
+        self.assertFalse(screen["publication_ready"])
+        self.assertEqual(screen["public_writes"], 0)
+
+    def test_rescheduled_unknown_original_date_holds_all(self):
+        html = page(extra=structured(node(eventStatus={"@id": "https://schema.org/EventRescheduled"})))
+        hint, screen = inspect_independent_puppet_programme(html, date(2027, 1, 2))
+        self.assertIsNone(hint)
+        self.assertEqual(screen["held_adverse_or_ambiguous_date_count"], 13)
+        self.assertEqual(screen["title_hint"], TITLE)
+        self.assertEqual(len(screen["private_held_start_claims"]), 13)
+        self.assertEqual(screen["private_held_start_claims"][0]["status"],
+                         "adverse_structured_status_requires_review")
+
+    def test_unrelated_structured_cancellation_does_not_veto(self):
+        html = page(extra=structured(node(name="Autre spectacle", eventStatus="EventCancelled")))
+        hint, screen = inspect_independent_puppet_programme(html, date(2027, 1, 2))
+        self.assertEqual(len(hint["exact_start_claims"]), 13)
+        self.assertEqual(screen["held_adverse_or_ambiguous_date_count"], 0)
+
+    def test_exact_structured_start_only_proposes_venue_and_organizer(self):
+        source = node(location={"name": "Théâtre Exemple", "address": {
+            "addressLocality": "Commune Exemple"}}, organizer={"name": "Compagnie Exemple"})
+        html = page(extra=structured(source))
+        hint, screen = inspect_independent_puppet_programme(html, date(2027, 1, 2))
+        row = screen["private_session_claims"][0]
+        self.assertEqual(row["status"], "same_page_structured_start_unverified")
+        self.assertEqual(row["venue_claim"], "Théâtre Exemple")
+        self.assertEqual(row["city_claim"], "Commune Exemple")
+        self.assertEqual(row["organizer_claim"], "Compagnie Exemple")
+        self.assertFalse(hint["location_verified"])
+        self.assertFalse(screen["organizer_verified"])
+        self.assertNotIn("end", row)
+        other = node(location={"name": "Autre théâtre"})
+        _, screen = inspect_independent_puppet_programme(
+            page(extra=structured(source, other)), date(2027, 1, 2))
+        row = screen["private_session_claims"][0]
+        self.assertEqual(row["status"], "same_page_structured_identity_ambiguous")
+        self.assertIsNone(row["venue_claim"])
+
+    def test_adverse_duplicate_vetoes_positive_and_previous_start(self):
+        html = page("<h2>Février 2027</h2><p>10 et 13 à 15h30</p>",
+                    extra=structured(node(), node(
+                        startDate="2027-02-13T15:30+01:00",
+                        previousStartDate="2027-02-10T15:30+01:00",
+                        eventStatus="EventRescheduled")))
+        hint, screen = inspect_independent_puppet_programme(html, date(2027, 1, 2))
+        self.assertIsNone(hint)
+        self.assertEqual(screen["held_adverse_or_ambiguous_date_count"], 2)
+
+    def test_cancellation_date_only_and_utc_day_boundary(self):
+        html = page("<h2>Février 2027</h2><p>10 et 11 à 15h30</p>",
+                    extra=structured(node(startDate="2027-02-11T00:30+01:00",
+                                          eventStatus="EventCancelled")))
+        hint, screen = inspect_independent_puppet_programme(html, date(2027, 1, 2))
+        self.assertIsNone(hint)
+        self.assertEqual(screen["held_adverse_or_ambiguous_date_count"], 2)
+        html = page(extra=structured(node(startDate="2027-02-10", eventStatus="EventCancelled")))
+        hint, screen = inspect_independent_puppet_programme(html, date(2027, 1, 2))
+        self.assertEqual(screen["held_adverse_or_ambiguous_date_count"], 1)
+        self.assertEqual(len(hint["exact_start_claims"]), 12)
+
     def test_independent_title_and_future_horizon(self):
         html = page("<h2>Janvier 2027</h2><p>1 à 15h</p>"
                     "<h2>Février 2027</h2><p>10 à 15h30</p>"

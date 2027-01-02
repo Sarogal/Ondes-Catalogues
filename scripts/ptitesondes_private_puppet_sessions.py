@@ -5,7 +5,8 @@ continuous date range. A bounded recurrence is read only when a performance
 label, explicit weekdays, calendar interval and start clocks agree. No end
 time or publication permission is inferred.
 """
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
+import json
 import re
 import unicodedata
 
@@ -15,6 +16,7 @@ from ptitesondes_family_activity_classification import (
     ADULT_ONLY, MUSICAL, PUPPET_NON_SHOW, PUPPET_TITLE,
 )
 from ptitesondes_primary_editorial import primary_out_of_scope
+from ptitesondes_unlisted_exact_session_research import _JsonLD, _nodes, _is_event, _instant, MAX_NODES
 
 MAX_HTML = 350_000
 MAX_SLOTS = 120
@@ -169,6 +171,121 @@ def _recurrence_slots(value):
     return set(candidates)
 
 
+def _structured_programme_screen(html, title, starts):
+    """Same-page claims only; hold any date with adverse structured status.
+
+    Without a verified venue/timezone, do not guess which local time a
+    cancelled UTC occurrence corresponds to. A changed event with an
+    indeterminate date holds the entire programme. No status is inferred
+    from a missing structured entry.
+    """
+    parser = _JsonLD()
+    parser.feed(html)
+    parser.close()
+    if parser.exceeded:
+        raise ValueError("unbounded_puppet_structured_data")
+    target = {(slot["date"], slot["start_local"]) for slot in starts}
+    held_days = set()
+    hold_all = False
+    matches = {}
+    total = 0
+
+    def text_claim(value):
+        if (type(value) is str and 1 <= len(value) <= 300
+                and norm(value) and not any(
+                    unicodedata.category(c).startswith("C") for c in value)):
+            return " ".join(value.split())
+        return None
+
+    for block in parser.blocks:
+        try:
+            doc = json.loads(block)
+        except (ValueError, TypeError, RecursionError):
+            continue
+        for node in _nodes(doc):
+            total += 1
+            if total > MAX_NODES:
+                raise ValueError("unbounded_puppet_structured_nodes")
+            if (not _is_event(node) or type(node.get("name")) is not str
+                    or norm(node["name"]) != norm(title)):
+                continue
+            status = node.get("eventStatus")
+            states = status if isinstance(status, list) else [status]
+            states = [x.get("@id") if isinstance(x, dict) else x for x in states]
+            adverse = any(isinstance(x, str) and any(
+                marker in x.lower() for marker in (
+                    "cancelled", "canceled", "postponed", "rescheduled", "movedonline"))
+                          for x in states)
+            start = _instant(node.get("startDate"))
+            if adverse:
+                # The date may be explicit without any time or offset.
+                # Hold by date, never assign cancellation to an unrelated title.
+                for field in ("startDate", "previousStartDate"):
+                    value = node.get(field)
+                    if value is None and field == "previousStartDate":
+                        if any(isinstance(x, str) and "rescheduled" in x.lower()
+                               for x in states):
+                            hold_all = True
+                        continue
+                    instant = _instant(value)
+                    try:
+                        day = (instant.date() if instant is not None
+                               else date.fromisoformat(value))
+                        held_days.add(day.isoformat())
+                        # UTC/offset dates may straddle local midnight. Avoid
+                        # assuming the timezone of the advertised programme.
+                        if instant is not None:
+                            utc = instant.astimezone(timezone.utc)
+                            # Cover possible civil dates at real-world offsets,
+                            # without assigning a timezone to the venue.
+                            for shift in (-12, 0, 14):
+                                held_days.add((utc + timedelta(hours=shift)).date().isoformat())
+                    except (ValueError, TypeError, OverflowError):
+                        hold_all = True
+                continue
+            if start is None or start.second or start.microsecond:
+                continue
+            key = (start.date().isoformat(), start.strftime("%H:%M"))
+            if key not in target:
+                continue
+            location = node.get("location")
+            address = location.get("address") if isinstance(location, dict) else None
+            organizer = node.get("organizer")
+            claims = (
+                text_claim(location.get("name")) if isinstance(location, dict) else None,
+                text_claim(address.get("addressLocality")) if isinstance(address, dict) else None,
+                text_claim(organizer.get("name")) if isinstance(organizer, dict) else None,
+            )
+            matches.setdefault(key, set()).add(claims)
+    kept = [slot for slot in starts if not hold_all and slot["date"] not in held_days]
+    rows = []
+    for slot in kept:
+        key = (slot["date"], slot["start_local"])
+        variants = matches.get(key, set())
+        if len(variants) == 1:
+            venue, city, organizer = next(iter(variants))
+            status = "same_page_structured_start_unverified"
+        else:
+            venue = city = organizer = None
+            status = ("same_page_structured_identity_ambiguous" if variants
+                      else "visible_start_only")
+        rows.append({**slot, "status": status, "venue_claim": venue,
+                     "city_claim": city, "organizer_claim": organizer})
+    return kept, {
+        "title_hint": title,
+        "held_adverse_or_ambiguous_date_count": len(starts) - len(kept),
+        "private_held_start_claims": [
+            {**slot, "status": "adverse_structured_status_requires_review"}
+            for slot in starts if hold_all or slot["date"] in held_days],
+        "private_session_claims": rows,
+        "location_verified": False, "organizer_verified": False,
+        "schedule_verified": False, "rights_reviewed": False,
+        "publisher_connected": False, "publication_ready": False,
+        "public_writes": 0,
+    }
+
+
+
 def compact_puppet_sessions(html, title, *, venue=None):
     """Return exact date/start claims only, never sessions or admission rights."""
     if (type(html) is not str or type(title) is not str or not 1 <= len(title) <= 300
@@ -258,7 +375,7 @@ def compact_puppet_sessions(html, title, *, venue=None):
         return None
 
 
-def independent_puppet_programme_hint(html, today):
+def inspect_independent_puppet_programme(html, today):
     """Discover a private programme without borrowing the triggering lead title.
 
     A source page is not proof of organizer identity or a geocoded venue.
@@ -266,33 +383,41 @@ def independent_puppet_programme_hint(html, today):
     survive; no duration or timezone is inferred.
     """
     if type(html) is not str or type(today) is not date:
-        return None
+        return None, None
     try:
         if not 1 <= len(html.encode("utf-8")) <= MAX_HTML:
-            return None
+            return None, None
         page = _MainSchedule()
         page.feed(html)
         page.close()
         if (page.invalid or page.main_count != 1 or page.active is not None
                 or len(page.raw_headings) != 1):
-            return None
+            return None, None
         title = page.raw_headings[0]
         if not 1 <= len(title) <= 300 or any(
                 unicodedata.category(c).startswith("C") for c in title):
-            return None
+            return None, None
         hint = compact_puppet_sessions(html, title)
         if hint is None:
-            return None
+            return None, None
         horizon = today + timedelta(days=MAX_INDEPENDENT_HORIZON_DAYS)
         starts = [slot for slot in hint["exact_start_claims"]
                   if today <= date.fromisoformat(slot["date"]) <= horizon]
         if not starts:
-            return None
-        return {**hint, "title_hint": title, "exact_start_claims": starts,
-                "publisher_connected": False,
-                "source_author_independently_verified": False}
+            return None, None
+        starts, screening = _structured_programme_screen(html, title, starts)
+        if not starts:
+            return None, screening
+        return ({**hint, "title_hint": title, "exact_start_claims": starts,
+                 "publisher_connected": False,
+                 "source_author_independently_verified": False}, screening)
     except (ValueError, TypeError, UnicodeError, RecursionError, OverflowError):
-        return None
+        return None, None
+
+
+def independent_puppet_programme_hint(html, today):
+    """Compatibility wrapper retaining the strictly unverified hint shape."""
+    return inspect_independent_puppet_programme(html, today)[0]
 
 
 def compact_puppet_claim_count(html, lead, intervals):
@@ -304,7 +429,12 @@ def compact_puppet_claim_count(html, lead, intervals):
                                        venue=lead["venue_unverified"])
     if evidence is None:
         return 0
-    slots = {(s["date"], s["start_local"]) for s in evidence["exact_start_claims"]}
+    try:
+        starts, _ = _structured_programme_screen(
+            html, lead["title"], evidence["exact_start_claims"])
+    except (ValueError, TypeError, UnicodeError, RecursionError, OverflowError):
+        return 0
+    slots = {(s["date"], s["start_local"]) for s in starts}
     matches = set()
     for interval in intervals:
         try:
