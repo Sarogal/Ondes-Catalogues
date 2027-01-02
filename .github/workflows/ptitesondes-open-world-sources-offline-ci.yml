@@ -36,6 +36,12 @@ on:
       - 'tests/test_ptitesondes_datatourisme_family_place_memory.py'
       - 'scripts/ptitesondes_datatourisme_place_research_handoff.py'
       - 'tests/test_ptitesondes_datatourisme_place_research_handoff.py'
+      - 'scripts/ptitesondes_open_world_permanent_place_evidence.py'
+      - 'scripts/ptitesondes_private_teaching_farm_evidence.py'
+      - 'tests/test_ptitesondes_private_teaching_farm_evidence.py'
+      - 'scripts/ptitesondes_open_world_permanent_place_draft.py'
+      - 'tests/test_ptitesondes_open_world_permanent_place_evidence.py'
+      - 'tests/test_ptitesondes_open_world_permanent_place_draft.py'
       - '.github/workflows/ptitesondes-open-world-sources-offline-ci.yml'
 
 permissions:
@@ -59,6 +65,13 @@ jobs:
           python -m unittest discover -s tests -p 'test_ptitesondes_datatourisme_family_place_discovery.py' -v
           python -m unittest discover -s tests -p 'test_ptitesondes_datatourisme_family_place_memory.py' -v
           python -m unittest discover -s tests -p 'test_ptitesondes_datatourisme_place_research_handoff.py' -v
+      - name: Verify private teaching farm proof and unchanged Lieux scope
+        env:
+          PYTHONWARNINGS: error
+          PYTHONPATH: scripts
+        run: |
+          python -m unittest discover -s tests -p 'test_ptitesondes_private_teaching_farm_evidence.py' -v
+          python -m unittest discover -s tests -p 'test_ptitesondes_open_world_permanent_place*.py' -v
       - name: Verify private immersive period hints without invented sessions
         run: python -m unittest discover -s tests -p 'test_ptitesondes_immersive_period_research.py' -v
       - name: Verify durable private immersive period memory and cursor protection
