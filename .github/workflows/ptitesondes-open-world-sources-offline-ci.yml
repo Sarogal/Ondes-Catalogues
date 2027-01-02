@@ -32,6 +32,8 @@ on:
       - 'tests/test_ptitesondes_private_national_rotation_runner.py'
       - 'scripts/ptitesondes_datatourisme_family_place_discovery.py'
       - 'tests/test_ptitesondes_datatourisme_family_place_discovery.py'
+      - 'scripts/ptitesondes_datatourisme_family_place_memory.py'
+      - 'tests/test_ptitesondes_datatourisme_family_place_memory.py'
       - '.github/workflows/ptitesondes-open-world-sources-offline-ci.yml'
 
 permissions:
@@ -51,7 +53,9 @@ jobs:
       - name: Verify private bounded DATAtourisme TeachingFarm discovery
         env:
           PYTHONWARNINGS: error
-        run: python -m unittest discover -s tests -p 'test_ptitesondes_datatourisme_family_place_discovery.py' -v
+        run: |
+          python -m unittest discover -s tests -p 'test_ptitesondes_datatourisme_family_place_discovery.py' -v
+          python -m unittest discover -s tests -p 'test_ptitesondes_datatourisme_family_place_memory.py' -v
       - name: Verify private immersive period hints without invented sessions
         run: python -m unittest discover -s tests -p 'test_ptitesondes_immersive_period_research.py' -v
       - name: Verify durable private immersive period memory and cursor protection

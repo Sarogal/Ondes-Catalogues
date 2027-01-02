@@ -186,6 +186,7 @@ def scan(start_page=1, *, fetch, budget=MAX_PAGES, clock=monotonic):
     if type(budget) is not int or not 1 <= budget <= MAX_PAGES:
         raise ValueError("invalid_datatourisme_budget")
     page, total, records, seen = start_page, None, [], set()
+    pages_examined = 0
     deadline = clock() + MAX_SECONDS
     for _ in range(budget):
         if total is not None and clock() >= deadline:
@@ -194,6 +195,7 @@ def scan(start_page=1, *, fetch, budget=MAX_PAGES, clock=monotonic):
         if total is not None and total != n:
             raise ValueError("datatourisme_catalogue_changed")
         total = n
+        pages_examined += 1
         for row in rows:
             key = row["source_uuid"]
             if key in seen:
@@ -206,5 +208,6 @@ def scan(start_page=1, *, fetch, budget=MAX_PAGES, clock=monotonic):
             page = 1
             break
         page += 1
-    return {"schema": SCHEMA, "next_page": page, "total": total,
+    return {"schema": SCHEMA, "start_page": start_page,
+            "pages_examined": pages_examined, "next_page": page, "total": total,
             "rows_examined": len(records), "records": records, **FLAGS}
