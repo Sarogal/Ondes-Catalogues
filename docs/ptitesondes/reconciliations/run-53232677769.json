@@ -1,0 +1,32 @@
+{
+  "schema": "ptitesondes.official_reconciliation.v1",
+  "checked_on": "2027-01-02",
+  "slot": 0,
+  "source_series_checked": 30,
+  "total_source_series": 331,
+  "before_count": 2404,
+  "after_count": 2406,
+  "source_summary": {
+    "official_new_session_admitted": 2,
+    "official_unchanged": 28
+  },
+  "catalogue_before_sha256": "7af8171104e2bc185704826fff9fa7fa66ad4d0a3867b61981b83613aad3f9b3",
+  "catalogue_after_sha256": "bee497dcd2ba6f5ebe20672da6a77bdac91b953d633302a2eebf389178250ae7",
+  "operations": [
+    {
+      "id": "openagenda-47861133-2027-07-04",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/seeticket/events/47861133_dani-lary-spectacle-delices-magiques",
+      "new_event_sha256": "03fd898714ca64a96196c561f20bb828adaf7d6ce0d998cfe7bc595ce52d29ea"
+    },
+    {
+      "id": "openagenda-59303369-2027-07-04",
+      "action": "add",
+      "reason": "official_new_session_admitted",
+      "source_url": "https://openagenda.com/seeticket/events/59303369_dani-lary-en-spectacle",
+      "new_event_sha256": "32ad2dc144828879884b442f6b0179188231cfac0ca75a2ee5e69a39732258de"
+    }
+  ],
+  "unrelated_public_records_preserved": true
+}
