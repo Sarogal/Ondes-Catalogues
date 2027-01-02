@@ -7164,6 +7164,30 @@
         "officialSite": "https://www.panicfest.fr/",
         "markerMeaning": "centre_indicatif_de_commune"
       }
+    },
+    {
+      "sourceConfidence": "Site officiel (HTML visible vérifié indépendamment)",
+      "venue": null,
+      "lat": null,
+      "notes": "Édition annoncée sur une page du site officiel ; dates visibles revérifiées. Lieu, séances, tarifs et coordonnées à confirmer.",
+      "lon": null,
+      "dateRangeIsContinuous": false,
+      "bands": 0,
+      "startDate": "2028-08-23",
+      "department": null,
+      "officialSite": "https://www.rockenseine.com/",
+      "slug": "rock-en-seine-2028",
+      "status": "Annoncé",
+      "source": "https://www.rockenseine.com/",
+      "lineup": [],
+      "region": null,
+      "showOnMap": false,
+      "verificationStatus": "Édition vérifiée sur le site officiel de l'archive ; lieu et coordonnées 2027 non confirmés",
+      "endDate": "2028-08-27",
+      "lastVerified": "2027-01-02",
+      "city": null,
+      "name": "Rock en Seine 2028",
+      "price": null
     }
   ]
 }
