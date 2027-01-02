@@ -35,7 +35,7 @@ from ptitesondes_unlisted_exact_session_research import (
     _structured_source_sessions, MAX_HTML as MAX_OA_SOURCE_HTML,
 )
 from ptitesondes_private_puppet_sessions import (
-    compact_puppet_claim_count, independent_puppet_programme_hint,
+    compact_puppet_claim_count, inspect_independent_puppet_programme,
 )
 from ptitesondes_unlisted_visible_session_research import (
     visible_unlisted_sessions,
@@ -117,6 +117,7 @@ def _research_unverified_oa_urls(lead, boot, checkpoint, reader, today):
                   "status": "oa_url_unavailable",
                   "private_immersive_period_hint": None,
                   "private_puppet_programme_hint": None,
+                  "private_puppet_qualification_screen": None,
                   "exact_session_claims_unverified": 0,
                   "visible_exact_session_claims_unverified": 0,
                   "location_conflicts": 0,
@@ -139,7 +140,9 @@ def _research_unverified_oa_urls(lead, boot, checkpoint, reader, today):
             detail["changed_or_cancelled_claims"] = (
                 evidence["source_changed_or_cancelled_count"])
             if not detail["changed_or_cancelled_claims"]:
-                detail["private_puppet_programme_hint"] = independent_puppet_programme_hint(html, today)
+                (detail["private_puppet_programme_hint"],
+                 detail["private_puppet_qualification_screen"]) = (
+                    inspect_independent_puppet_programme(html, today))
             if (detail["location_conflicts"]
                     or detail["changed_or_cancelled_claims"]):
                 detail["status"] = "oa_url_structured_source_conflicts"
@@ -372,16 +375,17 @@ def rotate_private_open_world_lead(
         # retained privately, without matching or approving it as the OA lead.
         period_hint = None
         puppet_hint = None
+        puppet_screen = None
         source_attempted = False
 
         def organizer_reader(url):
-            nonlocal period_hint, puppet_hint, source_attempted
+            nonlocal period_hint, puppet_hint, puppet_screen, source_attempted
             if url == source["source_url"]:
                 source_attempted = True
             html = html_reader(url)
             if url == source["source_url"]:
                 period_hint = immersive_period_hint(html, today)
-                puppet_hint = independent_puppet_programme_hint(html, today)
+                puppet_hint, puppet_screen = inspect_independent_puppet_programme(html, today)
             return html
 
         review = inspect_open_world_candidate(
@@ -416,7 +420,8 @@ def rotate_private_open_world_lead(
         result["private_research_reviews"].append({
             **source, "diagnostic": review,
             "private_immersive_period_hint": period_hint,
-            "private_puppet_programme_hint": puppet_hint})
+            "private_puppet_programme_hint": puppet_hint,
+            "private_puppet_qualification_screen": puppet_screen})
         result["source_candidates_examined"] += 1
         checkpoint["seen_source_sha256"].append(_key(source))
     if len(checkpoint["seen_source_sha256"]) > MAX_SEEN:
