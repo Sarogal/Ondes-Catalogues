@@ -28,7 +28,8 @@ KEY_ENV = "PTITESONDES_DATATOURISME_API_KEY"
 ROW_FIELDS = {"source_uuid", "name_hint", "city_hint", "postal_code_hint",
               "insee_hint", "source_creator_names", "source_last_update",
               "source_obsolete", "category_hint_only", "kind", *FLAGS}
-BATCH_FIELDS = {"schema", "start_page", "pages_examined", "next_page",
+BATCH_FIELDS = {"schema", "requested_start_page", "start_page",
+                "recovered_from_shrink", "requests_used", "pages_examined", "next_page",
                 "total", "rows_examined", "records", *FLAGS}
 STATE_FIELDS = {"schema", "next_page", "sequence", "last_observed_day",
                 "records", *FLAGS}
@@ -139,8 +140,10 @@ def validate_state(state):
 def validate_batch(batch, expected_page):
     if (not _flags(batch) or set(batch) != BATCH_FIELDS or batch["schema"] != BATCH_SCHEMA
             or any(type(batch[k]) is not int for k in
-                   ("start_page", "next_page", "total", "pages_examined", "rows_examined"))
-            or batch["start_page"] != expected_page
+                   ("requested_start_page", "start_page", "next_page", "total",
+                    "requests_used", "pages_examined", "rows_examined"))
+            or type(batch["recovered_from_shrink"]) is not bool
+            or batch["requested_start_page"] != expected_page
             or not 1 <= expected_page <= MAX_PAGE
             or not 0 <= batch["total"] <= MAX_PAGE * PAGE_SIZE
             or not 1 <= batch["pages_examined"] <= MAX_PAGES
@@ -148,8 +151,15 @@ def validate_batch(batch, expected_page):
         raise ValueError("invalid_private_datatourisme_batch")
     total = batch["total"]
     last = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
-    end = expected_page + batch["pages_examined"] - 1
-    expected_count = min(total, end * PAGE_SIZE) - min(total, (expected_page - 1) * PAGE_SIZE)
+    start = batch["start_page"]
+    recovered = batch["recovered_from_shrink"]
+    if (batch["requests_used"] != batch["pages_examined"] + int(recovered)
+            or not 1 <= batch["requests_used"] <= MAX_PAGES
+            or (recovered and (start != 1 or expected_page <= last))
+            or (not recovered and start != expected_page)):
+        raise ValueError("invalid_private_datatourisme_cursor_recovery")
+    end = start + batch["pages_examined"] - 1
+    expected_count = min(total, end * PAGE_SIZE) - min(total, (start - 1) * PAGE_SIZE)
     if (end > last or batch["next_page"] != (1 if end == last else end + 1)
             or len(batch["records"]) != expected_count
             or batch["rows_examined"] != expected_count):
@@ -194,7 +204,10 @@ def advance(state, batch, today):
                   "sequence": state["sequence"] + 1, "last_observed_day": day,
                   "records": records}
     validate_state(next_state)
-    summary = {"rows_examined": batch["rows_examined"], "new_identities": new_ids,
+    summary = {"rows_examined": batch["rows_examined"],
+               "requests_used": batch["requests_used"],
+               "recovered_from_shrink": batch["recovered_from_shrink"],
+               "new_identities": new_ids,
                "new_versions": new_versions, "identities_stored": len(records),
                "next_page": next_state["next_page"],
                "explicit_obsolete_latest": sum(

@@ -110,6 +110,24 @@ class TeachingFarmMemoryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             memory.validate_state(bad)
 
+    def test_shrink_recovery_keeps_historical_records_and_restarts(self):
+        state, _ = memory.advance(memory.initial_state(), batch(70), DAY)
+        self.assertEqual(state["next_page"], 2)
+        recovery = scan(2, fetch=lambda n: page(n, 3), budget=2)
+        new, summary = memory.advance(state, recovery, "2027-01-03")
+        self.assertEqual(len(new["records"]), 20)
+        self.assertEqual(new["next_page"], 1)
+        self.assertTrue(summary["recovered_from_shrink"])
+        self.assertEqual(summary["requests_used"], 2)
+        forged = deepcopy(recovery)
+        forged["total"] = 50
+        with self.assertRaises(ValueError):
+            memory.advance(state, forged, DAY)
+        forged = deepcopy(recovery)
+        forged["requests_used"] = 1
+        with self.assertRaises(ValueError):
+            memory.advance(state, forged, DAY)
+
     def test_capacity_fails_closed(self):
         state, _ = memory.advance(memory.initial_state(), batch(), DAY)
         def changed(row):
