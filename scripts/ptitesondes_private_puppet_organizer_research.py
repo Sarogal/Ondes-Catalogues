@@ -101,10 +101,14 @@ def _inspect(candidate, directory_fetch, municipal_read, cache):
         if not kept:
             return "municipal_adverse_status_requires_review", None
         match = screen["private_session_claims"][0]
+        if match["status"] == "same_page_structured_identity_ambiguous":
+            return "municipal_exact_session_identity_conflict", None
         if match["status"] != STRUCTURED:
             return "municipal_exact_session_missing_or_ambiguous", None
-        if not all(type(match[k]) is str and norm(match[k]) == norm(candidate[k])
-                   for k in IDENTITY_FIELDS):
+        if any(type(match[k]) is str and norm(match[k]) != norm(candidate[k])
+               for k in IDENTITY_FIELDS):
+            return "municipal_explicit_identity_conflict", None
+        if not all(type(match[k]) is str for k in IDENTITY_FIELDS):
             return "municipal_explicit_role_or_identity_not_matched", None
         return "municipal_organizer_claim_corroborated_private", {
             "municipal_url": final, "source_url": source,
@@ -116,7 +120,7 @@ def _inspect(candidate, directory_fetch, municipal_read, cache):
 
 
 def research_batch(start_memory, qualification_memory, previous, today, *,
-                   directory_fetch, municipal_read, limit=2, time_budget=120, clock=monotonic):
+                   directory_fetch, municipal_read, limit=2, time_budget=120, clock=monotonic, deferred_claim_ids=()):
     """Bounded private caller-controlled research; rotate old and new claims."""
     if (type(limit) is not int or not 1 <= limit <= MAX_BATCH
             or type(time_budget) is not int or not 1 <= time_budget <= MAX_TIME
@@ -133,9 +137,13 @@ def research_batch(start_memory, qualification_memory, previous, today, *,
                    or not 1 <= v <= previous["sequence"] for k, v in previous["attempts"].items())):
         raise ValueError("invalid_private_puppet_organizer_cursor")
     indexed = {row["id"]: row for row in candidates}
+    if (type(deferred_claim_ids) not in (tuple, list, set, frozenset)
+            or any(type(k) is not str or k not in indexed for k in deferred_claim_ids)):
+        raise ValueError("invalid_private_puppet_organizer_deferred_claims")
+    deferred = set(deferred_claim_ids)
     attempts = {k: v for k, v in previous["attempts"].items() if k in indexed}
-    new = sorted(set(indexed) - set(attempts))
-    retry = sorted(attempts, key=lambda k: (attempts[k], k))
+    new = sorted(set(indexed) - set(attempts) - deferred)
+    retry = sorted(set(attempts) - deferred, key=lambda k: (attempts[k], k))
     seq, started, outage = previous["sequence"], clock(), 0
     results, statuses = [], Counter()
     cache = {"directory": {}, "pages": {}}

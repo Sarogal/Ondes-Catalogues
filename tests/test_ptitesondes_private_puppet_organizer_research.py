@@ -66,18 +66,21 @@ class OrganizerResearchTests(unittest.TestCase):
         calls["municipal_read"].assert_called_once()
 
     def test_performer_only_wrong_organizer_or_venue(self):
-        for candidate in (node(organizer=None), node(organizer="Autre association"),
-                          node(location={"name": "Autre salle", "address": {"addressLocality": CITY}})):
+        for candidate, expected in ((node(organizer=None), "municipal_explicit_role_or_identity_not_matched"),
+                                    (node(organizer="Autre association"), "municipal_explicit_identity_conflict"),
+                                    (node(location={"name": "Autre salle", "address": {"addressLocality": CITY}}),
+                                     "municipal_explicit_identity_conflict")):
             _, out, _ = run(memories(report()), page(candidate))
             self.assertEqual(out["private_results"][0]["status"],
-                             "municipal_explicit_role_or_identity_not_matched")
+                             expected)
             self.assertIsNone(out["private_results"][0]["private_organizer_corroboration"])
 
     def test_wrong_date_or_conflicting_structured_nodes(self):
-        for html in (page(node(day=11)), page(node(), node(organizer="Autre"))):
+        for html, expected in ((page(node(day=11)), "municipal_exact_session_missing_or_ambiguous"),
+                               (page(node(), node(organizer="Autre")), "municipal_exact_session_identity_conflict")):
             _, out, _ = run(memories(report()), html)
             self.assertEqual(out["private_results"][0]["status"],
-                             "municipal_exact_session_missing_or_ambiguous")
+                             expected)
 
     def test_adverse_veto_even_when_positive_exists(self):
         _, out, _ = run(memories(report()), page(node(), node(eventStatus="EventCancelled")))
