@@ -44,6 +44,8 @@ on:
       - 'tests/test_ptitesondes_open_world_permanent_place_draft.py'
       - 'scripts/ptitesondes_private_teaching_farm_rotation.py'
       - 'tests/test_ptitesondes_private_teaching_farm_rotation.py'
+      - 'scripts/ptitesondes_private_teaching_farm_runner.py'
+      - 'tests/test_ptitesondes_private_teaching_farm_runner.py'
       - '.github/workflows/ptitesondes-open-world-sources-offline-ci.yml'
 
 permissions:
