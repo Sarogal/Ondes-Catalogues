@@ -1,0 +1,128 @@
+name: "P'tites Ondes — pilote privé fermes pédagogiques"
+
+# No natural schedule until real provider compatibility and private persistence
+# have been observed. Never run from a PR or publish to the public repository.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Simulation sans réseau ou un seul pilote privé explicite"
+        type: choice
+        options: [preview, execute-private-farm-pilot]
+        default: preview
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ptitesondes-private-teaching-farm-pilot
+  cancel-in-progress: false
+
+jobs:
+  pilot:
+    if: github.repository == 'Sarogal/Ondes-Catalogues' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Checkout trusted public code
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: public
+          persist-credentials: false
+      - name: Checkout private state only
+        uses: actions/checkout@v4
+        with:
+          repository: Sarogal/PtitesOndes
+          ref: automation/ptitesondes-intake
+          token: ${{ secrets.PRIVATE_INTAKE_READ_TOKEN }}
+          path: state
+          fetch-depth: 0
+          sparse-checkout: |
+            automation-intake/ptitesondes
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate the private pilot offline
+        env:
+          PYTHONWARNINGS: error
+          PYTHONPATH: public/scripts
+        run: |
+          python -m unittest discover -s public/tests -p 'test_ptitesondes_private_teaching_farm*.py' -v
+      - name: Run at most one private pilot
+        shell: bash
+        env:
+          MODE: ${{ inputs.mode }}
+          PTITESONDES_DATATOURISME_API_KEY: ${{ secrets.PTITESONDES_DATATOURISME_API_KEY }}
+          PRIVATE_WRITE_TOKEN: ${{ secrets.PTITESONDES_INTAKE_WRITE_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          WORK="$(mktemp -d "$RUNNER_TEMP/ptitesondes-farms-XXXXXX")"
+          trap 'rm -rf -- "$WORK"' EXIT
+          REL="automation-intake/ptitesondes/teaching-farms-pilot.json"
+          STATE="state/$REL"
+          DAY="$(TZ=Europe/Paris date +%F)"
+          if [[ -L "$STATE" ]]; then
+            echo "::error::Private state path is a symlink."
+            exit 1
+          fi
+          if [[ -e "$STATE" ]]; then
+            INPUT=(--previous "$STATE")
+          else
+            INPUT=(--bootstrap)
+          fi
+          EXTRA=()
+          if [[ "$MODE" == "execute-private-farm-pilot" ]]; then
+            if [[ -z "$PTITESONDES_DATATOURISME_API_KEY" || -z "$PRIVATE_WRITE_TOKEN" ]]; then
+              echo "::error::Private pilot credentials unavailable; no collection."
+              exit 1
+            fi
+            EXTRA=(--confirmation execute-private-farm-pilot --output "$WORK/bundle.json")
+          elif [[ "$MODE" != "preview" ]]; then
+            exit 1
+          fi
+          if ! python public/scripts/ptitesondes_private_teaching_farm_pilot.py \
+              "${INPUT[@]}" --public-places public/docs/ptitesondes/lieux.json \
+              --date "$DAY" "${EXTRA[@]}" > "$WORK/summary.json" 2> "$WORK/errors.log"; then
+            echo "::error::Private farm pilot stopped; previous state retained."
+            exit 1
+          fi
+          if [[ "$MODE" == "execute-private-farm-pilot" ]]; then
+            test -s "$WORK/bundle.json"
+            cp -- "$WORK/bundle.json" "$STATE"
+            git -C state config user.name "github-actions[bot]"
+            git -C state config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git -C state add -- "$REL"
+            git -C state commit -m "data(ptitesondes): private teaching farm pilot checkpoint" > "$WORK/git.log" 2>&1
+            AUTH="$(printf 'x-access-token:%s' "$PRIVATE_WRITE_TOKEN" | base64 -w0)"
+            if ! git -C state -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" \
+                push origin HEAD:automation/ptitesondes-intake > "$WORK/push.log" 2>&1; then
+              echo "::error::Private persistence rejected; no forced push or publication."
+              exit 1
+            fi
+            echo "Private farm pilot checkpoint committed; no publication." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Farm pilot preview: no provider calls, no persistence." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          # Never display raw provider responses, private records, or command logs.
+          python - "$WORK/summary.json" <<'PY'
+          import json, sys
+          r = json.load(open(sys.argv[1], encoding="utf-8"))
+          assert r["publication_ready"] is False and r["public_writes"] == 0
+          if r["status"] == "private_pilot_complete":
+              for section, keys in (
+                  ("discovery", ("rows_examined", "requests_used", "new_identities", "identities_stored")),
+                  ("qualification", ("attempted", "remembered_candidates", "latest_positive", "historical_positive_only")),
+              ):
+                  for key in keys:
+                      value = r[section][key]
+                      assert type(value) is int and value >= 0
+                      print(f"{section}.{key}: {value}")
+          elif r["status"] == "dry_run_no_network_or_writes":
+              print("dry_run_no_network_or_writes")
+          else:
+              raise ValueError("unexpected_pilot_status")
+          PY
