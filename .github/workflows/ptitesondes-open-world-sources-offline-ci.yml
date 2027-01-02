@@ -49,6 +49,8 @@ on:
       - 'scripts/ptitesondes_private_teaching_farm_pilot.py'
       - 'tests/test_ptitesondes_private_teaching_farm_pilot.py'
       - '.github/workflows/ptitesondes-private-teaching-farm-pilot.yml'
+      - 'scripts/ptitesondes_private_puppet_venue_runner.py'
+      - 'tests/test_ptitesondes_private_puppet_venue_runner.py'
       - 'scripts/ptitesondes_private_puppet_venue_research.py'
       - 'tests/test_ptitesondes_private_puppet_venue_research.py'
       - 'scripts/ptitesondes_private_puppet_qualification_memory.py'
@@ -95,6 +97,7 @@ jobs:
           python -m unittest discover -s tests -p 'test_ptitesondes_private_puppet_memory.py' -v
           python -m unittest discover -s tests -p 'test_ptitesondes_private_puppet_qualification_memory.py' -v
           python -m unittest discover -s tests -p 'test_ptitesondes_private_puppet_venue_research.py' -v
+          python -m unittest discover -s tests -p 'test_ptitesondes_private_puppet_venue_runner.py' -v
           python -m unittest discover -s tests -p 'test_ptitesondes_national_openworld_research_cycle.py' -v
       - name: Verify DILA-origin source links without a registry
         env:
