@@ -18255,6 +18255,35 @@
           "change": "Ajout après revue des preuves officielles"
         }
       ]
+    },
+    {
+      "id": "go-c-20270326-nilvange-sarab",
+      "title": "Sarab",
+      "date": "2027-03-26",
+      "artistIds": [
+        "sarab"
+      ],
+      "venueId": "le-gueulard-plus-nilvange",
+      "genres": [
+        "post punk"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://openagenda.com/fnac-spectacles/events/sarab-1911484",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "Le Gueulard Plus",
+      "ticketUrl": null,
+      "lastVerified": "2027-01-02",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2027-01-02",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
     }
   ],
   "dataPolicy": {
