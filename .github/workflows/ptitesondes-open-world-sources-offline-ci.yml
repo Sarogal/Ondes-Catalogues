@@ -49,6 +49,8 @@ on:
       - 'scripts/ptitesondes_private_teaching_farm_pilot.py'
       - 'tests/test_ptitesondes_private_teaching_farm_pilot.py'
       - '.github/workflows/ptitesondes-private-teaching-farm-pilot.yml'
+      - 'scripts/ptitesondes_private_puppet_memory.py'
+      - 'tests/test_ptitesondes_private_puppet_memory.py'
       - 'scripts/ptitesondes_private_puppet_sessions.py'
       - 'tests/test_ptitesondes_private_puppet_sessions.py'
       - '.github/workflows/ptitesondes-open-world-sources-offline-ci.yml'
@@ -86,6 +88,7 @@ jobs:
       - name: Verify durable private immersive period memory and cursor protection
         run: |
           python -m unittest discover -s tests -p 'test_ptitesondes_immersive_period_memory.py' -v
+          python -m unittest discover -s tests -p 'test_ptitesondes_private_puppet_memory.py' -v
           python -m unittest discover -s tests -p 'test_ptitesondes_national_openworld_research_cycle.py' -v
       - name: Verify DILA-origin source links without a registry
         env:
