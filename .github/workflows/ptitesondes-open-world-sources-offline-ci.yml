@@ -34,6 +34,8 @@ on:
       - 'tests/test_ptitesondes_datatourisme_family_place_discovery.py'
       - 'scripts/ptitesondes_datatourisme_family_place_memory.py'
       - 'tests/test_ptitesondes_datatourisme_family_place_memory.py'
+      - 'scripts/ptitesondes_datatourisme_place_research_handoff.py'
+      - 'tests/test_ptitesondes_datatourisme_place_research_handoff.py'
       - '.github/workflows/ptitesondes-open-world-sources-offline-ci.yml'
 
 permissions:
@@ -56,6 +58,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_ptitesondes_datatourisme_family_place_discovery.py' -v
           python -m unittest discover -s tests -p 'test_ptitesondes_datatourisme_family_place_memory.py' -v
+          python -m unittest discover -s tests -p 'test_ptitesondes_datatourisme_place_research_handoff.py' -v
       - name: Verify private immersive period hints without invented sessions
         run: python -m unittest discover -s tests -p 'test_ptitesondes_immersive_period_research.py' -v
       - name: Verify durable private immersive period memory and cursor protection

@@ -144,8 +144,8 @@ def parse_poi(poi):
                 places.add((city, postcode or "", insee))
     # Conflicting addresses do not become a city centroid or guessed identity.
     city, postcode, insee = next(iter(places)) if len(places) == 1 else (None, None, None)
-    creators = sorted({name for x in _objects(poi.get("hasBeenCreatedBy"))
-                       if (name := _text(x.get("legalName"))) is not None})
+    creators = sorted({creator for x in _objects(poi.get("hasBeenCreatedBy"))
+                       if (creator := _text(x.get("legalName"))) is not None})
     return {"source_uuid": uuid, "name_hint": name, "city_hint": city,
             "postal_code_hint": postcode or None, "insee_hint": insee,
             "source_creator_names": creators,
@@ -181,17 +181,38 @@ def parse_page(doc, page):
 
 
 def scan(start_page=1, *, fetch, budget=MAX_PAGES, clock=monotonic):
-    """Resume bounded private batches; no partial success on invalid pages."""
+    """Resume within request budget; recover only on proven catalogue shrink.
+
+    A failed first cursor page is not evidence that the page disappeared.
+    A fresh, fully valid first page must prove the old index is out of range.
+    The probe counts against the same budget; one-request runs fail closed.
+    """
     request_url(start_page)
     if type(budget) is not int or not 1 <= budget <= MAX_PAGES:
         raise ValueError("invalid_datatourisme_budget")
     page, total, records, seen = start_page, None, [], set()
-    pages_examined = 0
+    actual_start = start_page
+    pages_examined = requests_used = 0
+    recovered = False
     deadline = clock() + MAX_SECONDS
-    for _ in range(budget):
-        if total is not None and clock() >= deadline:
+    while requests_used < budget:
+        if requests_used and clock() >= deadline:
             break
-        rows, n, pages = parse_page(fetch(page), page)
+        requests_used += 1
+        try:
+            rows, n, pages = parse_page(fetch(page), page)
+        except (OSError, ValueError):
+            if (pages_examined or page == 1 or requests_used >= budget
+                    or clock() >= deadline):
+                raise
+            # One safe recovery probe; never trust an error or out-of-range
+            # response itself, and never retry in-range pages as a reset.
+            requests_used += 1
+            rows, n, pages = parse_page(fetch(1), 1)
+            if start_page <= pages:
+                raise ValueError("datatourisme_cursor_page_still_exists") from None
+            page = actual_start = 1
+            recovered = True
         if total is not None and total != n:
             raise ValueError("datatourisme_catalogue_changed")
         total = n
@@ -208,6 +229,8 @@ def scan(start_page=1, *, fetch, budget=MAX_PAGES, clock=monotonic):
             page = 1
             break
         page += 1
-    return {"schema": SCHEMA, "start_page": start_page,
-            "pages_examined": pages_examined, "next_page": page, "total": total,
+    return {"schema": SCHEMA, "requested_start_page": start_page,
+            "start_page": actual_start, "recovered_from_shrink": recovered,
+            "requests_used": requests_used, "pages_examined": pages_examined,
+            "next_page": page, "total": total,
             "rows_examined": len(records), "records": records, **FLAGS}

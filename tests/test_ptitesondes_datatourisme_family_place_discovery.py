@@ -34,6 +34,7 @@ class TeachingFarmDiscoveryTests(unittest.TestCase):
     def test_explicit_type_and_attribution_are_private_hints(self):
         item = parse_poi(poi())
         self.assertEqual(item["kind"], "permanent_place")
+        self.assertEqual(item["name_hint"], "Ferme des chèvres 1")
         self.assertEqual(item["category_hint_only"], "ferme-pedagogique")
         self.assertEqual(item["source_creator_names"], ["Office de tourisme fictif"])
         self.assertEqual(item["source_last_update"], "2026-12-28")
@@ -121,6 +122,46 @@ class TeachingFarmDiscoveryTests(unittest.TestCase):
         self.assertEqual(calls, [1])
         with self.assertRaises(ValueError):
             parse_page({"meta": {"total": 10001}, "objects": []}, 1)
+
+    def test_shrink_requires_valid_first_page_and_counts_probe(self):
+        calls = []
+        def fetch(n):
+            calls.append(n)
+            return page(n, 21)
+        result = scan(4, fetch=fetch, budget=3)
+        self.assertEqual(calls, [4, 1, 2])
+        self.assertTrue(result["recovered_from_shrink"])
+        self.assertEqual(result["requested_start_page"], 4)
+        self.assertEqual(result["start_page"], 1)
+        self.assertEqual(result["requests_used"], 3)
+        self.assertEqual(result["pages_examined"], 2)
+        self.assertEqual(result["next_page"], 1)
+
+    def test_transient_error_does_not_reset_valid_cursor(self):
+        calls = []
+        def fetch(n):
+            calls.append(n)
+            if n == 3:
+                raise OSError("transient")
+            return page(n, 80)
+        with self.assertRaisesRegex(ValueError, "cursor_page_still_exists"):
+            scan(3, fetch=fetch, budget=3)
+        self.assertEqual(calls, [3, 1])
+
+    def test_recovery_never_exceeds_budget_or_resets_after_partial_batch(self):
+        calls = []
+        def fetch(n):
+            calls.append(n)
+            if n == 3:
+                raise OSError("unavailable")
+            return page(n, 80)
+        with self.assertRaises(OSError):
+            scan(3, fetch=fetch, budget=1)
+        self.assertEqual(calls, [3])
+        calls.clear()
+        with self.assertRaises(OSError):
+            scan(2, fetch=fetch, budget=3)
+        self.assertEqual(calls, [2, 3])
 
     def test_fixed_endpoint_header_no_network_and_no_return_of_secret(self):
         self.assertIn("TeachingFarm", request_url(1))
