@@ -49,6 +49,8 @@ on:
       - 'scripts/ptitesondes_private_teaching_farm_pilot.py'
       - 'tests/test_ptitesondes_private_teaching_farm_pilot.py'
       - '.github/workflows/ptitesondes-private-teaching-farm-pilot.yml'
+      - 'scripts/ptitesondes_private_puppet_sessions.py'
+      - 'tests/test_ptitesondes_private_puppet_sessions.py'
       - '.github/workflows/ptitesondes-open-world-sources-offline-ci.yml'
 
 permissions:
@@ -125,6 +127,7 @@ jobs:
           PYTHONWARNINGS: error
         run: |
           python -m unittest discover -s tests -p 'test_ptitesondes_open_world_candidate_rotation.py' -v
+          python -m unittest discover -s tests -p 'test_ptitesondes_private_puppet_sessions.py' -v
       - name: Verify full national OA segment research fairness and resumption
         env:
           PYTHONWARNINGS: error

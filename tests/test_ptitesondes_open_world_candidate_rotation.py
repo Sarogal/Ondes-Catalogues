@@ -306,6 +306,20 @@ class OpenWorldRotationTests(unittest.TestCase):
         self.assertNotIn(first_url, json.dumps(summary))
         self.assertEqual(summary["public_writes"], 0)
 
+    def test_compact_puppetry_schedule_is_private_research_only(self):
+        item = lead(10, 15, 17, title="Guignol au jardin")
+        oa = source_event(item, description={"fr": "Spectacle de marionnettes pour enfants."})
+        oa["canonicalUrl"] = "https://unlisted-puppetry.fr/show"
+        html = ("<main><h1>Guignol au jardin</h1><p>Tout public dès 3 ans.</p>"
+                "<p>Spectacle de marionnettes.</p><p>" + item["venue_unverified"]
+                + "</p><h2>Décembre 2026</h2><p>5 à 10h et 15h</p></main>")
+        result = cycle(item, event=oa, directory={"total_count": 0, "results": []},
+                       oa_source_reader=lambda url: html)
+        self.assertEqual(result["oa_visible_exact_session_claims_unverified"], 2)
+        self.assertEqual(result["oa_exact_session_claims_unverified"], 0)
+        self.assertEqual(result["public_writes"], 0)
+        self.assertFalse(result["private_oa_url_reviews"][0]["publication_ready"])
+
     def test_failed_oa_url_is_held_and_does_not_starve_other_unknown_urls(self):
         item = lead()
         oa = source_event(item)
