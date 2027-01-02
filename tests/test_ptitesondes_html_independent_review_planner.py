@@ -51,10 +51,10 @@ class IndependentHtmlReviewPlannerTests(unittest.TestCase):
             for i, category in enumerate(FAMILY_TYPES)
         ]
         result = plan_independent_reviews(rows, TODAY, limit=40)
-        self.assertEqual(len(FAMILY_TYPES), 14)
-        self.assertEqual(result["report"]["selected_sessions"], 14)
-        self.assertEqual(result["report"]["distinct_cities_due"], 14)
-        self.assertEqual(result["report"]["cities_covered_in_batch"], 14)
+        self.assertEqual(len(FAMILY_TYPES), 15)
+        self.assertEqual(result["report"]["selected_sessions"], 15)
+        self.assertEqual(result["report"]["distinct_cities_due"], 15)
+        self.assertEqual(result["report"]["cities_covered_in_batch"], 15)
 
     def test_novel_venue_does_not_require_registration_before_discovery(self):
         a = review(reason="reviewed_venue_missing")

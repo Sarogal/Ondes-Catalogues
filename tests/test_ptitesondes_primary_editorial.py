@@ -249,6 +249,20 @@ class PrimaryEditorialTests(unittest.TestCase):
         self.assertEqual(reason, "oa_direct_live_source_accepted")
         self.assertEqual(item["category"], "spectacle-jeunesse")
 
+    def test_immersive_visit_with_incidental_music_is_research_only(self):
+        title = "Parcours lumineux des jardins"
+        desc = "Pour les familles. Au fil du parcours, concert et comptines."
+        self.assertIsNone(category_for(title, desc))
+        source = dict(oa_event(), title={"fr": title},
+                      description={"fr": desc})
+        lead_item, _ = propose_event(
+            source, {"agenda_uid": AGENDA["uid"],
+                     "agenda_slug": AGENDA["slug"]}, TODAY)
+        self.assertEqual(lead_item["editorial_category_proposal"], "parcours-immersif")
+        candidate, reason = live_case(title, desc, category="concert")
+        self.assertIsNone(candidate)
+        self.assertEqual(reason, "oa_direct_immersive_research_only")
+
     def test_no_session_count_cap_on_real_youth_workshops(self):
         self.assertIsNone(primary_out_of_scope(
             "Éveil musical pour les tout-petits",

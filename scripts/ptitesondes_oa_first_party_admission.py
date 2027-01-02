@@ -13,7 +13,9 @@ from ptitesondes_primary_editorial import primary_out_of_scope, audience_text
 from ptitesondes_oa_evergreen_on_demand import (ambiguous_on_demand_studio_series,
                                                ambiguous_itinerant_availability)
 from ptitesondes_candidate_promotion import category_for
-from ptitesondes_family_activity_classification import propose_family_activity
+from ptitesondes_family_activity_classification import (
+    propose_family_activity, immersive_primary_title,
+)
 from ptitesondes_openagenda_national_event_research import _french_text
 from ptitesondes_openagenda_reuse_rights import review_event_rights
 from ptitesondes_openagenda_v2_direct_evidence import (
@@ -354,6 +356,8 @@ def admit_live_openagenda(lead, day_text, agenda, event, baseline, published,
             and not explicit_child_age_text(source_text)
             and not CONCERT_AUDIENCE.search(audience)):
         return fail("oa_direct_child_audience_missing")
+    if immersive_primary_title(title):
+        return fail("oa_direct_immersive_research_only")
     category = category_for(title, source_text)
     if (category is None and re.search(r"\bconcerts?\b", _norm(title))
             and CONCERT_AUDIENCE.search(audience)):

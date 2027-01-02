@@ -29,6 +29,7 @@ FAMILY_TYPES = {
     "sortie-nature": ("Sortie nature", "nature"),
     "animaux-ferme": ("Animaux et ferme pédagogique", "nature"),
     "musee-patrimoine": ("Musée et patrimoine", "culture"),
+    "parcours-immersif": ("Parcours et exposition immersifs", "culture"),
     "fete-familiale": ("Fête et animation familiale", "evenement"),
     "activite-sportive": ("Activité sportive jeunesse", "sport"),
 }

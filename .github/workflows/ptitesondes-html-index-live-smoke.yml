@@ -6,6 +6,7 @@ on:
   pull_request:
     paths:
       - 'scripts/ptitesondes_html_index_detail_live_smoke.py'
+      - 'tests/test_ptitesondes_html_live_smoke_snapshot.py'
       - 'scripts/ptitesondes_html_index_detail_funnel.py'
       - 'scripts/ptitesondes_nonmusical_html_gate_router.py'
       - 'scripts/ptitesondes_institutional_source_policy.py'
@@ -28,6 +29,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Vérifier la limite de lecture du catalogue hors réseau
+        env:
+          PYTHONPATH: scripts:tests
+        run: python -m unittest -v test_ptitesondes_html_live_smoke_snapshot
       - name: Lire jusqu'a 30 fiches officielles — rapport anonyme sans publication
         env:
           PYTHONWARNINGS: error

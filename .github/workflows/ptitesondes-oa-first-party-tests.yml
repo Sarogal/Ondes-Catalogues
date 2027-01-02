@@ -13,6 +13,7 @@ on:
       - 'scripts/ptitesondes_open_world_private_dossier_intake.py'
       - 'tests/test_ptitesondes_oa_first_party_admission.py'
       - 'tests/test_ptitesondes_primary_editorial.py'
+      - 'tests/test_ptitesondes_immersive_discovery.py'
       - 'tests/test_ptitesondes_open_world_patch_bridge.py'
       - 'tests/test_ptitesondes_open_world_private_dossier_intake.py'
       - '.github/workflows/ptitesondes-oa-first-party-tests.yml'
@@ -39,6 +40,7 @@ jobs:
         run: |
           python -m unittest -v \
             test_ptitesondes_primary_editorial \
+            test_ptitesondes_immersive_discovery \
             test_ptitesondes_oa_first_party_admission \
             test_ptitesondes_open_world_patch_bridge \
             test_ptitesondes_open_world_private_dossier_intake

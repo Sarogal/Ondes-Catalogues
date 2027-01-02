@@ -24,7 +24,7 @@ from proof import norm
 from ptitesondes_primary_editorial import primary_out_of_scope
 from ptitesondes_candidate_promotion import category_for
 from ptitesondes_family_activity_classification import (
-    ADULT_ONLY, propose_family_activity,
+    ADULT_ONLY, propose_family_activity, immersive_primary_title,
 )
 from ptitesondes_openagenda_public_agenda_index import (
     SCHEMA as INDEX_SCHEMA, SLUG as AGENDA_SLUG,
@@ -176,7 +176,7 @@ def propose_event(row, agenda, today):
     music = category_for(title, editorial_text)
     # Some radio-relevant forms have no literal "concert" or "musical"
     # in their title. Keep precise child-audience and activity cues.
-    if not music and re.search(
+    if not music and not immersive_primary_title(title) and re.search(
             r"\b(?:enfant|jeune public|famill|bebe|tout petit)", combined):
         if re.search(r"\b(?:comptines|chansons? pour enfants|chansons? enfantines)\b",
                      combined):
