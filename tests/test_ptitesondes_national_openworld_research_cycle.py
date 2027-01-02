@@ -280,6 +280,9 @@ class ResearchCycleTests(unittest.TestCase):
             target.write_text(json.dumps(old), encoding="utf-8")
             summary = persist_research_cycle(root, DAY, [fresh], {"cursor": 1}, {})
             self.assertEqual(summary["puppet_qualification_future_adverse_holds"], 1)
+            self.assertEqual(summary["puppet_venue_research_groups"], 0)
+            self.assertEqual(summary["puppet_venue_research_held"],
+                             {"adverse_status_requires_independent_review": 1})
             self.assertEqual(json.loads(target.read_text()), fresh)
             memory = root / "puppet-qualification-memory.json"
             saved = memory.read_bytes()
