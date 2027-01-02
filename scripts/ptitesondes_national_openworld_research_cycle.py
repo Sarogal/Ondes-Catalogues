@@ -32,6 +32,8 @@ from ptitesondes_private_puppet_qualification_memory import (
     MAX_MEMORY_BYTES as MAX_PUPPET_QUALIFICATION_BYTES, reconcile_qualification_memory,
 )
 
+from ptitesondes_private_puppet_venue_research import build_venue_plan
+
 SCHEMA = "ptitesondes.private_national_openworld_research_cycle.v1"
 # Increase the daily national scan throughput while staying inside the
 # 45-minute private runner. This is a bounded work budget, not a source list.
@@ -207,6 +209,7 @@ def persist_research_cycle(root, today, reports, state, summary):
         previous_puppet, old_reports + reports, today)
     qualification, qualification_counts = reconcile_qualification_memory(
         previous_qualification, old_reports + reports, today)
+    _, venue_counts = build_venue_plan(puppet_memory, qualification, today)
     if memory["periods"] and memory != previous_memory:
         _atomic_json(memory_path, memory)
     if puppet_memory["claims"] and puppet_memory != previous_puppet:
@@ -217,7 +220,7 @@ def persist_research_cycle(root, today, reports, state, summary):
         _atomic_json(day_dir / (report["ref"] + ".json"), report)
     # A failed memory write must never advance the discovery cursor.
     _atomic_json(root / "cursor.json", state)
-    return dict(summary, **counts, **puppet_counts, **qualification_counts)
+    return dict(summary, **counts, **puppet_counts, **qualification_counts, **venue_counts)
 
 
 def main():
