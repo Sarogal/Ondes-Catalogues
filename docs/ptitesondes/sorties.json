@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2027-01-02T03:00:17+01:00",
+  "updated_at": "2027-01-02T21:51:07+01:00",
   "events": [
     {
       "id": "toulouse-gouter-concert-4-2026-10-07",
@@ -49049,6 +49049,26 @@
       "geo_precision": "venue",
       "lat": 44.955966,
       "lng": 5.141518
+    },
+    {
+      "id": "openagenda-21630592-2027-02-13",
+      "title": "Spectacle Chaises par la Compagnie 2 Boutsdeficelle",
+      "category": "spectacle-jeunesse",
+      "category_label": "Spectacle jeune public",
+      "date_start": "2027-02-13",
+      "date_end": "2027-02-13",
+      "time": "10:00 ; 11:15",
+      "city": "Bordeaux",
+      "department": "Gironde",
+      "region": "Nouvelle-Aquitaine",
+      "venue": "Bibliothèque Flora Tristan",
+      "source_url": "https://openagenda.com/bordeaux-bibliotheques/events/21630592_spectacle-chaises-par-la-compagnie-2-boutsdeficelle",
+      "source_label": "Bibliothèques de Bordeaux — Licence Ouverte 2.0 — données mises à jour le 02/01/2027",
+      "verified_at": "2027-01-02",
+      "geo_verified_at": "2027-01-02",
+      "geo_precision": "venue",
+      "lat": 44.821286,
+      "lng": -0.55072
     }
   ]
 }
