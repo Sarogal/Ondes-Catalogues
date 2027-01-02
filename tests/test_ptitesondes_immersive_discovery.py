@@ -55,6 +55,30 @@ class ImmersiveDiscoveryTests(unittest.TestCase):
                          {"lecture-jeunesse", "spectacle-jeunesse"})
         self.assertNotIn("parcours-immersif", ACTIVITY_PATTERNS)
 
+    def test_named_puppetry_performance_without_generic_show_label(self):
+        for title, description in (
+            ("Guignol et la lune", "Représentation de Guignol pour les enfants."),
+            ("Représentations de marionnettes", "Pour les familles."),
+            ("Marionnettes au jardin", "Représentation de marionnettes dès 3 ans."),
+        ):
+            with self.subTest(title=title):
+                result = propose_family_activity(title, description)
+                self.assertEqual(result["category_proposal"], "spectacle-jeunesse")
+                self.assertFalse(result["publication_ready"])
+                self.assertEqual(result["public_writes"], 0)
+
+    def test_character_or_location_is_not_a_puppetry_show(self):
+        for title, description in (
+            ("Guignol", "Boutique de marionnettes pour enfants."),
+            ("Atelier de Guignol", "Fabrication de marionnettes pour enfants."),
+            ("Exposition Guignol", "Représentation de Guignol pour les familles."),
+            ("Guignol", "Représentation de Guignol réservée aux adultes."),
+            ("Guignol", "Représentation de Guignol."),
+        ):
+            with self.subTest(title=title):
+                self.assertIsNone(propose_family_activity(title, description)
+                                  ["category_proposal"])
+
     def test_existing_formats_stay_recognized(self):
         for title, expected in (
             ("Lecture à voix haute pour enfants", "lecture-jeunesse"),

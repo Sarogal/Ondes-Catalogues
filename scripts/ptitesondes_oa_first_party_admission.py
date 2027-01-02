@@ -14,7 +14,7 @@ from ptitesondes_oa_evergreen_on_demand import (ambiguous_on_demand_studio_serie
                                                ambiguous_itinerant_availability)
 from ptitesondes_candidate_promotion import category_for
 from ptitesondes_family_activity_classification import (
-    propose_family_activity, immersive_primary_title,
+    propose_family_activity, immersive_primary_title, explicit_puppet_performance,
 )
 from ptitesondes_openagenda_national_event_research import _french_text
 from ptitesondes_openagenda_reuse_rights import review_event_rights
@@ -194,6 +194,8 @@ def explicit_programme_category(title, description):
         if re.search(pattern, body) or (category == "eveil-musical"
                                         and re.search(pattern, name)):
             return category, label
+    if explicit_puppet_performance(title, description):
+        return "spectacle-jeunesse", "Spectacle jeune public"
     # A youth performance can advertise its theatrical disciplines rather
     # than the literal words "spectacle pour enfants". Require an explicit
     # performance-format opening or an advertised musical adventure addressed

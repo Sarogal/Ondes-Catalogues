@@ -76,6 +76,28 @@ def immersive_primary_title(title):
                 and not MUSICAL.search(name))
 
 
+# Named puppetry performances need a factual format, not a character name
+# alone. The audience and exact dated session remain separate requirements.
+PUPPET_PERFORMANCE = re.compile(
+    r"^(?:un |une |le |la |les )?(?:spectacles?|representations?) "
+    r"(?:de |du |des )?(?:marionnettes?|guignol)\b"
+)
+PUPPET_TITLE = re.compile(r"\b(?:guignol|marionnettes?)\b")
+PUPPET_NON_SHOW = re.compile(
+    r"^(?:un |une |le |la |les )?(?:ateliers?|fabrication|expositions?|"
+    r"musee|visites?|boutique|vente|formation|cours|fetes?|festival|marche)\b"
+)
+
+
+def explicit_puppet_performance(title, description):
+    name, body = norm(title), norm(description)
+    if (primary_out_of_scope(title, description) or PUPPET_NON_SHOW.search(name)
+            or MUSICAL.search(name)):
+        return False
+    return bool(PUPPET_PERFORMANCE.search(name)
+                or (PUPPET_TITLE.search(name) and PUPPET_PERFORMANCE.search(body)))
+
+
 def _category_matches(text):
     return sorted(
         key for key, patterns in ACTIVITY_PATTERNS.items()
@@ -135,6 +157,8 @@ def propose_family_activity(title, description):
         outcome["decision"] = "read_only_proposal_requires_full_proof"
         return outcome
     found = _category_matches(name) or _category_matches(body)
+    if not found and explicit_puppet_performance(title, description):
+        found = ["spectacle-jeunesse"]
     if not found:
         # An exact child-audience claim elsewhere in the same official event
         # can establish the youth scope. The title need not literally say
