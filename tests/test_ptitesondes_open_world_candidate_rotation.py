@@ -88,6 +88,32 @@ class OpenWorldRotationTests(unittest.TestCase):
         again = cycle(item, second["private_checkpoint"])
         self.assertEqual(again["source_candidates_examined"], 0)
 
+    def test_independent_period_discovered_from_municipal_link_without_oa_match(self):
+        item = lead()
+        html = ("<html><title>Parcours lumineux</title><body>"
+                "<h1>Parcours lumineux</h1><p>Pour petits et grands.</p>"
+                "<p>Du 14 novembre 2026 au 24 janvier 2027</p></body></html>")
+        pages = {HOME: menu("agenda/sorties"),
+                 MUNICIPAL: menu(SOURCE), SOURCE: html}
+        reads = []
+
+        def reader(url):
+            reads.append(url)
+            return pages[url]
+
+        first = cycle(item, html_reader=reader)
+        second = cycle(item, first["private_checkpoint"], html_reader=reader)
+        row = second["private_research_reviews"][0]
+        self.assertEqual(row["diagnostic"]["cross_source_status"],
+                         "municipal_link_but_no_exact_program_session")
+        hint = row["private_immersive_period_hint"]
+        self.assertEqual(hint["date_start_claim"], "2026-11-14")
+        self.assertEqual(hint["date_end_claim"], "2027-01-24")
+        self.assertEqual(reads.count(SOURCE), 1)
+        self.assertFalse(hint["publication_ready"])
+        self.assertNotIn("2027-01-24", json.dumps(
+            public_redacted_rotation_summary(second)))
+
     def test_source_queue_is_processed_across_runs_without_preselected_hosts(self):
         item = lead()
         external = [

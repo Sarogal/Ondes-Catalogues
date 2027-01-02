@@ -16,6 +16,7 @@ import json
 import re
 
 from ptitesondes_dynamic_municipal_source_links import _safe_url
+from ptitesondes_immersive_period_research import immersive_period_hint
 from ptitesondes_open_world_municipal_bootstrap import (
     bootstrap_municipal_sources, _safe_research_lead,
 )
@@ -71,7 +72,7 @@ def _oa_source_key(url):
     return sha256(("openagenda-unverified-url\n" + url).encode("utf-8")).hexdigest()
 
 
-def _research_unverified_oa_urls(lead, boot, checkpoint, reader):
+def _research_unverified_oa_urls(lead, boot, checkpoint, reader, today):
     """Bounded, resumable, SSRF-pinned independent HTML *research*.
 
     URL provenance comes from freshly re-read OpenAgenda metadata, not
@@ -111,6 +112,7 @@ def _research_unverified_oa_urls(lead, boot, checkpoint, reader):
         detail = {"url": item["url"],
                   "source_field": item.get("source_field"),
                   "status": "oa_url_unavailable",
+                  "private_immersive_period_hint": None,
                   "exact_session_claims_unverified": 0,
                   "visible_exact_session_claims_unverified": 0,
                   "location_conflicts": 0,
@@ -124,6 +126,7 @@ def _research_unverified_oa_urls(lead, boot, checkpoint, reader):
             if (type(html) is not str
                     or not 0 < len(html.encode("utf-8")) <= MAX_OA_SOURCE_HTML):
                 raise ValueError("invalid_private_oa_link_html")
+            detail["private_immersive_period_hint"] = immersive_period_hint(html, today)
             evidence = _structured_source_sessions(html, lead, pairs)
             n = evidence["exact_source_session_count"]
             detail["exact_session_claims_unverified"] = n
@@ -280,7 +283,7 @@ def rotate_private_open_world_lead(
     # Independently read only safe OpenAgenda-linked HTTPS candidates.
     # An unknown municipality does NOT cancel this research lane.
     oa_review = _research_unverified_oa_urls(
-        lead, boot, checkpoint, oa_source_reader)
+        lead, boot, checkpoint, oa_source_reader, today)
     if boot["status"] not in (
             "municipal_homepage_source_research_only",
             "municipal_sources_partial_research"):
@@ -354,13 +357,28 @@ def rotate_private_open_world_lead(
         return _blank("private_seen_capacity_requires_replay", checkpoint)
     for _ in range(to_review):
         source = checkpoint["pending_source_pairs"].pop(0)
+        # Reuse the organizer page already read by the independent verifier.
+        # A new period hint may concern an entirely different event; it is
+        # retained privately, without matching or approving it as the OA lead.
+        period_hint = None
+        source_attempted = False
+
+        def organizer_reader(url):
+            nonlocal period_hint, source_attempted
+            if url == source["source_url"]:
+                source_attempted = True
+            html = html_reader(url)
+            if url == source["source_url"]:
+                period_hint = immersive_period_hint(html, today)
+            return html
+
         review = inspect_open_world_candidate(
             lead, source["municipal_url"], source["source_url"],
             public_read_key, today, location_proof=location_proof,
             oa_event_reader=oa_event_reader, oa_agenda_reader=oa_agenda_reader,
             dila_reader=directory_reader,
             municipal_html_reader=html_reader,
-            organizer_html_reader=html_reader)
+            organizer_html_reader=organizer_reader)
         if (not isinstance(review, dict)
                 or review.get("schema") != ADMISSION_SCHEMA
                 or review.get("publication_ready") is not False
@@ -370,10 +388,22 @@ def rotate_private_open_world_lead(
                 or review.get("source_reuse_rights_verified") is not False
                 or review.get("final_editorial_admission_authorized") is not False):
             return _blank("untrusted_private_candidate_review", checkpoint)
+        # The existing proof gate can stop before reading the organizer if
+        # the municipal page merely links to it and has no matching OA slot.
+        # In that specific case, use this candidate's existing source-read
+        # allowance for private period discovery. No second read or retry.
+        if (not source_attempted and review.get("cross_source_status") ==
+                "municipal_link_but_no_exact_program_session"):
+            try:
+                organizer_reader(source["source_url"])
+            except (OSError, ValueError, TypeError, KeyError, TimeoutError,
+                    UnicodeError, RecursionError):
+                pass
         # A lead may be unrelated to the event: keep the negative report as
         # private evidence, not a permanent domain exclusion.
         result["private_research_reviews"].append({
-            **source, "diagnostic": review})
+            **source, "diagnostic": review,
+            "private_immersive_period_hint": period_hint})
         result["source_candidates_examined"] += 1
         checkpoint["seen_source_sha256"].append(_key(source))
     if len(checkpoint["seen_source_sha256"]) > MAX_SEEN:
