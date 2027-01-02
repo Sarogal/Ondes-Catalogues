@@ -42,6 +42,8 @@ on:
       - 'scripts/ptitesondes_open_world_permanent_place_draft.py'
       - 'tests/test_ptitesondes_open_world_permanent_place_evidence.py'
       - 'tests/test_ptitesondes_open_world_permanent_place_draft.py'
+      - 'scripts/ptitesondes_private_teaching_farm_rotation.py'
+      - 'tests/test_ptitesondes_private_teaching_farm_rotation.py'
       - '.github/workflows/ptitesondes-open-world-sources-offline-ci.yml'
 
 permissions:
@@ -70,7 +72,7 @@ jobs:
           PYTHONWARNINGS: error
           PYTHONPATH: scripts
         run: |
-          python -m unittest discover -s tests -p 'test_ptitesondes_private_teaching_farm_evidence.py' -v
+          python -m unittest discover -s tests -p 'test_ptitesondes_private_teaching_farm*.py' -v
           python -m unittest discover -s tests -p 'test_ptitesondes_open_world_permanent_place*.py' -v
       - name: Verify private immersive period hints without invented sessions
         run: python -m unittest discover -s tests -p 'test_ptitesondes_immersive_period_research.py' -v
