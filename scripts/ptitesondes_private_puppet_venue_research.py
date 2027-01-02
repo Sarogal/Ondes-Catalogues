@@ -176,7 +176,7 @@ def _inspect(group, today, directory_fetch, municipal_read, ign_fetch, osm_fetch
 
 def research_batch(start_memory, qualification_memory, previous, today, *,
                    directory_fetch, municipal_read, ign_fetch, osm_fetch,
-                   limit=2, time_budget=120, clock=monotonic):
+                   limit=2, time_budget=120, clock=monotonic, deferred_group_ids=()):
     """Bounded, opt-in private research using the existing authenticated readers.
 
     Rebuild the plan from memories on every invocation, not a stale queue.
@@ -198,9 +198,13 @@ def research_batch(start_memory, qualification_memory, previous, today, *,
                    or not 1 <= v <= previous["sequence"] for k, v in previous["attempts"].items())):
         raise ValueError("invalid_private_puppet_venue_cursor")
     indexed = {group["id"]: group for group in groups}
+    if (type(deferred_group_ids) not in (tuple, list, set, frozenset)
+            or any(type(key) is not str or key not in indexed for key in deferred_group_ids)):
+        raise ValueError("invalid_private_puppet_venue_deferred_groups")
+    deferred = set(deferred_group_ids)
     attempts = {k: v for k, v in previous["attempts"].items() if k in indexed}
-    new = sorted(set(indexed) - set(attempts))
-    retry = sorted(attempts, key=lambda k: (attempts[k], k))
+    new = sorted(set(indexed) - set(attempts) - deferred)
+    retry = sorted(set(attempts) - deferred, key=lambda k: (attempts[k], k))
     selected = []
     for i in range(limit):
         first, second = ((retry, new) if (previous["sequence"] + i) % 2 == 0 else (new, retry))
@@ -230,7 +234,8 @@ def research_batch(start_memory, qualification_memory, previous, today, *,
     return {"schema": SCHEMA, "sequence": seq, "attempts": attempts}, {
         "schema": SCHEMA, "private_results": results,
         "summary": {**counts, "puppet_venue_groups_attempted": len(results),
-                    "statuses": dict(sorted(statuses.items())), "stop_reason": stop, **FLAGS}, **FLAGS}
+                    "statuses": dict(sorted(statuses.items())), "stop_reason": stop,
+                    "puppet_venue_groups_deferred": len(deferred), **FLAGS}, **FLAGS}
 
 
 def run_live_private_batch(start_memory, qualification_memory, previous, today, **kwargs):
