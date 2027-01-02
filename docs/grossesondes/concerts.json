@@ -2896,6 +2896,16 @@
       "id": "shred-fest",
       "name": "Shred Fest",
       "aliases": []
+    },
+    {
+      "id": "steve-n-seagulls-tournee",
+      "name": "Steve'N'Seagulls - Tournée",
+      "aliases": []
+    },
+    {
+      "id": "chest",
+      "name": "chest.",
+      "aliases": []
     }
   ],
   "venues": [
@@ -18146,6 +18156,94 @@
       "time": null,
       "timeMeaning": "non confirmé",
       "organizer": "Petit Bain",
+      "ticketUrl": null,
+      "lastVerified": "2027-01-02",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2027-01-02",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270328-audincourt-tramhaus",
+      "title": "Tramhaus",
+      "date": "2027-03-28",
+      "artistIds": [
+        "tramhaus"
+      ],
+      "venueId": "le-moloco-audincourt",
+      "genres": [
+        "post punk"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://openagenda.com/fnac-spectacles/events/tramhaus-826274",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "Le Moloco",
+      "ticketUrl": null,
+      "lastVerified": "2027-01-02",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2027-01-02",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270311-rouen-steve-n-seagulls-tournee",
+      "title": "Steve'N'Seagulls - Tournée",
+      "date": "2027-03-11",
+      "artistIds": [
+        "steve-n-seagulls-tournee"
+      ],
+      "venueId": "le-106-rouen",
+      "genres": [
+        "metal"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://openagenda.com/fnac-spectacles/events/stevenseagulls-tournee-4170761",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "Le 106",
+      "ticketUrl": null,
+      "lastVerified": "2027-01-02",
+      "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
+      "sourceLabel": "Programmation officielle (salle / organisateur)",
+      "locationPrecision": "Position connue du catalogue, précision à confirmer",
+      "history": [
+        {
+          "date": "2027-01-02",
+          "change": "Ajout après revue des preuves officielles"
+        }
+      ]
+    },
+    {
+      "id": "go-c-20270415-nilvange-chest",
+      "title": "chest. + Dééfait",
+      "date": "2027-04-15",
+      "artistIds": [
+        "chest",
+        "deefait"
+      ],
+      "venueId": "le-gueulard-plus-nilvange",
+      "genres": [
+        "post punk"
+      ],
+      "status": "confirmed",
+      "officialUrl": "https://openagenda.com/seeticket/events/chest-deefait-9563272",
+      "sourceType": "salle",
+      "time": null,
+      "timeMeaning": "non confirmé",
+      "organizer": "Le Gueulard Plus",
       "ticketUrl": null,
       "lastVerified": "2027-01-02",
       "confidence": "Annonce officielle contrôlée; référence vérifiée avant publication",
