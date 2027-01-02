@@ -34,6 +34,7 @@ from ptitesondes_unlisted_source_safe_recheck import read_unknown_https
 from ptitesondes_unlisted_exact_session_research import (
     _structured_source_sessions, MAX_HTML as MAX_OA_SOURCE_HTML,
 )
+from ptitesondes_private_puppet_sessions import compact_puppet_claim_count
 from ptitesondes_unlisted_visible_session_research import (
     visible_unlisted_sessions,
 )
@@ -150,8 +151,12 @@ def _research_unverified_oa_urls(lead, boot, checkpoint, reader, today):
                     or detail["changed_or_cancelled_claims"]) and n < len(pairs):
                 visible = visible_unlisted_sessions(
                     html, lead, lead["explicit_source_session_intervals"])
-                detail["visible_exact_session_claims_unverified"] = (
-                    visible["exact_visible_session_claims_unverified"])
+                # Compact month/day-list claims are PRIVATE research only;
+                # use the stronger count, never add overlapping observations.
+                compact = compact_puppet_claim_count(
+                    html, lead, lead["explicit_source_session_intervals"])
+                detail["visible_exact_session_claims_unverified"] = max(
+                    visible["exact_visible_session_claims_unverified"], compact)
                 review["oa_visible_exact_session_claims_unverified"] += (
                     detail["visible_exact_session_claims_unverified"])
                 if n == 0 and detail["visible_exact_session_claims_unverified"]:
