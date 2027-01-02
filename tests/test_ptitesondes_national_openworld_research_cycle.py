@@ -2,14 +2,17 @@
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
+from tempfile import TemporaryDirectory
+import json
 import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from ptitesondes_national_openworld_research_cycle import (
-    research_cycle, _future_original, main, SCHEMA,
+    research_cycle, _future_original, main, SCHEMA, persist_research_cycle,
 )
 from ptitesondes_open_world_candidate_rotation import _blank
+from ptitesondes_immersive_period_memory import FLAGS
 
 DAY = date(2026, 11, 21)
 KEY = "oa_pk_offline_national_openworld_research"
@@ -177,6 +180,43 @@ class ResearchCycleTests(unittest.TestCase):
                                    "checkpoints": {"../../file": {}}},
                            inventory_reader=lambda _: [],
                            operator=valid_operator)
+
+    def test_persistence_retains_old_same_day_report_before_overwrite(self):
+        ref = "a" * 64
+        old = {"ref": ref, "day": DAY.isoformat(), "review": {
+            "publication_ready": False, "public_writes": 0,
+            "private_oa_url_reviews": [{"url": "https://example.fr/parcours",
+                "private_immersive_period_hint": {
+                    "title_hint": "Parcours lumineux",
+                    "category_hint_only": "parcours-immersif",
+                    "date_start_claim": "2026-11-14",
+                    "date_end_claim": "2027-01-24", **FLAGS}}]}}
+        fresh = {"ref": ref, "day": DAY.isoformat(), "review": {
+            "publication_ready": False, "public_writes": 0}}
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            target = root / "reports" / DAY.isoformat() / (ref + ".json")
+            target.parent.mkdir(parents=True)
+            target.write_text(json.dumps(old), encoding="utf-8")
+            summary = persist_research_cycle(root, DAY, [fresh], {"cursor": 1}, {})
+            self.assertEqual(summary["immersive_period_claims_saved"], 1)
+            self.assertEqual(json.loads(target.read_text()), fresh)
+            memory = root / "immersive-period-memory.json"
+            self.assertTrue(memory.exists())
+            persisted = memory.read_bytes()
+            summary = persist_research_cycle(root, DAY, [fresh], {"cursor": 2}, {})
+            self.assertEqual(summary["immersive_period_observations_new"], 0)
+            self.assertEqual(memory.read_bytes(), persisted)
+
+    def test_invalid_prior_memory_holds_cursor_and_report(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "immersive-period-memory.json").write_text("{}")
+            cursor = root / "cursor.json"
+            cursor.write_text('{"cursor": 1}')
+            with self.assertRaises(ValueError):
+                persist_research_cycle(root, DAY, [], {"cursor": 2}, {})
+            self.assertEqual(json.loads(cursor.read_text()), {"cursor": 1})
 
     def test_default_dry_run_never_reads_inputs_or_writes(self):
         args = ["cycle", "--private-observation-root", "/not-found",

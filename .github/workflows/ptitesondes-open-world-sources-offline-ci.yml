@@ -20,6 +20,10 @@ on:
       - 'tests/test_ptitesondes_open_world_admission_diagnostics.py'
       - 'scripts/ptitesondes_open_world_candidate_rotation.py'
       - 'scripts/ptitesondes_immersive_period_research.py'
+      - 'scripts/ptitesondes_immersive_period_memory.py'
+      - 'scripts/ptitesondes_national_openworld_research_cycle.py'
+      - 'tests/test_ptitesondes_immersive_period_memory.py'
+      - 'tests/test_ptitesondes_national_openworld_research_cycle.py'
       - 'tests/test_ptitesondes_immersive_period_research.py'
       - 'tests/test_ptitesondes_open_world_candidate_rotation.py'
       - 'scripts/ptitesondes_national_segment_rotation_bridge.py'
@@ -44,6 +48,10 @@ jobs:
           python-version: '3.12'
       - name: Verify private immersive period hints without invented sessions
         run: python -m unittest discover -s tests -p 'test_ptitesondes_immersive_period_research.py' -v
+      - name: Verify durable private immersive period memory and cursor protection
+        run: |
+          python -m unittest discover -s tests -p 'test_ptitesondes_immersive_period_memory.py' -v
+          python -m unittest discover -s tests -p 'test_ptitesondes_national_openworld_research_cycle.py' -v
       - name: Verify DILA-origin source links without a registry
         env:
           PYTHONWARNINGS: error
