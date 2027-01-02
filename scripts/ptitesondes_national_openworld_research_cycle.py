@@ -20,6 +20,9 @@ from ptitesondes_open_world_candidate_rotation import (
     rotate_private_open_world_lead, public_redacted_rotation_summary,
 )
 from ptitesondes_openagenda_v2_direct_evidence import _valid_public_read_key
+from ptitesondes_immersive_period_memory import (
+    MAX_MEMORY_BYTES, reconcile_period_memory,
+)
 
 SCHEMA = "ptitesondes.private_national_openworld_research_cycle.v1"
 # Increase the daily national scan throughput while staying inside the
@@ -157,6 +160,43 @@ def research_cycle(root, today, key, *, cursor=None,
     return reports, state, summary
 
 
+def persist_research_cycle(root, today, reports, state, summary):
+    """Preserve period discoveries before a same-day report can be replaced."""
+    if (type(today) is not date or type(reports) is not list
+            or len(reports) > MAX_EVENTS_PER_CYCLE
+            or any(type(r) is not dict or type(r.get("ref")) is not str
+                   or re.fullmatch(r"[a-f0-9]{64}", r["ref"]) is None
+                   or r.get("day") != today.isoformat() for r in reports)
+            or len({r["ref"] for r in reports}) != len(reports)):
+        raise ValueError("invalid_private_research_persistence_batch")
+    root = Path(root)
+    memory_path = root / "immersive-period-memory.json"
+    previous_memory = (_read(memory_path, MAX_MEMORY_BYTES)[0]
+                       if memory_path.exists() or memory_path.is_symlink() else None)
+    day_dir = root / "reports" / today.isoformat()
+    old_reports = []
+    for report in reports:
+        target = day_dir / (report["ref"] + ".json")
+        if len(json.dumps(report, ensure_ascii=False).encode("utf-8")) > MAX_REPORT_BYTES:
+            raise ValueError("oversized_private_research_result")
+        # Carry forward the old version even if a newer report has no hints.
+        if target.exists() or target.is_symlink():
+            old = _read(target, MAX_REPORT_BYTES)[0]
+            if (type(old) is not dict or old.get("ref") != report["ref"]
+                    or old.get("day") != report["day"]):
+                raise ValueError("private_research_report_identity_mismatch")
+            old_reports.append(old)
+    memory, counts = reconcile_period_memory(
+        previous_memory, old_reports + reports, today)
+    if memory["periods"] and memory != previous_memory:
+        _atomic_json(memory_path, memory)
+    for report in reports:
+        _atomic_json(day_dir / (report["ref"] + ".json"), report)
+    # A failed memory write must never advance the discovery cursor.
+    _atomic_json(root / "cursor.json", state)
+    return dict(summary, **counts)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--private-observation-root", required=True, type=Path)
@@ -184,13 +224,7 @@ def main():
     reports, state, summary = research_cycle(
         args.private_observation_root, args.day, key, cursor=previous,
         max_events=args.max_events_per_cycle)
-    day_dir = root / "reports" / args.day.isoformat()
-    for report in reports:
-        target = day_dir / (report["ref"] + ".json")
-        if len(json.dumps(report, ensure_ascii=False).encode("utf-8")) > MAX_REPORT_BYTES:
-            raise ValueError("oversized_private_research_result")
-        _atomic_json(target, report)
-    _atomic_json(cursor_path, state)
+    summary = persist_research_cycle(root, args.day, reports, state, summary)
     print(json.dumps(summary, sort_keys=True))
 
 
