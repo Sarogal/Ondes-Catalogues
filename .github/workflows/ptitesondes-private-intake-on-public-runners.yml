@@ -118,6 +118,7 @@ jobs:
           python -m unittest discover -s tests -p 'test_ptitesondes_schedule_catchup.py' -v
           python -m unittest discover -s tests -p 'test_ptitesondes_national_backlog_bridge.py' -v
           python -m unittest discover -s tests -p 'test_ptitesondes_national_openworld_research_cycle.py' -v
+          python -m unittest discover -s tests -p 'test_ptitesondes_private_puppet_cycle.py' -v
           python -m unittest discover -s tests -p 'test_ptitesondes_openagenda_reuse_rights.py' -v
           python -m unittest discover -s tests -p 'test_ptitesondes_openagenda_backlog_private_dossiers.py' -v
           python -m unittest discover -s tests -p 'test_ptitesondes_open_world_release_rehearsal.py' -v
@@ -336,12 +337,15 @@ jobs:
           # existing SSRF-safe OA / DILA / municipal / independent HTML
           # readers. Strictly private: these claims NEVER become a patch or
           # trusted venue. A research outage cannot block proven old events.
+          NATIONAL_RESEARCH_OK=false
           if [[ -d "$STATE/national-observation" && -n "$OPENAGENDA_READ_KEY" ]]; then
             if ! python public/scripts/ptitesondes_national_openworld_research_cycle.py \
               --private-observation-root "$STATE/national-observation" \
               --private-research-root "$STATE/national-observation/research" \
               --day "$DAY" --execute-live > "$LOG/national-openworld-research.log" 2>&1; then
               echo "::warning::Enquête nationale privée incomplète ; aucun candidat admis par cette voie."
+            else
+              NATIONAL_RESEARCH_OK=true
             fi
           fi
           # A subsequent same-day collection rebuilds the historical patch,
@@ -388,6 +392,49 @@ jobs:
               git -C state add -- "automation-intake/ptitesondes/national-observation/research"
             fi
             push_private 'data(ptitesondes): collecter sur runner public, pistes privées'
+          fi
+          if [[ "$NATIONAL_RESEARCH_OK" == "true" && "$RUN_EVENT" == "schedule" && "$RUN_MODE" == "write" && "$REVIEW_CRON" == "17 10 * * *" ]]; then
+            # Reuse ONE natural outing slot, never a push/preview/manual
+            # dispatch. One candidate per worker, 170 seconds total maximum
+            # provider wall time, private checkpoints only. Existing shared
+            # writer lock and private-only persistence remain unchanged.
+            if ! python public/scripts/ptitesondes_private_puppet_cycle.py \
+              --private-research-root "$STATE/national-observation/research" \
+              --day "$DAY" --execute-live > "$LOG/puppet-private-cycle.json" 2> "$LOG/puppet-private-cycle.log"; then
+              echo "::warning::Corroboration privée marionnettes incomplète ; collecte habituelle conservée."
+            else
+              # Only allowlisted counters and statuses; never raw provider logs.
+              if ! PYTHONPATH=public/scripts python - "$LOG/puppet-private-cycle.json" <<'PY_PUPPET'
+          import json, sys
+          from ptitesondes_private_puppet_cycle import COUNTS, FLAGS
+          r = json.load(open(sys.argv[1], encoding="utf-8"))
+          assert r["status"] == "private_puppet_cycle_complete"
+          assert all(type(r[k]) is type(v) and r[k] == v for k, v in FLAGS.items())
+          for section, keys in COUNTS.items():
+              row = r[section]
+              allowed = {"no_private_discovery_memory", "worker_failed", "worker_time_budget",
+                         "worker_refused_private_state", "private_inputs_changed",
+                         f"private_{section}_checkpoint_committed",
+                         f"no_due_private_{section}_research", f"no_private_{section}_result"}
+              assert row["status"] in allowed
+              print(f"puppet.{section}.status: {row['status']}")
+              for key in keys:
+                  if key in row:
+                      assert type(row[key]) is int and row[key] >= 0
+                      print(f"{key}: {row[key]}")
+          PY_PUPPET
+              then
+                echo "::warning::Résumé privé marionnettes indisponible."
+              fi
+            fi
+            # Primary collection was already committed. Persist only the
+            # two private checkpoints, never the temporary research directory.
+            for checkpoint in puppet-venue-research-checkpoint.json puppet-organizer-research-checkpoint.json; do
+              if [[ -f "$STATE/national-observation/research/$checkpoint" && ! -L "$STATE/national-observation/research/$checkpoint" ]]; then
+                git -C state add -- "automation-intake/ptitesondes/national-observation/research/$checkpoint"
+              fi
+            done
+            push_private 'data(ptitesondes): conserver les corroborations privees marionnettes'
           fi
           # Optional ultra-marine probes. Both remain STRICTLY discovery-only.
           # The approved private main branch, never a PR branch, supplies code.
@@ -1055,3 +1102,4 @@ jobs:
             echo "::error::Private ODS discovery offline tests failed; confidential diagnostics withheld."
             exit 1
           fi
+
