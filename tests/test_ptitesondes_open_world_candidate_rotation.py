@@ -320,6 +320,20 @@ class OpenWorldRotationTests(unittest.TestCase):
         self.assertEqual(result["public_writes"], 0)
         self.assertFalse(result["private_oa_url_reviews"][0]["publication_ready"])
 
+    def test_explicit_puppet_recurrence_correlates_only_existing_starts(self):
+        item = lead(10, 15, 17, title="Guignol au jardin")
+        oa = source_event(item, description={"fr": "Spectacle de marionnettes pour enfants."})
+        oa["canonicalUrl"] = "https://unlisted-puppetry.fr/show"
+        html = ("<main><h1>Guignol au jardin</h1><p>Tout public dès 3 ans.</p>"
+                "<p>Spectacle de marionnettes.</p><p>" + item["venue_unverified"]
+                + "</p><p>Dates et horaires : Samedis à 10h et 15h du 5 au 19 décembre 2026</p></main>")
+        result = cycle(item, event=oa, directory={"total_count": 0, "results": []},
+                       oa_source_reader=lambda url: html)
+        self.assertEqual(result["oa_visible_exact_session_claims_unverified"], 2)
+        self.assertEqual(result["oa_exact_session_claims_unverified"], 0)
+        self.assertEqual(result["public_writes"], 0)
+        self.assertFalse(result["private_oa_url_reviews"][0]["publication_ready"])
+
     def test_failed_oa_url_is_held_and_does_not_starve_other_unknown_urls(self):
         item = lead()
         oa = source_event(item)
@@ -394,3 +408,4 @@ class OpenWorldRotationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

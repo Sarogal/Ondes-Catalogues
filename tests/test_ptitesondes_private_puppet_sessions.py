@@ -81,6 +81,56 @@ class CompactPuppetTests(unittest.TestCase):
         self.assertEqual(compact_puppet_claim_count(page(), dict(lead, title="Autre spectacle"), slots), 0)
         self.assertEqual(compact_puppet_claim_count(page(), lead, slots * 2), 2)
 
+    def test_explicit_weekdays_with_bounded_period_and_extra_show(self):
+        html = page("<p>Dates et horaires : Mercredis à 14h30 du 6 au 27 janvier 2027 "
+                    "+ Dimanche 31 janvier à 11h00</p>")
+        rows = compact_puppet_sessions(html, TITLE)["exact_start_claims"]
+        self.assertEqual(rows, [
+            {"date": "2027-01-06", "start_local": "14:30"},
+            {"date": "2027-01-13", "start_local": "14:30"},
+            {"date": "2027-01-20", "start_local": "14:30"},
+            {"date": "2027-01-27", "start_local": "14:30"},
+            {"date": "2027-01-31", "start_local": "11:00"},
+        ])
+
+    def test_multiple_weekdays_multiple_clocks_cross_month(self):
+        html = page("<h2>Représentations</h2><p>Les mercredis et samedis à 10h et 15h30 "
+                    "du 30 janvier 2027 au 6 février 2027</p>")
+        rows = compact_puppet_sessions(html, TITLE)["exact_start_claims"]
+        self.assertEqual(len(rows), 6)
+        self.assertIn({"date": "2027-02-03", "start_local": "15:30"}, rows)
+        self.assertNotIn({"date": "2027-02-04", "start_local": "10:00"}, rows)
+
+    def test_refuse_unlabelled_and_opening_hours(self):
+        recurrence = "mercredis à 14h30 du 6 au 27 janvier 2027"
+        for label in ("", "Horaires d’ouverture : ", "Ouverture de la billetterie : "):
+            self.assertIsNone(compact_puppet_sessions(page(f"<p>{label}{recurrence}</p>"), TITLE))
+
+    def test_refuse_undated_school_holidays_reverse_and_long_range(self):
+        for recurrence in (
+            "Tous les mercredis à 14h30 pendant les vacances scolaires",
+            "Mercredis à 14h30 du 6 au 27 janvier",
+            "Mercredi à 14h30 du 6 au 27 janvier 2027",
+            "Mercredis à 14h30 du 27 au 6 janvier 2027",
+            "Mercredis à 14h30 du 6 janvier 2027 au 28 avril 2027",
+            "Mercredis à 14h30 du 6 au 27 janvier 2027 sauf le 13",
+        ):
+            self.assertIsNone(compact_puppet_sessions(
+                page(f"<p>Dates et horaires : {recurrence}</p>"), TITLE))
+
+    def test_refuse_unresolved_exception_or_contradictory_extra(self):
+        base = "Dates et horaires : Mercredis à 14h30 du 6 au 27 janvier 2027"
+        for suffix in (" + lundi 31 janvier à 11h", " + dimanche 31 janvier à 11h + autre",
+                       " + dimanche 7 février à 11h", " + dimanche 31 janvier 2099 à 11h"):
+            self.assertIsNone(compact_puppet_sessions(page(f"<p>{base}{suffix}</p>"), TITLE))
+        self.assertIsNone(compact_puppet_sessions(
+            page(f"<p>{base}</p>", extra="<p>Relâche le 13 janvier.</p>"), TITLE))
+
+    def test_recurrence_does_not_duplicate_explicit_schedule(self):
+        html = page("<h2>Janvier 2027</h2><p>6 à 14h30</p>"
+                    "<p>Dates et horaires : Mercredis à 14h30 du 6 au 27 janvier 2027</p>")
+        self.assertIsNone(compact_puppet_sessions(html, TITLE))
+
     def test_duplicate_or_multiple_titles_rejected(self):
         html = page("<h2>Février 2027</h2><p>10 à 15h30</p><p>10 à 15h30</p>")
         self.assertIsNone(compact_puppet_sessions(html, TITLE))

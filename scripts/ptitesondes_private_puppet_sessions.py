@@ -1,9 +1,11 @@
 """Private, explicit compact puppetry schedules from visible official-page HTML.
 
 A month/year followed by enumerated calendar days and clocks is not a
-continuous date range. No weekday recurrence, end time or permission inferred.
+continuous date range. A bounded recurrence is read only when a performance
+label, explicit weekdays, calendar interval and start clocks agree. No end
+time or publication permission is inferred.
 """
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 import re
 import unicodedata
 
@@ -23,6 +25,38 @@ MONTH = re.compile(r"(" + "|".join(MONTHS) + r") (20[0-9]{2})\s*:?")
 DAYS = r"[0-9]{1,2}(?:\s*(?:,| et )\s*[0-9]{1,2})*"
 CLOCK = r"(?:[01]?[0-9]|2[0-3])(?:\s*h\s*(?:[0-5][0-9])?|:[0-5][0-9])"
 LINE = re.compile(r"(" + DAYS + r")\s+a\s+(" + CLOCK + r"(?:\s+et\s+" + CLOCK + r")*)")
+# Require a performance-specific label, not opening hours or a timetable
+# mentioned incidentally. Only a fixed interval is accepted, never school
+# holiday names or a season without explicit calendar boundaries.
+WEEKDAYS = {d: i for i, d in enumerate(
+    ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"))}
+WEEKDAY = r"(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?"
+WEEK_LIST = WEEKDAY + r"(?:\s+et\s+" + WEEKDAY + r")*"
+CLOCK_LIST = CLOCK + r"(?:\s+et\s+" + CLOCK + r")*"
+MONTH_WORD = "(" + "|".join(MONTHS) + ")"
+LABEL = re.compile(r"^(?:dates et horaires|representations?|seances?)\s*:\s*")
+LABEL_ONLY = re.compile(r"(?:dates et horaires|representations?|seances?)\s*:?")
+# Same-month range with one explicit year, or two complete dates.
+RANGE = (
+    r"du ([0-9]{1,2})(?: " + MONTH_WORD + r" (20[0-9]{2}))?"
+    r" au ([0-9]{1,2}) " + MONTH_WORD + r" (20[0-9]{2})"
+)
+RECURRENCE = re.compile(
+    r"((?:(?:tous|toutes) les |les )?)(" + WEEK_LIST + r")\s+a\s+("
+    + CLOCK_LIST + r")\s+" + RANGE
+)
+# Extra dates in the same source block may share the explicitly stated year
+# only when the range and the extra date all name the same month.
+EXTRA = re.compile(
+    r"(" + WEEKDAY + r") ([0-9]{1,2}) " + MONTH_WORD
+    + r"(?: (20[0-9]{2}))?\s+a\s+(" + CLOCK_LIST + r")"
+)
+RECURRENCE_EXCEPTIONS = re.compile(
+    r"\b(?:sauf|excepte|exception(?:s)?|relache|pas de (?:seance|representation)|"
+    r"fermeture exceptionnelle|sans representation)\b"
+)
+MAX_RECURRENCE_DAYS = 62
+
 PUPPET = re.compile(r"\b(?:spectacles? de (?:marionnettes?|guignol)|"
                     r"theatre de marionnettes?|marionnettistes?)\b")
 FAMILY = re.compile(r"\b(?:jeune public|pour (?:les )?enfants|pour (?:les )?familles|"
@@ -84,6 +118,53 @@ class _MainSchedule(_Visibility):
         self.main_depths = {d for d in self.main_depths if d < len(self.elements)}
 
 
+def _times(value):
+    for clock in re.split(r"\s+et\s+", value):
+        hh, mm = re.split(r"\s*h\s*|:", clock)
+        yield f"{int(hh):02d}:{int(mm or '0'):02d}"
+
+
+def _recurrence_slots(value):
+    chunks = re.split(r"\s*\+\s*", value)
+    match = RECURRENCE.fullmatch(chunks[0])
+    if match is None:
+        return None
+    prefix, weekdays, clocks, day1, month1, year1, day2, month2, year2 = match.groups()
+    weekdays = re.split(r"\s+et\s+", weekdays)
+    if not prefix and any(not w.endswith("s") for w in weekdays):
+        return None
+    week = {WEEKDAYS[w.rstrip("s")] for w in weekdays}
+    start = date(int(year1 or year2), MONTHS[month1 or month2], int(day1))
+    end = date(int(year2), MONTHS[month2], int(day2))
+    if not 0 <= (end - start).days <= MAX_RECURRENCE_DAYS:
+        raise ValueError("unbounded_puppet_recurrence")
+    candidates = []
+    for i in range((end - start).days + 1):
+        day = start + timedelta(days=i)
+        if day.weekday() in week:
+            candidates.extend((day.isoformat(), t) for t in _times(clocks))
+    if not candidates:
+        raise ValueError("empty_puppet_recurrence")
+    for extra in chunks[1:]:
+        m = EXTRA.fullmatch(extra)
+        if m is None:
+            raise ValueError("unresolved_puppet_extra_session")
+        weekday, day, month, year, times = m.groups()
+        if year is None:
+            if not start.month == end.month == MONTHS[month] or start.year != end.year:
+                raise ValueError("ambiguous_puppet_extra_year")
+            year = str(end.year)
+        day = date(int(year), MONTHS[month], int(day))
+        if not start - timedelta(days=31) <= day <= end + timedelta(days=31):
+            raise ValueError("unbounded_puppet_extra_session")
+        if day.weekday() != WEEKDAYS[weekday.rstrip("s")]:
+            raise ValueError("contradictory_puppet_extra_weekday")
+        candidates.extend((day.isoformat(), t) for t in _times(times))
+    if len(candidates) != len(set(candidates)) or len(candidates) > MAX_SLOTS:
+        raise ValueError("ambiguous_or_excessive_puppet_recurrence")
+    return set(candidates)
+
+
 def compact_puppet_sessions(html, title, *, venue=None):
     """Return exact date/start claims only, never sessions or admission rights."""
     if (type(html) is not str or type(title) is not str or not 1 <= len(title) <= 300
@@ -115,7 +196,25 @@ def compact_puppet_sessions(html, title, *, venue=None):
         month_year = None
         slots = set()
         found_month = False
+        performance_label = False
         for tag, value in page.blocks:
+            labelled = LABEL.match(value)
+            if LABEL_ONLY.fullmatch(value):
+                performance_label = True
+                month_year = None
+                continue
+            if (labelled or performance_label) and tag in ("p", "li"):
+                recurrence = _recurrence_slots(value[labelled.end():] if labelled else value)
+                if recurrence is not None:
+                    if RECURRENCE_EXCEPTIONS.search(body) or slots & recurrence:
+                        return None
+                    slots.update(recurrence)
+                    if len(slots) > MAX_SLOTS:
+                        return None
+                    month_year = None
+                    performance_label = False
+                    continue
+            performance_label = False
             marker = MONTH.fullmatch(value)
             if marker:
                 if found_month and not slots:
