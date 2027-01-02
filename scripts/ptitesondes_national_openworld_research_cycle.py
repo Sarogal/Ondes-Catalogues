@@ -28,6 +28,10 @@ from ptitesondes_private_puppet_memory import (
     MAX_MEMORY_BYTES as MAX_PUPPET_MEMORY_BYTES, reconcile_puppet_memory,
 )
 
+from ptitesondes_private_puppet_qualification_memory import (
+    MAX_MEMORY_BYTES as MAX_PUPPET_QUALIFICATION_BYTES, reconcile_qualification_memory,
+)
+
 SCHEMA = "ptitesondes.private_national_openworld_research_cycle.v1"
 # Increase the daily national scan throughput while staying inside the
 # 45-minute private runner. This is a bounded work budget, not a source list.
@@ -165,7 +169,7 @@ def research_cycle(root, today, key, *, cursor=None,
 
 
 def persist_research_cycle(root, today, reports, state, summary):
-    """Preserve period and puppet starts before a same-day report can be replaced."""
+    """Preserve period, puppet starts and qualification holds before report replacement."""
     if (type(today) is not date or type(reports) is not list
             or len(reports) > MAX_EVENTS_PER_CYCLE
             or any(type(r) is not dict or type(r.get("ref")) is not str
@@ -180,6 +184,10 @@ def persist_research_cycle(root, today, reports, state, summary):
     puppet_path = root / "puppet-start-memory.json"
     previous_puppet = (_read(puppet_path, MAX_PUPPET_MEMORY_BYTES)[0]
                        if puppet_path.exists() or puppet_path.is_symlink() else None)
+    qualification_path = root / "puppet-qualification-memory.json"
+    previous_qualification = (
+        _read(qualification_path, MAX_PUPPET_QUALIFICATION_BYTES)[0]
+        if qualification_path.exists() or qualification_path.is_symlink() else None)
     day_dir = root / "reports" / today.isoformat()
     old_reports = []
     for report in reports:
@@ -197,15 +205,19 @@ def persist_research_cycle(root, today, reports, state, summary):
         previous_memory, old_reports + reports, today)
     puppet_memory, puppet_counts = reconcile_puppet_memory(
         previous_puppet, old_reports + reports, today)
+    qualification, qualification_counts = reconcile_qualification_memory(
+        previous_qualification, old_reports + reports, today)
     if memory["periods"] and memory != previous_memory:
         _atomic_json(memory_path, memory)
     if puppet_memory["claims"] and puppet_memory != previous_puppet:
         _atomic_json(puppet_path, puppet_memory)
+    if qualification["claims"] and qualification != previous_qualification:
+        _atomic_json(qualification_path, qualification)
     for report in reports:
         _atomic_json(day_dir / (report["ref"] + ".json"), report)
     # A failed memory write must never advance the discovery cursor.
     _atomic_json(root / "cursor.json", state)
-    return dict(summary, **counts, **puppet_counts)
+    return dict(summary, **counts, **puppet_counts, **qualification_counts)
 
 
 def main():
