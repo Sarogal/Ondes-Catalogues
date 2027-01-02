@@ -14,6 +14,7 @@ from ptitesondes_national_openworld_research_cycle import (
 from ptitesondes_open_world_candidate_rotation import _blank
 from ptitesondes_immersive_period_memory import FLAGS
 from ptitesondes_private_puppet_memory import PRIVATE_FLAGS
+from ptitesondes_private_puppet_sessions import inspect_independent_puppet_programme
 
 DAY = date(2026, 11, 21)
 KEY = "oa_pk_offline_national_openworld_research"
@@ -250,6 +251,48 @@ class ResearchCycleTests(unittest.TestCase):
         with TemporaryDirectory() as temp:
             root = Path(temp)
             (root / "puppet-start-memory.json").write_text("{}")
+            cursor = root / "cursor.json"
+            cursor.write_text('{"cursor": 1}')
+            with self.assertRaises(ValueError):
+                persist_research_cycle(root, DAY, [], {"cursor": 2}, {})
+            self.assertEqual(json.loads(cursor.read_text()), {"cursor": 1})
+
+    def test_qualification_memory_keeps_held_report_during_same_day_replacement(self):
+        ref = "c" * 64
+        html = ("<main><h1>Guignol</h1><p>Tout public dès 3 ans.</p>"
+                "<p>Spectacle de marionnettes.</p><h2>Décembre 2026</h2>"
+                "<p>5 à 15h30</p></main><script type='application/ld+json'>"
+                '{"@type":"TheaterEvent","name":"Guignol","startDate":"2026-12-05",'
+                '"eventStatus":"EventCancelled"}</script>')
+        hint, screen = inspect_independent_puppet_programme(html, DAY)
+        self.assertIsNone(hint)
+        old = {"ref": ref, "day": DAY.isoformat(), "review": {
+            "publication_ready": False, "public_writes": 0,
+            "private_oa_url_reviews": [{"url": "https://example.fr/spectacle",
+                "private_puppet_programme_hint": hint,
+                "private_puppet_qualification_screen": screen}]}}
+        fresh = {"ref": ref, "day": DAY.isoformat(), "review": {
+            "publication_ready": False, "public_writes": 0}}
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            target = root / "reports" / DAY.isoformat() / (ref + ".json")
+            target.parent.mkdir(parents=True)
+            target.write_text(json.dumps(old), encoding="utf-8")
+            summary = persist_research_cycle(root, DAY, [fresh], {"cursor": 1}, {})
+            self.assertEqual(summary["puppet_qualification_future_adverse_holds"], 1)
+            self.assertEqual(json.loads(target.read_text()), fresh)
+            memory = root / "puppet-qualification-memory.json"
+            saved = memory.read_bytes()
+            summary = persist_research_cycle(root, DAY, [fresh], {"cursor": 2}, {})
+            self.assertEqual(summary["puppet_qualification_future_adverse_holds"], 1)
+            self.assertEqual(summary["puppet_qualification_observations_new"], 0)
+            self.assertEqual(memory.read_bytes(), saved)
+            self.assertNotIn("Guignol", json.dumps(summary))
+
+    def test_invalid_qualification_memory_holds_cursor_and_report(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "puppet-qualification-memory.json").write_text("{}")
             cursor = root / "cursor.json"
             cursor.write_text('{"cursor": 1}')
             with self.assertRaises(ValueError):
