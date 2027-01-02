@@ -114,6 +114,52 @@ class OpenWorldRotationTests(unittest.TestCase):
         self.assertNotIn("2027-01-24", json.dumps(
             public_redacted_rotation_summary(second)))
 
+    def test_independent_puppet_programme_from_municipal_link_without_oa_match(self):
+        html = ("<main><h1>Guignol au jardin</h1><p>Tout public dès 3 ans.</p>"
+                "<p>Spectacle de marionnettes.</p><h2>Décembre 2026</h2>"
+                "<p>5 et 12 à 15h</p></main>")
+        pages = {HOME: menu("agenda/sorties"),
+                 MUNICIPAL: menu(SOURCE), SOURCE: html}
+        reads = []
+
+        def reader(url):
+            reads.append(url)
+            return pages[url]
+
+        first = cycle(html_reader=reader)
+        second = cycle(previous=first["private_checkpoint"], html_reader=reader)
+        row = second["private_research_reviews"][0]
+        self.assertEqual(row["diagnostic"]["cross_source_status"],
+                         "municipal_link_but_no_exact_program_session")
+        hint = row["private_puppet_programme_hint"]
+        self.assertEqual(hint["title_hint"], "Guignol au jardin")
+        self.assertEqual(len(hint["exact_start_claims"]), 2)
+        self.assertEqual(reads.count(SOURCE), 1)
+        self.assertFalse(hint["publication_ready"])
+        self.assertEqual(second["public_writes"], 0)
+        self.assertNotIn("Guignol au jardin", json.dumps(
+            public_redacted_rotation_summary(second)))
+
+    def test_independent_puppet_programme_from_unrelated_oa_link(self):
+        item = lead()
+        oa = source_event(item)
+        oa["canonicalUrl"] = "https://unlisted-puppetry.fr/show"
+        html = ("<main><h1>Guignol au jardin</h1><p>Tout public dès 3 ans.</p>"
+                "<p>Spectacle de marionnettes.</p><h2>Décembre 2026</h2>"
+                "<p>5 et 12 à 15h</p></main>")
+        read = Mock(return_value=html)
+        result = cycle(item, event=oa, directory={"total_count": 0, "results": []},
+                       oa_source_reader=read)
+        hint = result["private_oa_url_reviews"][0]["private_puppet_programme_hint"]
+        self.assertEqual(hint["title_hint"], "Guignol au jardin")
+        self.assertEqual(len(hint["exact_start_claims"]), 2)
+        self.assertEqual(result["oa_visible_exact_session_claims_unverified"], 0)
+        self.assertEqual(result["oa_exact_session_claims_unverified"], 0)
+        self.assertEqual(result["public_writes"], 0)
+        self.assertEqual(read.call_count, 1)
+        self.assertNotIn("Guignol au jardin", json.dumps(
+            public_redacted_rotation_summary(result)))
+
     def test_source_queue_is_processed_across_runs_without_preselected_hosts(self):
         item = lead()
         external = [

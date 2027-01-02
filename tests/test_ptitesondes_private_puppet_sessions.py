@@ -1,10 +1,13 @@
 """Synthetic compact show schedules; no source access or publication."""
+from datetime import date
 from pathlib import Path
 import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from ptitesondes_private_puppet_sessions import compact_puppet_sessions, compact_puppet_claim_count
+from ptitesondes_private_puppet_sessions import (
+    compact_puppet_sessions, compact_puppet_claim_count, independent_puppet_programme_hint,
+)
 
 TITLE = "Guignol au jardin"
 
@@ -20,6 +23,27 @@ def page(schedule=None, *, title=TITLE, audience="Tout public dès 3 ans.",
 
 
 class CompactPuppetTests(unittest.TestCase):
+    def test_independent_title_and_future_horizon(self):
+        html = page("<h2>Janvier 2027</h2><p>1 à 15h</p>"
+                    "<h2>Février 2027</h2><p>10 à 15h30</p>"
+                    "<h2>Décembre 2027</h2><p>1 à 10h</p>",
+                    title="Guignol à l’école")
+        hint = independent_puppet_programme_hint(html, date(2027, 1, 2))
+        self.assertEqual(hint["title_hint"], "Guignol à l’école")
+        self.assertEqual(hint["exact_start_claims"],
+                         [{"date": "2027-02-10", "start_local": "15:30"}])
+        self.assertFalse(hint["location_verified"])
+        self.assertFalse(hint["publisher_connected"])
+        self.assertFalse(hint["publication_ready"])
+        self.assertEqual(hint["public_writes"], 0)
+        self.assertIsNone(independent_puppet_programme_hint(html, date(2028, 1, 1)))
+
+    def test_independent_rejects_ambiguous_or_adult_pages(self):
+        for html in (page(extra="<h1>Autre spectacle</h1>"),
+                     page(audience="Réservé aux adultes."),
+                     page(title="Exposition de marionnettes")):
+            self.assertIsNone(independent_puppet_programme_hint(html, date(2027, 1, 2)))
+
     def test_explicit_days_and_multiple_times_only(self):
         proof = compact_puppet_sessions(page(), TITLE)
         rows = proof["exact_start_claims"]

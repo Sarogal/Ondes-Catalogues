@@ -18,6 +18,7 @@ from ptitesondes_primary_editorial import primary_out_of_scope
 
 MAX_HTML = 350_000
 MAX_SLOTS = 120
+MAX_INDEPENDENT_HORIZON_DAYS = 184
 MONTHS = {m: i for i, m in enumerate((
     "janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet",
     "aout", "septembre", "octobre", "novembre", "decembre"), 1)}
@@ -81,6 +82,7 @@ class _MainSchedule(_Visibility):
         self.main_count = 0
         self.active = None
         self.blocks = []
+        self.raw_headings = []
         self.invalid = False
 
     def handle_starttag(self, tag, attrs):
@@ -108,6 +110,8 @@ class _MainSchedule(_Visibility):
         if (self.active is not None and self.active[0] == tag
                 and self.active[1] == len(self.elements) - 1 and not self._hidden()):
             _, _, words = self.active
+            if tag == "h1":
+                self.raw_headings.append(" ".join("".join(words).split()))
             for line in "".join(words).splitlines():
                 if _fold(line):
                     self.blocks.append((tag, _fold(line)))
@@ -251,6 +255,43 @@ def compact_puppet_sessions(html, title, *, venue=None):
                 "organizer_verified": False, "rights_reviewed": False,
                 "publication_ready": False, "public_writes": 0}
     except (ValueError, TypeError, UnicodeError, RecursionError):
+        return None
+
+
+def independent_puppet_programme_hint(html, today):
+    """Discover a private programme without borrowing the triggering lead title.
+
+    A source page is not proof of organizer identity or a geocoded venue.
+    Only explicit current/future dates within the bounded research horizon
+    survive; no duration or timezone is inferred.
+    """
+    if type(html) is not str or type(today) is not date:
+        return None
+    try:
+        if not 1 <= len(html.encode("utf-8")) <= MAX_HTML:
+            return None
+        page = _MainSchedule()
+        page.feed(html)
+        page.close()
+        if (page.invalid or page.main_count != 1 or page.active is not None
+                or len(page.raw_headings) != 1):
+            return None
+        title = page.raw_headings[0]
+        if not 1 <= len(title) <= 300 or any(
+                unicodedata.category(c).startswith("C") for c in title):
+            return None
+        hint = compact_puppet_sessions(html, title)
+        if hint is None:
+            return None
+        horizon = today + timedelta(days=MAX_INDEPENDENT_HORIZON_DAYS)
+        starts = [slot for slot in hint["exact_start_claims"]
+                  if today <= date.fromisoformat(slot["date"]) <= horizon]
+        if not starts:
+            return None
+        return {**hint, "title_hint": title, "exact_start_claims": starts,
+                "publisher_connected": False,
+                "source_author_independently_verified": False}
+    except (ValueError, TypeError, UnicodeError, RecursionError, OverflowError):
         return None
 
 
